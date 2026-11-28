@@ -22,6 +22,10 @@ if ( ! function_exists( 'tutor_utils' ) || ! function_exists( 'tutor_load_templa
 }
 
 tutor_utils()->tutor_custom_header();
+
+$course_post_type = function_exists( 'tutor' ) ? tutor()->course_post_type : 'courses';
+$course_counts    = wp_count_posts( $course_post_type );
+$published_count  = isset( $course_counts->publish ) ? (int) $course_counts->publish : 0;
 ?>
 
 <style>
@@ -75,13 +79,21 @@ tutor_utils()->tutor_custom_header();
 	.dnth-courses-hero-inner {
 		position: relative;
 		z-index: 2;
-		max-width: 800px;
+		max-width: 820px;
 		margin: 0 auto;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		text-align: center;
 		gap: 16px;
+	}
+
+	.dnth-courses-meta-bar {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex-wrap: wrap;
+		gap: 10px;
 	}
 
 	.dnth-breadcrumb {
@@ -116,6 +128,17 @@ tutor_utils()->tutor_custom_header();
 		color: var(--dnth-text-heading, #0f172a);
 	}
 
+	.dnth-courses-count-pill {
+		font-family: 'JetBrains Mono', monospace;
+		font-size: 11.5px;
+		font-weight: 700;
+		padding: 6px 12px;
+		border-radius: 999px;
+		background: var(--dnth-primary-soft, #e0f2fe);
+		border: 1px solid var(--dnth-primary-border, #bae6fd);
+		color: var(--dnth-primary-dark, #0284c7);
+	}
+
 	.dnth-courses-hero h1 {
 		font-size: clamp(30px, 4.4vw, 46px);
 		font-weight: 800;
@@ -146,13 +169,31 @@ tutor_utils()->tutor_custom_header();
 	.dnth-course-archive-wrap .tutor-course-filter-wrapper,
 	.dnth-course-archive-wrap .tutor-course-grid-item .tutor-card {
 		background: var(--dnth-bg-surface, #ffffff);
-		border-color: var(--dnth-border, #e2e8f0);
+		border: 1px solid var(--dnth-border, #e2e8f0);
+		border-radius: 16px;
+		transition: border-color 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	.dnth-course-archive-wrap .tutor-course-grid-item .tutor-card:hover {
+		border-color: var(--dnth-primary, #0ea5e9);
+		transform: translateY(-3px);
+	}
+
+	.dnth-course-archive-wrap .tutor-card-body,
+	.dnth-course-archive-wrap .tutor-card-footer {
+		color: var(--dnth-text-body, #475569);
 	}
 
 	.dnth-course-archive-wrap .tutor-card-body a,
 	.dnth-course-archive-wrap .tutor-course-name a,
 	.dnth-course-archive-wrap .tutor-color-black {
 		color: var(--dnth-text-heading, #0f172a) !important;
+	}
+
+	[data-dnth-theme="dark"] .dnth-course-archive-wrap .tutor-card,
+	[data-dnth-theme="dark"] .dnth-course-archive-wrap .tutor-course-filter-wrapper {
+		background: var(--dnth-bg-surface, #0b1120);
+		border-color: var(--dnth-border, rgba(255, 255, 255, 0.1));
 	}
 
 	@media (max-width: 768px) {
@@ -169,14 +210,29 @@ tutor_utils()->tutor_custom_header();
 
 	<section class="dnth-courses-hero" aria-label="<?php esc_attr_e( 'Courses Archive Header and Breadcrumb', 'devnahian' ); ?>">
 		<div class="dnth-container dnth-courses-hero-inner">
-			<nav class="dnth-breadcrumb" aria-label="<?php esc_attr_e( 'Breadcrumb', 'devnahian' ); ?>">
-				<a href="<?php echo esc_url( home_url( '/' ) ); ?>">
-					<svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-					<span><?php esc_html_e( 'Home', 'devnahian' ); ?></span>
-				</a>
-				<span aria-hidden="true">/</span>
-				<span><?php esc_html_e( 'Courses', 'devnahian' ); ?></span>
-			</nav>
+			<div class="dnth-courses-meta-bar">
+				<nav class="dnth-breadcrumb" aria-label="<?php esc_attr_e( 'Breadcrumb', 'devnahian' ); ?>">
+					<a href="<?php echo esc_url( home_url( '/' ) ); ?>">
+						<svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+						<span><?php esc_html_e( 'Home', 'devnahian' ); ?></span>
+					</a>
+					<span aria-hidden="true">/</span>
+					<span><?php esc_html_e( 'Courses', 'devnahian' ); ?></span>
+				</nav>
+
+				<?php if ( $published_count > 0 ) : ?>
+					<span class="dnth-courses-count-pill">
+						<?php
+						printf(
+							/* translators: %d: Number of published courses. */
+							esc_html( _n( '%d Course', '%d Courses', $published_count, 'devnahian' ) ),
+							absint( $published_count )
+						);
+						?>
+					</span>
+				<?php endif; ?>
+			</div>
+
 			<h1><?php esc_html_e( 'Courses', 'devnahian' ); ?></h1>
 			<p><?php esc_html_e( 'Practical WordPress, Elementor, WooCommerce, and web development courses.', 'devnahian' ); ?></p>
 		</div>
@@ -185,14 +241,15 @@ tutor_utils()->tutor_custom_header();
 	<div class="dnth-course-archive-wrap">
 		<?php
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$get = ( isset($_GET['course_filter'] ) && class_exists( '\TUTOR\Input' ) )
+		$get = ( isset( $_GET['course_filter'] ) && class_exists( '\TUTOR\Input' ) )
 			? Input::sanitize_array( wp_unslash( $_GET ) ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			: array();
 
 		$has_custom_filter = false;
 		if ( isset( $get['course_filter'] ) && class_exists( '\Tutor\Course_Filter' ) ) {
-			$filter = ( new \Tutor\Course_Filter( false ) )->load_listing($get, true );
-			query_posts( $filter ); // phpcs:ignore WordPress.WP.DiscouragedFunctions.query_posts_query_posts$has_custom_filter = true;
+			$filter            = ( new \Tutor\Course_Filter( false ) )->load_listing( $get, true );
+			$has_custom_filter = true;
+			query_posts( $filter ); // phpcs:ignore WordPress.WP.DiscouragedFunctions.query_posts_query_posts
 		}
 
 		// Load the template.
