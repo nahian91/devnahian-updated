@@ -1,0 +1,38 @@
+/*!
+Theme Name: DevNahian Updated
+Theme URI: http://underscores.me/
+Author: Abdullah Nahian
+Author URI: http://devnahian.com
+Description: Description
+Version: 1.0.0
+Tested up to: 5.4
+Requires PHP: 5.6
+License: GNU General Public License v2 or later
+License URI: LICENSE
+Text Domain: devnahian
+Tags: custom-background, custom-logo, custom-menu, featured-images, threaded-comments, translation-ready
+
+This theme, like WordPress, is licensed under the GPL.
+Use it to make something cool, have fun, and share what you've learned.
+
+devnahian is based on Underscores https://underscores.me/, (C) 2012-2020 Automattic, Inc.
+Underscores is distributed under the terms of the GNU GPL v2 or later.
+
+Normalizing styles have been helped along thanks to the fine work of
+Nicolas Gallagher and Jonathan Neal https://necolas.github.io/normalize.css/
+*/
+
+
+.post-card-image-hover {
+  cursor: n-resize;
+}
+.post-card-image-hover img{
+  width: 100%;
+  object-fit: cover;
+  object-position: top;
+  height: 400px;
+  transition: 8s all ease;
+}
+.post-card-image-hover img:hover{
+  object-position: bottom;
+}
