@@ -77,31 +77,358 @@ $footer_links = array(
 do_action( 'tutor_dashboard/before/wrap' );
 ?>
 
+<style>
+	/* ==========================================================================
+	   DNTH TUTOR LMS DASHBOARD STYLES (LIGHT DEFAULT + DARK THEME, ZERO SHADOWS)
+	   ========================================================================== */
+	.dnth-dash-hero {
+		position: relative;
+		background:
+			radial-gradient(ellipse 65% 80% at 88% 15%, rgba(14, 165, 233, 0.16), transparent 60%),
+			radial-gradient(ellipse 55% 70% at 10% 90%, rgba(99, 102, 241, 0.13), transparent 60%),
+			linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+		border-bottom: 1px solid var(--dnth-border, #e2e8f0);
+		padding: 52px 0 46px;
+		overflow: hidden;
+	}
+
+	[data-dnth-theme="dark"] .dnth-dash-hero {
+		background:
+			radial-gradient(ellipse 65% 80% at 88% 15%, rgba(56, 189, 248, 0.18), transparent 60%),
+			radial-gradient(ellipse 55% 70% at 10% 90%, rgba(129, 140, 248, 0.15), transparent 60%),
+			linear-gradient(180deg, #0b1120 0%, #050811 100%);
+	}
+
+	.dnth-dash-hero::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		background-image: radial-gradient(rgba(15, 23, 42, 0.085) 1px, transparent 1px);
+		background-size: 24px 24px;
+		mask-image: linear-gradient(to bottom, #000 15%, transparent 95%);
+		-webkit-mask-image: linear-gradient(to bottom, #000 15%, transparent 95%);
+		pointer-events: none;
+	}
+
+	[data-dnth-theme="dark"] .dnth-dash-hero::before {
+		background-image: radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px);
+	}
+
+	.dnth-dash-hero::after {
+		content: "";
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: 1px;
+		background: linear-gradient(90deg, transparent, rgba(14, 165, 233, 0.35), rgba(99, 102, 241, 0.35), transparent);
+		pointer-events: none;
+	}
+
+	.dnth-dash-hero-inner {
+		position: relative;
+		z-index: 2;
+		max-width: 820px;
+		margin: 0 auto;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		text-align: center;
+		gap: 14px;
+	}
+
+	.dnth-breadcrumb {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex-wrap: wrap;
+		gap: 8px;
+		padding: 6px 14px;
+		border-radius: 999px;
+		background: var(--dnth-bg-surface, #ffffff);
+		border: 1px solid var(--dnth-border, #e2e8f0);
+		font-size: 12.5px;
+		font-weight: 600;
+		color: var(--dnth-text-muted, #64748b);
+	}
+
+	[data-dnth-theme="dark"] .dnth-breadcrumb {
+		background: rgba(17, 24, 39, 0.85);
+		border-color: rgba(255, 255, 255, 0.12);
+	}
+
+	.dnth-breadcrumb a {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		color: var(--dnth-primary-dark, #0284c7);
+		text-decoration: none;
+	}
+
+	.dnth-breadcrumb a:hover {
+		color: var(--dnth-text-heading, #0f172a);
+	}
+
+	.dnth-dash-hero h1 {
+		font-size: clamp(28px, 4vw, 42px);
+		font-weight: 800;
+		letter-spacing: -0.85px;
+		line-height: 1.15;
+		margin: 0;
+		color: var(--dnth-text-heading, #0f172a);
+	}
+
+	/* Dashboard Container & Layout */
+	.dnth-dash-wrap {
+		padding: 52px 0 84px;
+	}
+
+	.dnth-dash-container {
+		width: 100%;
+		max-width: 1240px;
+		margin: 0 auto;
+		padding: 0 22px;
+	}
+
+	/* Profile Top Bar */
+	.dnth-dash-profile-card {
+		background: var(--dnth-bg-surface, #ffffff);
+		border: 1px solid var(--dnth-border, #e2e8f0);
+		border-radius: 18px;
+		padding: 22px 26px;
+		margin-bottom: 28px;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 18px;
+	}
+
+	.dnth-dash-profile-left {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		min-width: 0;
+	}
+
+	.dnth-dash-profile-card .tutor-dashboard-header-avatar img,
+	.dnth-dash-profile-card .tutor-avatar {
+		width: 64px;
+		height: 64px;
+		border-radius: 16px;
+		object-fit: cover;
+		border: 2px solid var(--dnth-primary, #0ea5e9);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+
+	.dnth-dash-profile-card .tutor-dashboard-header-username,
+	.dnth-dash-profile-card .tutor-dashboard-header-greetings,
+	.dnth-dash-profile-card .tutor-color-black {
+		color: var(--dnth-text-heading, #0f172a) !important;
+	}
+
+	.dnth-dash-profile-right {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 10px;
+	}
+
+	.dnth-dash-profile-right .tutor-btn,
+	.dnth-dash-profile-right a.tutor-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		min-height: 42px;
+		padding: 9px 18px;
+		border-radius: 11px;
+		background: linear-gradient(135deg, #0ea5e9, #3b82f6);
+		color: #ffffff !important;
+		border: 1px solid transparent;
+		font-size: 13.5px;
+		font-weight: 700;
+		text-decoration: none;
+		transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	.dnth-dash-profile-right .tutor-btn:hover,
+	.dnth-dash-profile-right a.tutor-btn:hover {
+		background: linear-gradient(135deg, #0284c7, #2563eb);
+		color: #ffffff !important;
+		transform: translateY(-1px);
+	}
+
+	/* Main Two-Column Grid */
+	.dnth-dash-grid {
+		display: grid;
+		grid-template-columns: 270px minmax(0, 1fr);
+		gap: 28px;
+		align-items: start;
+	}
+
+	/* Left Sidebar Navigation */
+	.dnth-dash-wrap .tutor-dashboard-permalinks {
+		background: var(--dnth-bg-surface, #ffffff);
+		border: 1px solid var(--dnth-border, #e2e8f0);
+		border-radius: 16px;
+		padding: 12px;
+		list-style: none;
+		margin: 0;
+	}
+
+	.dnth-dash-wrap .tutor-dashboard-menu-item {
+		margin-bottom: 4px;
+	}
+
+	.dnth-dash-wrap .tutor-dashboard-menu-item:last-child {
+		margin-bottom: 0;
+	}
+
+	.dnth-dash-wrap .tutor-dashboard-menu-item-link {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 11px 14px;
+		border-radius: 11px;
+		color: var(--dnth-text-body, #475569) !important;
+		font-size: 14px;
+		font-weight: 600;
+		text-decoration: none;
+		transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	.dnth-dash-wrap .tutor-dashboard-menu-item-link:hover,
+	.dnth-dash-wrap .tutor-dashboard-menu-item.active .tutor-dashboard-menu-item-link {
+		background: var(--dnth-primary-soft, #e0f2fe);
+		color: var(--dnth-primary-dark, #0284c7) !important;
+	}
+
+	.dnth-dash-wrap .tutor-dashboard-menu-item-text {
+		margin-left: 0 !important;
+	}
+
+	.dnth-dash-wrap .tutor-dashboard-menu-divider-header {
+		font-family: 'JetBrains Mono', monospace;
+		font-size: 11px;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.6px;
+		color: var(--dnth-text-muted, #64748b);
+		padding: 14px 14px 6px;
+	}
+
+	/* Main Content Surface */
+	.dnth-dash-wrap .tutor-dashboard-content {
+		background: var(--dnth-bg-surface, #ffffff);
+		border: 1px solid var(--dnth-border, #e2e8f0);
+		border-radius: 18px;
+		padding: 28px;
+		color: var(--dnth-text-body, #475569);
+	}
+
+	.dnth-dash-wrap .tutor-dashboard-content h1,
+	.dnth-dash-wrap .tutor-dashboard-content h2,
+	.dnth-dash-wrap .tutor-dashboard-content h3,
+	.dnth-dash-wrap .tutor-dashboard-content h4 {
+		color: var(--dnth-text-heading, #0f172a);
+	}
+
+	/* Tutor Dashboard Mobile Footer Bar */
+	#tutor-dashboard-footer-mobile {
+		margin-top: 24px;
+		padding: 12px 16px;
+		background: var(--dnth-bg-surface, #ffffff);
+		border: 1px solid var(--dnth-border, #e2e8f0);
+		border-radius: 14px;
+	}
+
+	#tutor-dashboard-footer-mobile .dnth-dash-mobile-bar {
+		display: flex;
+		align-items: center;
+		justify-content: space-around;
+		gap: 8px;
+	}
+
+	#tutor-dashboard-footer-mobile a {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 8px 14px;
+		border-radius: 10px;
+		color: var(--dnth-text-body, #475569);
+		font-size: 13px;
+		font-weight: 700;
+		text-decoration: none;
+	}
+
+	#tutor-dashboard-footer-mobile a.active,
+	#tutor-dashboard-footer-mobile a:hover {
+		background: var(--dnth-primary-soft, #e0f2fe);
+		color: var(--dnth-primary-dark, #0284c7);
+	}
+
+	@media (max-width: 960px) {
+		.dnth-dash-grid {
+			grid-template-columns: 1fr;
+			gap: 22px;
+		}
+	}
+
+	@media (max-width: 768px) {
+		.dnth-dash-hero {
+			padding: 40px 0 34px;
+		}
+		.dnth-dash-wrap {
+			padding: 32px 0 72px;
+		}
+		.dnth-dash-profile-card,
+		.dnth-dash-wrap .tutor-dashboard-content {
+			padding: 20px 18px;
+		}
+	}
+
+	@media (max-width: 600px) {
+		.dnth-dash-container {
+			padding: 0 16px;
+		}
+		.dnth-dash-profile-right,
+		.dnth-dash-profile-right .tutor-btn {
+			width: 100%;
+		}
+	}
+</style>
+
 <?php if ( ! $is_by_short_code ) : ?>
 <main id="primary" class="site-main">
 <?php endif; ?>
 
-<section class="breadcumb-area" style="background-image:url('<?php echo esc_url( get_template_directory_uri() . '/assets/img/breadcumb.jpg' ); ?>');">
-	<div class="container">
-		<div class="row">
-			<div class="col-md-12">
-				<div class="post-single-content">
-					<h4><?php echo esc_html( $display_name ); ?></h4>
-				</div>
-			</div>
-		</div>
+<section class="dnth-dash-hero" aria-label="<?php esc_attr_e( 'Dashboard Header and Breadcrumb', 'devnahian' ); ?>">
+	<div class="dnth-container dnth-dash-hero-inner">
+		<nav class="dnth-breadcrumb" aria-label="<?php esc_attr_e( 'Breadcrumb', 'devnahian' ); ?>">
+			<a href="<?php echo esc_url( home_url( '/' ) ); ?>">
+				<svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+				<span><?php esc_html_e( 'Home', 'devnahian' ); ?></span>
+			</a>
+			<span aria-hidden="true">/</span>
+			<span><?php esc_html_e( 'Dashboard', 'devnahian' ); ?></span>
+		</nav>
+		<h1><?php echo esc_html( $display_name ? $display_name : __( 'Dashboard', 'devnahian' ) ); ?></h1>
 	</div>
 </section>
 
-<div class="tutor-wrap tutor-wrap-parent tutor-dashboard tutor-frontend-dashboard tutor-dashboard-student tutor-pb-80 pt-80 pb-80">
-	<div class="tutor-container">
-		<div class="tutor-row tutor-d-flex justify-between tutor-frontend-dashboard-header">
-			<div class="tutor-header-left-side tutor-dashboard-header tutor-col-md-6 tutor-d-flex tutor-align-center" style="border: none;">
+<div class="dnth-dash-wrap tutor-wrap tutor-wrap-parent tutor-dashboard tutor-frontend-dashboard tutor-dashboard-student">
+	<div class="dnth-dash-container">
+		<div class="dnth-dash-profile-card">
+			<div class="dnth-dash-profile-left">
 				<div class="tutor-dashboard-header-avatar">
 					<?php tutor_utils()->get_tutor_avatar( $user_id, 'xl', true ); ?>
 				</div>
 
-				<div class="tutor-user-info tutor-ml-24">
+				<div class="tutor-user-info">
 					<?php
 					$instructor_rating = $user ? tutor_utils()->get_instructor_ratings( $user->ID ) : null;
 
@@ -132,56 +459,54 @@ do_action( 'tutor_dashboard/before/wrap' );
 				</div>
 			</div>
 
-			<div class="tutor-header-right-side tutor-col-md-6 tutor-d-flex tutor-justify-end tutor-mt-20 tutor-mt-md-0">
-				<div class="tutor-d-flex tutor-align-center">
-					<?php
-					do_action( 'tutor_dashboard/before_header_button' );
-					$instructor_status  = tutor_utils()->instructor_status( 0, false );
-					$instructor_status  = is_string( $instructor_status ) ? strtolower( $instructor_status ) : '';
-					$rejected_on        = $user ? get_user_meta( $user->ID, '_is_tutor_instructor_rejected', true ) : '';
-					$info_style         = 'vertical-align: middle; margin-right: 7px;';
-					$info_message_style = 'display:inline-block; color:#7A7A7A; font-size: 15px;';
+			<div class="dnth-dash-profile-right">
+				<?php
+				do_action( 'tutor_dashboard/before_header_button' );
+				$instructor_status  = tutor_utils()->instructor_status( 0, false );
+				$instructor_status  = is_string( $instructor_status ) ? strtolower( $instructor_status ) : '';
+				$rejected_on        = $user ? get_user_meta( $user->ID, '_is_tutor_instructor_rejected', true ) : '';
+				$info_style         = 'vertical-align: middle; margin-right: 7px;';
+				$info_message_style = 'display:inline-block; color:#7A7A7A; font-size: 15px;';
 
-					ob_start();
-					if ( tutor_utils()->get_option( 'enable_become_instructor_btn' ) ) {
+				ob_start();
+				if ( tutor_utils()->get_option( 'enable_become_instructor_btn' ) ) {
+					?>
+					<a id="tutor-become-instructor-button" class="tutor-btn tutor-btn-outline-primary" href="<?php echo esc_url( tutor_utils()->instructor_register_url() ); ?>">
+						<i class="tutor-icon-user-bold" aria-hidden="true"></i> &nbsp; <?php esc_html_e( 'Become an instructor', 'tutor' ); ?>
+					</a>
+					<?php
+				}
+				$become_button = ob_get_clean();
+
+				if ( current_user_can( tutor()->instructor_role ) ) {
+					/**
+					 * Render create course button based on free & pro.
+					 *
+					 * @since v2.0.7
+					 */
+					if ( function_exists( 'tutor_pro' ) ) :
+						do_action( 'tutor_course_create_button' );
+					else :
 						?>
-						<a id="tutor-become-instructor-button" class="tutor-btn tutor-btn-outline-primary" href="<?php echo esc_url( tutor_utils()->instructor_register_url() ); ?>">
-							<i class="tutor-icon-user-bold" aria-hidden="true"></i> &nbsp; <?php esc_html_e( 'Become an instructor', 'tutor' ); ?>
+						<a href="#" class="tutor-btn tutor-btn-outline-primary tutor-create-new-course">
+							<i class="tutor-icon-plus-square tutor-my-n4 tutor-mr-8" aria-hidden="true"></i>
+							<?php esc_html_e( 'Create a New Course', 'tutor' ); ?>
 						</a>
 						<?php
-					}
-					$become_button = ob_get_clean();
-
-					if ( current_user_can( tutor()->instructor_role ) ) {
-						/**
-						 * Render create course button based on free & pro.
-						 *
-						 * @since v2.0.7
-						 */
-						if ( function_exists( 'tutor_pro' ) ) :
-							do_action( 'tutor_course_create_button' );
-						else :
-							?>
-							<a href="#" class="tutor-btn tutor-btn-outline-primary tutor-create-new-course">
-								<i class="tutor-icon-plus-square tutor-my-n4 tutor-mr-8" aria-hidden="true"></i>
-								<?php esc_html_e( 'Create a New Course', 'tutor' ); ?>
-							</a>
-							<?php
-						endif;
-					} elseif ( 'pending' === $instructor_status && $user ) {
-						$on = get_user_meta( $user->ID, '_is_tutor_instructor', true );
-						$on = gmdate( 'd F, Y', (int) $on );
-						echo '<span style="' . esc_attr( $info_message_style ) . '"><i class="dashicons dashicons-info tutor-color-warning" style="' . esc_attr( $info_style ) . '" aria-hidden="true"></i>' . esc_html__( 'Your Application is pending as of', 'tutor' ) . ' <b>' . esc_html( $on ) . '</b></span>';
-					} elseif ( $rejected_on || 'blocked' !== $instructor_status ) {
-						echo $become_button; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
-					}
-					?>
-				</div>
+					endif;
+				} elseif ( 'pending' === $instructor_status && $user ) {
+					$on = get_user_meta( $user->ID, '_is_tutor_instructor', true );
+					$on = gmdate( 'd F, Y', (int) $on );
+					echo '<span style="' . esc_attr( $info_message_style ) . '"><i class="dashicons dashicons-info tutor-color-warning" style="' . esc_attr( $info_style ) . '" aria-hidden="true"></i>' . esc_html__( 'Your Application is pending as of', 'tutor' ) . ' <b>' . esc_html( $on ) . '</b></span>';
+				} elseif ( $rejected_on || 'blocked' !== $instructor_status ) {
+					echo $become_button; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
+				}
+				?>
 			</div>
 		</div>
 
-		<div class="tutor-row tutor-frontend-dashboard-maincontent">
-			<div class="tutor-col-12 tutor-col-md-4 tutor-col-lg-3 tutor-dashboard-left-menu">
+		<div class="dnth-dash-grid tutor-frontend-dashboard-maincontent">
+			<div class="tutor-dashboard-left-menu">
 				<ul class="tutor-dashboard-permalinks">
 					<?php
 					$dashboard_pages = tutor_utils()->tutor_dashboard_nav_ui_items();
@@ -254,41 +579,37 @@ do_action( 'tutor_dashboard/before/wrap' );
 				</ul>
 			</div>
 
-			<div class="tutor-col-12 tutor-col-md-8 tutor-col-lg-9">
-				<div class="tutor-dashboard-content">
-					<?php
-					if ( $dashboard_page_name ) {
-						do_action( 'tutor_load_dashboard_template_before', $dashboard_page_name );
+			<div class="tutor-dashboard-content">
+				<?php
+				if ( $dashboard_page_name ) {
+					do_action( 'tutor_load_dashboard_template_before', $dashboard_page_name );
 
-						/**
-						 * Load dashboard template part from other location.
-						 *
-						 * @since 1.9.3
-						 */
-						$other_location      = '';
-						$from_other_location = apply_filters( 'load_dashboard_template_part_from_other_location', $other_location );
+					/**
+					 * Load dashboard template part from other location.
+					 *
+					 * @since 1.9.3
+					 */
+					$other_location      = '';
+					$from_other_location = apply_filters( 'load_dashboard_template_part_from_other_location', $other_location );
 
-						if ( '' === $from_other_location ) {
-							tutor_load_template( 'dashboard.' . $dashboard_page_name );
-						} else {
-							include_once $from_other_location;
-						}
-
-						do_action( 'tutor_load_dashboard_template_after', $dashboard_page_name );
+					if ( '' === $from_other_location ) {
+						tutor_load_template( 'dashboard.' . $dashboard_page_name );
 					} else {
-						tutor_load_template( 'dashboard.dashboard' );
+						include_once $from_other_location;
 					}
-					?>
-				</div>
+
+					do_action( 'tutor_load_dashboard_template_after', $dashboard_page_name );
+				} else {
+					tutor_load_template( 'dashboard.dashboard' );
+				}
+				?>
 			</div>
 		</div>
-	</div>
 
-	<div id="tutor-dashboard-footer-mobile">
-		<div class="tutor-container">
-			<div class="tutor-row">
+		<div id="tutor-dashboard-footer-mobile">
+			<div class="dnth-dash-mobile-bar">
 				<?php foreach ( $footer_links as $link_item ) : ?>
-					<a class="tutor-col-4 <?php echo $link_item['is_active'] ? 'active' : ''; ?>" href="<?php echo esc_url( $link_item['url'] ); ?>">
+					<a class="<?php echo $link_item['is_active'] ? 'active' : ''; ?>" href="<?php echo esc_url( $link_item['url'] ); ?>">
 						<i class="<?php echo esc_attr( $link_item['icon_class'] ); ?>" aria-hidden="true"></i>
 						<span><?php echo esc_html( $link_item['title'] ); ?></span>
 					</a>
