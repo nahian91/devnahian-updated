@@ -236,7 +236,7 @@ get_header();
 		gap: 10px;
 	}
 
-	.dnth-project-preview-btn {
+	.dnth-project-details-btn {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
@@ -254,8 +254,8 @@ get_header();
 		transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 	}
 
-	.dnth-project-card:hover .dnth-project-preview-btn,
-	.dnth-project-preview-btn:hover {
+	.dnth-project-card:hover .dnth-project-details-btn,
+	.dnth-project-details-btn:hover {
 		background: linear-gradient(135deg, #0ea5e9, #3b82f6);
 		border-color: transparent;
 		color: #ffffff;
@@ -357,17 +357,15 @@ get_header();
 					<?php
 					while ( $projects_query->have_posts() ) :
 						$projects_query->the_post();
-						$project_link  = function_exists( 'get_field' ) ? get_field( 'project_link' ) : '';
+						$details_url   = get_permalink();
 						$project_terms = get_the_terms( get_the_ID(), 'project-category' );
 						$tag_label     = ( ! empty( $project_terms ) && ! is_wp_error( $project_terms ) )
 							? $project_terms[0]->name
 							: __( 'Web Project', 'devnahian' );
-						$card_href     = ! empty( $project_link ) ? $project_link : get_permalink();
-						$is_external   = ! empty( $project_link );
 						?>
 						<article id="post-<?php the_ID(); ?>" <?php post_class( 'dnth-project-card' ); ?>>
 							<div class="dnth-project-cover">
-								<a href="<?php echo esc_url( $card_href ); ?>"<?php echo $is_external ? ' target="_blank" rel="noopener noreferrer"' : ''; ?>>
+								<a href="<?php echo esc_url( $details_url ); ?>">
 									<?php if ( has_post_thumbnail() ) : ?>
 										<?php
 										the_post_thumbnail(
@@ -388,7 +386,7 @@ get_header();
 								<span class="dnth-project-tag"><?php echo esc_html( $tag_label ); ?></span>
 
 								<h2 class="dnth-project-title">
-									<a href="<?php echo esc_url( $card_href ); ?>"<?php echo $is_external ? ' target="_blank" rel="noopener noreferrer"' : ''; ?>>
+									<a href="<?php echo esc_url( $details_url ); ?>">
 										<?php the_title(); ?>
 									</a>
 								</h2>
@@ -397,14 +395,12 @@ get_header();
 									<p class="dnth-project-excerpt"><?php echo esc_html( wp_trim_words( get_the_excerpt(), 18, '...' ) ); ?></p>
 								<?php endif; ?>
 
-								<?php if ( ! empty( $project_link ) ) : ?>
-									<div class="dnth-project-foot">
-										<a href="<?php echo esc_url( $project_link ); ?>" class="dnth-project-preview-btn" target="_blank" rel="noopener noreferrer">
-											<span><?php esc_html_e( 'Live Preview', 'devnahian' ); ?></span>
-											<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-										</a>
-									</div>
-								<?php endif; ?>
+								<div class="dnth-project-foot">
+									<a href="<?php echo esc_url( $details_url ); ?>" class="dnth-project-details-btn">
+										<span><?php esc_html_e( 'Project Details', 'devnahian' ); ?></span>
+										<span aria-hidden="true">&rarr;</span>
+									</a>
+								</div>
 							</div>
 						</article>
 						<?php
