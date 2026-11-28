@@ -11,6 +11,7 @@
 
 $dashboard_url = function_exists( 'tutor_utils' ) ? tutor_utils()->tutor_dashboard_url() : home_url( '/dashboard/' );
 $cart_count    = ( function_exists( 'WC' ) && WC()->cart ) ? WC()->cart->get_cart_contents_count() : 0;
+$brand_img_url = 'https://devnahian.com/wp-content/uploads/2024/03/409467863_1380508055885808_9019065517507342387_n.jpg';
 ?>
 <!doctype html>
 <html <?php language_attributes(); ?> data-dnth-theme="light">
@@ -286,15 +287,20 @@ $cart_count    = ( function_exists( 'WC' ) && WC()->cart ) ? WC()->cart->get_car
 			width: 40px;
 			height: 40px;
 			border-radius: 12px;
-			background: linear-gradient(135deg, #0ea5e9, #6366f1);
-			border: 1px solid rgba(255, 255, 255, 0.22);
+			overflow: hidden;
+			border: 1.5px solid var(--dnth-primary);
 			display: inline-flex;
 			align-items: center;
 			justify-content: center;
-			font-size: 14px;
-			font-weight: 800;
-			color: #fff;
+			background: var(--dnth-bg-subtle);
 			flex-shrink: 0;
+		}
+
+		.dnth-brand-logo img {
+			width: 100%;
+			height: 100%;
+			object-fit: cover;
+			display: block;
 		}
 
 		.dnth-brand-text {
@@ -618,7 +624,9 @@ $cart_count    = ( function_exists( 'WC' ) && WC()->cart ) ? WC()->cart->get_car
 	<header class="dnth-header">
 		<div class="dnth-container dnth-header-inner">
 			<a href="<?php echo esc_url( home_url( '/' ) ); ?>" class="dnth-brand" rel="home">
-				<span class="dnth-brand-logo">AN</span>
+				<span class="dnth-brand-logo">
+					<img src="<?php echo esc_url( $brand_img_url ); ?>" alt="<?php esc_attr_e( 'Abdullah Nahian', 'devnahian' ); ?>">
+				</span>
 				<span class="dnth-brand-text">
 					<strong><?php esc_html_e( 'Abdullah Nahian', 'devnahian' ); ?></strong>
 					<span><?php esc_html_e( 'WordPress & Web Developer', 'devnahian' ); ?></span>
@@ -697,7 +705,9 @@ $cart_count    = ( function_exists( 'WC' ) && WC()->cart ) ? WC()->cart->get_car
 	<aside class="dnth-drawer" id="dnth-drawer" aria-label="<?php esc_attr_e( 'Mobile Navigation Drawer', 'devnahian' ); ?>">
 		<div class="dnth-drawer-head">
 			<div class="dnth-brand">
-				<span class="dnth-brand-logo">AN</span>
+				<span class="dnth-brand-logo">
+					<img src="<?php echo esc_url( $brand_img_url ); ?>" alt="<?php esc_attr_e( 'Abdullah Nahian', 'devnahian' ); ?>">
+				</span>
 				<span class="dnth-brand-text">
 					<strong><?php esc_html_e( 'Abdullah Nahian', 'devnahian' ); ?></strong>
 					<span><?php esc_html_e( 'Menu', 'devnahian' ); ?></span>

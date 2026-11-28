@@ -83,72 +83,83 @@ $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/88016861
 $youtube_url   = get_theme_mod( 'dnth_youtube_url', 'https://www.youtube.com/@CodewithAbdullahNahian' );
 $wporg_profile = 'https://profiles.wordpress.org/' . rawurlencode( $wp_author_slug ) . '/';
 
-$current_user_id = get_current_user_id();
-$author_avatar   = $current_user_id
-	? get_avatar_url( $current_user_id, array( 'size' => 200 ) )
-	: 'https://ui-avatars.com/api/?name=Abdullah+Nahian&size=200&background=0ea5e9&color=fff';
+$showcase_plugins_display = $live_plugin_count > 0 ? $live_plugin_count . '+' : '15+';
+$showcase_installs_display = $live_install_sum > 0 ? number_format_i18n( $live_install_sum ) . '+' : '10K+';
 
-// 4. Video Tutorials from "Code with Abdullah Nahian" (CPT 'tutorial' if present, else channel videos).
-$video_items = array();
-if ( post_type_exists( 'tutorial' ) ) {
-	$video_query = new WP_Query(
-		array(
-			'post_type'           => 'tutorial',
-			'post_status'         => 'publish',
-			'posts_per_page'      => 3,
-			'ignore_sticky_posts' => true,
-			'no_found_rows'       => true,
-		)
-	);
-	if ( $video_query->have_posts() ) {
-		while ( $video_query->have_posts() ) {
-			$video_query->the_post();
-			$vid_id        = get_the_ID();
-			$vid_url       = get_post_meta( $vid_id, 'video_url', true );
-			$vid_time      = get_post_meta( $vid_id, 'video_duration', true );
-			$vid_terms     = get_the_terms( $vid_id, 'category' );
-			$video_items[] = array(
-				'title'    => get_the_title(),
-				'category' => ( ! empty( $vid_terms ) && ! is_wp_error( $vid_terms ) ) ? $vid_terms[0]->name : __( 'Tutorial', 'devnahian' ),
-				'duration' => $vid_time ? $vid_time : 'HD',
-				'url'      => $vid_url ? $vid_url : $youtube_url,
-				'thumb'    => has_post_thumbnail() ? get_the_post_thumbnail_url( $vid_id, 'medium_large' ) : '',
-			);
-		}
-		wp_reset_postdata();
-	}
-}
+// 4. 6 Random Video Tutorials from "Code with Abdullah Nahian".
+$video_pool = array(
+	array(
+		'video_id' => 'Rq1VChEG73k',
+		'title'    => __( 'How To Make a FREE WordPress Portfolio Website With Elementor 2024', 'devnahian' ),
+		'category' => __( 'WordPress & Elementor', 'devnahian' ),
+		'duration' => '1:26:50',
+		'url'      => 'https://www.youtube.com/watch?v=Rq1VChEG73k',
+	),
+	array(
+		'video_id' => 'CErNSiabpH4',
+		'title'    => __( '[FREE] Elementor Header & Footer Builder Plugin 2025 Tutorial', 'devnahian' ),
+		'category' => __( 'Elementor & Header/Footer', 'devnahian' ),
+		'duration' => '23:21',
+		'url'      => 'https://www.youtube.com/watch?v=CErNSiabpH4',
+	),
+	array(
+		'video_id' => 'V-YKk1RIunI',
+		'title'    => __( 'Create a Multilevel Dropdown Menu with Animations with HTML & CSS', 'devnahian' ),
+		'category' => __( 'HTML & CSS', 'devnahian' ),
+		'duration' => '12:37',
+		'url'      => 'https://www.youtube.com/watch?v=V-YKk1RIunI',
+	),
+	array(
+		'video_id' => '7PTF0Cf0ZYQ',
+		'title'    => __( 'How to Build a High-End Blog Grid in Elementor (No Coding)', 'devnahian' ),
+		'category' => __( 'Elementor Blog Grid', 'devnahian' ),
+		'duration' => '07:38',
+		'url'      => 'https://www.youtube.com/watch?v=7PTF0Cf0ZYQ',
+	),
+	array(
+		'video_id' => 'VmsVHOXeAas',
+		'title'    => __( 'How to Create an Awesome Contact Us Page in Elementor FREE', 'devnahian' ),
+		'category' => __( 'Elementor Contact Page', 'devnahian' ),
+		'duration' => '11:59',
+		'url'      => 'https://www.youtube.com/watch?v=VmsVHOXeAas',
+	),
+	array(
+		'video_id' => 'kovGw1My3z8',
+		'title'    => __( 'How to Make Tours & Travels Website with WordPress & WP Travel Engine', 'devnahian' ),
+		'category' => __( 'WordPress Travel Site', 'devnahian' ),
+		'duration' => '1:28:08',
+		'url'      => 'https://www.youtube.com/watch?v=kovGw1My3z8',
+	),
+	array(
+		'video_id' => 'zpQ9kyNaOEU',
+		'title'    => __( 'Create a Business Website Without Coding | WordPress + Elementor FREE', 'devnahian' ),
+		'category' => __( 'Business Website', 'devnahian' ),
+		'duration' => '1:16:23',
+		'url'      => 'https://www.youtube.com/watch?v=zpQ9kyNaOEU',
+	),
+	array(
+		'video_id' => 'cKWLAS8jp5Q',
+		'title'    => __( 'How to Build Elementor Custom Widget Step by Step Guide', 'devnahian' ),
+		'category' => __( 'Custom Elementor Widget', 'devnahian' ),
+		'duration' => '42:54',
+		'url'      => 'https://www.youtube.com/watch?v=cKWLAS8jp5Q',
+	),
+	array(
+		'video_id' => 'LODVdDMinGI',
+		'title'    => __( 'How to Build Elementor Custom Widget | Elementor Custom Widget', 'devnahian' ),
+		'category' => __( 'Elementor Development', 'devnahian' ),
+		'duration' => '25:12',
+		'url'      => 'https://www.youtube.com/watch?v=LODVdDMinGI',
+	),
+);
 
-if ( empty( $video_items ) ) {
-	$video_items = array(
-		array(
-			'title'    => __( 'How to Make a Digital Agency Website with WordPress & Elementor FREE (2026)', 'devnahian' ),
-			'category' => __( 'WordPress & Elementor', 'devnahian' ),
-			'duration' => '40:46',
-			'url'      => 'https://www.youtube.com/watch?v=m7BmjZb_Upg',
-			'thumb'    => '',
-		),
-		array(
-			'title'    => __( 'How to Build a Professional Car Booking Website in WordPress with ACF Pro & Elementor', 'devnahian' ),
-			'category' => __( 'ACF Pro & Elementor', 'devnahian' ),
-			'duration' => '3:10:11',
-			'url'      => 'https://www.youtube.com/watch?v=5jHl7SHouAw',
-			'thumb'    => '',
-		),
-		array(
-			'title'    => __( 'How to Make a Modern WooCommerce Loop Grid in Elementor Pro', 'devnahian' ),
-			'category' => __( 'WooCommerce & Elementor', 'devnahian' ),
-			'duration' => '08:29',
-			'url'      => 'https://www.youtube.com/watch?v=TrY4X0qHz9Q',
-			'thumb'    => '',
-		),
-	);
-}
+shuffle( $video_pool );
+$video_items = array_slice( $video_pool, 0, 6 );
 ?>
 
 <style>
 	/* ==========================================================================
-	   DNTH HOME PAGE STYLES (HERO, SERVICES, PLUGINS, HIRE CTA, VIDEOS, FAQ, BLOG)
+	   DNTH HOME PAGE STYLES (HERO, STACK, SERVICES, DARK HIRE CTA, PROJECTS, PLUGINS, VIDEOS, FAQ, BLOG)
 	   ========================================================================== */
 	.dnth-mono {
 		font-family: 'JetBrains Mono', monospace;
@@ -266,62 +277,84 @@ if ( empty( $video_items ) ) {
 		color: var(--dnth-text-muted, #64748b);
 	}
 
-	/* Hero Right: Developer Card */
+	/* Hero Right: Engineering Architecture Panel */
 	.dnth-hero-showcase {
-		background: var(--dnth-bg-subtle, #f1f5f9);
+		background: var(--dnth-bg-surface, #ffffff);
 		border: 1px solid var(--dnth-border, #e2e8f0);
-		border-radius: 28px;
-		padding: 24px;
+		border-radius: 24px;
+		padding: 22px;
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
 	}
 
-	.dnth-mentor-header {
+	[data-dnth-theme="dark"] .dnth-hero-showcase {
+		background: rgba(11, 17, 32, 0.88);
+		border-color: rgba(255, 255, 255, 0.12);
+	}
+
+	.dnth-panel-topbar {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: 12px;
-		padding-bottom: 18px;
+		padding-bottom: 14px;
 		border-bottom: 1px solid var(--dnth-border, #e2e8f0);
-		margin-bottom: 18px;
 	}
 
-	.dnth-mentor-id {
-		display: flex;
-		align-items: center;
-		gap: 14px;
-	}
-
-	.dnth-mentor-avatar {
-		width: 54px;
-		height: 54px;
-		border-radius: 15px;
-		object-fit: cover;
-		border: 2px solid var(--dnth-primary, #0ea5e9);
-		flex-shrink: 0;
-	}
-
-	.dnth-mentor-meta h3 {
-		font-size: 16.5px;
+	.dnth-panel-eyebrow {
+		font-family: 'JetBrains Mono', monospace;
+		font-size: 11px;
 		font-weight: 700;
-		color: var(--dnth-text-heading, #0f172a);
-		margin: 0;
-	}
-
-	.dnth-mentor-meta p {
-		font-size: 13px;
-		color: var(--dnth-primary-dark, #0284c7);
-		font-weight: 600;
-		margin: 2px 0 0;
+		text-transform: uppercase;
+		letter-spacing: 0.7px;
+		color: var(--dnth-text-muted, #64748b);
 	}
 
 	.dnth-verified-tag {
 		font-family: 'JetBrains Mono', monospace;
 		font-size: 11px;
 		font-weight: 600;
-		padding: 4px 9px;
+		padding: 4px 10px;
 		border-radius: 999px;
 		background: rgba(16, 185, 129, 0.12);
 		border: 1px solid rgba(16, 185, 129, 0.28);
 		color: #059669;
+		white-space: nowrap;
+	}
+
+	[data-dnth-theme="dark"] .dnth-verified-tag {
+		color: #34d399;
+	}
+
+	.dnth-panel-kpis {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 10px;
+	}
+
+	.dnth-panel-kpi {
+		background: var(--dnth-bg-subtle, #f1f5f9);
+		border: 1px solid var(--dnth-border, #e2e8f0);
+		border-radius: 12px;
+		padding: 12px 14px;
+	}
+
+	.dnth-panel-kpi strong {
+		display: block;
+		font-family: 'JetBrains Mono', monospace;
+		font-size: 18px;
+		font-weight: 800;
+		color: var(--dnth-text-heading, #0f172a);
+		line-height: 1.2;
+	}
+
+	.dnth-panel-kpi span {
+		display: block;
+		font-size: 11.5px;
+		font-weight: 600;
+		color: var(--dnth-text-muted, #64748b);
+		margin-top: 3px;
 	}
 
 	.dnth-code-window {
@@ -329,7 +362,6 @@ if ( empty( $video_items ) ) {
 		border: 1px solid rgba(255, 255, 255, 0.1);
 		border-radius: 14px;
 		padding: 15px 16px;
-		margin-bottom: 16px;
 		font-size: 12px;
 		line-height: 1.75;
 		color: #cbd5e1;
@@ -338,14 +370,27 @@ if ( empty( $video_items ) ) {
 
 	.dnth-code-dots {
 		display: flex;
-		gap: 6px;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
 		margin-bottom: 10px;
 	}
 
-	.dnth-code-dots span {
+	.dnth-code-dots-left {
+		display: flex;
+		gap: 6px;
+	}
+
+	.dnth-code-dots span.dot {
 		width: 9px;
 		height: 9px;
 		border-radius: 50%;
+		display: inline-block;
+	}
+
+	.dnth-code-file {
+		font-size: 11px;
+		color: #94a3b8;
 	}
 
 	.dnth-c-keyword { color: #c084fc; }
@@ -360,10 +405,10 @@ if ( empty( $video_items ) ) {
 	}
 
 	.dnth-eco-pill {
-		background: var(--dnth-bg-surface, #ffffff);
+		background: var(--dnth-bg-subtle, #f1f5f9);
 		border: 1px solid var(--dnth-border, #e2e8f0);
 		border-radius: 11px;
-		padding: 11px 13px;
+		padding: 10px 13px;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
@@ -377,6 +422,92 @@ if ( empty( $video_items ) ) {
 		color: var(--dnth-primary-dark, #0284c7);
 		font-family: 'JetBrains Mono', monospace;
 		font-size: 11px;
+	}
+
+	/* Compact Tech Stack Strip */
+	.dnth-stack-strip {
+		background: var(--dnth-bg-subtle, #f1f5f9);
+		border-bottom: 1px solid var(--dnth-border, #e2e8f0);
+		padding: 18px 0;
+	}
+
+	[data-dnth-theme="dark"] .dnth-stack-strip {
+		background: rgba(11, 17, 32, 0.72);
+	}
+
+	.dnth-stack-inner {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 18px;
+	}
+
+	.dnth-stack-label {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		font-family: 'JetBrains Mono', monospace;
+		font-size: 11.5px;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.7px;
+		color: var(--dnth-primary-dark, #0284c7);
+		white-space: nowrap;
+		flex-shrink: 0;
+	}
+
+	.dnth-stack-label-dot {
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: var(--dnth-primary, #0ea5e9);
+	}
+
+	.dnth-stack-scroll {
+		flex: 1;
+		min-width: 0;
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+		scrollbar-width: none;
+	}
+
+	.dnth-stack-scroll::-webkit-scrollbar {
+		display: none;
+	}
+
+	.dnth-stack-list {
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.dnth-stack-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 6px 12px;
+		border-radius: 999px;
+		background: var(--dnth-bg-surface, #ffffff);
+		border: 1px solid var(--dnth-border, #e2e8f0);
+		color: var(--dnth-text-heading, #0f172a);
+		font-size: 12.5px;
+		font-weight: 600;
+		white-space: nowrap;
+		transition: border-color 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	.dnth-stack-chip:hover {
+		border-color: var(--dnth-primary, #0ea5e9);
+		color: var(--dnth-primary-dark, #0284c7);
+	}
+
+	.dnth-stack-chip-role {
+		font-family: 'JetBrains Mono', monospace;
+		font-size: 10.5px;
+		font-weight: 600;
+		color: var(--dnth-text-muted, #64748b);
 	}
 
 	/* Section Layout & Headers */
@@ -419,14 +550,15 @@ if ( empty( $video_items ) ) {
 		margin: 0;
 	}
 
-	/* What I Do Bento Grid */
-	.dnth-bento-grid {
+	/* What I Do 2x2 Grid */
+	.dnth-services-grid {
 		display: grid;
-		grid-template-columns: repeat(12, 1fr);
-		gap: 20px;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 24px;
 	}
 
-	.dnth-bento-card {
+	.dnth-service-card {
+		position: relative;
 		background: var(--dnth-bg-surface, #ffffff);
 		border: 1px solid var(--dnth-border, #e2e8f0);
 		border-radius: 20px;
@@ -434,43 +566,75 @@ if ( empty( $video_items ) ) {
 		display: flex;
 		flex-direction: column;
 		justify-content: space-between;
+		overflow: hidden;
 		transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 	}
 
-	.dnth-bento-card:hover {
+	.dnth-service-card::before {
+		content: "";
+		position: absolute;
+		top: 0;
+		left: 0;
+		right: 0;
+		height: 3px;
+		background: var(--dnth-card-accent, linear-gradient(90deg, #0ea5e9, #3b82f6));
+		opacity: 0.85;
+	}
+
+	.dnth-service-card:hover {
 		transform: translateY(-4px);
 		border-color: var(--dnth-primary, #0ea5e9);
 	}
 
-	.dnth-span-7 { grid-column: span 7; }
-	.dnth-span-5 { grid-column: span 5; }
+	.dnth-service-top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: 18px;
+	}
 
-	.dnth-bento-icon {
-		width: 46px;
-		height: 46px;
-		border-radius: 12px;
+	.dnth-service-icon {
+		width: 48px;
+		height: 48px;
+		border-radius: 13px;
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
 		font-size: 20px;
-		margin-bottom: 16px;
+		border: 1px solid var(--dnth-border, #e2e8f0);
+		flex-shrink: 0;
+	}
+
+	.dnth-service-num {
+		font-family: 'JetBrains Mono', monospace;
+		font-size: 11.5px;
+		font-weight: 700;
+		color: var(--dnth-text-muted, #64748b);
+		padding: 4px 10px;
+		border-radius: 999px;
+		background: var(--dnth-bg-subtle, #f1f5f9);
 		border: 1px solid var(--dnth-border, #e2e8f0);
 	}
 
-	.dnth-bento-card h3 {
-		font-size: 19.5px;
+	.dnth-service-card h3 {
+		font-size: 20px;
 		font-weight: 800;
-		margin: 0 0 8px;
-		letter-spacing: -0.3px;
+		margin: 0 0 10px;
+		letter-spacing: -0.35px;
+		color: var(--dnth-text-heading, #0f172a);
 	}
 
-	.dnth-bento-card p {
+	.dnth-service-card p {
 		color: var(--dnth-text-body, #475569);
 		font-size: 14.5px;
-		margin: 0 0 20px;
+		line-height: 1.7;
+		margin: 0 0 22px;
 	}
 
-	.dnth-tag-row {
+	.dnth-service-card .dnth-tag-row {
+		padding-top: 16px;
+		border-top: 1px solid var(--dnth-border, #e2e8f0);
 		display: flex;
 		flex-wrap: wrap;
 		gap: 7px;
@@ -484,6 +648,288 @@ if ( empty( $video_items ) ) {
 		background: var(--dnth-bg-subtle, #f1f5f9);
 		border: 1px solid var(--dnth-border, #e2e8f0);
 		color: var(--dnth-text-body, #475569);
+	}
+
+	/* Dark Hiring CTA Section (Positioned Above Projects & Plugins) */
+	.dnth-hire-section {
+		padding: 76px 0;
+		background: #090d16;
+		color: #ffffff;
+		border-top: 1px solid rgba(255, 255, 255, 0.08);
+		border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+	}
+
+	.dnth-hire-card {
+		background: #0b1120;
+		border: 1px solid rgba(255, 255, 255, 0.12);
+		border-radius: 28px;
+		padding: 36px;
+		display: grid;
+		grid-template-columns: 1.05fr 0.95fr;
+		align-items: center;
+		gap: 32px;
+	}
+
+	.dnth-hire-status {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		font-size: 12px;
+		font-weight: 700;
+		color: #34d399;
+		background: rgba(16, 185, 129, 0.14);
+		border: 1px solid rgba(52, 211, 153, 0.3);
+		padding: 5px 12px;
+		border-radius: 999px;
+		margin-bottom: 14px;
+	}
+
+	.dnth-hire-status-dot {
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: #34d399;
+	}
+
+	.dnth-hire-copy h3 {
+		font-size: clamp(23px, 3.2vw, 30px);
+		font-weight: 800;
+		letter-spacing: -0.6px;
+		line-height: 1.22;
+		color: #ffffff;
+		margin: 0 0 12px;
+	}
+
+	.dnth-hire-copy p {
+		font-size: 15px;
+		color: #94a3b8;
+		line-height: 1.7;
+		margin: 0 0 22px;
+		max-width: 520px;
+	}
+
+	.dnth-hire-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+	}
+
+	.dnth-hire-section .dnth-btn-outline {
+		background: rgba(255, 255, 255, 0.04);
+		border-color: rgba(255, 255, 255, 0.18);
+		color: #f8fafc;
+	}
+
+	.dnth-hire-section .dnth-btn-outline:hover {
+		background: rgba(56, 189, 248, 0.14);
+		border-color: #38bdf8;
+		color: #7dd3fc;
+	}
+
+	.dnth-hire-methods {
+		display: grid;
+		grid-template-columns: repeat(2, 1fr);
+		gap: 12px;
+	}
+
+	.dnth-hire-item {
+		background: rgba(15, 23, 42, 0.9);
+		border: 1px solid rgba(255, 255, 255, 0.1);
+		border-radius: 14px;
+		padding: 14px 16px;
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 10px;
+		text-decoration: none;
+		color: #ffffff;
+		transition: border-color 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	a.dnth-hire-item:hover {
+		border-color: #38bdf8;
+		transform: translateY(-2px);
+	}
+
+	.dnth-hire-item-main {
+		display: flex;
+		align-items: flex-start;
+		gap: 12px;
+		min-width: 0;
+		text-decoration: none;
+		color: inherit;
+	}
+
+	.dnth-hire-icon {
+		width: 38px;
+		height: 38px;
+		border-radius: 10px;
+		background: rgba(14, 165, 233, 0.14);
+		border: 1px solid rgba(56, 189, 248, 0.3);
+		color: #38bdf8;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+
+	.dnth-hire-item small {
+		display: block;
+		font-size: 11px;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.4px;
+		color: #94a3b8;
+	}
+
+	.dnth-hire-item strong {
+		display: block;
+		font-size: 13.5px;
+		font-weight: 700;
+		color: #f8fafc;
+		word-break: break-word;
+		margin-top: 2px;
+	}
+
+	.dnth-copy-btn {
+		min-height: 30px;
+		padding: 4px 9px;
+		border-radius: 7px;
+		background: rgba(255, 255, 255, 0.08);
+		border: 1px solid rgba(255, 255, 255, 0.16);
+		color: #e2e8f0;
+		font-family: 'JetBrains Mono', monospace;
+		font-size: 11px;
+		font-weight: 600;
+		cursor: pointer;
+		flex-shrink: 0;
+		transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	.dnth-copy-btn:hover {
+		border-color: #38bdf8;
+		color: #7dd3fc;
+	}
+
+	/* Projects Section */
+	.dnth-projects-grid {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 24px;
+	}
+
+	.dnth-project-card {
+		background: var(--dnth-bg-surface, #ffffff);
+		border: 1px solid var(--dnth-border, #e2e8f0);
+		border-radius: 16px;
+		overflow: hidden;
+		display: flex;
+		flex-direction: column;
+		transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	.dnth-project-card:hover {
+		transform: translateY(-4px);
+		border-color: var(--dnth-primary, #0ea5e9);
+	}
+
+	.dnth-project-thumb {
+		position: relative;
+		aspect-ratio: 16 / 9;
+		background: linear-gradient(135deg, #0b1120 0%, #0284c7 65%, #4f46e5 100%);
+		border-bottom: 1px solid var(--dnth-border, #e2e8f0);
+		overflow: hidden;
+		display: flex;
+		align-items: flex-end;
+		padding: 16px;
+		color: #ffffff;
+	}
+
+	.dnth-project-thumb img {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		z-index: 0;
+		transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	.dnth-project-card:hover .dnth-project-thumb img {
+		transform: scale(1.04);
+	}
+
+	.dnth-project-thumb::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		background: linear-gradient(180deg, rgba(5, 8, 17, 0.15) 0%, rgba(5, 8, 17, 0.82) 100%);
+		z-index: 1;
+	}
+
+	.dnth-project-badge {
+		position: relative;
+		z-index: 2;
+		font-family: 'JetBrains Mono', monospace;
+		font-size: 11px;
+		font-weight: 700;
+		padding: 4px 10px;
+		border-radius: 6px;
+		background: rgba(5, 8, 17, 0.78);
+		border: 1px solid rgba(255, 255, 255, 0.16);
+		color: #38bdf8;
+	}
+
+	.dnth-project-body {
+		padding: 20px 22px 22px;
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+	}
+
+	.dnth-project-body h3 {
+		font-size: 17.5px;
+		font-weight: 700;
+		line-height: 1.35;
+		margin: 0 0 8px;
+		color: var(--dnth-text-heading, #0f172a);
+	}
+
+	.dnth-project-body h3 a {
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.dnth-project-body h3 a:hover {
+		color: var(--dnth-primary-dark, #0284c7);
+	}
+
+	.dnth-project-body p {
+		font-size: 13.5px;
+		line-height: 1.65;
+		color: var(--dnth-text-body, #475569);
+		margin: 0 0 16px;
+	}
+
+	.dnth-project-foot {
+		margin-top: auto;
+		padding-top: 14px;
+		border-top: 1px solid var(--dnth-border, #e2e8f0);
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+	}
+
+	.dnth-project-link {
+		font-size: 13px;
+		font-weight: 700;
+		color: var(--dnth-primary-dark, #0284c7);
+		text-decoration: none;
+	}
+
+	.dnth-project-link:hover {
+		text-decoration: underline;
 	}
 
 	/* Plugins Section */
@@ -579,153 +1025,6 @@ if ( empty( $video_items ) ) {
 		font-weight: 600;
 	}
 
-	/* Direct Hiring CTA Section */
-	.dnth-hire-section {
-		padding: 0 0 80px;
-		background: var(--dnth-bg-surface, #ffffff);
-		border-bottom: 1px solid var(--dnth-border, #e2e8f0);
-	}
-
-	.dnth-hire-card {
-		background: var(--dnth-bg-page, #f8fafc);
-		border: 1px solid var(--dnth-border, #e2e8f0);
-		border-radius: 28px;
-		padding: 36px;
-		display: grid;
-		grid-template-columns: 1.05fr 0.95fr;
-		align-items: center;
-		gap: 32px;
-	}
-
-	.dnth-hire-status {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		font-size: 12px;
-		font-weight: 700;
-		color: #059669;
-		background: rgba(16, 185, 129, 0.12);
-		border: 1px solid rgba(16, 185, 129, 0.28);
-		padding: 5px 12px;
-		border-radius: 999px;
-		margin-bottom: 14px;
-	}
-
-	.dnth-hire-status-dot {
-		width: 7px;
-		height: 7px;
-		border-radius: 50%;
-		background: #10b981;
-	}
-
-	.dnth-hire-copy h3 {
-		font-size: clamp(23px, 3.2vw, 30px);
-		font-weight: 800;
-		letter-spacing: -0.6px;
-		line-height: 1.22;
-		color: var(--dnth-text-heading, #0f172a);
-		margin: 0 0 12px;
-	}
-
-	.dnth-hire-copy p {
-		font-size: 15px;
-		color: var(--dnth-text-body, #475569);
-		line-height: 1.7;
-		margin: 0 0 22px;
-		max-width: 520px;
-	}
-
-	.dnth-hire-actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 10px;
-	}
-
-	.dnth-hire-methods {
-		display: grid;
-		grid-template-columns: repeat(2, 1fr);
-		gap: 12px;
-	}
-
-	.dnth-hire-item {
-		background: var(--dnth-bg-surface, #ffffff);
-		border: 1px solid var(--dnth-border, #e2e8f0);
-		border-radius: 14px;
-		padding: 14px 16px;
-		display: flex;
-		align-items: flex-start;
-		justify-content: space-between;
-		gap: 10px;
-		text-decoration: none;
-		color: inherit;
-		transition: border-color 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-	}
-
-	a.dnth-hire-item:hover {
-		border-color: var(--dnth-primary, #0ea5e9);
-		transform: translateY(-2px);
-	}
-
-	.dnth-hire-item-main {
-		display: flex;
-		align-items: flex-start;
-		gap: 12px;
-		min-width: 0;
-		text-decoration: none;
-		color: inherit;
-	}
-
-	.dnth-hire-icon {
-		width: 38px;
-		height: 38px;
-		border-radius: 10px;
-		background: var(--dnth-primary-soft, #e0f2fe);
-		border: 1px solid var(--dnth-primary-border, #bae6fd);
-		color: var(--dnth-primary-dark, #0284c7);
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		flex-shrink: 0;
-	}
-
-	.dnth-hire-item small {
-		display: block;
-		font-size: 11px;
-		font-weight: 700;
-		text-transform: uppercase;
-		letter-spacing: 0.4px;
-		color: var(--dnth-text-muted, #64748b);
-	}
-
-	.dnth-hire-item strong {
-		display: block;
-		font-size: 13.5px;
-		font-weight: 700;
-		color: var(--dnth-text-heading, #0f172a);
-		word-break: break-word;
-		margin-top: 2px;
-	}
-
-	.dnth-copy-btn {
-		min-height: 30px;
-		padding: 4px 9px;
-		border-radius: 7px;
-		background: var(--dnth-bg-subtle, #f1f5f9);
-		border: 1px solid var(--dnth-border, #e2e8f0);
-		color: var(--dnth-text-body, #475569);
-		font-family: 'JetBrains Mono', monospace;
-		font-size: 11px;
-		font-weight: 600;
-		cursor: pointer;
-		flex-shrink: 0;
-		transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-	}
-
-	.dnth-copy-btn:hover {
-		border-color: var(--dnth-primary, #0ea5e9);
-		color: var(--dnth-primary-dark, #0284c7);
-	}
-
 	/* Video Tutorials Section */
 	.dnth-dark-section {
 		background: #090d16;
@@ -762,6 +1061,7 @@ if ( empty( $video_items ) ) {
 		border: 1px solid rgba(255, 255, 255, 0.14);
 		font-family: inherit;
 		cursor: pointer;
+		background: #0f172a;
 		transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 	}
 
@@ -783,7 +1083,7 @@ if ( empty( $video_items ) ) {
 		content: "";
 		position: absolute;
 		inset: 0;
-		background: linear-gradient(180deg, rgba(5, 8, 17, 0.16) 0%, rgba(5, 8, 17, 0.88) 100%);
+		background: linear-gradient(180deg, rgba(5, 8, 17, 0.2) 0%, rgba(5, 8, 17, 0.9) 100%);
 		z-index: 1;
 	}
 
@@ -795,8 +1095,8 @@ if ( empty( $video_items ) ) {
 		font-size: 11px;
 		padding: 3px 8px;
 		border-radius: 6px;
-		background: rgba(5, 8, 17, 0.82);
-		border: 1px solid rgba(255, 255, 255, 0.12);
+		background: rgba(5, 8, 17, 0.84);
+		border: 1px solid rgba(255, 255, 255, 0.14);
 	}
 
 	.dnth-play-circle {
@@ -908,7 +1208,7 @@ if ( empty( $video_items ) ) {
 		line-height: 1.72;
 	}
 
-	/* Blog Section & CTA Banner */
+	/* Blog Section */
 	.dnth-blog-section {
 		background: var(--dnth-bg-surface, #ffffff);
 		border-top: 1px solid var(--dnth-border, #e2e8f0);
@@ -945,7 +1245,6 @@ if ( empty( $video_items ) ) {
 		display: grid;
 		grid-template-columns: repeat(3, 1fr);
 		gap: 24px;
-		margin-bottom: 64px;
 	}
 
 	.dnth-blog-card {
@@ -1077,39 +1376,6 @@ if ( empty( $video_items ) ) {
 		text-decoration: none;
 	}
 
-	.dnth-cta-banner {
-		background: linear-gradient(135deg, #0b1120 0%, #1e1b4b 100%);
-		border: 1px solid rgba(255, 255, 255, 0.14);
-		border-radius: 28px;
-		padding: 42px;
-		color: #fff;
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		flex-wrap: wrap;
-		gap: 24px;
-	}
-
-	.dnth-cta-banner h3 {
-		font-size: clamp(22px, 3vw, 30px);
-		font-weight: 800;
-		letter-spacing: -0.5px;
-		margin: 0 0 8px;
-	}
-
-	.dnth-cta-banner p {
-		color: #cbd5e1;
-		font-size: 15px;
-		max-width: 520px;
-		margin: 0;
-	}
-
-	.dnth-cta-actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 12px;
-	}
-
 	/* Video Modal */
 	.dnth-modal {
 		position: fixed;
@@ -1178,10 +1444,7 @@ if ( empty( $video_items ) ) {
 			grid-template-columns: 1fr;
 			gap: 28px;
 		}
-		.dnth-span-7,
-		.dnth-span-5 {
-			grid-column: span 12;
-		}
+		.dnth-projects-grid,
 		.dnth-plugins-grid,
 		.dnth-videos-grid,
 		.dnth-blog-grid {
@@ -1189,21 +1452,37 @@ if ( empty( $video_items ) ) {
 		}
 	}
 
+	@media (max-width: 900px) {
+		.dnth-stack-inner {
+			flex-direction: column;
+			align-items: flex-start;
+			gap: 12px;
+		}
+		.dnth-stack-scroll {
+			width: 100%;
+		}
+		.dnth-stack-list {
+			flex-wrap: nowrap;
+			justify-content: flex-start;
+			padding-bottom: 2px;
+		}
+	}
+
 	@media (max-width: 768px) {
 		.dnth-hero {
 			padding: 44px 0 56px;
 		}
-		.dnth-section {
+		.dnth-section,
+		.dnth-hire-section {
 			padding: 58px 0;
 		}
-		.dnth-hire-section {
-			padding-bottom: 58px;
+		.dnth-services-grid {
+			grid-template-columns: 1fr;
+			gap: 18px;
 		}
+		.dnth-service-card,
 		.dnth-hire-card {
-			padding: 24px 18px;
-		}
-		.dnth-cta-banner {
-			padding: 28px 20px;
+			padding: 22px 20px;
 		}
 	}
 
@@ -1216,19 +1495,14 @@ if ( empty( $video_items ) ) {
 		.dnth-hire-actions .dnth-btn {
 			width: 100%;
 		}
+		.dnth-panel-kpis,
 		.dnth-hire-methods,
 		.dnth-eco-pills,
+		.dnth-projects-grid,
 		.dnth-plugins-grid,
 		.dnth-videos-grid,
 		.dnth-blog-grid {
 			grid-template-columns: 1fr;
-		}
-		.dnth-cta-actions {
-			width: 100%;
-			flex-direction: column;
-		}
-		.dnth-cta-actions .dnth-btn {
-			width: 100%;
 		}
 	}
 </style>
@@ -1275,24 +1549,32 @@ if ( empty( $video_items ) ) {
 				</div>
 			</div>
 
-			<!-- Right Developer Profile Card -->
-			<aside class="dnth-hero-showcase" aria-label="<?php esc_attr_e( 'Developer Summary', 'devnahian' ); ?>">
-				<div class="dnth-mentor-header">
-					<div class="dnth-mentor-id">
-						<img class="dnth-mentor-avatar" src="<?php echo esc_url( $author_avatar ); ?>" alt="<?php esc_attr_e( 'Abdullah Nahian', 'devnahian' ); ?>">
-						<div class="dnth-mentor-meta">
-							<h3><?php echo esc_html( get_theme_mod( 'dnth_developer_name', __( 'Abdullah Nahian', 'devnahian' ) ) ); ?></h3>
-							<p><?php echo esc_html( get_theme_mod( 'dnth_developer_role', __( 'WordPress & Full-Stack Developer', 'devnahian' ) ) ); ?></p>
-						</div>
+			<!-- Right Engineering Architecture Panel -->
+			<aside class="dnth-hero-showcase" aria-label="<?php esc_attr_e( 'WordPress Engineering Stack Overview', 'devnahian' ); ?>">
+				<div class="dnth-panel-topbar">
+					<span class="dnth-panel-eyebrow"><?php esc_html_e( 'Architecture & Delivery', 'devnahian' ); ?></span>
+					<span class="dnth-verified-tag">WP.org @<?php echo esc_html( $wp_author_slug ); ?></span>
+				</div>
+
+				<div class="dnth-panel-kpis">
+					<div class="dnth-panel-kpi">
+						<strong><?php echo esc_html( $showcase_plugins_display ); ?></strong>
+						<span><?php esc_html_e( 'Published WP Plugins', 'devnahian' ); ?></span>
 					</div>
-					<span class="dnth-verified-tag">@<?php echo esc_html( $wp_author_slug ); ?></span>
+					<div class="dnth-panel-kpi">
+						<strong><?php echo esc_html( $showcase_installs_display ); ?></strong>
+						<span><?php esc_html_e( 'Active Installations', 'devnahian' ); ?></span>
+					</div>
 				</div>
 
 				<div class="dnth-code-window dnth-mono">
 					<div class="dnth-code-dots">
-						<span style="background:#ef4444;"></span>
-						<span style="background:#f59e0b;"></span>
-						<span style="background:#10b981;"></span>
+						<div class="dnth-code-dots-left">
+							<span class="dot" style="background:#ef4444;"></span>
+							<span class="dot" style="background:#f59e0b;"></span>
+							<span class="dot" style="background:#10b981;"></span>
+						</div>
+						<span class="dnth-code-file">plugin-init.php</span>
 					</div>
 					<div><span class="dnth-c-comment">// Clean, fast &amp; secure WordPress code</span></div>
 					<div><span class="dnth-c-keyword">add_action</span>( <span class="dnth-c-str">'init'</span>, <span class="dnth-c-keyword">function</span>() {</div>
@@ -1311,7 +1593,52 @@ if ( empty( $video_items ) ) {
 		</div>
 	</section>
 
-	<!-- What I Do -->
+	<!-- Compact Tech Stack & WordPress Capabilities Strip -->
+	<section id="dnth-stack" class="dnth-stack-strip" aria-label="<?php esc_attr_e( 'Tech Stack and WordPress Capabilities', 'devnahian' ); ?>">
+		<div class="dnth-container">
+			<div class="dnth-stack-inner">
+				<div class="dnth-stack-label">
+					<span class="dnth-stack-label-dot" aria-hidden="true"></span>
+					<span><?php esc_html_e( 'Core Stack & Capabilities', 'devnahian' ); ?></span>
+				</div>
+
+				<div class="dnth-stack-scroll">
+					<div class="dnth-stack-list">
+						<span class="dnth-stack-chip">
+							<span><?php esc_html_e( 'WordPress Core', 'devnahian' ); ?></span>
+							<span class="dnth-stack-chip-role">Hooks &amp; APIs</span>
+						</span>
+						<span class="dnth-stack-chip">
+							<span><?php esc_html_e( 'Custom Plugins', 'devnahian' ); ?></span>
+							<span class="dnth-stack-chip-role">PHP &amp; WPDB</span>
+						</span>
+						<span class="dnth-stack-chip">
+							<span><?php esc_html_e( 'Gutenberg Blocks', 'devnahian' ); ?></span>
+							<span class="dnth-stack-chip-role">Block Editor</span>
+						</span>
+						<span class="dnth-stack-chip">
+							<span><?php esc_html_e( 'Elementor', 'devnahian' ); ?></span>
+							<span class="dnth-stack-chip-role">Custom Widgets</span>
+						</span>
+						<span class="dnth-stack-chip">
+							<span><?php esc_html_e( 'WooCommerce', 'devnahian' ); ?></span>
+							<span class="dnth-stack-chip-role">Stores &amp; Flows</span>
+						</span>
+						<span class="dnth-stack-chip">
+							<span><?php esc_html_e( 'REST API & AJAX', 'devnahian' ); ?></span>
+							<span class="dnth-stack-chip-role">Dynamic UI</span>
+						</span>
+						<span class="dnth-stack-chip">
+							<span><?php esc_html_e( 'Speed & Security', 'devnahian' ); ?></span>
+							<span class="dnth-stack-chip-role">Hardening</span>
+						</span>
+					</div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<!-- What I Do (2x2 Grid) -->
 	<section id="dnth-services" class="dnth-section">
 		<div class="dnth-container">
 			<div class="dnth-section-head">
@@ -1320,10 +1647,13 @@ if ( empty( $video_items ) ) {
 				<p><?php esc_html_e( 'Whether you need a custom WordPress plugin, a fast business website, or an online store, I build things that are easy to manage.', 'devnahian' ); ?></p>
 			</div>
 
-			<div class="dnth-bento-grid">
-				<div class="dnth-bento-card dnth-span-7">
+			<div class="dnth-services-grid">
+				<article class="dnth-service-card" style="--dnth-card-accent: linear-gradient(90deg, #0ea5e9, #2563eb);">
 					<div>
-						<div class="dnth-bento-icon" style="background:#e0f2fe;color:#0284c7;">&#9881;</div>
+						<div class="dnth-service-top">
+							<div class="dnth-service-icon" style="background:#e0f2fe;color:#0284c7;">&#9881;</div>
+							<span class="dnth-service-num">01</span>
+						</div>
 						<h3><?php esc_html_e( 'Custom WordPress Plugins', 'devnahian' ); ?></h3>
 						<p><?php esc_html_e( 'Need a feature that existing plugins don’t offer? I build lightweight, secure plugins tailored to your exact workflow—from booking forms and payment gateways to custom dashboards.', 'devnahian' ); ?></p>
 					</div>
@@ -1333,11 +1663,14 @@ if ( empty( $video_items ) ) {
 						<span class="dnth-tech-tag">Custom Dashboards</span>
 						<span class="dnth-tech-tag">Fast &amp; Secure</span>
 					</div>
-				</div>
+				</article>
 
-				<div class="dnth-bento-card dnth-span-5">
+				<article class="dnth-service-card" style="--dnth-card-accent: linear-gradient(90deg, #6366f1, #8b5cf6);">
 					<div>
-						<div class="dnth-bento-icon" style="background:#eef2ff;color:#4f46e5;">&#9638;</div>
+						<div class="dnth-service-top">
+							<div class="dnth-service-icon" style="background:#eef2ff;color:#4f46e5;">&#9638;</div>
+							<span class="dnth-service-num">02</span>
+						</div>
 						<h3><?php esc_html_e( 'Custom Gutenberg Blocks', 'devnahian' ); ?></h3>
 						<p><?php esc_html_e( 'I turn complex layouts into simple drag-and-drop WordPress blocks so you can edit pages visually without touching code.', 'devnahian' ); ?></p>
 					</div>
@@ -1346,11 +1679,14 @@ if ( empty( $video_items ) ) {
 						<span class="dnth-tech-tag">React</span>
 						<span class="dnth-tech-tag">Easy Editing</span>
 					</div>
-				</div>
+				</article>
 
-				<div class="dnth-bento-card dnth-span-5">
+				<article class="dnth-service-card" style="--dnth-card-accent: linear-gradient(90deg, #f59e0b, #ea580c);">
 					<div>
-						<div class="dnth-bento-icon" style="background:#fef3c7;color:#d97706;">&#9998;</div>
+						<div class="dnth-service-top">
+							<div class="dnth-service-icon" style="background:#fef3c7;color:#d97706;">&#9998;</div>
+							<span class="dnth-service-num">03</span>
+						</div>
 						<h3><?php esc_html_e( 'Elementor Websites & Widgets', 'devnahian' ); ?></h3>
 						<p><?php esc_html_e( 'Clean, mobile-friendly websites built with Elementor, plus custom widgets whenever your design needs something special.', 'devnahian' ); ?></p>
 					</div>
@@ -1359,11 +1695,14 @@ if ( empty( $video_items ) ) {
 						<span class="dnth-tech-tag">Custom Widgets</span>
 						<span class="dnth-tech-tag">Mobile Ready</span>
 					</div>
-				</div>
+				</article>
 
-				<div class="dnth-bento-card dnth-span-7">
+				<article class="dnth-service-card" style="--dnth-card-accent: linear-gradient(90deg, #10b981, #059669);">
 					<div>
-						<div class="dnth-bento-icon" style="background:#dcfce7;color:#15803d;">&#128187;</div>
+						<div class="dnth-service-top">
+							<div class="dnth-service-icon" style="background:#dcfce7;color:#15803d;">&#128187;</div>
+							<span class="dnth-service-num">04</span>
+						</div>
 						<h3><?php esc_html_e( 'Business Websites & Online Stores', 'devnahian' ); ?></h3>
 						<p><?php esc_html_e( 'Complete websites and WooCommerce stores built from scratch—fast loading, SEO-ready, and easy for your team to update every day.', 'devnahian' ); ?></p>
 					</div>
@@ -1373,13 +1712,206 @@ if ( empty( $video_items ) ) {
 						<span class="dnth-tech-tag">Fast Loading</span>
 						<span class="dnth-tech-tag">SEO Friendly</span>
 					</div>
+				</article>
+			</div>
+		</div>
+	</section>
+
+	<!-- Dark Hiring CTA Section (Positioned Above Projects & Plugins) -->
+	<section id="dnth-hire-cta" class="dnth-hire-section" aria-labelledby="dnth-hire-heading">
+		<div class="dnth-container">
+			<div class="dnth-hire-card">
+				<div class="dnth-hire-copy">
+					<span class="dnth-hire-status">
+						<span class="dnth-hire-status-dot" aria-hidden="true"></span>
+						<?php echo esc_html( get_theme_mod( 'dnth_hire_badge', __( 'Available for Freelance & Agency Work', 'devnahian' ) ) ); ?>
+					</span>
+					<h3 id="dnth-hire-heading"><?php esc_html_e( 'Want a Custom WordPress Plugin or Website Built?', 'devnahian' ); ?></h3>
+					<p>
+						<?php esc_html_e( 'I help businesses and agencies build custom WordPress plugins, Gutenberg blocks, WooCommerce stores, and fast websites. Reach out by phone, email, or WhatsApp to discuss your project.', 'devnahian' ); ?>
+					</p>
+					<div class="dnth-hire-actions">
+						<a href="tel:<?php echo esc_attr( preg_replace( '/[^+\d]/', '', $contact_phone ) ); ?>" class="dnth-btn dnth-btn-primary">
+							<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+							<span>
+								<?php
+								/* translators: %s: Phone number. */
+								printf( esc_html__( 'Call %s', 'devnahian' ), esc_html( $contact_phone ) );
+								?>
+							</span>
+						</a>
+						<a href="mailto:<?php echo esc_attr( antispambot( $contact_email ) ); ?>" class="dnth-btn dnth-btn-outline">
+							<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
+							<span><?php esc_html_e( 'Email Me', 'devnahian' ); ?></span>
+						</a>
+						<a href="<?php echo esc_url( $contact_wa ); ?>" target="_blank" rel="noopener noreferrer" class="dnth-btn dnth-btn-wa">
+							<span><?php esc_html_e( 'WhatsApp', 'devnahian' ); ?></span>
+						</a>
+					</div>
+				</div>
+
+				<div class="dnth-hire-methods">
+					<a href="tel:<?php echo esc_attr( preg_replace( '/[^+\d]/', '', $contact_phone ) ); ?>" class="dnth-hire-item">
+						<div class="dnth-hire-item-main">
+							<span class="dnth-hire-icon" aria-hidden="true">
+								<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+							</span>
+							<div>
+								<small><?php esc_html_e( 'Direct Phone', 'devnahian' ); ?></small>
+								<strong><?php echo esc_html( $contact_phone ); ?></strong>
+							</div>
+						</div>
+					</a>
+
+					<div class="dnth-hire-item">
+						<a href="mailto:<?php echo esc_attr( antispambot( $contact_email ) ); ?>" class="dnth-hire-item-main">
+							<span class="dnth-hire-icon" aria-hidden="true">
+								<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
+							</span>
+							<div>
+								<small><?php esc_html_e( 'Email', 'devnahian' ); ?></small>
+								<strong><?php echo esc_html( $contact_email ); ?></strong>
+							</div>
+						</a>
+						<button type="button" class="dnth-copy-btn" id="dnth-copy-email" data-dnth-email="<?php echo esc_attr( $contact_email ); ?>" aria-label="<?php esc_attr_e( 'Copy email address', 'devnahian' ); ?>"><?php esc_html_e( 'Copy', 'devnahian' ); ?></button>
+					</div>
+
+					<a href="<?php echo esc_url( $contact_wa ); ?>" target="_blank" rel="noopener noreferrer" class="dnth-hire-item">
+						<div class="dnth-hire-item-main">
+							<span class="dnth-hire-icon" aria-hidden="true">
+								<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+							</span>
+							<div>
+								<small><?php esc_html_e( 'WhatsApp', 'devnahian' ); ?></small>
+								<strong><?php echo esc_html( $contact_phone ); ?></strong>
+							</div>
+						</div>
+					</a>
+
+					<a href="<?php echo esc_url( $wporg_profile ); ?>" target="_blank" rel="noopener noreferrer" class="dnth-hire-item">
+						<div class="dnth-hire-item-main">
+							<span class="dnth-hire-icon" aria-hidden="true">
+								<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+							</span>
+							<div>
+								<small><?php esc_html_e( 'Location & WP.org', 'devnahian' ); ?></small>
+								<strong><?php echo esc_html( sprintf( '%s • @%s', get_theme_mod( 'dnth_location_label', __( 'Sylhet, BD', 'devnahian' ) ), $wp_author_slug ) ); ?></strong>
+							</div>
+						</div>
+					</a>
 				</div>
 			</div>
 		</div>
 	</section>
 
+	<!-- Projects Section (Dynamic CPT if available, with clean fallback cards) -->
+	<section id="dnth-projects" class="dnth-section">
+		<div class="dnth-container">
+			<div class="dnth-section-head">
+				<span class="dnth-eyebrow"><?php esc_html_e( 'Selected Work', 'devnahian' ); ?></span>
+				<h2><?php esc_html_e( 'Recent WordPress & Web Projects', 'devnahian' ); ?></h2>
+				<p><?php esc_html_e( 'Practical builds covering custom themes, Elementor & ACF workflows, and online stores.', 'devnahian' ); ?></p>
+			</div>
+
+			<?php
+			$projects_query = null;
+			if ( $project_cpt_name ) {
+				$projects_query = new WP_Query(
+					array(
+						'post_type'           => $project_cpt_name,
+						'post_status'         => 'publish',
+						'posts_per_page'      => 6,
+						'ignore_sticky_posts' => true,
+						'no_found_rows'       => true,
+					)
+				);
+			}
+			?>
+
+			<div class="dnth-projects-grid">
+				<?php if ( $projects_query && $projects_query->have_posts() ) : ?>
+					<?php while ( $projects_query->have_posts() ) : ?>
+						<?php
+						$projects_query->the_post();
+						$proj_id    = get_the_ID();
+						$proj_stack = get_post_meta( $proj_id, 'project_stack', true );
+						$proj_live  = get_post_meta( $proj_id, 'project_live_url', true );
+						$proj_badge = $proj_stack ? $proj_stack : __( 'WordPress', 'devnahian' );
+						$proj_link  = $proj_live ? $proj_live : get_permalink();
+						?>
+						<article class="dnth-project-card">
+							<a href="<?php echo esc_url( $proj_link ); ?>" <?php echo $proj_live ? 'target="_blank" rel="noopener noreferrer"' : ''; ?> class="dnth-project-thumb">
+								<?php if ( has_post_thumbnail() ) : ?>
+									<?php the_post_thumbnail( 'medium_large', array( 'loading' => 'lazy' ) ); ?>
+								<?php endif; ?>
+								<span class="dnth-project-badge"><?php echo esc_html( $proj_badge ); ?></span>
+							</a>
+							<div class="dnth-project-body">
+								<h3>
+									<a href="<?php echo esc_url( $proj_link ); ?>" <?php echo $proj_live ? 'target="_blank" rel="noopener noreferrer"' : ''; ?>>
+										<?php the_title(); ?>
+									</a>
+								</h3>
+								<p><?php echo esc_html( wp_trim_words( get_the_excerpt(), 18, '...' ) ); ?></p>
+								<div class="dnth-project-foot">
+									<span class="dnth-tech-tag"><?php echo esc_html( $proj_badge ); ?></span>
+									<a href="<?php echo esc_url( $proj_link ); ?>" <?php echo $proj_live ? 'target="_blank" rel="noopener noreferrer"' : ''; ?> class="dnth-project-link">
+										<?php echo $proj_live ? esc_html__( 'Live Preview', 'devnahian' ) : esc_html__( 'Case Details', 'devnahian' ); ?> &rarr;
+									</a>
+								</div>
+							</div>
+						</article>
+					<?php endwhile; ?>
+					<?php wp_reset_postdata(); ?>
+				<?php else : ?>
+					<article class="dnth-project-card">
+						<div class="dnth-project-thumb">
+							<span class="dnth-project-badge">Elementor + ACF Pro</span>
+						</div>
+						<div class="dnth-project-body">
+							<h3><?php esc_html_e( 'Vehicle & Car Booking Platform', 'devnahian' ); ?></h3>
+							<p><?php esc_html_e( 'Custom fields, dynamic archive filters, and clean booking inquiry flows tailored for rental businesses.', 'devnahian' ); ?></p>
+							<div class="dnth-project-foot">
+								<span class="dnth-tech-tag">WordPress &amp; ACF</span>
+								<a href="#dnth-hire-cta" class="dnth-project-link"><?php esc_html_e( 'Request Similar', 'devnahian' ); ?> &rarr;</a>
+							</div>
+						</div>
+					</article>
+
+					<article class="dnth-project-card">
+						<div class="dnth-project-thumb">
+							<span class="dnth-project-badge">WooCommerce</span>
+						</div>
+						<div class="dnth-project-body">
+							<h3><?php esc_html_e( 'Custom Storefront & Loop Grids', 'devnahian' ); ?></h3>
+							<p><?php esc_html_e( 'Streamlined product cards, custom cart/checkout styling, and mobile-first shopping layouts.', 'devnahian' ); ?></p>
+							<div class="dnth-project-foot">
+								<span class="dnth-tech-tag">WooCommerce</span>
+								<a href="#dnth-hire-cta" class="dnth-project-link"><?php esc_html_e( 'Request Similar', 'devnahian' ); ?> &rarr;</a>
+							</div>
+						</div>
+					</article>
+
+					<article class="dnth-project-card">
+						<div class="dnth-project-thumb">
+							<span class="dnth-project-badge">Custom Plugin &amp; Theme</span>
+						</div>
+						<div class="dnth-project-body">
+							<h3><?php esc_html_e( 'Agency & Service Business Sites', 'devnahian' ); ?></h3>
+							<p><?php esc_html_e( 'Fast-loading business sites and lightweight WordPress plugins built for easy day-to-day content management.', 'devnahian' ); ?></p>
+							<div class="dnth-project-foot">
+								<span class="dnth-tech-tag">PHP &amp; WordPress</span>
+								<a href="#dnth-hire-cta" class="dnth-project-link"><?php esc_html_e( 'Request Similar', 'devnahian' ); ?> &rarr;</a>
+							</div>
+						</div>
+					</article>
+				<?php endif; ?>
+			</div>
+		</div>
+	</section>
+
 	<!-- Open-Source WordPress.org Plugins (Live API with Fallback) -->
-	<section id="dnth-plugins" class="dnth-section dnth-surface-section" style="border-bottom:none;padding-bottom:44px;">
+	<section id="dnth-plugins" class="dnth-section dnth-surface-section">
 		<div class="dnth-container">
 			<div class="dnth-section-head">
 				<span class="dnth-eyebrow"><?php esc_html_e( 'Free Plugins', 'devnahian' ); ?></span>
@@ -1488,122 +2020,28 @@ if ( empty( $video_items ) ) {
 		</div>
 	</section>
 
-	<!-- Hiring CTA Section -->
-	<section id="dnth-hire-cta" class="dnth-hire-section" aria-labelledby="dnth-hire-heading">
-		<div class="dnth-container">
-			<div class="dnth-hire-card">
-				<div class="dnth-hire-copy">
-					<span class="dnth-hire-status">
-						<span class="dnth-hire-status-dot" aria-hidden="true"></span>
-						<?php echo esc_html( get_theme_mod( 'dnth_hire_badge', __( 'Available for Freelance & Agency Work', 'devnahian' ) ) ); ?>
-					</span>
-					<h3 id="dnth-hire-heading"><?php esc_html_e( 'Want a Custom WordPress Plugin or Website Built?', 'devnahian' ); ?></h3>
-					<p>
-						<?php esc_html_e( 'I help businesses and agencies build custom WordPress plugins, Gutenberg blocks, WooCommerce stores, and fast websites. Reach out by phone, email, or WhatsApp to discuss your project.', 'devnahian' ); ?>
-					</p>
-					<div class="dnth-hire-actions">
-						<a href="tel:<?php echo esc_attr( preg_replace( '/[^+\d]/', '', $contact_phone ) ); ?>" class="dnth-btn dnth-btn-primary">
-							<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-							<span>
-								<?php
-								/* translators: %s: Phone number. */
-								printf( esc_html__( 'Call %s', 'devnahian' ), esc_html( $contact_phone ) );
-								?>
-							</span>
-						</a>
-						<a href="mailto:<?php echo esc_attr( antispambot( $contact_email ) ); ?>" class="dnth-btn dnth-btn-outline">
-							<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
-							<span><?php esc_html_e( 'Email Me', 'devnahian' ); ?></span>
-						</a>
-						<a href="<?php echo esc_url( $contact_wa ); ?>" target="_blank" rel="noopener noreferrer" class="dnth-btn dnth-btn-wa">
-							<span><?php esc_html_e( 'WhatsApp', 'devnahian' ); ?></span>
-						</a>
-					</div>
-				</div>
-
-				<div class="dnth-hire-methods">
-					<a href="tel:<?php echo esc_attr( preg_replace( '/[^+\d]/', '', $contact_phone ) ); ?>" class="dnth-hire-item">
-						<div class="dnth-hire-item-main">
-							<span class="dnth-hire-icon" aria-hidden="true">
-								<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-							</span>
-							<div>
-								<small><?php esc_html_e( 'Direct Phone', 'devnahian' ); ?></small>
-								<strong><?php echo esc_html( $contact_phone ); ?></strong>
-							</div>
-						</div>
-					</a>
-
-					<div class="dnth-hire-item">
-						<a href="mailto:<?php echo esc_attr( antispambot( $contact_email ) ); ?>" class="dnth-hire-item-main">
-							<span class="dnth-hire-icon" aria-hidden="true">
-								<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
-							</span>
-							<div>
-								<small><?php esc_html_e( 'Email', 'devnahian' ); ?></small>
-								<strong><?php echo esc_html( $contact_email ); ?></strong>
-							</div>
-						</a>
-						<button type="button" class="dnth-copy-btn" id="dnth-copy-email" data-dnth-email="<?php echo esc_attr( $contact_email ); ?>" aria-label="<?php esc_attr_e( 'Copy email address', 'devnahian' ); ?>"><?php esc_html_e( 'Copy', 'devnahian' ); ?></button>
-					</div>
-
-					<a href="<?php echo esc_url( $contact_wa ); ?>" target="_blank" rel="noopener noreferrer" class="dnth-hire-item">
-						<div class="dnth-hire-item-main">
-							<span class="dnth-hire-icon" aria-hidden="true">
-								<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-							</span>
-							<div>
-								<small><?php esc_html_e( 'WhatsApp', 'devnahian' ); ?></small>
-								<strong><?php echo esc_html( $contact_phone ); ?></strong>
-							</div>
-						</div>
-					</a>
-
-					<a href="<?php echo esc_url( $wporg_profile ); ?>" target="_blank" rel="noopener noreferrer" class="dnth-hire-item">
-						<div class="dnth-hire-item-main">
-							<span class="dnth-hire-icon" aria-hidden="true">
-								<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-							</span>
-							<div>
-								<small><?php esc_html_e( 'Location & WP.org', 'devnahian' ); ?></small>
-								<strong><?php echo esc_html( sprintf( '%s • @%s', get_theme_mod( 'dnth_location_label', __( 'Sylhet, BD', 'devnahian' ) ), $wp_author_slug ) ); ?></strong>
-							</div>
-						</div>
-					</a>
-				</div>
-			</div>
-		</div>
-	</section>
-
-	<!-- Video Tutorials Section -->
+	<!-- 6 Random Video Tutorials Section with Thumbnails -->
 	<section id="dnth-videos" class="dnth-section dnth-dark-section">
 		<div class="dnth-container">
 			<div class="dnth-section-head">
 				<span class="dnth-eyebrow" style="background:rgba(56,189,248,0.14);border-color:rgba(56,189,248,0.3);color:#7dd3fc;"><?php esc_html_e( 'Video Tutorials', 'devnahian' ); ?></span>
 				<h2><?php esc_html_e( 'Watch Full Website Builds on YouTube', 'devnahian' ); ?></h2>
-				<p><?php esc_html_e( 'Follow along as I build complete websites from start to finish—tap any video to preview.', 'devnahian' ); ?></p>
+				<p><?php esc_html_e( '6 random tutorials from Code with Abdullah Nahian on every load—tap any video to preview or watch on YouTube.', 'devnahian' ); ?></p>
 			</div>
 
 			<div class="dnth-videos-grid">
-				<?php
-				$vid_gradients = array(
-					'linear-gradient(135deg,#0f172a,#0284c7)',
-					'linear-gradient(135deg,#1e293b,#0d9488)',
-					'linear-gradient(135deg,#312e81,#4f46e5)',
-				);
-				foreach ( $video_items as $v_idx => $vid ) :
-					$v_bg = $vid_gradients[ $v_idx % count( $vid_gradients ) ];
+				<?php foreach ( $video_items as $vid ) : ?>
+					<?php
+					$vid_id    = preg_replace( '/[^a-zA-Z0-9_-]/', '', $vid['video_id'] );
+					$thumb_url = 'https://i.ytimg.com/vi/' . $vid_id . '/hqdefault.jpg';
 					?>
 					<button
 						type="button"
 						class="dnth-video-tile"
 						data-dnth-title="<?php echo esc_attr( $vid['title'] ); ?>"
 						data-dnth-url="<?php echo esc_url( $vid['url'] ); ?>"
-						style="background:<?php echo esc_attr( $v_bg ); ?>;"
 					>
-						<?php if ( ! empty( $vid['thumb'] ) ) : ?>
-							<img class="dnth-vid-bg" src="<?php echo esc_url( $vid['thumb'] ); ?>" alt="" loading="lazy">
-						<?php endif; ?>
+						<img class="dnth-vid-bg" src="<?php echo esc_url( $thumb_url ); ?>" alt="<?php echo esc_attr( $vid['title'] ); ?>" loading="lazy">
 						<span class="dnth-vid-time"><?php echo esc_html( $vid['duration'] ); ?></span>
 						<span class="dnth-play-circle" aria-hidden="true">&#9654;</span>
 						<div class="dnth-vid-meta">
@@ -1676,7 +2114,7 @@ if ( empty( $video_items ) ) {
 		</div>
 	</section>
 
-	<!-- Blog Section & CTA Banner (Dynamic WP_Query for 3 Latest Posts) -->
+	<!-- Blog Section (Dynamic WP_Query for 3 Latest Posts) -->
 	<section id="dnth-blog" class="dnth-section dnth-blog-section">
 		<div class="dnth-container">
 			<div class="dnth-blog-header-row">
@@ -1751,22 +2189,6 @@ if ( empty( $video_items ) ) {
 
 				wp_reset_postdata();
 				?>
-			</div>
-
-			<div id="dnth-contact" class="dnth-cta-banner">
-				<div>
-					<h3><?php esc_html_e( 'Let’s Build Your Next Project Together', 'devnahian' ); ?></h3>
-					<p><?php esc_html_e( 'Need a custom WordPress site, plugin, or want to join our developer community? Reach out anytime.', 'devnahian' ); ?></p>
-				</div>
-				<div class="dnth-cta-actions">
-					<a href="mailto:<?php echo esc_attr( antispambot( $contact_email ) ); ?>" class="dnth-btn dnth-btn-primary">
-						<?php
-						/* translators: %s: Email address. */
-						printf( esc_html__( 'Email %s', 'devnahian' ), esc_html( $contact_email ) );
-						?>
-					</a>
-					<a href="<?php echo esc_url( $contact_wa ); ?>" target="_blank" rel="noopener noreferrer" class="dnth-btn dnth-btn-wa"><?php esc_html_e( 'Message on WhatsApp', 'devnahian' ); ?></a>
-				</div>
 			</div>
 		</div>
 	</section>
