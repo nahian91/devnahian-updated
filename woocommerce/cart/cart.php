@@ -14,8 +14,57 @@ defined( 'ABSPATH' ) || exit;
 	/* ==========================================================================
 	   DNTH WOOCOMMERCE CART STYLES (LIGHT DEFAULT + DARK THEME, ZERO SHADOWS)
 	   ========================================================================== */
+	.dnth-cart-hero {
+		position: relative;
+		background: var(--dnth-bg-surface, #ffffff);
+		border-bottom: 1px solid var(--dnth-border, #e2e8f0);
+		padding: 46px 0 38px;
+		text-align: center;
+	}
+
+	[data-dnth-theme="dark"] .dnth-cart-hero {
+		background: linear-gradient(180deg, #0b1120 0%, #050811 100%);
+	}
+
+	.dnth-cart-breadcrumb {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex-wrap: wrap;
+		gap: 8px;
+		padding: 6px 14px;
+		border-radius: 999px;
+		background: var(--dnth-bg-subtle, #f1f5f9);
+		border: 1px solid var(--dnth-border, #e2e8f0);
+		font-size: 12.5px;
+		font-weight: 600;
+		color: var(--dnth-text-muted, #64748b);
+		margin-bottom: 12px;
+	}
+
+	.dnth-cart-breadcrumb a {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		color: var(--dnth-primary-dark, #0284c7);
+		text-decoration: none;
+	}
+
+	.dnth-cart-breadcrumb a:hover {
+		color: var(--dnth-text-heading, #0f172a);
+	}
+
+	.dnth-cart-hero h1 {
+		margin: 0;
+		font-size: clamp(28px, 4vw, 40px);
+		font-weight: 800;
+		letter-spacing: -0.8px;
+		line-height: 1.15;
+		color: var(--dnth-text-heading, #0f172a);
+	}
+
 	.dnth-cart-section {
-		padding: 60px 0 88px;
+		padding: 56px 0 88px;
 	}
 
 	.dnth-cart-layout {
@@ -216,6 +265,9 @@ defined( 'ABSPATH' ) || exit;
 	}
 
 	@media (max-width: 600px) {
+		.dnth-cart-hero {
+			padding: 36px 0 30px;
+		}
 		.dnth-cart-section {
 			padding: 40px 0 68px;
 		}
@@ -237,6 +289,29 @@ defined( 'ABSPATH' ) || exit;
 		}
 	}
 </style>
+
+<div class="dnth-cart-hero">
+	<div class="dnth-container">
+		<nav class="dnth-cart-breadcrumb" aria-label="<?php esc_attr_e( 'Breadcrumb', 'devnahian' ); ?>">
+			<a href="<?php echo esc_url( home_url( '/' ) ); ?>">
+				<svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+				<span><?php esc_html_e( 'Home', 'devnahian' ); ?></span>
+			</a>
+			<?php
+			$shop_page_id = function_exists( 'wc_get_page_id' ) ? wc_get_page_id( 'shop' ) : 0;
+			if ( $shop_page_id > 0 && 'publish' === get_post_status( $shop_page_id ) ) :
+				?>
+				<span aria-hidden="true">/</span>
+				<a href="<?php echo esc_url( get_permalink( $shop_page_id ) ); ?>">
+					<span><?php echo esc_html( get_the_title( $shop_page_id ) ); ?></span>
+				</a>
+			<?php endif; ?>
+			<span aria-hidden="true">/</span>
+			<span><?php esc_html_e( 'Cart', 'devnahian' ); ?></span>
+		</nav>
+		<h1><?php esc_html_e( 'Shopping Cart', 'devnahian' ); ?></h1>
+	</div>
+</div>
 
 <?php do_action( 'woocommerce_before_cart' ); ?>
 
