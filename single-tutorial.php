@@ -7,18 +7,22 @@
  * @package devnahian
  */
 
+defined( 'ABSPATH' ) || exit;
+
 get_header();
 
 while ( have_posts() ) :
 	the_post();
 
 	$has_acf                     = function_exists( 'get_field' );
-	$tutorial_video_id           = $has_acf ? get_field( 'tutorial_video_id' ) : '';
+	$raw_video_id                = $has_acf ? get_field( 'tutorial_video_id' ) : '';
 	$tutorial_important_links    = $has_acf ? get_field( 'tutorial_important_links' ) : array();
 	$select_download             = $has_acf ? get_field( 'select_download' ) : '';
 	$tutorial_download_shortcode = $has_acf ? get_field( 'tutorial_download_shortcode' ) : '';
 	$tutorial_download_paid_url  = $has_acf ? get_field( 'tutorial_download_paid_url' ) : '';
 	$tutorial_download_paid_text = $has_acf ? get_field( 'tutorial_download_paid_text' ) : '';
+
+	$tutorial_video_id = is_string( $raw_video_id ) ? trim( $raw_video_id ) : '';
 
 	$download_type = is_array( $select_download ) && isset( $select_download['value'] )
 		? $select_download['value']
@@ -53,11 +57,17 @@ while ( have_posts() ) :
 							<?php endif; ?>
 
 							<div class="post-single-body">
-								<?php if ( ! empty( $tutorial_video_id ) ) : ?>
+								<?php if ( '' !== $tutorial_video_id ) : ?>
 									<div class="post-single-video">
 										<div class="embed-responsive embed-responsive-16by9">
 											<iframe class="embed-responsive-item" src="<?php echo esc_url( 'https://www.youtube.com/embed/' . rawurlencode( $tutorial_video_id ) ); ?>" title="<?php the_title_attribute(); ?>" loading="lazy" allowfullscreen></iframe>
 										</div>
+									</div>
+								<?php endif; ?>
+
+								<?php if ( '' !== trim( get_the_content() ) ) : ?>
+									<div class="post-single-text">
+										<?php the_content(); ?>
 									</div>
 								<?php endif; ?>
 
@@ -66,9 +76,9 @@ while ( have_posts() ) :
 									<?php
 									if ( ! empty( $tutorial_important_links ) && is_array( $tutorial_important_links ) ) :
 										foreach ( $tutorial_important_links as $important_link ) :
-											$important_link_url   = isset( $important_link['important_link_url'] ) ? $important_link['important_link_url'] : '';
-											$important_link_title = isset( $important_link['important_link_title'] ) ? $important_link['important_link_title'] : '';
-											if ( ! empty( $important_link_url ) && ! empty( $important_link_title ) ) :
+											$important_link_url   = isset( $important_link['important_link_url'] ) ? trim( (string) $important_link['important_link_url'] ) : '';
+											$important_link_title = isset( $important_link['important_link_title'] ) ? trim( (string) $important_link['important_link_title'] ) : '';
+											if ( '' !== $important_link_url && '' !== $important_link_title ) :
 												?>
 												<span>
 													<a href="<?php echo esc_url( $important_link_url ); ?>" target="_blank" rel="noopener noreferrer">
@@ -85,16 +95,20 @@ while ( have_posts() ) :
 								</div>
 
 								<?php if ( 'download_shortcode' === $download_type ) : ?>
-									<?php if ( ! empty( $tutorial_download_shortcode ) ) : ?>
+									<?php if ( is_string( $tutorial_download_shortcode ) && '' !== trim( $tutorial_download_shortcode ) ) : ?>
 										<div class="post-video-download">
-											<?php echo wp_kses_post( do_shortcode( $tutorial_download_shortcode ) ); ?>
+											<?php echo do_shortcode( $tutorial_download_shortcode ); ?>
 										</div>
 									<?php endif; ?>
 								<?php else : ?>
-									<?php if ( ! empty( $tutorial_download_paid_url ) && ! empty( $tutorial_download_paid_text ) ) : ?>
+									<?php
+									$paid_url  = is_string( $tutorial_download_paid_url ) ? trim( $tutorial_download_paid_url ) : '';
+									$paid_text = is_string( $tutorial_download_paid_text ) ? trim( $tutorial_download_paid_text ) : '';
+									if ( '' !== $paid_url && '' !== $paid_text ) :
+										?>
 										<div class="post-video-download-btn">
-											<a href="<?php echo esc_url( $tutorial_download_paid_url ); ?>" target="_blank" rel="noopener noreferrer">
-												<?php echo esc_html( $tutorial_download_paid_text ); ?>
+											<a href="<?php echo esc_url( $paid_url ); ?>" target="_blank" rel="noopener noreferrer">
+												<?php echo esc_html( $paid_text ); ?>
 											</a>
 										</div>
 									<?php endif; ?>
