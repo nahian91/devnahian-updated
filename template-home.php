@@ -62,10 +62,8 @@ foreach ( $wporg_plugins as $p_item ) {
 	$live_download_sum += isset( $p_obj->downloaded ) ? absint( $p_obj->downloaded ) : 0;
 }
 
-// 2. Dynamic Post / Course / Project Counts for Hero Metrics.
+// 2. Dynamic Post / Project Counts for Hero Metrics.
 $published_posts_count  = (int) wp_count_posts( 'post' )->publish;
-$course_cpt_name        = post_type_exists( 'courses' ) ? 'courses' : ( post_type_exists( 'course' ) ? 'course' : '' );
-$published_courses_cnt  = $course_cpt_name ? (int) wp_count_posts( $course_cpt_name )->publish : 0;
 $project_cpt_name       = post_type_exists( 'project' ) ? 'project' : ( post_type_exists( 'projects' ) ? 'projects' : '' );
 $published_projects_cnt = $project_cpt_name ? (int) wp_count_posts( $project_cpt_name )->publish : 0;
 
@@ -75,8 +73,8 @@ $metric_1_lbl = __( 'WP.org Plugins', 'devnahian' );
 $metric_2_val = $published_projects_cnt > 0 ? $published_projects_cnt . '+' : ( $published_posts_count > 0 ? $published_posts_count . '+' : '80+' );
 $metric_2_lbl = $published_projects_cnt > 0 ? __( 'Projects Built', 'devnahian' ) : ( $published_posts_count > 0 ? __( 'Published Guides', 'devnahian' ) : __( 'Sites Built', 'devnahian' ) );
 
-$metric_3_val = $live_install_sum > 0 ? number_format_i18n( $live_install_sum ) . '+' : ( $published_courses_cnt > 0 ? $published_courses_cnt . '+' : '500+' );
-$metric_3_lbl = $live_install_sum > 0 ? __( 'Active Installs', 'devnahian' ) : ( $published_courses_cnt > 0 ? __( 'Active Courses', 'devnahian' ) : __( 'Students', 'devnahian' ) );
+$metric_3_val = $live_install_sum > 0 ? number_format_i18n( $live_install_sum ) . '+' : '500+';
+$metric_3_lbl = $live_install_sum > 0 ? __( 'Active Installs', 'devnahian' ) : __( 'Happy Clients', 'devnahian' );
 
 // 3. Dynamic Contact & Social Links (Customizer-ready with sensible defaults).
 $contact_phone = get_theme_mod( 'dnth_contact_phone', '+880 1686-195607' );
@@ -150,7 +148,7 @@ if ( empty( $video_items ) ) {
 
 <style>
 	/* ==========================================================================
-	   DNTH HOME PAGE STYLES (HERO, SERVICES, PLUGINS, HIRE CTA, COURSES, VIDEOS, FAQ, BLOG)
+	   DNTH HOME PAGE STYLES (HERO, SERVICES, PLUGINS, HIRE CTA, VIDEOS, FAQ, BLOG)
 	   ========================================================================== */
 	.dnth-mono {
 		font-family: 'JetBrains Mono', monospace;
@@ -728,231 +726,6 @@ if ( empty( $video_items ) ) {
 		color: var(--dnth-primary-dark, #0284c7);
 	}
 
-	/* Courses Section */
-	.dnth-courses-grid {
-		display: grid;
-		grid-template-columns: repeat(3, 1fr);
-		gap: 24px;
-	}
-
-	.dnth-course-card {
-		background: var(--dnth-bg-surface, #ffffff);
-		border: 1px solid var(--dnth-border, #e2e8f0);
-		border-radius: 14px;
-		overflow: hidden;
-		display: flex;
-		flex-direction: column;
-		transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-	}
-
-	.dnth-course-card:hover {
-		transform: translateY(-5px);
-		border-color: var(--dnth-primary, #0ea5e9);
-	}
-
-	.dnth-course-banner {
-		position: relative;
-		aspect-ratio: 16 / 9;
-		padding: 18px;
-		display: flex;
-		flex-direction: column;
-		justify-content: space-between;
-		color: #fff;
-		border-bottom: 1px solid var(--dnth-border, #e2e8f0);
-		overflow: hidden;
-		text-decoration: none;
-	}
-
-	.dnth-course-banner img {
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-		z-index: 0;
-	}
-
-	.dnth-course-banner::after {
-		content: "";
-		position: absolute;
-		inset: 0;
-		background: linear-gradient(180deg, rgba(5, 8, 17, 0.25) 0%, rgba(5, 8, 17, 0.78) 100%);
-		z-index: 1;
-	}
-
-	.dnth-banner-top,
-	.dnth-banner-headline {
-		position: relative;
-		z-index: 2;
-	}
-
-	.dnth-banner-top {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		gap: 8px;
-	}
-
-	.dnth-pill-free {
-		background: rgba(5, 8, 17, 0.78);
-		border: 1px solid rgba(255, 255, 255, 0.16);
-		color: #38bdf8;
-		font-size: 11px;
-		font-weight: 800;
-		padding: 4px 10px;
-		border-radius: 6px;
-		text-transform: uppercase;
-		letter-spacing: 0.5px;
-	}
-
-	.dnth-pill-level {
-		background: rgba(255, 255, 255, 0.16);
-		color: #fff;
-		font-size: 11px;
-		font-weight: 600;
-		padding: 4px 10px;
-		border-radius: 6px;
-	}
-
-	.dnth-banner-headline {
-		font-size: 16px;
-		font-weight: 800;
-		line-height: 1.32;
-	}
-
-	.dnth-course-content {
-		padding: 18px 20px 20px;
-		display: flex;
-		flex-direction: column;
-		flex: 1;
-	}
-
-	.dnth-course-meta-top {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		font-size: 12.5px;
-		color: var(--dnth-text-muted, #64748b);
-		margin-bottom: 8px;
-	}
-
-	.dnth-stars {
-		color: #f59e0b;
-		font-weight: 700;
-	}
-
-	.dnth-course-name {
-		font-size: 16px;
-		font-weight: 700;
-		line-height: 1.4;
-		color: var(--dnth-text-heading, #0f172a);
-		margin: 0 0 8px;
-	}
-
-	.dnth-course-name a {
-		color: inherit;
-		text-decoration: none;
-	}
-
-	.dnth-course-summary {
-		font-size: 13.5px;
-		color: var(--dnth-text-body, #475569);
-		margin: 0 0 14px;
-	}
-
-	.dnth-course-specs-row {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 10px;
-		margin-bottom: 14px;
-		padding: 9px 12px;
-		border-radius: 10px;
-		background: var(--dnth-bg-subtle, #f1f5f9);
-		border: 1px solid var(--dnth-border, #e2e8f0);
-		font-size: 12.5px;
-		font-weight: 600;
-		color: var(--dnth-text-body, #475569);
-	}
-
-	.dnth-course-duration-badge {
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
-		font-family: 'JetBrains Mono', monospace;
-		font-size: 11.5px;
-		color: var(--dnth-text-heading, #0f172a);
-	}
-
-	.dnth-course-price-tag {
-		font-family: 'JetBrains Mono', monospace;
-		font-size: 12.5px;
-		font-weight: 700;
-		color: var(--dnth-primary-dark, #0284c7);
-	}
-
-	.dnth-course-price-tag.is-free {
-		color: #059669;
-	}
-
-	[data-dnth-theme="dark"] .dnth-course-price-tag.is-free {
-		color: #34d399;
-	}
-
-	.dnth-course-price-old {
-		text-decoration: line-through;
-		opacity: 0.65;
-		font-weight: 500;
-		margin-right: 4px;
-		color: var(--dnth-text-muted, #64748b);
-	}
-
-	.dnth-course-bottom {
-		margin-top: auto;
-		padding-top: 14px;
-		border-top: 1px solid var(--dnth-border, #e2e8f0);
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 12px;
-	}
-
-	.dnth-author-chip {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		font-size: 12.5px;
-		font-weight: 600;
-		color: var(--dnth-text-body, #475569);
-	}
-
-	.dnth-author-chip img {
-		width: 24px;
-		height: 24px;
-		border-radius: 50%;
-	}
-
-	.dnth-enroll-link {
-		display: inline-flex;
-		align-items: center;
-		min-height: 36px;
-		font-size: 13px;
-		font-weight: 700;
-		color: var(--dnth-primary-dark, #0284c7);
-		text-decoration: none;
-		padding: 6px 13px;
-		border-radius: 8px;
-		background: var(--dnth-primary-soft, #e0f2fe);
-		border: 1px solid var(--dnth-primary-border, #bae6fd);
-		transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-	}
-
-	.dnth-course-card:hover .dnth-enroll-link {
-		background: #0ea5e9;
-		border-color: #0ea5e9;
-		color: #fff;
-	}
-
 	/* Video Tutorials Section */
 	.dnth-dark-section {
 		background: #090d16;
@@ -1409,7 +1182,6 @@ if ( empty( $video_items ) ) {
 		.dnth-span-5 {
 			grid-column: span 12;
 		}
-		.dnth-courses-grid,
 		.dnth-plugins-grid,
 		.dnth-videos-grid,
 		.dnth-blog-grid {
@@ -1446,7 +1218,6 @@ if ( empty( $video_items ) ) {
 		}
 		.dnth-hire-methods,
 		.dnth-eco-pills,
-		.dnth-courses-grid,
 		.dnth-plugins-grid,
 		.dnth-videos-grid,
 		.dnth-blog-grid {
@@ -1480,12 +1251,12 @@ if ( empty( $video_items ) ) {
 				</h1>
 
 				<p class="dnth-hero-sub">
-					<?php echo esc_html( get_theme_mod( 'dnth_hero_sub', __( 'Hi, I’m Abdullah Nahian. I create custom WordPress themes, plugins, and clean websites for businesses—and share free, step-by-step courses to help new developers grow.', 'devnahian' ) ) ); ?>
+					<?php echo esc_html( get_theme_mod( 'dnth_hero_sub', __( 'Hi, I’m Abdullah Nahian. I create custom WordPress themes, plugins, and clean websites for businesses—and share step-by-step tutorials to help developers build better sites.', 'devnahian' ) ) ); ?>
 				</p>
 
 				<div class="dnth-hero-buttons">
 					<a href="#dnth-hire-cta" class="dnth-btn dnth-btn-primary"><?php esc_html_e( 'Hire Me for a Project', 'devnahian' ); ?> &rarr;</a>
-					<a href="#dnth-courses" class="dnth-btn dnth-btn-outline"><?php esc_html_e( 'Browse Free Courses', 'devnahian' ); ?></a>
+					<a href="#dnth-videos" class="dnth-btn dnth-btn-outline"><?php esc_html_e( 'Watch Video Tutorials', 'devnahian' ); ?></a>
 				</div>
 
 				<div class="dnth-hero-metrics">
@@ -1804,358 +1575,6 @@ if ( empty( $video_items ) ) {
 		</div>
 	</section>
 
-	<!-- Courses Section (No Tabs, Dynamic Tutor LMS Price, Duration & Rating) -->
-	<section id="dnth-courses" class="dnth-section">
-		<div class="dnth-container">
-			<div class="dnth-section-head">
-				<span class="dnth-eyebrow"><?php esc_html_e( 'Featured Courses', 'devnahian' ); ?></span>
-				<h2><?php esc_html_e( 'Gain Knowledge That Matters', 'devnahian' ); ?></h2>
-				<p><?php esc_html_e( 'Practical video courses in Bangla and English—start from the basics and build real projects at your own pace.', 'devnahian' ); ?></p>
-			</div>
-
-			<?php
-			$courses_query = null;
-			if ( $course_cpt_name ) {
-				$courses_query = new WP_Query(
-					array(
-						'post_type'           => $course_cpt_name,
-						'post_status'         => 'publish',
-						'posts_per_page'      => 9,
-						'ignore_sticky_posts' => true,
-						'no_found_rows'       => true,
-					)
-				);
-			}
-
-			/**
-			 * Get course price info from Tutor LMS / WooCommerce.
-			 *
-			 * @param int $course_id Course post ID.
-			 * @return array{label:string,is_free:bool,sale_price:string,regular_price:string}
-			 */
-			$dnth_get_course_price_info = function ( $course_id ) {
-				$course_id = absint( $course_id );
-
-				$price_type    = get_post_meta( $course_id, '_tutor_course_price_type', true );
-				$regular_price = get_post_meta( $course_id, 'tutor_course_price', true );
-				$sale_price    = get_post_meta( $course_id, 'tutor_course_sale_price', true );
-
-				if ( 'free' === strtolower( (string) $price_type ) ) {
-					return array(
-						'label'         => __( 'Free', 'devnahian' ),
-						'is_free'       => true,
-						'sale_price'    => '',
-						'regular_price' => '',
-					);
-				}
-
-				$woo_product_id = (int) get_post_meta( $course_id, '_tutor_course_product_id', true );
-				if ( $woo_product_id > 0 && function_exists( 'wc_get_product' ) ) {
-					$product = wc_get_product( $woo_product_id );
-					if ( $product ) {
-						if ( ! $product->is_purchasable() || (float) $product->get_price() <= 0 ) {
-							return array(
-								'label'         => __( 'Free', 'devnahian' ),
-								'is_free'       => true,
-								'sale_price'    => '',
-								'regular_price' => '',
-							);
-						}
-
-						$reg_raw  = $product->get_regular_price();
-						$sale_raw = $product->get_sale_price();
-						$reg_html = '' !== $reg_raw ? wc_price( (float) $reg_raw ) : '';
-						$cur_html = wc_price( (float) $product->get_price() );
-
-						if ( $product->is_on_sale() && '' !== $sale_raw && '' !== $reg_raw ) {
-							return array(
-								'label'         => wp_strip_all_tags( $cur_html ),
-								'is_free'       => false,
-								'sale_price'    => wp_strip_all_tags( wc_price( (float) $sale_raw ) ),
-								'regular_price' => wp_strip_all_tags( $reg_html ),
-							);
-						}
-
-						return array(
-							'label'         => wp_strip_all_tags( $cur_html ),
-							'is_free'       => false,
-							'sale_price'    => '',
-							'regular_price' => '',
-						);
-					}
-				}
-
-				$effective = ( '' !== (string) $sale_price && (float) $sale_price > 0 ) ? (float) $sale_price : (float) $regular_price;
-				if ( $effective <= 0 ) {
-					return array(
-						'label'         => __( 'Free', 'devnahian' ),
-						'is_free'       => true,
-						'sale_price'    => '',
-						'regular_price' => '',
-					);
-				}
-
-				$formatted = function_exists( 'wc_price' )
-					? wp_strip_all_tags( wc_price( $effective ) )
-					: number_format_i18n( $effective, 2 );
-
-				$reg_formatted = ( '' !== (string) $sale_price && (float) $sale_price > 0 && (float) $regular_price > $effective )
-					? ( function_exists( 'wc_price' ) ? wp_strip_all_tags( wc_price( (float) $regular_price ) ) : number_format_i18n( (float) $regular_price, 2 ) )
-					: '';
-
-				return array(
-					'label'         => $formatted,
-					'is_free'       => false,
-					'sale_price'    => $reg_formatted ? $formatted : '',
-					'regular_price' => $reg_formatted,
-				);
-			};
-
-			/**
-			 * Get formatted course duration string from Tutor LMS meta/utilities.
-			 *
-			 * @param int $course_id Course post ID.
-			 * @return string
-			 */
-			$dnth_get_course_duration = function ( $course_id ) {
-				$course_id = absint( $course_id );
-				$duration  = get_post_meta( $course_id, '_course_duration', true );
-
-				if ( is_array( $duration ) ) {
-					$hours   = isset( $duration['hours'] ) ? absint( $duration['hours'] ) : 0;
-					$minutes = isset( $duration['minutes'] ) ? absint( $duration['minutes'] ) : 0;
-					$seconds = isset( $duration['seconds'] ) ? absint( $duration['seconds'] ) : 0;
-
-					$parts = array();
-					if ( $hours > 0 ) {
-						/* translators: %d: Number of hours. */
-						$parts[] = sprintf( _n( '%d hr', '%d hrs', $hours, 'devnahian' ), $hours );
-					}
-					if ( $minutes > 0 ) {
-						/* translators: %d: Number of minutes. */
-						$parts[] = sprintf( _n( '%d min', '%d mins', $minutes, 'devnahian' ), $minutes );
-					}
-					if ( empty( $parts ) && $seconds > 0 ) {
-						$mins_from_sec = max( 1, (int) round( $seconds / 60 ) );
-						/* translators: %d: Number of minutes. */
-						$parts[] = sprintf( _n( '%d min', '%d mins', $mins_from_sec, 'devnahian' ), $mins_from_sec );
-					}
-
-					if ( ! empty( $parts ) ) {
-						return implode( ' ', $parts );
-					}
-				} elseif ( is_string( $duration ) && '' !== trim( $duration ) ) {
-					return trim( $duration );
-				}
-
-				if ( function_exists( 'tutor_utils' ) ) {
-					$lesson_count = (int) tutor_utils()->get_lesson_count_by_course( $course_id );
-					if ( $lesson_count > 0 ) {
-						/* translators: %d: Number of lessons. */
-						return sprintf( _n( '%d Lesson', '%d Lessons', $lesson_count, 'devnahian' ), $lesson_count );
-					}
-				}
-
-				return __( 'Self-Paced', 'devnahian' );
-			};
-			?>
-
-			<style>
-				.dnth-course-specs-row {
-					display: flex;
-					align-items: center;
-					justify-content: space-between;
-					gap: 10px;
-					margin-bottom: 14px;
-					padding: 9px 12px;
-					border-radius: 10px;
-					background: var(--dnth-bg-subtle, #f1f5f9);
-					border: 1px solid var(--dnth-border, #e2e8f0);
-					font-size: 12.5px;
-					font-weight: 600;
-					color: var(--dnth-text-body, #475569);
-				}
-
-				.dnth-course-duration-badge {
-					display: inline-flex;
-					align-items: center;
-					gap: 5px;
-					font-family: 'JetBrains Mono', monospace;
-					font-size: 11.5px;
-					color: var(--dnth-text-heading, #0f172a);
-				}
-
-				.dnth-course-price-tag {
-					font-family: 'JetBrains Mono', monospace;
-					font-size: 12.5px;
-					font-weight: 700;
-					color: var(--dnth-primary-dark, #0284c7);
-				}
-
-				.dnth-course-price-tag.is-free {
-					color: #059669;
-				}
-
-				[data-dnth-theme="dark"] .dnth-course-price-tag.is-free {
-					color: #34d399;
-				}
-
-				.dnth-course-price-old {
-					text-decoration: line-through;
-					opacity: 0.65;
-					font-weight: 500;
-					margin-right: 4px;
-					color: var(--dnth-text-muted, #64748b);
-				}
-			</style>
-
-			<div class="dnth-courses-grid" id="dnth-courses-grid">
-				<?php if ( $courses_query && $courses_query->have_posts() ) : ?>
-					<?php
-					$gradients = array(
-						'linear-gradient(135deg,#1e293b,#2563eb)',
-						'linear-gradient(135deg,#090d16,#0284c7)',
-						'linear-gradient(135deg,#0d9488,#0369a1)',
-						'linear-gradient(135deg,#312e81,#7c3aed)',
-						'linear-gradient(135deg,#be185d,#7e22ce)',
-						'linear-gradient(135deg,#0f172a,#059669)',
-					);
-					$idx       = 0;
-
-					while ( $courses_query->have_posts() ) :
-						$courses_query->the_post();
-						$c_id        = get_the_ID();
-						$bg_gradient = $gradients[ $idx % count( $gradients ) ];
-						$idx++;
-
-						$price_info    = $dnth_get_course_price_info( $c_id );
-						$duration_text = $dnth_get_course_duration( $c_id );
-
-						$course_level = get_post_meta( $c_id, '_tutor_course_level', true );
-						$level_label  = $course_level ? ucfirst( str_replace( '_', ' ', $course_level ) ) : __( 'All Levels', 'devnahian' );
-
-						$rating_avg = '5.0';
-						if ( function_exists( 'tutor_utils' ) ) {
-							$rating_obj = tutor_utils()->get_course_rating( $c_id );
-							if ( $rating_obj && isset( $rating_obj->rating_avg ) && (float) $rating_obj->rating_avg > 0 ) {
-								$rating_avg = number_format_i18n( (float) $rating_obj->rating_avg, 1 );
-							}
-						}
-
-						$c_author_id  = get_the_author_meta( 'ID' );
-						$c_avatar_url = get_avatar_url( $c_author_id, array( 'size' => 48 ) );
-						$cta_label    = $price_info['is_free'] ? __( 'Join Free', 'devnahian' ) : __( 'View Course', 'devnahian' );
-						?>
-						<article class="dnth-course-card">
-							<a href="<?php the_permalink(); ?>" class="dnth-course-banner" style="background:<?php echo esc_attr( $bg_gradient ); ?>;">
-								<?php if ( has_post_thumbnail() ) : ?>
-									<?php the_post_thumbnail( 'medium_large', array( 'loading' => 'lazy' ) ); ?>
-								<?php endif; ?>
-								<div class="dnth-banner-top">
-									<span class="dnth-pill-free"><?php echo esc_html( $price_info['label'] ); ?></span>
-									<span class="dnth-pill-level"><?php echo esc_html( $level_label ); ?></span>
-								</div>
-								<div class="dnth-banner-headline"><?php the_title(); ?></div>
-							</a>
-							<div class="dnth-course-content">
-								<div class="dnth-course-meta-top">
-									<span><?php echo esc_html( $level_label ); ?></span>
-									<span class="dnth-stars">&#9733; <?php echo esc_html( $rating_avg ); ?></span>
-								</div>
-								<h3 class="dnth-course-name">
-									<a href="<?php the_permalink(); ?>"><?php the_title(); ?></a>
-								</h3>
-								<p class="dnth-course-summary"><?php echo esc_html( wp_trim_words( get_the_excerpt(), 16, '...' ) ); ?></p>
-
-								<div class="dnth-course-specs-row">
-									<span class="dnth-course-duration-badge">
-										<svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-										<span><?php echo esc_html( $duration_text ); ?></span>
-									</span>
-									<span class="dnth-course-price-tag <?php echo $price_info['is_free'] ? 'is-free' : ''; ?>">
-										<?php if ( ! empty( $price_info['regular_price'] ) ) : ?>
-											<span class="dnth-course-price-old"><?php echo esc_html( $price_info['regular_price'] ); ?></span>
-										<?php endif; ?>
-										<span><?php echo esc_html( $price_info['label'] ); ?></span>
-									</span>
-								</div>
-
-								<div class="dnth-course-bottom">
-									<div class="dnth-author-chip">
-										<img src="<?php echo esc_url( $c_avatar_url ); ?>" alt="<?php echo esc_attr( get_the_author() ); ?>" loading="lazy">
-										<span><?php echo esc_html( get_the_author() ); ?></span>
-									</div>
-									<a href="<?php the_permalink(); ?>" class="dnth-enroll-link"><?php echo esc_html( $cta_label ); ?> &rarr;</a>
-								</div>
-							</div>
-						</article>
-					<?php endwhile; ?>
-					<?php wp_reset_postdata(); ?>
-				<?php else : ?>
-					<article class="dnth-course-card">
-						<div class="dnth-course-banner" style="background:linear-gradient(135deg,#1e293b,#2563eb);">
-							<div class="dnth-banner-top"><span class="dnth-pill-free">Free</span><span class="dnth-pill-level">All Levels</span></div>
-							<div class="dnth-banner-headline">WordPress Theme Development in Bangla</div>
-						</div>
-						<div class="dnth-course-content">
-							<div class="dnth-course-meta-top"><span>All Levels</span><span class="dnth-stars">&#9733; 5.0</span></div>
-							<h3 class="dnth-course-name">WordPress Theme Development in Bangla</h3>
-							<p class="dnth-course-summary">Turn any HTML template into a complete, dynamic WordPress theme from scratch.</p>
-							<div class="dnth-course-specs-row">
-								<span class="dnth-course-duration-badge">36 Lessons</span>
-								<span class="dnth-course-price-tag is-free">Free</span>
-							</div>
-							<div class="dnth-course-bottom">
-								<div class="dnth-author-chip"><img src="<?php echo esc_url( $author_avatar ); ?>" alt=""><span>Abdullah Nahian</span></div>
-								<a href="<?php echo esc_url( home_url( '/courses/' ) ); ?>" class="dnth-enroll-link">Join Free &rarr;</a>
-							</div>
-						</div>
-					</article>
-
-					<article class="dnth-course-card">
-						<div class="dnth-course-banner" style="background:linear-gradient(135deg,#090d16,#0284c7);">
-							<div class="dnth-banner-top"><span class="dnth-pill-free">Free</span><span class="dnth-pill-level">Intermediate</span></div>
-							<div class="dnth-banner-headline">WordPress Plugin Development in Bangla</div>
-						</div>
-						<div class="dnth-course-content">
-							<div class="dnth-course-meta-top"><span>Intermediate</span><span class="dnth-stars">&#9733; 5.0</span></div>
-							<h3 class="dnth-course-name">WordPress Plugin Development in Bangla</h3>
-							<p class="dnth-course-summary">Learn how to create your own WordPress plugins with custom settings, shortcodes, and forms.</p>
-							<div class="dnth-course-specs-row">
-								<span class="dnth-course-duration-badge">28 Lessons</span>
-								<span class="dnth-course-price-tag is-free">Free</span>
-							</div>
-							<div class="dnth-course-bottom">
-								<div class="dnth-author-chip"><img src="<?php echo esc_url( $author_avatar ); ?>" alt=""><span>Abdullah Nahian</span></div>
-								<a href="<?php echo esc_url( home_url( '/courses/' ) ); ?>" class="dnth-enroll-link">Join Free &rarr;</a>
-							</div>
-						</div>
-					</article>
-
-					<article class="dnth-course-card">
-						<div class="dnth-course-banner" style="background:linear-gradient(135deg,#be185d,#7e22ce);">
-							<div class="dnth-banner-top"><span class="dnth-pill-free">Free</span><span class="dnth-pill-level">Beginner</span></div>
-							<div class="dnth-banner-headline">Elementor Page Builder Complete Guide</div>
-						</div>
-						<div class="dnth-course-content">
-							<div class="dnth-course-meta-top"><span>Beginner</span><span class="dnth-stars">&#9733; 5.0</span></div>
-							<h3 class="dnth-course-name">Elementor Page Builder Complete Guide</h3>
-							<p class="dnth-course-summary">Design responsive pages visually with Elementor—no coding required.</p>
-							<div class="dnth-course-specs-row">
-								<span class="dnth-course-duration-badge">32 Lessons</span>
-								<span class="dnth-course-price-tag is-free">Free</span>
-							</div>
-							<div class="dnth-course-bottom">
-								<div class="dnth-author-chip"><img src="<?php echo esc_url( $author_avatar ); ?>" alt=""><span>Abdullah Nahian</span></div>
-								<a href="<?php echo esc_url( home_url( '/courses/' ) ); ?>" class="dnth-enroll-link">Join Free &rarr;</a>
-							</div>
-						</div>
-					</article>
-				<?php endif; ?>
-			</div>
-		</div>
-	</section>
-
 	<!-- Video Tutorials Section -->
 	<section id="dnth-videos" class="dnth-section dnth-dark-section">
 		<div class="dnth-container">
@@ -2203,7 +1622,7 @@ if ( empty( $video_items ) ) {
 			<div class="dnth-section-head">
 				<span class="dnth-eyebrow"><?php esc_html_e( 'Questions & Answers', 'devnahian' ); ?></span>
 				<h2><?php esc_html_e( 'Frequently Asked Questions', 'devnahian' ); ?></h2>
-				<p><?php esc_html_e( 'Quick answers about hiring me for a project or joining my free courses.', 'devnahian' ); ?></p>
+				<p><?php esc_html_e( 'Quick answers about hiring me for a project or watching tutorials.', 'devnahian' ); ?></p>
 			</div>
 
 			<div class="dnth-faq-list">
@@ -2226,31 +1645,31 @@ if ( empty( $video_items ) ) {
 
 				<details class="dnth-faq-box">
 					<summary>
-						<span><?php esc_html_e( 'Are the courses really free?', 'devnahian' ); ?></span>
+						<span><?php esc_html_e( 'Are the YouTube tutorials free to watch?', 'devnahian' ); ?></span>
 						<span class="dnth-faq-plus">+</span>
 					</summary>
 					<div class="dnth-faq-body">
-						<?php esc_html_e( 'Yes, all listed courses are free to join. Simply click Join Free on any course, create your account, and start watching all lessons right away.', 'devnahian' ); ?>
+						<?php esc_html_e( 'Yes, all video tutorials on the channel are free to watch. Click any video card above to open the tutorial directly on YouTube.', 'devnahian' ); ?>
 					</div>
 				</details>
 
 				<details class="dnth-faq-box">
 					<summary>
-						<span><?php esc_html_e( 'Where can I get help if I get stuck while learning?', 'devnahian' ); ?></span>
+						<span><?php esc_html_e( 'Where can I get help if I get stuck while building a site?', 'devnahian' ); ?></span>
 						<span class="dnth-faq-plus">+</span>
 					</summary>
 					<div class="dnth-faq-body">
-						<?php esc_html_e( 'You can join our Facebook Support Group or WhatsApp community to ask questions and get help from me and other fellow developers.', 'devnahian' ); ?>
+						<?php esc_html_e( 'You can reach out via email, WhatsApp, or our community channels to ask questions and get help with your project.', 'devnahian' ); ?>
 					</div>
 				</details>
 
 				<details class="dnth-faq-box">
 					<summary>
-						<span><?php esc_html_e( 'Do I need prior coding experience for beginner courses?', 'devnahian' ); ?></span>
+						<span><?php esc_html_e( 'Do I need prior coding experience for beginner tutorials?', 'devnahian' ); ?></span>
 						<span class="dnth-faq-plus">+</span>
 					</summary>
 					<div class="dnth-faq-body">
-						<?php esc_html_e( 'Not at all. Beginner courses start from the very first step and explain everything clearly with real examples.', 'devnahian' ); ?>
+						<?php esc_html_e( 'Not at all. Beginner tutorials start from the very first step and explain everything clearly with real examples.', 'devnahian' ); ?>
 					</div>
 				</details>
 			</div>
