@@ -43,9 +43,24 @@ $dashboard_page_name = apply_filters( 'tutor_dashboard_sub_page_template', $dash
 
 $user_id                   = get_current_user_id();
 $user                      = get_user_by( 'ID', $user_id );
-$display_name              = $user ? $user->display_name : '';
+$display_name              = $user ? $user->display_name : __( 'Member', 'devnahian' );
 $enable_profile_completion = tutor_utils()->get_option( 'enable_profile_completion' );
 $is_instructor             = tutor_utils()->is_instructor();
+$role_label                = $is_instructor ? __( 'Instructor', 'devnahian' ) : __( 'Student', 'devnahian' );
+
+$enrolled_courses_count = 0;
+if ( function_exists( 'tutor_utils' ) && $user_id ) {
+	$enrolled_obj = tutor_utils()->get_enrolled_courses_by_user( $user_id );
+	if ( is_object( $enrolled_obj ) && isset( $enrolled_obj->found_posts ) ) {
+		$enrolled_courses_count = (int) $enrolled_obj->found_posts;
+	} elseif ( is_array( $enrolled_obj ) ) {
+		$enrolled_courses_count = count( $enrolled_obj );
+	}
+}
+
+$active_section_label = $dashboard_page_slug
+	? ucwords( str_replace( array( '-', '_' ), ' ', $dashboard_page_slug ) )
+	: __( 'Overview', 'devnahian' );
 
 // URLs.
 $current_url  = tutor()->current_url;
@@ -79,23 +94,23 @@ do_action( 'tutor_dashboard/before/wrap' );
 
 <style>
 	/* ==========================================================================
-	   DNTH TUTOR LMS DASHBOARD STYLES (LIGHT DEFAULT + DARK THEME, ZERO SHADOWS)
+	   DNTH TUTOR LMS DASHBOARD STUDIO STYLES (LIGHT DEFAULT + DARK THEME, ZERO SHADOWS)
 	   ========================================================================== */
 	.dnth-dash-hero {
 		position: relative;
 		background:
 			radial-gradient(ellipse 65% 80% at 88% 15%, rgba(14, 165, 233, 0.16), transparent 60%),
-			radial-gradient(ellipse 55% 70% at 10% 90%, rgba(99, 102, 241, 0.13), transparent 60%),
+			radial-gradient(ellipse 55% 70% at 10% 90%, rgba(99, 102, 241, 0.14), transparent 60%),
 			linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 		border-bottom: 1px solid var(--dnth-border, #e2e8f0);
-		padding: 52px 0 46px;
+		padding: 54px 0 46px;
 		overflow: hidden;
 	}
 
 	[data-dnth-theme="dark"] .dnth-dash-hero {
 		background:
 			radial-gradient(ellipse 65% 80% at 88% 15%, rgba(56, 189, 248, 0.18), transparent 60%),
-			radial-gradient(ellipse 55% 70% at 10% 90%, rgba(129, 140, 248, 0.15), transparent 60%),
+			radial-gradient(ellipse 55% 70% at 10% 90%, rgba(129, 140, 248, 0.16), transparent 60%),
 			linear-gradient(180deg, #0b1120 0%, #050811 100%);
 	}
 
@@ -121,14 +136,14 @@ do_action( 'tutor_dashboard/before/wrap' );
 		right: 0;
 		bottom: 0;
 		height: 1px;
-		background: linear-gradient(90deg, transparent, rgba(14, 165, 233, 0.35), rgba(99, 102, 241, 0.35), transparent);
+		background: linear-gradient(90deg, transparent, rgba(14, 165, 233, 0.4), rgba(99, 102, 241, 0.4), transparent);
 		pointer-events: none;
 	}
 
 	.dnth-dash-hero-inner {
 		position: relative;
 		z-index: 2;
-		max-width: 820px;
+		max-width: 840px;
 		margin: 0 auto;
 		display: flex;
 		flex-direction: column;
@@ -178,9 +193,17 @@ do_action( 'tutor_dashboard/before/wrap' );
 		color: var(--dnth-text-heading, #0f172a);
 	}
 
+	.dnth-dash-hero-sub {
+		margin: 0;
+		max-width: 580px;
+		font-size: 15px;
+		line-height: 1.65;
+		color: var(--dnth-text-body, #475569);
+	}
+
 	/* Dashboard Container & Layout */
 	.dnth-dash-wrap {
-		padding: 52px 0 84px;
+		padding: 48px 0 88px;
 	}
 
 	.dnth-dash-container {
@@ -190,38 +213,92 @@ do_action( 'tutor_dashboard/before/wrap' );
 		padding: 0 22px;
 	}
 
-	/* Profile Top Bar */
+	/* Profile Banner Card */
 	.dnth-dash-profile-card {
+		position: relative;
+		overflow: hidden;
 		background: var(--dnth-bg-surface, #ffffff);
 		border: 1px solid var(--dnth-border, #e2e8f0);
-		border-radius: 18px;
-		padding: 22px 26px;
+		border-radius: 20px;
+		padding: 24px 28px;
 		margin-bottom: 28px;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		flex-wrap: wrap;
-		gap: 18px;
+		gap: 20px;
+	}
+
+	.dnth-dash-profile-card::before {
+		content: "";
+		position: absolute;
+		top: 0;
+		left: 0;
+		right: 0;
+		height: 3px;
+		background: linear-gradient(90deg, #0ea5e9, #6366f1);
 	}
 
 	.dnth-dash-profile-left {
 		display: flex;
 		align-items: center;
-		gap: 16px;
+		gap: 18px;
 		min-width: 0;
 	}
 
-	.dnth-dash-profile-card .tutor-dashboard-header-avatar img,
-	.dnth-dash-profile-card .tutor-avatar {
-		width: 64px;
-		height: 64px;
-		border-radius: 16px;
-		object-fit: cover;
+	.dnth-dash-profile-card .tutor-dashboard-header-avatar {
+		width: 68px;
+		height: 68px;
+		border-radius: 18px;
+		overflow: hidden;
 		border: 2px solid var(--dnth-primary, #0ea5e9);
+		background: var(--dnth-bg-subtle, #f1f5f9);
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		flex-shrink: 0;
+	}
+
+	.dnth-dash-profile-card .tutor-dashboard-header-avatar img,
+	.dnth-dash-profile-card .tutor-avatar {
+		width: 100%;
+		height: 100%;
+		max-width: none;
+		border-radius: 0;
+		object-fit: cover;
+		display: block;
+	}
+
+	.dnth-dash-identity-row {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin-bottom: 2px;
+	}
+
+	.dnth-dash-role-pill {
+		font-family: 'JetBrains Mono', monospace;
+		font-size: 11px;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.5px;
+		padding: 3px 10px;
+		border-radius: 999px;
+		background: var(--dnth-primary-soft, #e0f2fe);
+		border: 1px solid var(--dnth-primary-border, #bae6fd);
+		color: var(--dnth-primary-dark, #0284c7);
+	}
+
+	.dnth-dash-mini-stat {
+		font-family: 'JetBrains Mono', monospace;
+		font-size: 11.5px;
+		font-weight: 600;
+		padding: 3px 10px;
+		border-radius: 999px;
+		background: var(--dnth-bg-subtle, #f1f5f9);
+		border: 1px solid var(--dnth-border, #e2e8f0);
+		color: var(--dnth-text-muted, #64748b);
 	}
 
 	.dnth-dash-profile-card .tutor-dashboard-header-username,
@@ -245,7 +322,7 @@ do_action( 'tutor_dashboard/before/wrap' );
 		gap: 8px;
 		min-height: 42px;
 		padding: 9px 18px;
-		border-radius: 11px;
+		border-radius: 12px;
 		background: linear-gradient(135deg, #0ea5e9, #3b82f6);
 		color: #ffffff !important;
 		border: 1px solid transparent;
@@ -265,16 +342,21 @@ do_action( 'tutor_dashboard/before/wrap' );
 	/* Main Two-Column Grid */
 	.dnth-dash-grid {
 		display: grid;
-		grid-template-columns: 270px minmax(0, 1fr);
+		grid-template-columns: 276px minmax(0, 1fr);
 		gap: 28px;
 		align-items: start;
 	}
 
 	/* Left Sidebar Navigation */
+	.dnth-dash-wrap .tutor-dashboard-left-menu {
+		position: sticky;
+		top: 96px;
+	}
+
 	.dnth-dash-wrap .tutor-dashboard-permalinks {
 		background: var(--dnth-bg-surface, #ffffff);
 		border: 1px solid var(--dnth-border, #e2e8f0);
-		border-radius: 16px;
+		border-radius: 18px;
 		padding: 12px;
 		list-style: none;
 		margin: 0;
@@ -293,7 +375,7 @@ do_action( 'tutor_dashboard/before/wrap' );
 		align-items: center;
 		gap: 10px;
 		padding: 11px 14px;
-		border-radius: 11px;
+		border-radius: 12px;
 		color: var(--dnth-text-body, #475569) !important;
 		font-size: 14px;
 		font-weight: 600;
@@ -301,10 +383,16 @@ do_action( 'tutor_dashboard/before/wrap' );
 		transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 	}
 
-	.dnth-dash-wrap .tutor-dashboard-menu-item-link:hover,
+	.dnth-dash-wrap .tutor-dashboard-menu-item-link:hover {
+		background: var(--dnth-bg-subtle, #f1f5f9);
+		color: var(--dnth-text-heading, #0f172a) !important;
+		transform: translateX(2px);
+	}
+
 	.dnth-dash-wrap .tutor-dashboard-menu-item.active .tutor-dashboard-menu-item-link {
-		background: var(--dnth-primary-soft, #e0f2fe);
+		background: linear-gradient(135deg, rgba(14, 165, 233, 0.14), rgba(99, 102, 241, 0.12));
 		color: var(--dnth-primary-dark, #0284c7) !important;
+		font-weight: 700;
 	}
 
 	.dnth-dash-wrap .tutor-dashboard-menu-item-text {
@@ -313,10 +401,10 @@ do_action( 'tutor_dashboard/before/wrap' );
 
 	.dnth-dash-wrap .tutor-dashboard-menu-divider-header {
 		font-family: 'JetBrains Mono', monospace;
-		font-size: 11px;
+		font-size: 10.5px;
 		font-weight: 700;
 		text-transform: uppercase;
-		letter-spacing: 0.6px;
+		letter-spacing: 0.7px;
 		color: var(--dnth-text-muted, #64748b);
 		padding: 14px 14px 6px;
 	}
@@ -325,7 +413,7 @@ do_action( 'tutor_dashboard/before/wrap' );
 	.dnth-dash-wrap .tutor-dashboard-content {
 		background: var(--dnth-bg-surface, #ffffff);
 		border: 1px solid var(--dnth-border, #e2e8f0);
-		border-radius: 18px;
+		border-radius: 20px;
 		padding: 28px;
 		color: var(--dnth-text-body, #475569);
 	}
@@ -337,13 +425,20 @@ do_action( 'tutor_dashboard/before/wrap' );
 		color: var(--dnth-text-heading, #0f172a);
 	}
 
+	[data-dnth-theme="dark"] .dnth-dash-wrap .tutor-card,
+	[data-dnth-theme="dark"] .dnth-dash-wrap .tutor-table-wrapper,
+	[data-dnth-theme="dark"] .dnth-dash-wrap .tutor-course-card {
+		background: var(--dnth-bg-subtle, #111827);
+		border-color: var(--dnth-border, rgba(255, 255, 255, 0.1));
+	}
+
 	/* Tutor Dashboard Mobile Footer Bar */
 	#tutor-dashboard-footer-mobile {
 		margin-top: 24px;
 		padding: 12px 16px;
 		background: var(--dnth-bg-surface, #ffffff);
 		border: 1px solid var(--dnth-border, #e2e8f0);
-		border-radius: 14px;
+		border-radius: 16px;
 	}
 
 	#tutor-dashboard-footer-mobile .dnth-dash-mobile-bar {
@@ -357,12 +452,13 @@ do_action( 'tutor_dashboard/before/wrap' );
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
-		padding: 8px 14px;
-		border-radius: 10px;
+		padding: 9px 14px;
+		border-radius: 11px;
 		color: var(--dnth-text-body, #475569);
 		font-size: 13px;
 		font-weight: 700;
 		text-decoration: none;
+		transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 	}
 
 	#tutor-dashboard-footer-mobile a.active,
@@ -376,6 +472,9 @@ do_action( 'tutor_dashboard/before/wrap' );
 			grid-template-columns: 1fr;
 			gap: 22px;
 		}
+		.dnth-dash-wrap .tutor-dashboard-left-menu {
+			position: static;
+		}
 	}
 
 	@media (max-width: 768px) {
@@ -383,7 +482,7 @@ do_action( 'tutor_dashboard/before/wrap' );
 			padding: 40px 0 34px;
 		}
 		.dnth-dash-wrap {
-			padding: 32px 0 72px;
+			padding: 32px 0 76px;
 		}
 		.dnth-dash-profile-card,
 		.dnth-dash-wrap .tutor-dashboard-content {
@@ -414,9 +513,25 @@ do_action( 'tutor_dashboard/before/wrap' );
 				<span><?php esc_html_e( 'Home', 'devnahian' ); ?></span>
 			</a>
 			<span aria-hidden="true">/</span>
-			<span><?php esc_html_e( 'Dashboard', 'devnahian' ); ?></span>
+			<a href="<?php echo esc_url( tutor_utils()->tutor_dashboard_url() ); ?>">
+				<span><?php esc_html_e( 'Dashboard', 'devnahian' ); ?></span>
+			</a>
+			<?php if ( $dashboard_page_slug ) : ?>
+				<span aria-hidden="true">/</span>
+				<span><?php echo esc_html( $active_section_label ); ?></span>
+			<?php endif; ?>
 		</nav>
-		<h1><?php echo esc_html( $display_name ? $display_name : __( 'Dashboard', 'devnahian' ) ); ?></h1>
+		<h1><?php echo esc_html( $active_section_label ); ?></h1>
+		<p class="dnth-dash-hero-sub">
+			<?php
+			printf(
+				/* translators: 1: User display name, 2: User role label. */
+				esc_html__( 'Welcome back, %1$s — manage your learning progress, courses, and %2$s workspace.', 'devnahian' ),
+				esc_html( $display_name ),
+				esc_html( strtolower( $role_label ) )
+			);
+			?>
+		</p>
 	</div>
 </section>
 
@@ -429,6 +544,21 @@ do_action( 'tutor_dashboard/before/wrap' );
 				</div>
 
 				<div class="tutor-user-info">
+					<div class="dnth-dash-identity-row">
+						<span class="dnth-dash-role-pill"><?php echo esc_html( $role_label ); ?></span>
+						<?php if ( $enrolled_courses_count > 0 ) : ?>
+							<span class="dnth-dash-mini-stat">
+								<?php
+								printf(
+									/* translators: %d: Number of enrolled courses. */
+									esc_html( _n( '%d Course', '%d Courses', $enrolled_courses_count, 'devnahian' ) ),
+									absint( $enrolled_courses_count )
+								);
+								?>
+							</span>
+						<?php endif; ?>
+					</div>
+
 					<?php
 					$instructor_rating = $user ? tutor_utils()->get_instructor_ratings( $user->ID ) : null;
 
@@ -446,11 +576,14 @@ do_action( 'tutor_dashboard/before/wrap' );
 					} else {
 						?>
 						<div class="tutor-dashboard-header-display-name tutor-color-black">
-							<div class="tutor-fs-5 tutor-dashboard-header-greetings">
-								<?php esc_html_e( 'Hello', 'tutor' ); ?>,
-							</div>
 							<div class="tutor-fs-4 tutor-fw-medium tutor-dashboard-header-username">
-								<?php echo esc_html( $display_name ); ?>
+								<?php
+								printf(
+									/* translators: %s: User display name. */
+									esc_html__( 'Hello, %s', 'devnahian' ),
+									esc_html( $display_name )
+								);
+								?>
 							</div>
 						</div>
 						<?php
