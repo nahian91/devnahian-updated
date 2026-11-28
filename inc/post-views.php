@@ -1,12 +1,16 @@
 <?php
 /**
- * Post Views & Analytics Tracking
+ * Post Views & Watch-Time Tracking
  *
  * Tracks unique daily views, total views, and average watch time,
- * and renders an admin analytics dashboard under Posts -> Analytics.
+ * and displays sortable metrics in the Posts list table and Dashboard widget.
  *
  * @package devnahian
  */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 /* ==========================================================================
    1. CORE HELPER FUNCTIONS
@@ -183,6 +187,46 @@ if ( ! function_exists( 'devnahian_get_yesterdays_views' ) ) {
 	}
 }
 
+if ( ! function_exists( 'devnahian_get_last_7_days_views' ) ) {
+	/**
+	 * Get unique views count for the last 7 days on a single post.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return int
+	 */
+	function devnahian_get_last_7_days_views( $post_id ) {
+		$total = 0;
+		for ( $i = 0; $i < 7; $i++ ) {
+			$date  = wp_date( 'Y-m-d', strtotime( "-{$i} days" ) );
+			$views = get_post_meta( $post_id, '_infinity_unique_views_' . $date, true );
+			if ( is_array( $views ) ) {
+				$total += count( $views );
+			}
+		}
+
+		return $total;
+	}
+}
+
+if ( ! function_exists( 'devnahian_sync_post_sortable_view_meta' ) ) {
+	/**
+	 * Sync numeric view meta keys on a post so WP_List_Table SQL sorting works accurately.
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	function devnahian_sync_post_sortable_view_meta( $post_id ) {
+		$today_count = devnahian_get_todays_views( $post_id );
+		$week_count  = devnahian_get_last_7_days_views( $post_id );
+
+		update_post_meta( $post_id, '_infinity_today_views_count', $today_count );
+		update_post_meta( $post_id, '_infinity_7days_views_count', $week_count );
+
+		if ( '' === get_post_meta( $post_id, 'post_views_count', true ) ) {
+			update_post_meta( $post_id, 'post_views_count', devnahian_get_total_views_by_meta( $post_id ) );
+		}
+	}
+}
+
 if ( ! function_exists( 'devnahian_get_post_avg_watch_time' ) ) {
 	/**
 	 * Calculate average watch time in seconds for a post on a given date.
@@ -206,37 +250,72 @@ if ( ! function_exists( 'devnahian_get_post_avg_watch_time' ) ) {
 	}
 }
 
-if ( ! function_exists( 'devnahian_get_theme_collection_block_count' ) ) {
+if ( ! function_exists( 'devnahian_get_site_views_summary' ) ) {
 	/**
-	 * Count occurrences of the acf/theme-collections block in a post.
+	 * Calculate site-wide Today Total, Yesterday Total, Last 7 Days Total, and Avg Watch Time.
 	 *
-	 * @param int $post_id Post ID.
-	 * @return int
+	 * Cached for 5 minutes via transient for fast admin loads.
+	 *
+	 * @return array
 	 */
-	function devnahian_get_theme_collection_block_count( $post_id ) {
-		$post = get_post( $post_id );
-		if ( empty( $post->post_content ) ) {
-			return 0;
+	function devnahian_get_site_views_summary() {
+		$cache_key = 'devnahian_site_views_summary';
+		$summary   = get_transient( $cache_key );
+
+		if ( false !== $summary && is_array( $summary ) ) {
+			return $summary;
 		}
 
-		$blocks = parse_blocks( $post->post_content );
-		$target = 'acf/theme-collections';
-		$count  = 0;
+		$today       = wp_date( 'Y-m-d' );
+		$yesterday   = wp_date( 'Y-m-d', strtotime( '-1 day' ) );
+		$today_total = 0;
+		$yest_total  = 0;
+		$week_total  = 0;
+		$watch_total = 0;
 
-		$walker = function ( $blocks ) use ( &$count, $target, &$walker ) {
-			foreach ( $blocks as $block ) {
-				if ( ! empty( $block['blockName'] ) && $block['blockName'] === $target ) {
-					$count++;
-				}
-				if ( ! empty( $block['innerBlocks'] ) ) {
-					$walker( $block['innerBlocks'] );
+		$post_ids = get_posts(
+			array(
+				'post_type'      => 'post',
+				'post_status'    => 'publish',
+				'posts_per_page' => 500,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+			)
+		);
+
+		foreach ( $post_ids as $pid ) {
+			$t_views      = get_post_meta( $pid, '_infinity_unique_views_' . $today, true );
+			$today_total += is_array( $t_views ) ? count( $t_views ) : 0;
+
+			$y_views     = get_post_meta( $pid, '_infinity_unique_views_' . $yesterday, true );
+			$yest_total += is_array( $y_views ) ? count( $y_views ) : 0;
+
+			$watch_meta = get_post_meta( $pid, '_infinity_watch_time_' . $today, true );
+			if ( is_array( $watch_meta ) ) {
+				foreach ( $watch_meta as $sec ) {
+					$watch_total += min( absint( $sec ), 3600 );
 				}
 			}
-		};
 
-		$walker( $blocks );
+			for ( $i = 0; $i < 7; $i++ ) {
+				$date        = wp_date( 'Y-m-d', strtotime( "-{$i} days" ) );
+				$d_views     = get_post_meta( $pid, '_infinity_unique_views_' . $date, true );
+				$week_total += is_array( $d_views ) ? count( $d_views ) : 0;
+			}
+		}
 
-		return $count;
+		$avg_watch = $today_total ? (int) round( $watch_total / $today_total ) : 0;
+
+		$summary = array(
+			'today_total' => $today_total,
+			'yest_total'  => $yest_total,
+			'week_total'  => $week_total,
+			'avg_watch'   => $avg_watch,
+		);
+
+		set_transient( $cache_key, $summary, 5 * MINUTE_IN_SECONDS );
+
+		return $summary;
 	}
 }
 
@@ -275,6 +354,7 @@ if ( ! function_exists( 'infinity_track_unique_post_views' ) ) {
 				'time' => wp_date( 'Y-m-d H:i:s' ),
 			);
 			update_post_meta( $post_id, $meta_key, $viewers );
+			devnahian_sync_post_sortable_view_meta( $post_id );
 
 			$end_of_day = strtotime( 'tomorrow' ) - 1;
 			setcookie( $cookie_name, 'true', $end_of_day, COOKIEPATH, COOKIE_DOMAIN, is_ssl(), true );
@@ -387,19 +467,20 @@ add_action( 'wp_ajax_nopriv_infinity_save_watchtime', 'infinity_save_watchtime_a
 
 
 /* ==========================================================================
-   3. ADMIN COLUMNS
+   3. ADMIN COLUMNS (WITH SORTING ARROWS) & SUMMARY BAR / DASHBOARD WIDGET
    ========================================================================== */
 
 if ( ! function_exists( 'infinity_add_post_views_column' ) ) {
 	/**
-	 * Add analytics columns to the Posts admin list table.
+	 * Add view metric columns to the Posts admin list table.
 	 *
 	 * @param array $columns Existing columns.
 	 * @return array
 	 */
 	function infinity_add_post_views_column( $columns ) {
 		$columns['infinity_total_views']  = esc_html__( 'Total Views', 'devnahian' );
-		$columns['infinity_today_unique'] = esc_html__( "Today's Unique Views", 'devnahian' );
+		$columns['infinity_today_unique'] = esc_html__( "Today's Views", 'devnahian' );
+		$columns['infinity_7days_views']  = esc_html__( 'Last 7 Days', 'devnahian' );
 		$columns['infinity_avg_watch']    = esc_html__( 'Avg Watch Time', 'devnahian' );
 
 		return $columns;
@@ -407,9 +488,84 @@ if ( ! function_exists( 'infinity_add_post_views_column' ) ) {
 }
 add_filter( 'manage_post_posts_columns', 'infinity_add_post_views_column' );
 
+if ( ! function_exists( 'devnahian_sortable_post_views_columns' ) ) {
+	/**
+	 * Register view columns as sortable in the Posts admin table (displays sort arrows).
+	 *
+	 * @param array $columns Sortable columns.
+	 * @return array
+	 */
+	function devnahian_sortable_post_views_columns( $columns ) {
+		$columns['infinity_total_views']  = array( 'infinity_total_views', true );
+		$columns['infinity_today_unique'] = array( 'infinity_today_unique', true );
+		$columns['infinity_7days_views']  = array( 'infinity_7days_views', true );
+
+		return $columns;
+	}
+}
+add_filter( 'manage_edit-post_sortable_columns', 'devnahian_sortable_post_views_columns' );
+
+if ( ! function_exists( 'devnahian_sort_posts_by_view_columns' ) ) {
+	/**
+	 * Sort the Posts admin query when clicking the Total Views, Today's Views, or Last 7 Days arrows.
+	 *
+	 * @param WP_Query $query Current query instance.
+	 */
+	function devnahian_sort_posts_by_view_columns( $query ) {
+		if ( ! is_admin() || ! $query->is_main_query() || 'post' !== $query->get( 'post_type' ) ) {
+			return;
+		}
+
+		$orderby = $query->get( 'orderby' );
+		$map     = array(
+			'infinity_total_views'  => 'post_views_count',
+			'infinity_today_unique' => '_infinity_today_views_count',
+			'infinity_7days_views'  => '_infinity_7days_views_count',
+		);
+
+		if ( isset( $map[ $orderby ] ) ) {
+			$sync_flag = 'devnahian_views_meta_synced_' . wp_date( 'Y-m-d' );
+			if ( ! get_transient( $sync_flag ) ) {
+				$post_ids = get_posts(
+					array(
+						'post_type'      => 'post',
+						'post_status'    => 'any',
+						'posts_per_page' => 500,
+						'fields'         => 'ids',
+						'no_found_rows'  => true,
+					)
+				);
+				foreach ( $post_ids as $pid ) {
+					devnahian_sync_post_sortable_view_meta( $pid );
+				}
+				set_transient( $sync_flag, 1, HOUR_IN_SECONDS );
+			}
+
+			$meta_key = $map[ $orderby ];
+			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+			$query->set(
+				'meta_query',
+				array(
+					'relation' => 'OR',
+					array(
+						'key'     => $meta_key,
+						'compare' => 'EXISTS',
+					),
+					array(
+						'key'     => $meta_key,
+						'compare' => 'NOT EXISTS',
+					),
+				)
+			);
+			$query->set( 'orderby', 'meta_value_num' );
+		}
+	}
+}
+add_action( 'pre_get_posts', 'devnahian_sort_posts_by_view_columns' );
+
 if ( ! function_exists( 'infinity_show_post_views_column' ) ) {
 	/**
-	 * Render analytics column values on the Posts admin list table.
+	 * Render view metric column values on the Posts admin list table.
 	 *
 	 * @param string $column  Column key.
 	 * @param int    $post_id Post ID.
@@ -417,13 +573,15 @@ if ( ! function_exists( 'infinity_show_post_views_column' ) ) {
 	function infinity_show_post_views_column( $column, $post_id ) {
 		if ( 'infinity_total_views' === $column ) {
 			$total = get_post_meta( $post_id, 'post_views_count', true );
-			echo esc_html( $total ? absint( $total ) : 0 );
+			echo esc_html( number_format_i18n( $total ? absint( $total ) : 0 ) );
 		}
 
 		if ( 'infinity_today_unique' === $column ) {
-			$today = wp_date( 'Y-m-d' );
-			$views = get_post_meta( $post_id, '_infinity_unique_views_' . $today, true );
-			echo esc_html( is_array( $views ) ? count( $views ) : 0 );
+			echo esc_html( number_format_i18n( devnahian_get_todays_views( $post_id ) ) );
+		}
+
+		if ( 'infinity_7days_views' === $column ) {
+			echo esc_html( number_format_i18n( devnahian_get_last_7_days_views( $post_id ) ) );
 		}
 
 		if ( 'infinity_avg_watch' === $column ) {
@@ -433,710 +591,141 @@ if ( ! function_exists( 'infinity_show_post_views_column' ) ) {
 }
 add_action( 'manage_post_posts_custom_column', 'infinity_show_post_views_column', 10, 2 );
 
-
-/* ==========================================================================
-   4. ADMIN DASHBOARD MENU & TABS
-   ========================================================================== */
-
-if ( ! function_exists( 'infinity_add_views_report_submenu' ) ) {
+if ( ! function_exists( 'devnahian_render_views_kpi_cards' ) ) {
 	/**
-	 * Register Analytics submenu under Posts.
+	 * Render modern KPI metric cards for post views summary.
+	 *
+	 * @param bool $compact Optional. Compact 2x2 layout for dashboard widget. Default false.
 	 */
-	function infinity_add_views_report_submenu() {
-		add_submenu_page(
-			'edit.php',
-			esc_html__( 'Infinity Analytics', 'devnahian' ),
-			esc_html__( 'Analytics', 'devnahian' ),
-			'manage_options',
-			'today-views-report',
-			'infinity_today_views_report_page'
+	function devnahian_render_views_kpi_cards( $compact = false ) {
+		$summary     = devnahian_get_site_views_summary();
+		$today_total = (int) $summary['today_total'];
+		$yest_total  = (int) $summary['yest_total'];
+
+		if ( 0 === $today_total && 0 === $yest_total ) {
+			$trend_text  = '0%';
+			$trend_bg    = '#f1f5f9';
+			$trend_color = '#64748b';
+		} elseif ( $yest_total > 0 ) {
+			$pct         = round( ( ( $today_total - $yest_total ) / $yest_total ) * 100, 1 );
+			$is_up       = $pct >= 0;
+			$trend_text  = ( $is_up ? '▲ +' : '▼ -' ) . abs( $pct ) . '%';
+			$trend_bg    = $is_up ? '#dcfce7' : '#fee2e2';
+			$trend_color = $is_up ? '#15803d' : '#b91c1c';
+		} else {
+			$trend_text  = '▲ +100%';
+			$trend_bg    = '#dcfce7';
+			$trend_color = '#15803d';
+		}
+
+		$cards = array(
+			array(
+				'label'   => __( 'Today Total Views', 'devnahian' ),
+				'value'   => number_format_i18n( $today_total ),
+				'icon'    => 'dashicons-visibility',
+				'accent'  => '#2271b1',
+				'icon_bg' => '#eff6ff',
+				'badge'   => array(
+					'text'  => $trend_text,
+					'bg'    => $trend_bg,
+					'color' => $trend_color,
+				),
+			),
+			array(
+				'label'   => __( 'Yesterday Views', 'devnahian' ),
+				'value'   => number_format_i18n( $yest_total ),
+				'icon'    => 'dashicons-calendar-alt',
+				'accent'  => '#d97706',
+				'icon_bg' => '#fef3c7',
+				'badge'   => null,
+			),
+			array(
+				'label'   => __( 'Last 7 Days Views', 'devnahian' ),
+				'value'   => number_format_i18n( $summary['week_total'] ),
+				'icon'    => 'dashicons-chart-bar',
+				'accent'  => '#0d9488',
+				'icon_bg' => '#ccfbf1',
+				'badge'   => null,
+			),
+			array(
+				'label'   => __( "Today's Avg Watch", 'devnahian' ),
+				'value'   => devnahian_format_watch_time( $summary['avg_watch'] ),
+				'icon'    => 'dashicons-clock',
+				'accent'  => '#7c3aed',
+				'icon_bg' => '#f3e8ff',
+				'badge'   => null,
+			),
 		);
+
+		$grid_cols = $compact ? 'repeat(2, minmax(0, 1fr))' : 'repeat(auto-fit, minmax(210px, 1fr))';
+		$margin    = $compact ? '0' : '14px 20px 6px 0';
+		?>
+		<div class="dn-views-kpi-grid" style="display:grid;grid-template-columns:<?php echo esc_attr( $grid_cols ); ?>;gap:14px;margin:<?php echo esc_attr( $margin ); ?>;">
+			<?php foreach ( $cards as $card ) : ?>
+				<div style="background:#fff;border:1px solid #e2e8f0;border-left:4px solid <?php echo esc_attr( $card['accent'] ); ?>;border-radius:10px;padding:14px 16px;box-shadow:0 1px 3px rgba(15,23,42,0.05);display:flex;align-items:center;justify-content:space-between;gap:12px;">
+					<div>
+						<div style="font-size:12px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:0.4px;">
+							<?php echo esc_html( $card['label'] ); ?>
+						</div>
+						<div style="display:flex;align-items:center;gap:8px;margin-top:6px;">
+							<span style="font-size:22px;font-weight:700;color:#0f172a;line-height:1.1;">
+								<?php echo esc_html( $card['value'] ); ?>
+							</span>
+							<?php if ( ! empty( $card['badge'] ) ) : ?>
+								<span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:<?php echo esc_attr( $card['badge']['bg'] ); ?>;color:<?php echo esc_attr( $card['badge']['color'] ); ?>;">
+									<?php echo esc_html( $card['badge']['text'] ); ?>
+								</span>
+							<?php endif; ?>
+						</div>
+					</div>
+					<div style="width:40px;height:40px;border-radius:10px;background:<?php echo esc_attr( $card['icon_bg'] ); ?>;color:<?php echo esc_attr( $card['accent'] ); ?>;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+						<span class="dashicons <?php echo esc_attr( $card['icon'] ); ?>" style="font-size:20px;width:20px;height:20px;" aria-hidden="true"></span>
+					</div>
+				</div>
+			<?php endforeach; ?>
+		</div>
+		<?php
 	}
 }
-add_action( 'admin_menu', 'infinity_add_views_report_submenu' );
 
-if ( ! function_exists( 'infinity_today_views_report_page' ) ) {
+if ( ! function_exists( 'devnahian_posts_screen_views_notice' ) ) {
 	/**
-	 * Render the Infinity Analytics admin dashboard page.
+	 * Display modern KPI cards at the top of the All Posts screen.
 	 */
-	function infinity_today_views_report_page() {
-		if ( ! current_user_can( 'manage_options' ) ) {
+	function devnahian_posts_screen_views_notice() {
+		$screen = get_current_screen();
+		if ( ! $screen || 'edit-post' !== $screen->id ) {
 			return;
 		}
 
-		$today         = wp_date( 'Y-m-d' );
-		$default_thumb = get_template_directory_uri() . '/assets/img/default.jpg';
+		devnahian_render_views_kpi_cards( false );
+	}
+}
+add_action( 'admin_notices', 'devnahian_posts_screen_views_notice' );
 
-		// Capped at 500 recent posts to prevent memory exhaustion on live servers.
-		$all_posts = get_posts(
-			array(
-				'post_type'   => 'post',
-				'post_status' => 'publish',
-				'numberposts' => 500,
-			)
+if ( ! function_exists( 'devnahian_register_views_dashboard_widget' ) ) {
+	/**
+	 * Register compact Post Views summary widget on the WordPress Admin Dashboard.
+	 */
+	function devnahian_register_views_dashboard_widget() {
+		if ( ! current_user_can( 'edit_posts' ) ) {
+			return;
+		}
+
+		wp_add_dashboard_widget(
+			'devnahian_post_views_summary_widget',
+			esc_html__( 'Post Views Summary', 'devnahian' ),
+			'devnahian_render_views_dashboard_widget'
 		);
-
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$active_tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'today';
-
-		$tabs = array(
-			'today'       => __( 'Today', 'devnahian' ),
-			'7days'       => __( 'Last 7 Days', 'devnahian' ),
-			'30days'      => __( 'Last 30 Days', 'devnahian' ),
-			'reports'     => __( 'Reports', 'devnahian' ),
-			'categories'  => __( 'Categories', 'devnahian' ),
-			'plugins'     => __( 'Plugins', 'devnahian' ),
-			'all_content' => __( 'All Content', 'devnahian' ),
-		);
-		?>
-		<div class="wrap">
-			<h1><?php esc_html_e( 'Infinity Analytics', 'devnahian' ); ?></h1>
-			<p><strong><?php esc_html_e( 'Date:', 'devnahian' ); ?></strong> <?php echo esc_html( $today ); ?></p>
-			<h2 class="nav-tab-wrapper">
-				<?php foreach ( $tabs as $tab_slug => $tab_label ) : ?>
-					<?php
-					$tab_url   = add_query_arg(
-						array(
-							'page' => 'today-views-report',
-							'tab'  => $tab_slug,
-						),
-						admin_url( 'edit.php' )
-					);
-					$tab_class = ( $active_tab === $tab_slug ) ? 'nav-tab nav-tab-active' : 'nav-tab';
-					?>
-					<a href="<?php echo esc_url( $tab_url ); ?>" class="<?php echo esc_attr( $tab_class ); ?>">
-						<?php echo esc_html( $tab_label ); ?>
-					</a>
-				<?php endforeach; ?>
-			</h2>
-			<div class="tab-content" style="margin-top:20px;">
-		<?php
-
-		/* ---------- TODAY TAB ---------- */
-		if ( 'today' === $active_tab ) {
-			$latest_views_arr    = array();
-			$top_posts_today_arr = array();
-			$total_views         = 0;
-			$total_watch         = 0;
-			$yesterday           = wp_date( 'Y-m-d', strtotime( '-1 day' ) );
-			$y_total_views       = 0;
-
-			foreach ( $all_posts as $post_item ) {
-				$views        = get_post_meta( $post_item->ID, '_infinity_unique_views_' . $today, true );
-				$views        = is_array( $views ) ? $views : array();
-				$total_views += count( $views );
-
-				$watch = get_post_meta( $post_item->ID, '_infinity_watch_time_' . $today, true );
-				$watch = is_array( $watch ) ? $watch : array();
-				foreach ( $watch as $sec ) {
-					$total_watch += min( absint( $sec ), 3600 );
-				}
-
-				foreach ( $views as $v ) {
-					if ( ! empty( $v['time'] ) ) {
-						$latest_views_arr[] = array(
-							'post' => $post_item,
-							'time' => strtotime( $v['time'] ),
-						);
-					}
-				}
-
-				if ( count( $views ) > 0 ) {
-					$avg_watch             = round( array_sum( $watch ) / count( $views ), 1 );
-					$top_posts_today_arr[] = array(
-						'post'      => $post_item,
-						'views'     => count( $views ),
-						'avg_watch' => $avg_watch,
-					);
-				}
-
-				$y_views        = get_post_meta( $post_item->ID, '_infinity_unique_views_' . $yesterday, true );
-				$y_views        = is_array( $y_views ) ? $y_views : array();
-				$y_total_views += count( $y_views );
-			}
-
-			$avg_watch      = $total_views ? ( $total_watch / $total_views ) : 0;
-			$percent_change = $y_total_views ? round( ( ( $total_views - $y_total_views ) / $y_total_views ) * 100, 1 ) : 100;
-			$trend_icon     = $percent_change >= 0 ? '▲' : '▼';
-			$trend_color    = $percent_change >= 0 ? '#27ae60' : '#e74c3c';
-
-			echo '<div style="display:flex;flex-wrap:wrap;gap:15px;margin:20px 0;">';
-			$cards = array(
-				array( __( 'Today Total Views', 'devnahian' ), esc_html( number_format_i18n( $total_views ) ), '#0073aa' ),
-				array( __( 'Average Watch Time', 'devnahian' ), esc_html( devnahian_format_watch_time( $avg_watch ) ), '#16a085' ),
-				array( __( 'Yesterday Views', 'devnahian' ), esc_html( number_format_i18n( $y_total_views ) ), '#f39c12' ),
-				array(
-					__( 'Today vs Yesterday', 'devnahian' ),
-					'<span style="color:' . esc_attr( $trend_color ) . ';">' . esc_html( $trend_icon . ' ' . abs( $percent_change ) . '%' ) . '</span>',
-					'#333',
-				),
-			);
-			foreach ( $cards as $card ) {
-				echo '<div style="flex:1;min-width:180px;background:#fff;padding:20px;border-radius:10px;box-shadow:0 4px 12px rgba(0,0,0,0.08);text-align:center;">';
-				echo '<h3 style="margin:0 0 10px;font-size:16px;">' . esc_html( $card[0] ) . '</h3>';
-				echo '<p style="font-size:22px;font-weight:bold;color:' . esc_attr( $card[2] ) . ';">' . wp_kses_post( $card[1] ) . '</p>';
-				echo '</div>';
-			}
-			echo '</div>';
-
-			echo '<h2>' . esc_html__( 'Latest 5 Viewed Posts Today', 'devnahian' ) . '</h2>';
-			usort(
-				$latest_views_arr,
-				function ( $a, $b ) {
-					return $b['time'] <=> $a['time'];
-				}
-			);
-			$latest_views_arr = array_slice( $latest_views_arr, 0, 5 );
-
-			echo '<div style="display:flex;flex-wrap:wrap;gap:15px;">';
-			foreach ( $latest_views_arr as $item ) {
-				$pid   = $item['post']->ID;
-				$thumb = get_the_post_thumbnail_url( $pid, 'medium' ) ? get_the_post_thumbnail_url( $pid, 'medium' ) : $default_thumb;
-				$avg   = devnahian_format_watch_time( devnahian_get_post_avg_watch_time( $pid ) );
-				$last  = wp_date( 'H:i:s', $item['time'] );
-
-				echo '<div style="width:200px;background:#fff;padding:12px;border-radius:10px;text-align:center;box-shadow:0 4px 12px rgba(0,0,0,0.08);">';
-				echo '<img src="' . esc_url( $thumb ) . '" alt="' . esc_attr( get_the_title( $pid ) ) . '" style="width:100%;height:120px;object-fit:cover;border-radius:8px;">';
-				echo '<p>' . esc_html__( 'Last Viewed:', 'devnahian' ) . ' ' . esc_html( $last ) . '</p>';
-				echo '<p>' . esc_html__( 'Avg Watch Time:', 'devnahian' ) . ' ' . esc_html( $avg ) . '</p>';
-				echo '</div>';
-			}
-			echo '</div>';
-
-			echo '<h2>' . esc_html__( 'Top 20 Posts Today', 'devnahian' ) . '</h2>';
-			usort(
-				$top_posts_today_arr,
-				function ( $a, $b ) {
-					return $b['views'] <=> $a['views'];
-				}
-			);
-			$top_posts_today_arr = array_slice( $top_posts_today_arr, 0, 20 );
-
-			echo '<div style="display:flex;flex-wrap:wrap;gap:15px;">';
-			foreach ( $top_posts_today_arr as $item ) {
-				$pid   = $item['post']->ID;
-				$thumb = get_the_post_thumbnail_url( $pid, 'medium' ) ? get_the_post_thumbnail_url( $pid, 'medium' ) : $default_thumb;
-
-				echo '<div style="width:200px;background:#fff;padding:12px;border-radius:10px;text-align:center;box-shadow:0 4px 12px rgba(0,0,0,0.08);">';
-				echo '<img src="' . esc_url( $thumb ) . '" alt="' . esc_attr( get_the_title( $pid ) ) . '" style="width:100%;height:120px;object-fit:cover;border-radius:8px;">';
-				echo '<a href="' . esc_url( get_permalink( $pid ) ) . '" target="_blank" rel="noopener noreferrer" style="display:block;margin:5px 0;font-weight:bold;">' . esc_html( get_the_title( $pid ) ) . '</a>';
-				echo '<p>' . esc_html__( 'Views:', 'devnahian' ) . ' ' . absint( $item['views'] ) . '</p>';
-				echo '<p>' . esc_html__( 'Avg Watch:', 'devnahian' ) . ' ' . esc_html( devnahian_format_watch_time( $item['avg_watch'] ) ) . '</p>';
-				echo '</div>';
-			}
-			echo '</div>';
-		}
-
-		/* ---------- 7 DAYS & 30 DAYS TAB (Cached) ---------- */
-		if ( '7days' === $active_tab || '30days' === $active_tab ) {
-			$days      = ( '7days' === $active_tab ) ? 7 : 30;
-			$cache_key = 'infinity_top_posts_' . $days . '_days';
-			$top_posts = get_transient( $cache_key );
-
-			if ( false === $top_posts ) {
-				$top_posts = array();
-
-				foreach ( $all_posts as $p ) {
-					$pid              = $p->ID;
-					$total_views      = 0;
-					$total_watch      = 0;
-					$prev_total_views = 0;
-
-					for ( $d = 0; $d < $days; $d++ ) {
-						$date         = wp_date( 'Y-m-d', strtotime( "-{$d} days" ) );
-						$v            = get_post_meta( $pid, '_infinity_unique_views_' . $date, true );
-						$w            = get_post_meta( $pid, '_infinity_watch_time_' . $date, true );
-						$total_views += is_array( $v ) ? count( $v ) : 0;
-						$total_watch += is_array( $w ) ? array_sum( $w ) : 0;
-					}
-
-					for ( $d = $days; $d < ( $days * 2 ); $d++ ) {
-						$date              = wp_date( 'Y-m-d', strtotime( "-{$d} days" ) );
-						$v                 = get_post_meta( $pid, '_infinity_unique_views_' . $date, true );
-						$prev_total_views += is_array( $v ) ? count( $v ) : 0;
-					}
-
-					if ( $total_views > 0 ) {
-						$avg_watch   = round( $total_watch / $total_views, 1 );
-						$avg_current = $total_views / $days;
-						$avg_prev    = $prev_total_views / $days;
-
-						if ( $avg_prev > 0 ) {
-							$change      = round( ( ( $avg_current - $avg_prev ) / $avg_prev ) * 100, 1 );
-							$trend_icon  = $change >= 0 ? '▲' : '▼';
-							$trend_color = $change >= 0 ? '#27ae60' : '#e74c3c';
-							$trend       = '<span style="color:' . esc_attr( $trend_color ) . ';">' . esc_html( $trend_icon . ' ' . abs( $change ) . '%' ) . '</span>';
-						} else {
-							$trend = '-';
-						}
-
-						$top_posts[] = array(
-							'id'        => $pid,
-							'title'     => $p->post_title,
-							'views'     => $total_views,
-							'avg_watch' => $avg_watch,
-							'trend'     => $trend,
-						);
-					}
-				}
-
-				usort(
-					$top_posts,
-					function ( $a, $b ) {
-						return $b['views'] <=> $a['views'];
-					}
-				);
-				$top_posts = array_slice( $top_posts, 0, 20 );
-				set_transient( $cache_key, $top_posts, 15 * MINUTE_IN_SECONDS );
-			}
-
-			printf(
-				'<h2>' . esc_html__( 'Last %d Days Top 20 Posts', 'devnahian' ) . '</h2>',
-				absint( $days )
-			);
-			echo '<div style="display:flex;flex-wrap:wrap;gap:15px;">';
-			foreach ( $top_posts as $item ) {
-				$pid   = $item['id'];
-				$thumb = get_the_post_thumbnail_url( $pid, 'medium' ) ? get_the_post_thumbnail_url( $pid, 'medium' ) : $default_thumb;
-
-				echo '<div style="width:200px;background:#fff;padding:12px;border-radius:10px;text-align:center;box-shadow:0 4px 12px rgba(0,0,0,0.08);">';
-				echo '<img src="' . esc_url( $thumb ) . '" alt="' . esc_attr( $item['title'] ) . '" style="width:100%;height:120px;object-fit:cover;border-radius:8px;">';
-				echo '<a href="' . esc_url( get_permalink( $pid ) ) . '" target="_blank" rel="noopener noreferrer" style="display:block;margin:8px 0;font-weight:bold;font-size:15px;color:#333;">' . esc_html( $item['title'] ) . '</a>';
-				echo '<p>' . esc_html__( 'Views:', 'devnahian' ) . ' <strong>' . absint( $item['views'] ) . '</strong> ' . wp_kses_post( $item['trend'] ) . '</p>';
-				echo '<p>' . esc_html__( 'Avg Watch:', 'devnahian' ) . ' <strong>' . esc_html( devnahian_format_watch_time( $item['avg_watch'] ) ) . '</strong></p>';
-				echo '</div>';
-			}
-			echo '</div>';
-		}
-
-		/* ---------- REPORTS TAB ---------- */
-		if ( 'reports' === $active_tab ) {
-			$thresholds = array( 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000 );
-			$cards      = array(
-				array(
-					'label' => __( 'Total Posts', 'devnahian' ),
-					'count' => count( $all_posts ),
-				),
-			);
-
-			foreach ( $thresholds as $t ) {
-				$cards[] = array(
-					/* translators: %d: Minimum post views threshold. */
-					'label'       => sprintf( __( 'Total %d+ Post Views', 'devnahian' ), $t ),
-					'count'       => 0,
-					'today_added' => 0,
-					'value'       => $t,
-				);
-			}
-			$cards[] = array(
-				'label' => __( 'Posts with fewer than 5 Collections', 'devnahian' ),
-				'count' => 0,
-			);
-
-			$yesterday = wp_date( 'Y-m-d', strtotime( '-1 day' ) );
-
-			foreach ( $all_posts as $p ) {
-				$p->infinity_total_meta     = devnahian_get_total_views_by_meta( $p->ID );
-				$p->infinity_yesterday_meta = devnahian_get_total_views_by_date( $p->ID, $yesterday );
-
-				$total_today = devnahian_get_total_views_by_date( $p->ID, $today );
-				foreach ( $thresholds as $i => $t ) {
-					if ( $total_today >= $t ) {
-						$cards[ $i + 1 ]['count']++;
-					}
-					if ( $p->infinity_yesterday_meta < $t && $total_today >= $t ) {
-						$cards[ $i + 1 ]['today_added']++;
-					}
-				}
-				if ( devnahian_get_theme_collection_block_count( $p->ID ) < 5 ) {
-					$cards[ count( $cards ) - 1 ]['count']++;
-				}
-			}
-
-			echo '<div style="display:flex;flex-wrap:wrap;gap:15px;margin:20px 0;">';
-			$colors = array( '#0073aa', '#1abc9c', '#3498db', '#9b59b6', '#f39c12', '#e67e22', '#e74c3c', '#2ecc71', '#d35400', '#c0392b', '#8e44ad', '#16a085', '#2980b9', '#c0392b', '#8e44ad' );
-
-			foreach ( $cards as $i => $c ) {
-				$value = absint( $c['count'] );
-				if ( ! empty( $c['today_added'] ) ) {
-					$value .= ' <span style="font-size:14px;opacity:.7;">(+' . absint( $c['today_added'] ) . ')</span>';
-				}
-				$card_color = $colors[ $i % count( $colors ) ];
-				echo '<div style="flex:1;min-width:180px;background:#fff;padding:20px;border-radius:10px;box-shadow:0 4px 12px rgba(0,0,0,.08);text-align:center;">';
-				echo '<h3 style="margin-bottom:10px;">' . esc_html( $c['label'] ) . '</h3>';
-				echo '<p style="font-size:22px;font-weight:bold;color:' . esc_attr( $card_color ) . ';">' . wp_kses_post( $value ) . '</p>';
-				echo '</div>';
-			}
-			echo '</div>';
-
-			$today_rank_posts = $all_posts;
-			usort(
-				$today_rank_posts,
-				function ( $a, $b ) {
-					return $b->infinity_total_meta <=> $a->infinity_total_meta;
-				}
-			);
-
-			$today_rank_map = array();
-			foreach ( $today_rank_posts as $index => $p ) {
-				$today_rank_map[ $p->ID ] = $index + 1;
-			}
-
-			$yesterday_rank_posts = $all_posts;
-			usort(
-				$yesterday_rank_posts,
-				function ( $a, $b ) {
-					return $b->infinity_yesterday_meta <=> $a->infinity_yesterday_meta;
-				}
-			);
-
-			$yesterday_rank_map = array();
-			foreach ( $yesterday_rank_posts as $index => $p ) {
-				$yesterday_rank_map[ $p->ID ] = $index + 1;
-			}
-
-			echo '<h2>' . esc_html__( 'All Posts by Views', 'devnahian' ) . '</h2>';
-			echo '<table class="wp-list-table widefat fixed striped"><thead><tr>';
-			echo '<th>' . esc_html__( 'Post Title', 'devnahian' ) . '</th>';
-			echo '<th>' . esc_html__( 'Total Views', 'devnahian' ) . '</th>';
-			echo '<th>' . esc_html__( "Today's Views", 'devnahian' ) . '</th>';
-			echo '<th>' . esc_html__( "Yesterday's Views", 'devnahian' ) . '</th>';
-			echo '<th>' . esc_html__( 'Last 7 Days Views', 'devnahian' ) . '</th>';
-			echo '<th>' . esc_html__( 'Ranking', 'devnahian' ) . '</th>';
-			echo '</tr></thead><tbody>';
-
-			foreach ( $today_rank_posts as $post_row ) {
-				$total       = $post_row->infinity_total_meta;
-				$today_v     = devnahian_get_todays_views( $post_row->ID );
-				$yesterday_v = devnahian_get_yesterdays_views( $post_row->ID );
-
-				$week_total = 0;
-				for ( $i = 0; $i < 7; $i++ ) {
-					$date = wp_date( 'Y-m-d', strtotime( "-{$i} days" ) );
-					$v    = get_post_meta( $post_row->ID, '_infinity_unique_views_' . $date, true );
-					if ( is_array( $v ) ) {
-						$week_total += count( $v );
-					}
-				}
-
-				$today_rank       = isset( $today_rank_map[ $post_row->ID ] ) ? $today_rank_map[ $post_row->ID ] : null;
-				$yesterday_rank   = isset( $yesterday_rank_map[ $post_row->ID ] ) ? $yesterday_rank_map[ $post_row->ID ] : null;
-				$rank_change_html = '<span style="color:#999;">—</span>';
-				$top10_badge      = '';
-
-				if ( $today_rank && $yesterday_rank ) {
-					$diff = $yesterday_rank - $today_rank;
-					if ( $diff > 0 ) {
-						$rank_change_html = '<span style="color:#27ae60;font-weight:bold;">▲ +' . absint( $diff ) . '</span>';
-					} elseif ( $diff < 0 ) {
-						$rank_change_html = '<span style="color:#e74c3c;font-weight:bold;">▼ ' . absint( abs( $diff ) ) . '</span>';
-					}
-				}
-
-				if ( $today_rank <= 10 && ( null === $yesterday_rank || $yesterday_rank > 10 ) ) {
-					$top10_badge = ' <span style="background:#f1c40f;color:#000;padding:2px 6px;border-radius:10px;font-size:11px;font-weight:bold;">TOP 10</span>';
-				}
-
-				echo '<tr>';
-				echo '<td><a target="_blank" rel="noopener noreferrer" href="' . esc_url( get_permalink( $post_row->ID ) ) . '">' . esc_html( $post_row->post_title ) . '</a></td>';
-				echo '<td>' . absint( $total ) . '</td>';
-				echo '<td>' . ( $today_v >= 20 ? '<span style="background:#ff6347;color:#fff;padding:3px 8px;border-radius:12px;font-size:12px;">' . absint( $today_v ) . '</span>' : absint( $today_v ) ) . '</td>';
-				echo '<td>' . absint( $yesterday_v ) . '</td>';
-				echo '<td>' . ( $week_total >= 50 ? '<span style="background:#1abc9c;color:#fff;padding:3px 8px;border-radius:12px;font-size:12px;">' . absint( $week_total ) . '</span>' : absint( $week_total ) ) . '</td>';
-				echo '<td><strong>#' . absint( $today_rank ) . '</strong> ' . wp_kses_post( $rank_change_html . $top10_badge ) . '</td>';
-				echo '</tr>';
-			}
-			echo '</tbody></table>';
-		}
-
-		/* ---------- CATEGORIES TAB (Cached) ---------- */
-		if ( 'categories' === $active_tab ) {
-			$cache_key       = 'infinity_cat_stats_cache';
-			$categories_data = get_transient( $cache_key );
-
-			if ( false === $categories_data ) {
-				$categories      = get_categories( array( 'hide_empty' => false ) );
-				$categories_data = array();
-				$yesterday       = wp_date( 'Y-m-d', strtotime( '-1 day' ) );
-
-				foreach ( $categories as $cat ) {
-					$cat_posts        = get_posts(
-						array(
-							'category'    => $cat->term_id,
-							'numberposts' => -1,
-						)
-					);
-					$today_total      = 0;
-					$yesterday_total  = 0;
-					$week_total       = 0;
-					$prev_week_total  = 0;
-					$month_total      = 0;
-					$prev_month_total = 0;
-					$best_post        = array(
-						'title' => '',
-						'views' => 0,
-					);
-
-					foreach ( $cat_posts as $p ) {
-						$t_meta           = get_post_meta( $p->ID, '_infinity_unique_views_' . $today, true );
-						$y_meta           = get_post_meta( $p->ID, '_infinity_unique_views_' . $yesterday, true );
-						$today_total     += is_array( $t_meta ) ? count( $t_meta ) : 0;
-						$yesterday_total += is_array( $y_meta ) ? count( $y_meta ) : 0;
-
-						$month_count = 0;
-						for ( $i = 0; $i < 60; $i++ ) {
-							$date   = wp_date( 'Y-m-d', strtotime( "-{$i} days" ) );
-							$d_meta = get_post_meta( $p->ID, '_infinity_unique_views_' . $date, true );
-							$c      = is_array( $d_meta ) ? count( $d_meta ) : 0;
-
-							if ( $i < 7 ) {
-								$week_total += $c;
-							} elseif ( $i < 14 ) {
-								$prev_week_total += $c;
-							}
-
-							if ( $i < 30 ) {
-								$month_total += $c;
-								$month_count += $c;
-							} else {
-								$prev_month_total += $c;
-							}
-						}
-
-						if ( $month_count > $best_post['views'] ) {
-							$best_post['views'] = $month_count;
-							$best_post['title'] = get_the_title( $p->ID );
-						}
-					}
-
-					$categories_data[] = array(
-						'name'          => $cat->name,
-						'today_total'   => $today_total,
-						'today_percent' => $yesterday_total ? round( ( ( $today_total - $yesterday_total ) / $yesterday_total ) * 100, 1 ) : ( $today_total ? 100 : 0 ),
-						'week_total'    => $week_total,
-						'week_percent'  => $prev_week_total ? round( ( ( $week_total - $prev_week_total ) / $prev_week_total ) * 100, 1 ) : ( $week_total ? 100 : 0 ),
-						'month_total'   => $month_total,
-						'month_percent' => $prev_month_total ? round( ( ( $month_total - $prev_month_total ) / $prev_month_total ) * 100, 1 ) : ( $month_total ? 100 : 0 ),
-						'best_post'     => $best_post['title'],
-					);
-				}
-
-				usort(
-					$categories_data,
-					function ( $a, $b ) {
-						return $b['today_total'] <=> $a['today_total'];
-					}
-				);
-				set_transient( $cache_key, $categories_data, 15 * MINUTE_IN_SECONDS );
-			}
-
-			echo '<h2>' . esc_html__( 'Category Analytics & Comparison', 'devnahian' ) . '</h2>';
-			echo '<table class="wp-list-table widefat fixed striped"><thead><tr>';
-			echo '<th>' . esc_html__( 'Category Name', 'devnahian' ) . '</th>';
-			echo '<th>' . esc_html__( 'Today Views', 'devnahian' ) . '</th>';
-			echo '<th>' . esc_html__( 'Last 7 Days', 'devnahian' ) . '</th>';
-			echo '<th>' . esc_html__( 'Last 30 Days', 'devnahian' ) . '</th>';
-			echo '<th>' . esc_html__( 'Best Post', 'devnahian' ) . '</th>';
-			echo '</tr></thead><tbody>';
-
-			foreach ( $categories_data as $c ) {
-				echo '<tr>';
-				echo '<td>' . esc_html( $c['name'] ) . '</td>';
-				echo '<td style="color:' . ( $c['today_percent'] >= 0 ? 'green' : 'red' ) . ';">' . absint( $c['today_total'] ) . ' ' . esc_html( ( $c['today_percent'] >= 0 ? '▲' : '▼' ) . ' ' . abs( $c['today_percent'] ) . '%' ) . '</td>';
-				echo '<td style="color:' . ( $c['week_percent'] >= 0 ? 'green' : 'red' ) . ';">' . absint( $c['week_total'] ) . ' ' . esc_html( ( $c['week_percent'] >= 0 ? '▲' : '▼' ) . ' ' . abs( $c['week_percent'] ) . '%' ) . '</td>';
-				echo '<td style="color:' . ( $c['month_percent'] >= 0 ? 'green' : 'red' ) . ';">' . absint( $c['month_total'] ) . ' ' . esc_html( ( $c['month_percent'] >= 0 ? '▲' : '▼' ) . ' ' . abs( $c['month_percent'] ) . '%' ) . '</td>';
-				echo '<td>' . esc_html( $c['best_post'] ) . '</td>';
-				echo '</tr>';
-			}
-			echo '</tbody></table>';
-		}
-
-		/* ---------- PLUGINS TAB ---------- */
-		if ( 'plugins' === $active_tab ) {
-			$username         = 'nahian91';
-			$cache_key        = 'wp_org_stats_full_' . $username;
-			$plugin_data_list = get_transient( $cache_key );
-
-			if ( false === $plugin_data_list ) {
-				$list_url      = add_query_arg(
-					array(
-						'action'            => 'query_plugins',
-						'request[author]'   => $username,
-						'request[per_page]' => 100,
-					),
-					'https://api.wordpress.org/plugins/info/1.2/'
-				);
-				$list_response = wp_remote_get( $list_url, array( 'timeout' => 10 ) );
-
-				if ( ! is_wp_error( $list_response ) ) {
-					$list_data        = json_decode( wp_remote_retrieve_body( $list_response ) );
-					$plugin_data_list = array();
-
-					if ( ! empty( $list_data->plugins ) ) {
-						foreach ( $list_data->plugins as $plugin ) {
-							$stats_url      = add_query_arg(
-								array(
-									'slug'  => $plugin->slug,
-									'limit' => 3,
-								),
-								'https://api.wordpress.org/stats/plugin/1.0/downloads.php'
-							);
-							$stats_response  = wp_remote_get( $stats_url, array( 'timeout' => 10 ) );
-							$today_count     = 0;
-							$yesterday_count = 0;
-
-							if ( ! is_wp_error( $stats_response ) ) {
-								$stats_raw = json_decode( wp_remote_retrieve_body( $stats_response ), true );
-								if ( ! empty( $stats_raw ) && is_array( $stats_raw ) ) {
-									krsort( $stats_raw );
-									$counts          = array_values( $stats_raw );
-									$today_count     = isset( $counts[0] ) ? (int) $counts[0] : 0;
-									$yesterday_count = isset( $counts[1] ) ? (int) $counts[1] : 0;
-								}
-							}
-
-							$plugin_data_list[] = array(
-								'name'      => $plugin->name,
-								'slug'      => $plugin->slug,
-								'today'     => $today_count,
-								'yesterday' => $yesterday_count,
-								'all_time'  => $plugin->downloaded,
-								'active'    => $plugin->active_installs,
-							);
-						}
-
-						usort(
-							$plugin_data_list,
-							function ( $a, $b ) {
-								return $b['today'] <=> $a['today'];
-							}
-						);
-						set_transient( $cache_key, $plugin_data_list, 12 * HOUR_IN_SECONDS );
-					}
-				}
-			}
-
-			if ( ! empty( $plugin_data_list ) ) {
-				printf(
-					'<h2>' . esc_html__( 'Plugin Performance: %s', 'devnahian' ) . '</h2>',
-					esc_html( $username )
-				);
-				echo '<table class="wp-list-table widefat fixed striped" style="margin-top:20px;"><thead><tr>';
-				echo '<th>' . esc_html__( 'Plugin Name', 'devnahian' ) . '</th>';
-				echo '<th>' . esc_html__( 'Today', 'devnahian' ) . '</th>';
-				echo '<th>' . esc_html__( 'Yesterday', 'devnahian' ) . '</th>';
-				echo '<th>' . esc_html__( 'Trend', 'devnahian' ) . '</th>';
-				echo '<th>' . esc_html__( 'Active Installs', 'devnahian' ) . '</th>';
-				echo '<th>' . esc_html__( 'All Time', 'devnahian' ) . '</th>';
-				echo '</tr></thead><tbody>';
-
-				foreach ( $plugin_data_list as $plugin ) {
-					$diff       = $plugin['today'] - $plugin['yesterday'];
-					$trend_html = '<span style="color:#999;">—</span>';
-					if ( $diff > 0 ) {
-						$pct        = ( $plugin['yesterday'] > 0 ) ? round( ( $diff / $plugin['yesterday'] ) * 100 ) : 100;
-						$trend_html = '<span style="color:#46b450; font-weight:bold;">▲ ' . absint( $pct ) . '%</span> <small>(+' . absint( $diff ) . ')</small>';
-					} elseif ( $diff < 0 ) {
-						$pct        = ( $plugin['yesterday'] > 0 ) ? abs( round( ( $diff / $plugin['yesterday'] ) * 100 ) ) : 0;
-						$trend_html = '<span style="color:#dc3232; font-weight:bold;">▼ ' . absint( $pct ) . '%</span> <small>(' . (int) $diff . ')</small>';
-					}
-
-					$plugin_url = 'https://wordpress.org/plugins/' . rawurlencode( $plugin['slug'] ) . '/';
-
-					echo '<tr>';
-					echo '<td><strong><a href="' . esc_url( $plugin_url ) . '" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">' . esc_html( $plugin['name'] ) . '</a></strong></td>';
-					echo '<td style="font-size:1.1em;font-weight:bold;color:#2271b1;">' . esc_html( number_format_i18n( $plugin['today'] ) ) . '</td>';
-					echo '<td>' . esc_html( number_format_i18n( $plugin['yesterday'] ) ) . '</td>';
-					echo '<td>' . wp_kses_post( $trend_html ) . '</td>';
-					echo '<td>' . ( is_numeric( $plugin['active'] ) ? esc_html( number_format_i18n( $plugin['active'] ) ) : esc_html( $plugin['active'] ) ) . '</td>';
-					echo '<td>' . esc_html( number_format_i18n( $plugin['all_time'] ) ) . '</td>';
-					echo '</tr>';
-				}
-				echo '</tbody></table>';
-				echo '<p style="color:#777; font-size:11px; margin-top:10px;">' . esc_html__( 'Data is synced with WordPress.org and cached for 12 hours.', 'devnahian' ) . '</p>';
-			} else {
-				printf(
-					'<p>' . esc_html__( 'No plugins found for user %s or unable to connect to API.', 'devnahian' ) . '</p>',
-					'<strong>' . esc_html( $username ) . '</strong>'
-				);
-			}
-		}
-
-		/* ---------- ALL CONTENT TAB (Cached) ---------- */
-		if ( 'all_content' === $active_tab ) {
-			$cache_key   = 'infinity_all_content_stats';
-			$html_output = get_transient( $cache_key );
-
-			if ( false === $html_output ) {
-				$excluded_types = array( 'post', 'course' );
-				$post_types     = get_post_types( array( 'public' => true ), 'names' );
-				$post_types     = array_diff( $post_types, $excluded_types );
-
-				$items = get_posts(
-					array(
-						'post_type'   => $post_types,
-						'post_status' => 'publish',
-						'numberposts' => 500,
-					)
-				);
-
-				if ( empty( $items ) ) {
-					$html_output = '<p>' . esc_html__( 'No data available.', 'devnahian' ) . '</p>';
-				} else {
-					$yesterday_str = wp_date( 'Y-m-d', strtotime( '-1 day' ) );
-
-					foreach ( $items as $item ) {
-						$item->total_views = absint( devnahian_get_total_views_by_meta( $item->ID ) );
-					}
-					usort(
-						$items,
-						function ( $a, $b ) {
-							return $b->total_views <=> $a->total_views;
-						}
-					);
-
-					$html_output  = '<h2>' . esc_html__( 'All Content Analytics (Excluding Posts)', 'devnahian' ) . '</h2>';
-					$html_output .= '<table class="wp-list-table widefat fixed striped"><thead><tr>';
-					$html_output .= '<th style="width: 30%;">' . esc_html__( 'Title', 'devnahian' ) . '</th>';
-					$html_output .= '<th>' . esc_html__( 'Type', 'devnahian' ) . '</th>';
-					$html_output .= '<th>' . esc_html__( 'Total Views', 'devnahian' ) . '</th>';
-					$html_output .= '<th>' . esc_html__( 'Today', 'devnahian' ) . '</th>';
-					$html_output .= '<th>' . esc_html__( 'Yesterday', 'devnahian' ) . '</th>';
-					$html_output .= '<th>' . esc_html__( 'Last 7 Days', 'devnahian' ) . '</th>';
-					$html_output .= '</tr></thead><tbody>';
-
-					foreach ( $items as $item ) {
-						$post_type_obj = get_post_type_object( $item->post_type );
-						$type_label    = ( $post_type_obj && isset( $post_type_obj->labels->singular_name ) ) ? $post_type_obj->labels->singular_name : $item->post_type;
-						$today_v       = get_post_meta( $item->ID, '_infinity_unique_views_' . $today, true );
-						$yesterday_v   = get_post_meta( $item->ID, '_infinity_unique_views_' . $yesterday_str, true );
-
-						$week_total = 0;
-						for ( $i = 0; $i < 7; $i++ ) {
-							$v = get_post_meta( $item->ID, '_infinity_unique_views_' . wp_date( 'Y-m-d', strtotime( "-{$i} days" ) ), true );
-							if ( is_array( $v ) ) {
-								$week_total += count( $v );
-							}
-						}
-
-						$html_output .= '<tr>';
-						$html_output .= '<td><strong><a target="_blank" rel="noopener noreferrer" href="' . esc_url( get_permalink( $item->ID ) ) . '">' . esc_html( $item->post_title ) . '</a></strong></td>';
-						$html_output .= '<td><span class="badge">' . esc_html( $type_label ) . '</span></td>';
-						$html_output .= '<td><strong>' . esc_html( number_format_i18n( $item->total_views ) ) . '</strong></td>';
-						$html_output .= '<td>' . esc_html( number_format_i18n( is_array( $today_v ) ? count( $today_v ) : 0 ) ) . '</td>';
-						$html_output .= '<td>' . esc_html( number_format_i18n( is_array( $yesterday_v ) ? count( $yesterday_v ) : 0 ) ) . '</td>';
-						$html_output .= '<td>' . esc_html( number_format_i18n( $week_total ) ) . '</td>';
-						$html_output .= '</tr>';
-					}
-					$html_output .= '</tbody></table>';
-				}
-
-				set_transient( $cache_key, $html_output, 15 * MINUTE_IN_SECONDS );
-			}
-
-			echo wp_kses_post( $html_output );
-		}
-
-		echo '</div></div>';
+	}
+}
+add_action( 'wp_dashboard_setup', 'devnahian_register_views_dashboard_widget' );
+
+if ( ! function_exists( 'devnahian_render_views_dashboard_widget' ) ) {
+	/**
+	 * Render the Post Views Summary dashboard widget.
+	 */
+	function devnahian_render_views_dashboard_widget() {
+		devnahian_render_views_kpi_cards( true );
 	}
 }
