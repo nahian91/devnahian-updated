@@ -216,7 +216,7 @@ $default_thumb = get_template_directory_uri() . '/assets/img/default.jpg';
 <aside id="secondary" class="sidebar widget-area">
 	<div class="dnth-sidebar-inner">
 
-		<?php if ( is_single() ) : ?>
+		<?php if ( is_single() || is_home() ) : ?>
 
 			<!-- Support Me Widget -->
 			<div class="dnth-widget-card">

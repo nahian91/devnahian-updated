@@ -68,15 +68,19 @@ $devnahian_blog_title = ( is_home() && ! is_front_page() ) ? single_post_title( 
 	.dnth-page-hero-inner {
 		position: relative;
 		z-index: 2;
+		max-width: 780px;
+		margin: 0 auto;
 		display: flex;
 		flex-direction: column;
-		align-items: flex-start;
+		align-items: center;
+		text-align: center;
 		gap: 16px;
 	}
 
 	.dnth-breadcrumb {
 		display: inline-flex;
 		align-items: center;
+		justify-content: center;
 		flex-wrap: wrap;
 		gap: 8px;
 		padding: 6px 14px;
