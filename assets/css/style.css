@@ -5263,3 +5263,136 @@ a.dnth-footer-contact-row:hover {
 	color: #0f172a;
 	transform: translateY(-1px);
 }
+
+/* ==========================================================================
+   SINGLE POST EMOJI RATING & SOCIAL SHARE CARD
+   ========================================================================== */
+.dnth-post-engagement {
+	margin-top: 32px;
+	padding-top: 24px;
+	border-top: 1px solid var(--dnth-border);
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
+.dnth-engagement-card {
+	background: var(--dnth-bg-subtle);
+	border: 1px solid var(--dnth-border);
+	border-radius: 14px;
+	padding: 18px 20px;
+}
+
+.dnth-engagement-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 12px;
+}
+
+.dnth-engagement-title {
+	display: block;
+	font-family: 'JetBrains Mono', monospace;
+	font-size: 11.5px;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.6px;
+	color: var(--dnth-text-muted);
+	margin: 0;
+}
+
+.dnth-rating-feedback {
+	font-size: 12.5px;
+	font-weight: 700;
+	color: var(--dnth-primary-dark);
+}
+
+.dnth-emoji-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.dnth-emoji-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	padding: 8px 13px;
+	border-radius: 999px;
+	background: var(--dnth-bg-surface);
+	border: 1px solid var(--dnth-border);
+	color: var(--dnth-text-heading);
+	font-family: inherit;
+	font-size: 13px;
+	font-weight: 600;
+	cursor: pointer;
+	transition: border-color 0.2s var(--dnth-ease), background-color 0.2s var(--dnth-ease), transform 0.2s var(--dnth-ease);
+}
+
+.dnth-emoji-btn:hover {
+	border-color: var(--dnth-primary);
+	transform: translateY(-1px);
+}
+
+.dnth-emoji-btn.is-selected {
+	background: var(--dnth-primary-soft);
+	border-color: var(--dnth-primary);
+	color: var(--dnth-primary-dark);
+}
+
+.dnth-emoji-icon {
+	font-size: 15px;
+	line-height: 1;
+}
+
+.dnth-emoji-count {
+	font-family: 'JetBrains Mono', monospace;
+	font-size: 11.5px;
+	font-weight: 700;
+	padding: 1px 7px;
+	border-radius: 999px;
+	background: var(--dnth-bg-subtle);
+	border: 1px solid var(--dnth-border);
+	color: var(--dnth-text-heading);
+}
+
+.dnth-article-body .dnth-share-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.dnth-article-body a.dnth-share-btn,
+.dnth-article-body button.dnth-share-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	padding: 8px 14px;
+	border-radius: 10px;
+	background: var(--dnth-bg-surface);
+	border: 1px solid var(--dnth-border-strong);
+	color: var(--dnth-text-heading);
+	font-family: inherit;
+	font-size: 13px;
+	font-weight: 700;
+	text-decoration: none;
+	cursor: pointer;
+	transition: border-color 0.2s var(--dnth-ease), color 0.2s var(--dnth-ease), transform 0.2s var(--dnth-ease);
+}
+
+.dnth-article-body a.dnth-share-btn:hover,
+.dnth-article-body button.dnth-share-btn:hover {
+	border-color: var(--dnth-primary);
+	color: var(--dnth-primary-dark);
+	transform: translateY(-1px);
+}
+
+.dnth-article-body button.dnth-share-btn.is-copied {
+	border-color: #10b981;
+	color: #059669;
+}
+
+[data-dnth-theme="dark"] .dnth-article-body button.dnth-share-btn.is-copied {
+	color: #34d399;
+}

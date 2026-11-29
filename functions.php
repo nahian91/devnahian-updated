@@ -497,3 +497,66 @@ function devnahian_admin_column_css() {
 	<?php
 }
 add_action( 'admin_head', 'devnahian_admin_column_css' );
+
+/**
+ * Localize AJAX settings for single post emoji ratings.
+ */
+function devnahian_localize_post_rating_script() {
+	if ( ! is_singular( 'post' ) ) {
+		return;
+	}
+
+	wp_localize_script(
+		'devnahian-main',
+		'dnthRatingAjax',
+		array(
+			'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+			'thanks'  => esc_html__( 'Thanks for rating!', 'devnahian' ),
+			'updated' => esc_html__( 'Rating updated!', 'devnahian' ),
+			'copied'  => esc_html__( 'Link copied!', 'devnahian' ),
+		)
+	);
+}
+add_action( 'wp_enqueue_scripts', 'devnahian_localize_post_rating_script', 20 );
+
+/**
+ * Handle AJAX emoji rating submissions on single posts.
+ */
+function devnahian_handle_emoji_rating() {
+	$post_id  = isset( $_POST['post_id'] ) ? absint( $_POST['post_id'] ) : 0;
+	$reaction = isset( $_POST['reaction'] ) ? sanitize_key( wp_unslash( $_POST['reaction'] ) ) : '';
+	$previous = isset( $_POST['previous'] ) ? sanitize_key( wp_unslash( $_POST['previous'] ) ) : '';
+	$nonce    = isset( $_POST['nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['nonce'] ) ) : '';
+
+	if ( ! $post_id || ! wp_verify_nonce( $nonce, 'dnth_rate_post_' . $post_id ) ) {
+		wp_send_json_error( array( 'message' => esc_html__( 'Invalid request.', 'devnahian' ) ), 403 );
+	}
+
+	$allowed = array( 'love', 'fire', 'clap', 'bulb', 'meh' );
+	if ( ! in_array( $reaction, $allowed, true ) ) {
+		wp_send_json_error( array( 'message' => esc_html__( 'Invalid reaction.', 'devnahian' ) ), 400 );
+	}
+
+	if ( $previous && in_array( $previous, $allowed, true ) && $previous !== $reaction ) {
+		$prev_meta  = '_dnth_emoji_' . $previous;
+		$prev_count = max( 0, (int) get_post_meta( $post_id, $prev_meta, true ) - 1 );
+		update_post_meta( $post_id, $prev_meta, $prev_count );
+	}
+
+	$meta_key  = '_dnth_emoji_' . $reaction;
+	$new_count = (int) get_post_meta( $post_id, $meta_key, true ) + 1;
+	update_post_meta( $post_id, $meta_key, $new_count );
+
+	$counts = array();
+	foreach ( $allowed as $key ) {
+		$counts[ $key ] = (int) get_post_meta( $post_id, '_dnth_emoji_' . $key, true );
+	}
+
+	wp_send_json_success(
+		array(
+			'counts' => $counts,
+		)
+	);
+}
+add_action( 'wp_ajax_dnth_rate_post', 'devnahian_handle_emoji_rating' );
+add_action( 'wp_ajax_nopriv_dnth_rate_post', 'devnahian_handle_emoji_rating' );
