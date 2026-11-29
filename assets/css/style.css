@@ -1,21 +1,21 @@
 /* ==========================================================================
    DEVNAHIAN THEME MAIN STYLESHEET
-   1. Design Tokens & Reset
-   2. Utility Topbar & Sticky Glass Header
-   3. Mobile Slide-Over Drawer & Hire Me Modal
-   4. Shared Page Hero, Breadcrumb, Card Grid, Pagination & Sidebar
-   5. Home Page (Hero, Stack, Services, Dark Hire CTA, Projects, Plugins, Videos, FAQ, Blog)
-   6. Single Post & Premium Code Blocks
-   7. Projects & WordPress.org Products Templates
-   8. Tutorials Template
-   9. Default Page Template
-   10. 404 Page Template
-   11. Footer & Centered Theme Switcher
-   12. Responsive Breakpoints
+1. Design Tokens & Reset
+2. Utility Topbar & Sticky Glass Header
+3. Mobile Slide-Over Drawer & Hire Me Modal
+4. Shared Page Hero, Breadcrumb, Card Grid, Pagination & Sidebar
+5. Home Page (Hero, Stack, Services, Dark Hire CTA, Projects, Plugins, Videos, FAQ, Blog)
+6. Single Post & Premium Code Blocks
+7. Projects & WordPress.org Products Templates
+8. Tutorials Template
+9. Default Page Template
+10. 404 Page Template
+11. Footer & Centered Theme Switcher
+12. Responsive Breakpoints
    ========================================================================== */
 
 /* ==========================================================================
-   1. DESIGN TOKENS & RESET (LIGHT DEFAULT + DARK THEME, ZERO SHADOWS)
+1. DESIGN TOKENS & RESET (LIGHT DEFAULT + DARK THEME, ZERO SHADOWS)
    ========================================================================== */
 :root,
 [data-dnth-theme="light"] {
@@ -124,7 +124,7 @@ body.admin-bar .dnth-header {
 }
 
 /* ==========================================================================
-   2. UTILITY TOPBAR & STICKY GLASS HEADER
+2. UTILITY TOPBAR & STICKY GLASS HEADER
    ========================================================================== */
 .dnth-topbar {
 	background: var(--dnth-bg-topbar);
@@ -444,7 +444,7 @@ body.admin-bar .dnth-header {
 }
 
 /* ==========================================================================
-   3. MOBILE SLIDE-OVER DRAWER & HIRE ME MODAL
+3. MOBILE SLIDE-OVER DRAWER & HIRE ME MODAL
    ========================================================================== */
 .dnth-drawer-backdrop {
 	position: fixed;
@@ -743,7 +743,7 @@ a.dnth-hire-modal-item:hover {
 }
 
 /* ==========================================================================
-   4. SHARED PAGE HERO, BREADCRUMB, ARCHIVE/INDEX GRID, PAGINATION & SIDEBAR
+4. SHARED PAGE HERO, BREADCRUMB, ARCHIVE/INDEX GRID, PAGINATION & SIDEBAR
    ========================================================================== */
 .dnth-page-hero,
 .dnth-single-hero,
@@ -944,7 +944,8 @@ a.dnth-hire-modal-item:hover {
 
 .dnth-index-cover img {
 	width: 100%;
-	height: 100%;
+	height: auto;
+	aspect-ratio: 16 / 10;
 	object-fit: cover;
 	display: block;
 	transition: transform 0.35s var(--dnth-ease);
@@ -1010,15 +1011,16 @@ a.dnth-hire-modal-item:hover {
 	color: var(--dnth-primary-dark);
 }
 
-.dnth-index-excerpt {
+.dnth-index-excerpt,
+.dnth-index-excerpt p {
 	font-size: 14px;
-	line-height: 1.65;
+	line-height: 1.6;
 	color: var(--dnth-text-body);
 	margin: 0 0 20px;
-}
-
-.dnth-index-excerpt p {
-	margin: 0;
+	display: -webkit-box;
+	-webkit-line-clamp: 3;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
 }
 
 .dnth-index-meta {
@@ -1151,7 +1153,7 @@ a.dnth-hire-modal-item:hover {
 }
 
 /* ==========================================================================
-   5. HOME PAGE STYLES
+5. HOME PAGE STYLES
    ========================================================================== */
 .dnth-hero {
 	position: relative;
@@ -1249,6 +1251,29 @@ a.dnth-hire-modal-item:hover {
 	gap: 16px;
 	padding-top: 24px;
 	border-top: 1px solid var(--dnth-border);
+}
+
+.dnth-metric-item {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.dnth-metric-icon {
+	width: 38px;
+	height: 38px;
+	border-radius: 11px;
+	background: var(--dnth-primary-soft);
+	border: 1px solid var(--dnth-primary-border);
+	color: var(--dnth-primary-dark);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+}
+
+.dnth-metric-copy {
+	min-width: 0;
 }
 
 .dnth-metric-item strong {
@@ -1647,6 +1672,33 @@ a.dnth-hire-modal-item:hover {
 	margin: 0;
 }
 
+.dnth-section-header-row {
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 16px;
+	margin-bottom: 36px;
+}
+
+.dnth-section-header-copy {
+	max-width: 580px;
+}
+
+.dnth-section-header-copy h2 {
+	font-size: clamp(26px, 3.6vw, 36px);
+	font-weight: 800;
+	letter-spacing: -0.7px;
+	line-height: 1.22;
+	margin: 0 0 8px;
+}
+
+.dnth-section-header-copy p {
+	color: var(--dnth-text-body);
+	font-size: 15.5px;
+	margin: 0;
+}
+
 /* What I Do 2x2 Grid */
 .dnth-services-grid {
 	display: grid;
@@ -1957,6 +2009,17 @@ a.dnth-hire-item:hover {
 	color: #38bdf8;
 }
 
+.dnth-project-cover-title {
+	position: relative;
+	z-index: 2;
+	display: block;
+	font-size: 15px;
+	font-weight: 800;
+	line-height: 1.32;
+	color: #ffffff;
+	margin-top: 8px;
+}
+
 .dnth-project-body h3 {
 	font-size: 17.5px;
 	font-weight: 700;
@@ -2093,12 +2156,26 @@ a.dnth-hire-item:hover {
 	border-bottom: 1px solid var(--dnth-border);
 }
 
-.dnth-dark-section .dnth-section-head h2 {
+.dnth-dark-section .dnth-section-head h2,
+.dnth-dark-section .dnth-section-header-copy h2 {
 	color: #fff;
 }
 
-.dnth-dark-section .dnth-section-head p {
+.dnth-dark-section .dnth-section-head p,
+.dnth-dark-section .dnth-section-header-copy p {
 	color: #94a3b8;
+}
+
+.dnth-dark-section .dnth-btn-outline {
+	background: rgba(255, 255, 255, 0.04);
+	border-color: rgba(255, 255, 255, 0.2);
+	color: #f8fafc;
+}
+
+.dnth-dark-section .dnth-btn-outline:hover {
+	background: rgba(56, 189, 248, 0.14);
+	border-color: #38bdf8;
+	color: #7dd3fc;
 }
 
 .dnth-videos-grid {
@@ -2498,7 +2575,7 @@ a.dnth-hire-item:hover {
 }
 
 /* ==========================================================================
-   6. SINGLE POST & PREMIUM CODE BLOCKS
+6. SINGLE POST & PREMIUM CODE BLOCKS
    ========================================================================== */
 .dnth-single-cats {
 	display: flex;
@@ -2611,7 +2688,8 @@ a.dnth-hire-item:hover {
 .dnth-article-cover img,
 .dnth-page-cover img {
 	width: 100%;
-	height: 100%;
+	height: auto;
+	aspect-ratio: 16 / 9;
 	object-fit: cover;
 	display: block;
 }
@@ -2892,7 +2970,7 @@ a.dnth-hire-item:hover {
 }
 
 /* ==========================================================================
-   7. PROJECTS & WORDPRESS.ORG PRODUCTS TEMPLATES
+7. PROJECTS & WORDPRESS.ORG PRODUCTS TEMPLATES
    ========================================================================== */
 .dnth-projects-section,
 .dnth-products-section {
@@ -3388,7 +3466,7 @@ a.dnth-hire-item:hover {
 }
 
 /* ==========================================================================
-   8. TUTORIALS TEMPLATE
+8. TUTORIALS TEMPLATE
    ========================================================================== */
 .dnth-tut-section {
 	padding: 56px 0 84px;
@@ -3553,14 +3631,14 @@ a.dnth-hire-item:hover {
 }
 
 /* ==========================================================================
-   9. DEFAULT PAGE TEMPLATE
+9. DEFAULT PAGE TEMPLATE
    ========================================================================== */
 .dnth-page-section {
 	padding: 60px 0 84px;
 }
 
 /* ==========================================================================
-   10. 404 PAGE TEMPLATE
+10. 404 PAGE TEMPLATE
    ========================================================================== */
 .dnth-404-section {
 	position: relative;
@@ -3743,7 +3821,7 @@ a.dnth-hire-item:hover {
 }
 
 /* ==========================================================================
-   11. FOOTER & CENTERED DARK MODE SWITCHER
+11. FOOTER & CENTERED DARK MODE SWITCHER
    ========================================================================== */
 .dnth-footer {
 	background: #050811;
@@ -3966,7 +4044,7 @@ a.dnth-footer-contact-row:hover {
 }
 
 /* ==========================================================================
-   12. RESPONSIVE BREAKPOINTS
+12. RESPONSIVE BREAKPOINTS
    ========================================================================== */
 @media (max-width: 1024px) {
 	.dnth-nav-pills {
@@ -4619,87 +4697,9 @@ a.dnth-footer-contact-row:hover {
 	}
 }
 
-.dnth-metric-item {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-}
-
-.dnth-metric-icon {
-	width: 38px;
-	height: 38px;
-	border-radius: 11px;
-	background: var(--dnth-primary-soft);
-	border: 1px solid var(--dnth-primary-border);
-	color: var(--dnth-primary-dark);
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	flex-shrink: 0;
-}
-
-.dnth-metric-copy {
-	min-width: 0;
-}
-
-.dnth-section-header-row {
-	display: flex;
-	align-items: flex-end;
-	justify-content: space-between;
-	flex-wrap: wrap;
-	gap: 16px;
-	margin-bottom: 36px;
-}
-
-.dnth-section-header-copy {
-	max-width: 580px;
-}
-
-.dnth-section-header-copy h2 {
-	font-size: clamp(26px, 3.6vw, 36px);
-	font-weight: 800;
-	letter-spacing: -0.7px;
-	line-height: 1.22;
-	margin: 0 0 8px;
-}
-
-.dnth-section-header-copy p {
-	color: var(--dnth-text-body);
-	font-size: 15.5px;
-	margin: 0;
-}
-
-.dnth-dark-section .dnth-section-header-copy h2 {
-	color: #ffffff;
-}
-
-.dnth-dark-section .dnth-section-header-copy p {
-	color: #94a3b8;
-}
-
-.dnth-dark-section .dnth-btn-outline {
-	background: rgba(255, 255, 255, 0.04);
-	border-color: rgba(255, 255, 255, 0.2);
-	color: #f8fafc;
-}
-
-.dnth-dark-section .dnth-btn-outline:hover {
-	background: rgba(56, 189, 248, 0.14);
-	border-color: #38bdf8;
-	color: #7dd3fc;
-}
-
-.dnth-project-cover-title {
-	position: relative;
-	z-index: 2;
-	display: block;
-	font-size: 15px;
-	font-weight: 800;
-	line-height: 1.32;
-	color: #ffffff;
-	margin-top: 8px;
-}
-
+/* ==========================================================================
+   DARK FALLBACK COVERS (INDEX/SINGLE/RELATED & SIDEBAR THUMBNAILS)
+   ========================================================================== */
 .dnth-index-cover-frame {
 	position: relative;
 	display: flex;
@@ -4709,34 +4709,37 @@ a.dnth-footer-contact-row:hover {
 	min-height: 224px;
 	padding: 18px 20px 20px;
 	background:
-		radial-gradient(ellipse 70% 75% at 88% 12%, rgba(14, 165, 233, 0.18), transparent 60%),
-		radial-gradient(ellipse 60% 75% at 12% 92%, rgba(99, 102, 241, 0.15), transparent 60%),
-		linear-gradient(165deg, #ffffff 0%, #f1f5f9 100%);
-	border-bottom: 1px solid var(--dnth-border, #e2e8f0);
+		radial-gradient(ellipse 65% 70% at 90% 10%, rgba(56, 189, 248, 0.24), transparent 62%),
+		radial-gradient(ellipse 55% 65% at 10% 95%, rgba(99, 102, 241, 0.22), transparent 65%),
+		linear-gradient(145deg, #090e1a 0%, #111827 55%, #1e293b 100%);
+	border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+	color: #f8fafc;
 	text-decoration: none;
 	overflow: hidden;
-}
-
-[data-dnth-theme="dark"] .dnth-index-cover-frame {
-	background:
-		radial-gradient(ellipse 70% 75% at 88% 12%, rgba(56, 189, 248, 0.2), transparent 60%),
-		radial-gradient(ellipse 60% 75% at 12% 92%, rgba(129, 140, 248, 0.16), transparent 60%),
-		linear-gradient(165deg, #0b1120 0%, #050811 100%);
 }
 
 .dnth-index-cover-frame::before {
 	content: "";
 	position: absolute;
 	inset: 0;
-	background-image: radial-gradient(rgba(15, 23, 42, 0.09) 1px, transparent 1px);
-	background-size: 20px 20px;
-	mask-image: linear-gradient(to bottom, #000 25%, transparent 96%);
-	-webkit-mask-image: linear-gradient(to bottom, #000 25%, transparent 96%);
+	background-image:
+		linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+		linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+	background-size: 24px 24px;
+	mask-image: linear-gradient(to bottom, #000 30%, transparent 100%);
+	-webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent 100%);
 	pointer-events: none;
 }
 
-[data-dnth-theme="dark"] .dnth-index-cover-frame::before {
-	background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+.dnth-index-cover-frame::after {
+	content: "";
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	height: 3px;
+	background: linear-gradient(90deg, #38bdf8 0%, #818cf8 55%, #34d399 100%);
+	pointer-events: none;
 }
 
 .dnth-index-cover-top {
@@ -4758,19 +4761,19 @@ a.dnth-footer-contact-row:hover {
 	width: 7px;
 	height: 7px;
 	border-radius: 999px;
-	background: var(--dnth-border-strong, #cbd5e1);
+	background: rgba(148, 163, 184, 0.45);
 }
 
 .dnth-index-cover-dots span:nth-child(1) {
-	background: rgba(239, 68, 68, 0.75);
+	background: rgba(248, 113, 113, 0.8);
 }
 
 .dnth-index-cover-dots span:nth-child(2) {
-	background: rgba(245, 158, 11, 0.75);
+	background: rgba(251, 191, 36, 0.8);
 }
 
 .dnth-index-cover-dots span:nth-child(3) {
-	background: rgba(16, 185, 129, 0.75);
+	background: rgba(52, 211, 153, 0.8);
 }
 
 .dnth-index-cover-pill {
@@ -4781,9 +4784,9 @@ a.dnth-footer-contact-row:hover {
 	text-transform: uppercase;
 	padding: 3px 9px;
 	border-radius: 999px;
-	background: var(--dnth-primary-soft, #e0f2fe);
-	border: 1px solid var(--dnth-primary-border, rgba(14, 165, 233, 0.28));
-	color: var(--dnth-primary-dark, #0284c7);
+	background: rgba(56, 189, 248, 0.16);
+	border: 1px solid rgba(56, 189, 248, 0.35);
+	color: #7dd3fc;
 }
 
 .dnth-index-cover-headline {
@@ -4794,7 +4797,7 @@ a.dnth-footer-contact-row:hover {
 	font-weight: 800;
 	line-height: 1.3;
 	letter-spacing: -0.45px;
-	color: var(--dnth-text-heading, #0f172a);
+	color: #f8fafc;
 }
 
 .dnth-index-cover-foot {
@@ -4805,18 +4808,41 @@ a.dnth-footer-contact-row:hover {
 	justify-content: space-between;
 	gap: 12px;
 	padding-top: 10px;
-	border-top: 1px solid var(--dnth-border, rgba(148, 163, 184, 0.22));
+	border-top: 1px solid rgba(255, 255, 255, 0.14);
 	font-family: 'JetBrains Mono', monospace;
 	font-size: 11px;
-	color: var(--dnth-text-muted, #64748b);
+	color: #cbd5e1;
 }
-.dnth-index-excerpt,
-.dnth-index-excerpt p {
+
+.dnth-article-cover .dnth-index-cover-frame {
+	min-height: 260px;
+	padding: 24px 28px;
+}
+
+.dnth-article-cover .dnth-index-cover-headline {
+	font-size: clamp(22px, 3vw, 30px);
+}
+
+.dnth-related-cover .dnth-index-cover-frame {
+	min-height: 100%;
+	height: 100%;
+	padding: 12px 14px;
+	gap: 8px;
+	border-bottom: 0;
+}
+
+.dnth-related-cover .dnth-index-cover-headline {
+	font-size: 13px;
+	line-height: 1.25;
 	display: -webkit-box;
 	-webkit-line-clamp: 3;
 	-webkit-box-orient: vertical;
 	overflow: hidden;
-	line-height: 1.6;
+}
+
+.dnth-related-cover .dnth-index-cover-foot {
+	padding-top: 6px;
+	font-size: 9.5px;
 }
 
 /* ==========================================================================
@@ -4964,8 +4990,8 @@ a.dnth-footer-contact-row:hover {
 	border-radius: 10px;
 	overflow: hidden;
 	flex-shrink: 0;
-	background: var(--dnth-bg-subtle, #f1f5f9);
-	border: 1px solid var(--dnth-border, #e2e8f0);
+	background: #090e1a;
+	border: 1px solid rgba(148, 163, 184, 0.2);
 }
 
 .dnth-post-thumb a {
@@ -4990,16 +5016,11 @@ a.dnth-footer-contact-row:hover {
 	height: 100%;
 	padding: 6px;
 	background:
-		radial-gradient(ellipse 75% 75% at 85% 15%, rgba(14, 165, 233, 0.2), transparent 65%),
-		linear-gradient(160deg, #ffffff 0%, #f1f5f9 100%);
+		radial-gradient(ellipse 75% 75% at 85% 15%, rgba(56, 189, 248, 0.24), transparent 65%),
+		linear-gradient(145deg, #090e1a 0%, #111827 60%, #1e293b 100%);
+	color: #f8fafc;
 	text-decoration: none;
 	overflow: hidden;
-}
-
-[data-dnth-theme="dark"] .dnth-post-thumb-fallback {
-	background:
-		radial-gradient(ellipse 75% 75% at 85% 15%, rgba(56, 189, 248, 0.22), transparent 65%),
-		linear-gradient(160deg, #0b1120 0%, #050811 100%);
 }
 
 .dnth-post-thumb-dots {
@@ -5012,14 +5033,14 @@ a.dnth-footer-contact-row:hover {
 	width: 4px;
 	height: 4px;
 	border-radius: 999px;
-	background: var(--dnth-border-strong, #94a3b8);
+	background: rgba(148, 163, 184, 0.55);
 }
 
 .dnth-post-thumb-title {
 	font-size: 8.5px;
 	font-weight: 800;
 	line-height: 1.22;
-	color: var(--dnth-text-heading, #0f172a);
+	color: #f8fafc;
 	display: -webkit-box;
 	-webkit-line-clamp: 4;
 	-webkit-box-orient: vertical;
@@ -5057,42 +5078,4 @@ a.dnth-footer-contact-row:hover {
 	font-size: 11.5px;
 	font-weight: 600;
 	color: var(--dnth-text-muted, #64748b);
-}
-.dnth-article-cover .dnth-index-cover-frame {
-	min-height: 260px;
-	padding: 24px 28px;
-}
-
-.dnth-article-cover .dnth-index-cover-headline {
-	font-size: clamp(22px, 3vw, 30px);
-}
-.dnth-index-cover img {
-	width: 100%;
-	height: auto;
-	aspect-ratio: 16 / 10;
-	object-fit: cover;
-	display: block;
-}
-
-.dnth-article-cover img {
-	width: 100%;
-	height: auto;
-	aspect-ratio: 16 / 9;
-	object-fit: cover;
-	display: block;
-}
-.dnth-index-cover img {
-	width: 100%;
-	height: auto;
-	aspect-ratio: 16 / 10;
-	object-fit: cover;
-	display: block;
-}
-
-.dnth-article-cover img {
-	width: 100%;
-	height: auto;
-	aspect-ratio: 16 / 9;
-	object-fit: cover;
-	display: block;
 }

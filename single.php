@@ -165,25 +165,51 @@ while ( have_posts() ) :
 										<?php
 										while ( $related_query->have_posts() ) :
 											$related_query->the_post();
+											$rel_post_id     = get_the_ID();
+											$rel_has_thumb   = has_post_thumbnail( $rel_post_id );
+											$rel_author_id   = (int) get_the_author_meta( 'ID' );
+											$rel_author_name = get_the_author_meta( 'display_name', $rel_author_id );
+											$rel_read_mins   = function_exists( 'devnahian_get_post_reading_time' )
+												? devnahian_get_post_reading_time( $rel_post_id )
+												: max( 1, (int) ceil( str_word_count( wp_strip_all_tags( get_the_content() ) ) / 200 ) );
 											$post_categories = get_the_category();
 											$first_cat       = ! empty( $post_categories ) ? $post_categories[0] : null;
 											?>
 											<article class="dnth-related-card">
 												<div class="dnth-related-cover">
-													<a href="<?php the_permalink(); ?>">
-														<?php
-														if ( has_post_thumbnail() ) {
+													<?php if ( $rel_has_thumb ) : ?>
+														<a href="<?php the_permalink(); ?>">
+															<?php
 															the_post_thumbnail(
 																'medium_large',
 																array(
 																	'loading' => 'lazy',
 																)
 															);
-														} else {
-															echo '<img src="' . esc_url( get_template_directory_uri() . '/assets/img/default.jpg' ) . '" alt="' . esc_attr( get_the_title() ) . '" loading="lazy">';
-														}
-														?>
-													</a>
+															?>
+														</a>
+													<?php else : ?>
+														<a href="<?php the_permalink(); ?>" class="dnth-index-cover-frame">
+															<div class="dnth-index-cover-top">
+																<span class="dnth-index-cover-dots" aria-hidden="true">
+																	<span></span><span></span><span></span>
+																</span>
+															</div>
+															<h4 class="dnth-index-cover-headline"><?php the_title(); ?></h4>
+															<div class="dnth-index-cover-foot">
+																<span><?php echo esc_html( $rel_author_name ); ?></span>
+																<span>
+																	<?php
+																	printf(
+																		/* translators: %d: Estimated reading time in minutes. */
+																		esc_html( _n( '%d min read', '%d mins read', $rel_read_mins, 'devnahian' ) ),
+																		absint( $rel_read_mins )
+																	);
+																	?>
+																</span>
+															</div>
+														</a>
+													<?php endif; ?>
 												</div>
 												<div class="dnth-related-body">
 													<?php if ( $first_cat ) : ?>
