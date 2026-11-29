@@ -76,6 +76,7 @@ while ( have_posts() ) :
 	$dnth_tutorial_terms = get_the_terms( $dnth_post_id, 'tutorial_category' );
 	$dnth_word_count     = str_word_count( wp_strip_all_tags( get_the_content() ) );
 	$dnth_reading_time   = max( 1, (int) ceil( $dnth_word_count / 200 ) );
+	$dnth_author_id      = (int) get_the_author_meta( 'ID' );
 
 	$dnth_msg_key   = 'dnth_tut_msg_' . $dnth_post_id . '_' . get_current_user_id();
 	$dnth_flash_msg = get_transient( $dnth_msg_key );
@@ -86,70 +87,75 @@ while ( have_posts() ) :
 
 	<main id="primary" class="site-main">
 
-		<section class="breadcumb-area dnth-tutorial-breadcrumb" style="background-image:url('<?php echo esc_url( get_template_directory_uri() . '/assets/img/bg-footer.jpg' ); ?>');">
-			<div class="container">
-				<div class="row">
-					<div class="col-md-12">
-						<div class="post-single-content">
-							<h4><?php the_title(); ?></h4>
-						</div>
+		<section class="dnth-single-hero" aria-label="<?php esc_attr_e( 'Tutorial header and breadcrumb', 'devnahian' ); ?>">
+			<div class="dnth-container dnth-single-hero-inner">
+				<nav class="dnth-breadcrumb" aria-label="<?php esc_attr_e( 'Breadcrumb', 'devnahian' ); ?>">
+					<a href="<?php echo esc_url( home_url( '/' ) ); ?>">
+						<svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+						<span><?php esc_html_e( 'Home', 'devnahian' ); ?></span>
+					</a>
+					<span class="dnth-breadcrumb-sep" aria-hidden="true">/</span>
+					<span><?php esc_html_e( 'Tutorials', 'devnahian' ); ?></span>
+					<span class="dnth-breadcrumb-sep" aria-hidden="true">/</span>
+					<span class="dnth-breadcrumb-current"><?php the_title(); ?></span>
+				</nav>
+
+				<?php if ( ! empty( $dnth_tutorial_terms ) && ! is_wp_error( $dnth_tutorial_terms ) ) : ?>
+					<div class="dnth-single-cats">
+						<?php
+						foreach ( $dnth_tutorial_terms as $dnth_term ) {
+							$dnth_term_link = get_term_link( $dnth_term );
+							if ( ! is_wp_error( $dnth_term_link ) ) {
+								echo '<a href="' . esc_url( $dnth_term_link ) . '">' . esc_html( $dnth_term->name ) . '</a>';
+							}
+						}
+						?>
 					</div>
+				<?php endif; ?>
+
+				<h1 class="dnth-single-title"><?php the_title(); ?></h1>
+
+				<div class="dnth-single-meta">
+					<span class="dnth-single-author">
+						<?php echo wp_kses_post( get_avatar( $dnth_author_id, 56 ) ); ?>
+						<a href="<?php echo esc_url( get_author_posts_url( $dnth_author_id ) ); ?>">
+							<?php echo esc_html( get_the_author() ); ?>
+						</a>
+					</span>
+					<span aria-hidden="true">&bull;</span>
+					<time datetime="<?php echo esc_attr( get_the_date( 'c', $dnth_post_id ) ); ?>">
+						<?php echo esc_html( get_the_date( '', $dnth_post_id ) ); ?>
+					</time>
+					<span aria-hidden="true">&bull;</span>
+					<span>
+						<?php
+						printf(
+							/* translators: %d: estimated reading time in minutes */
+							esc_html( _n( 'Reading Time: %d min', 'Reading Time: %d mins', $dnth_reading_time, 'devnahian' ) ),
+							(int) $dnth_reading_time
+						);
+						?>
+					</span>
 				</div>
 			</div>
 		</section>
 
-		<!-- post-default -->
-		<section class="section dnth-tutorial-section">
-			<div class="container-fluid">
-				<div class="row">
-					<div class="col-lg-8 mb-20">
-						<!-- Post-single -->
-						<article id="post-<?php echo (int) $dnth_post_id; ?>" <?php post_class( 'post-single dnth-tutorial-article' ); ?>>
-
-							<div class="dnth-tutorial-meta-bar">
-								<div class="dnth-tutorial-badges">
-									<?php
-									if ( ! empty( $dnth_tutorial_terms ) && ! is_wp_error( $dnth_tutorial_terms ) ) :
-										foreach ( $dnth_tutorial_terms as $dnth_term ) :
-											$dnth_term_link = get_term_link( $dnth_term );
-											if ( ! is_wp_error( $dnth_term_link ) ) :
-												?>
-												<a href="<?php echo esc_url( $dnth_term_link ); ?>" class="dnth-tutorial-badge">
-													<?php echo esc_html( $dnth_term->name ); ?>
-												</a>
-												<?php
-											endif;
-										endforeach;
-									endif;
-									?>
-								</div>
-
-								<div class="dnth-tutorial-meta-stats">
-									<time datetime="<?php echo esc_attr( get_the_date( 'c', $dnth_post_id ) ); ?>">
-										<?php echo esc_html( get_the_date( '', $dnth_post_id ) ); ?>
-									</time>
-									<span>&bull;</span>
-									<span>
-										<?php
-										/* translators: %d: estimated reading time in minutes */
-										printf( esc_html__( '%d min read', 'devnahian' ), (int) $dnth_reading_time );
-										?>
-									</span>
-								</div>
-							</div>
-
-							<?php if ( has_post_thumbnail( $dnth_post_id ) ) : ?>
-								<div class="post-single-image dnth-post-single-image">
-									<?php echo get_the_post_thumbnail( $dnth_post_id, 'large' ); ?>
+		<section class="dnth-single-section">
+			<div class="dnth-container">
+				<div class="dnth-single-layout">
+					<div>
+						<article id="post-<?php echo (int) $dnth_post_id; ?>" <?php post_class( 'dnth-article-card' ); ?>>
+							<?php if ( '' === $dnth_embed_url && has_post_thumbnail( $dnth_post_id ) ) : ?>
+								<div class="dnth-article-cover">
+									<?php echo get_the_post_thumbnail( $dnth_post_id, 'large', array( 'loading' => 'lazy' ) ); ?>
 								</div>
 							<?php endif; ?>
 
-							<div class="post-single-body dnth-post-single-body">
+							<div class="dnth-article-body">
 								<?php if ( '' !== $dnth_embed_url ) : ?>
-									<div class="post-single-video dnth-post-single-video">
-										<div class="dnth-tutorial-video-frame embed-responsive embed-responsive-16by9">
+									<div class="dnth-tutorial-video-wrap">
+										<div class="dnth-tutorial-video-frame">
 											<iframe
-												class="embed-responsive-item"
 												src="<?php echo esc_url( $dnth_embed_url ); ?>"
 												title="<?php the_title_attribute(); ?>"
 												allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
@@ -161,13 +167,11 @@ while ( have_posts() ) :
 								<?php endif; ?>
 
 								<?php if ( '' !== trim( get_the_content() ) ) : ?>
-									<div class="post-single-text dnth-post-single-text">
-										<?php the_content(); ?>
-									</div>
+									<?php the_content(); ?>
 								<?php endif; ?>
 
 								<?php if ( '' !== trim( $dnth_resource_url ) ) : ?>
-									<div class="post-video-download dnth-tutorial-download-card">
+									<div class="dnth-tutorial-download-card">
 										<h4 class="dnth-tutorial-download-title"><?php esc_html_e( 'Download Tutorial Resource', 'devnahian' ); ?></h4>
 										<p class="dnth-tutorial-download-desc">
 											<?php esc_html_e( 'Enter your email address to receive a one-time download link (valid for 24 hours).', 'devnahian' ); ?>
@@ -190,24 +194,22 @@ while ( have_posts() ) :
 												placeholder="<?php esc_attr_e( 'Enter your email address', 'devnahian' ); ?>"
 												class="dnth-tutorial-email-input"
 											/>
-											<button type="submit" name="dnth_tutorial_download_submit" value="1" class="dnth-tutorial-email-btn">
+											<button type="submit" name="dnth_tutorial_download_submit" value="1" class="dnth-btn dnth-btn-primary">
 												<?php esc_html_e( 'Send Download Link', 'devnahian' ); ?>
 											</button>
 										</form>
 									</div>
 								<?php endif; ?>
 							</div>
-						</article><!-- / -->
+						</article>
 					</div>
 
-					<div class="col-lg-4">
-						<div class="dnth-tutorial-sidebar-sticky">
-							<?php get_sidebar(); ?>
-						</div>
-					</div>
+					<aside class="dnth-sidebar" aria-label="<?php esc_attr_e( 'Tutorial Sidebar', 'devnahian' ); ?>">
+						<?php get_sidebar(); ?>
+					</aside>
 				</div>
 			</div>
-		</section><!-- / -->
+		</section>
 
 	</main><!-- #main -->
 
