@@ -83,8 +83,9 @@ $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/88016861
 $youtube_url   = get_theme_mod( 'dnth_youtube_url', 'https://www.youtube.com/@CodewithAbdullahNahian' );
 $wporg_profile = 'https://profiles.wordpress.org/' . rawurlencode( $wp_author_slug ) . '/';
 
-$showcase_plugins_display = $live_plugin_count > 0 ? $live_plugin_count . '+' : '15+';
-$showcase_installs_display = $live_install_sum > 0 ? number_format_i18n( $live_install_sum ) . '+' : '10K+';
+$showcase_plugins_display   = $live_plugin_count > 0 ? $live_plugin_count . '+' : '15+';
+$showcase_installs_display  = $live_install_sum > 0 ? number_format_i18n( $live_install_sum ) . '+' : '10K+';
+$showcase_downloads_display = $live_download_sum > 0 ? number_format_i18n( $live_download_sum ) . '+' : '50K+';
 
 // 4. 6 Random Video Tutorials from "Code with Abdullah Nahian".
 $video_pool = array(
@@ -195,7 +196,7 @@ $video_items = array_slice( $video_pool, 0, 6 );
 		position: relative;
 		z-index: 2;
 		display: grid;
-		grid-template-columns: 1.15fr 0.85fr;
+		grid-template-columns: 1.12fr 0.88fr;
 		align-items: center;
 		gap: 48px;
 	}
@@ -277,20 +278,44 @@ $video_items = array_slice( $video_pool, 0, 6 );
 		color: var(--dnth-text-muted, #64748b);
 	}
 
-	/* Hero Right: Engineering Architecture Panel */
+	/* Hero Right: Premium Engineering Architecture Panel */
 	.dnth-hero-showcase {
-		background: var(--dnth-bg-surface, #ffffff);
+		position: relative;
+		background:
+			radial-gradient(circle at 90% 10%, rgba(14, 165, 233, 0.11), transparent 45%),
+			radial-gradient(circle at 12% 95%, rgba(99, 102, 241, 0.10), transparent 45%),
+			linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 		border: 1px solid var(--dnth-border, #e2e8f0);
-		border-radius: 24px;
-		padding: 22px;
+		border-radius: 26px;
+		padding: 24px;
 		display: flex;
 		flex-direction: column;
 		gap: 16px;
+		overflow: hidden;
+		transition: border-color 0.25s cubic-bezier(0.22, 1, 0.36, 1), transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	.dnth-hero-showcase::before {
+		content: "";
+		position: absolute;
+		top: 0;
+		left: 24px;
+		right: 24px;
+		height: 2px;
+		background: linear-gradient(90deg, transparent, #0ea5e9, #6366f1, transparent);
+		pointer-events: none;
+	}
+
+	.dnth-hero-showcase:hover {
+		border-color: rgba(14, 165, 233, 0.55);
 	}
 
 	[data-dnth-theme="dark"] .dnth-hero-showcase {
-		background: rgba(11, 17, 32, 0.88);
-		border-color: rgba(255, 255, 255, 0.12);
+		background:
+			radial-gradient(circle at 90% 10%, rgba(56, 189, 248, 0.16), transparent 48%),
+			radial-gradient(circle at 12% 95%, rgba(129, 140, 248, 0.14), transparent 48%),
+			linear-gradient(180deg, #0e172a 0%, #070c18 100%);
+		border-color: rgba(255, 255, 255, 0.13);
 	}
 
 	.dnth-panel-topbar {
@@ -302,6 +327,25 @@ $video_items = array_slice( $video_pool, 0, 6 );
 		border-bottom: 1px solid var(--dnth-border, #e2e8f0);
 	}
 
+	[data-dnth-theme="dark"] .dnth-panel-topbar {
+		border-bottom-color: rgba(255, 255, 255, 0.09);
+	}
+
+	.dnth-panel-brand {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+
+	.dnth-panel-pulse {
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: #10b981;
+		box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.18);
+		flex-shrink: 0;
+	}
+
 	.dnth-panel-eyebrow {
 		font-family: 'JetBrains Mono', monospace;
 		font-size: 11px;
@@ -309,6 +353,10 @@ $video_items = array_slice( $video_pool, 0, 6 );
 		text-transform: uppercase;
 		letter-spacing: 0.7px;
 		color: var(--dnth-text-muted, #64748b);
+	}
+
+	[data-dnth-theme="dark"] .dnth-panel-eyebrow {
+		color: #94a3b8;
 	}
 
 	.dnth-verified-tag {
@@ -320,50 +368,77 @@ $video_items = array_slice( $video_pool, 0, 6 );
 		background: rgba(16, 185, 129, 0.12);
 		border: 1px solid rgba(16, 185, 129, 0.28);
 		color: #059669;
+		text-decoration: none;
 		white-space: nowrap;
+		transition: border-color 0.2s ease, transform 0.2s ease;
+	}
+
+	.dnth-verified-tag:hover {
+		border-color: rgba(16, 185, 129, 0.55);
+		transform: translateY(-1px);
 	}
 
 	[data-dnth-theme="dark"] .dnth-verified-tag {
 		color: #34d399;
+		background: rgba(16, 185, 129, 0.14);
 	}
 
 	.dnth-panel-kpis {
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 10px;
 	}
 
 	.dnth-panel-kpi {
-		background: var(--dnth-bg-subtle, #f1f5f9);
+		background: rgba(255, 255, 255, 0.8);
 		border: 1px solid var(--dnth-border, #e2e8f0);
-		border-radius: 12px;
-		padding: 12px 14px;
+		border-radius: 13px;
+		padding: 12px 12px;
+		transition: border-color 0.2s ease, transform 0.2s ease;
+	}
+
+	.dnth-panel-kpi:hover {
+		border-color: var(--dnth-primary, #0ea5e9);
+		transform: translateY(-2px);
+	}
+
+	[data-dnth-theme="dark"] .dnth-panel-kpi {
+		background: rgba(15, 23, 42, 0.78);
+		border-color: rgba(255, 255, 255, 0.09);
 	}
 
 	.dnth-panel-kpi strong {
 		display: block;
 		font-family: 'JetBrains Mono', monospace;
-		font-size: 18px;
+		font-size: 16px;
 		font-weight: 800;
 		color: var(--dnth-text-heading, #0f172a);
-		line-height: 1.2;
+		line-height: 1.25;
+	}
+
+	[data-dnth-theme="dark"] .dnth-panel-kpi strong {
+		color: #f8fafc;
 	}
 
 	.dnth-panel-kpi span {
 		display: block;
-		font-size: 11.5px;
+		font-size: 11px;
 		font-weight: 600;
 		color: var(--dnth-text-muted, #64748b);
 		margin-top: 3px;
 	}
 
+	[data-dnth-theme="dark"] .dnth-panel-kpi span {
+		color: #94a3b8;
+	}
+
 	.dnth-code-window {
-		background: #0b1120;
-		border: 1px solid rgba(255, 255, 255, 0.1);
-		border-radius: 14px;
+		background: #060b16;
+		border: 1px solid rgba(148, 163, 184, 0.2);
+		border-radius: 16px;
 		padding: 15px 16px;
 		font-size: 12px;
-		line-height: 1.75;
+		line-height: 1.78;
 		color: #cbd5e1;
 		overflow-x: auto;
 	}
@@ -374,10 +449,13 @@ $video_items = array_slice( $video_pool, 0, 6 );
 		justify-content: space-between;
 		gap: 8px;
 		margin-bottom: 10px;
+		padding-bottom: 8px;
+		border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 	}
 
 	.dnth-code-dots-left {
 		display: flex;
+		align-items: center;
 		gap: 6px;
 	}
 
@@ -388,9 +466,33 @@ $video_items = array_slice( $video_pool, 0, 6 );
 		display: inline-block;
 	}
 
+	.dnth-code-meta {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+
 	.dnth-code-file {
 		font-size: 11px;
 		color: #94a3b8;
+	}
+
+	.dnth-snippet-copy {
+		background: rgba(255, 255, 255, 0.07);
+		border: 1px solid rgba(255, 255, 255, 0.14);
+		color: #e2e8f0;
+		border-radius: 6px;
+		padding: 2px 8px;
+		font-family: 'JetBrains Mono', monospace;
+		font-size: 10.5px;
+		font-weight: 600;
+		cursor: pointer;
+		transition: border-color 0.2s ease, color 0.2s ease;
+	}
+
+	.dnth-snippet-copy:hover {
+		border-color: #38bdf8;
+		color: #7dd3fc;
 	}
 
 	.dnth-c-keyword { color: #c084fc; }
@@ -405,23 +507,45 @@ $video_items = array_slice( $video_pool, 0, 6 );
 	}
 
 	.dnth-eco-pill {
-		background: var(--dnth-bg-subtle, #f1f5f9);
+		background: rgba(255, 255, 255, 0.8);
 		border: 1px solid var(--dnth-border, #e2e8f0);
-		border-radius: 11px;
-		padding: 10px 13px;
+		border-radius: 12px;
+		padding: 11px 13px;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 6px;
+		gap: 8px;
 		font-size: 12.5px;
-		font-weight: 600;
+		font-weight: 700;
 		color: var(--dnth-text-heading, #0f172a);
+		transition: border-color 0.2s ease, transform 0.2s ease;
+	}
+
+	.dnth-eco-pill:hover {
+		border-color: var(--dnth-primary, #0ea5e9);
+		transform: translateY(-1px);
+	}
+
+	[data-dnth-theme="dark"] .dnth-eco-pill {
+		background: rgba(15, 23, 42, 0.78);
+		border-color: rgba(255, 255, 255, 0.09);
+		color: #f1f5f9;
 	}
 
 	.dnth-eco-pill span:last-child {
 		color: var(--dnth-primary-dark, #0284c7);
+		background: var(--dnth-primary-soft, #e0f2fe);
+		padding: 2px 7px;
+		border-radius: 6px;
 		font-family: 'JetBrains Mono', monospace;
-		font-size: 11px;
+		font-size: 10.5px;
+		font-weight: 700;
+		white-space: nowrap;
+	}
+
+	[data-dnth-theme="dark"] .dnth-eco-pill span:last-child {
+		color: #7dd3fc;
+		background: rgba(14, 165, 233, 0.16);
 	}
 
 	/* Compact Tech Stack Strip */
@@ -1552,18 +1676,27 @@ $video_items = array_slice( $video_pool, 0, 6 );
 			<!-- Right Engineering Architecture Panel -->
 			<aside class="dnth-hero-showcase" aria-label="<?php esc_attr_e( 'WordPress Engineering Stack Overview', 'devnahian' ); ?>">
 				<div class="dnth-panel-topbar">
-					<span class="dnth-panel-eyebrow"><?php esc_html_e( 'Architecture & Delivery', 'devnahian' ); ?></span>
-					<span class="dnth-verified-tag">WP.org @<?php echo esc_html( $wp_author_slug ); ?></span>
+					<div class="dnth-panel-brand">
+						<span class="dnth-panel-pulse" aria-hidden="true"></span>
+						<span class="dnth-panel-eyebrow"><?php esc_html_e( 'Engineering Workbench', 'devnahian' ); ?></span>
+					</div>
+					<a href="<?php echo esc_url( $wporg_profile ); ?>" target="_blank" rel="noopener noreferrer" class="dnth-verified-tag">
+						WP.org @<?php echo esc_html( $wp_author_slug ); ?> &nearr;
+					</a>
 				</div>
 
 				<div class="dnth-panel-kpis">
 					<div class="dnth-panel-kpi">
 						<strong><?php echo esc_html( $showcase_plugins_display ); ?></strong>
-						<span><?php esc_html_e( 'Published WP Plugins', 'devnahian' ); ?></span>
+						<span><?php esc_html_e( 'WP Plugins', 'devnahian' ); ?></span>
 					</div>
 					<div class="dnth-panel-kpi">
 						<strong><?php echo esc_html( $showcase_installs_display ); ?></strong>
-						<span><?php esc_html_e( 'Active Installations', 'devnahian' ); ?></span>
+						<span><?php esc_html_e( 'Active Installs', 'devnahian' ); ?></span>
+					</div>
+					<div class="dnth-panel-kpi">
+						<strong><?php echo esc_html( $showcase_downloads_display ); ?></strong>
+						<span><?php esc_html_e( 'Downloads', 'devnahian' ); ?></span>
 					</div>
 				</div>
 
@@ -1574,13 +1707,18 @@ $video_items = array_slice( $video_pool, 0, 6 );
 							<span class="dot" style="background:#f59e0b;"></span>
 							<span class="dot" style="background:#10b981;"></span>
 						</div>
-						<span class="dnth-code-file">plugin-init.php</span>
+						<div class="dnth-code-meta">
+							<span class="dnth-code-file">plugin-init.php</span>
+							<button type="button" class="dnth-snippet-copy" id="dnth-copy-snippet"><?php esc_html_e( 'Copy', 'devnahian' ); ?></button>
+						</div>
 					</div>
-					<div><span class="dnth-c-comment">// Clean, fast &amp; secure WordPress code</span></div>
-					<div><span class="dnth-c-keyword">add_action</span>( <span class="dnth-c-str">'init'</span>, <span class="dnth-c-keyword">function</span>() {</div>
-					<div>&nbsp;&nbsp;<span class="dnth-c-fn">dnth_build_custom_website</span>();</div>
-					<div>&nbsp;&nbsp;<span class="dnth-c-fn">dnth_create_wp_plugins</span>();</div>
-					<div>} );</div>
+					<div id="dnth-code-snippet-text">
+						<div><span class="dnth-c-comment">// Clean, fast &amp; secure WordPress architecture</span></div>
+						<div><span class="dnth-c-keyword">add_action</span>( <span class="dnth-c-str">'init'</span>, <span class="dnth-c-keyword">function</span>() {</div>
+						<div>&nbsp;&nbsp;<span class="dnth-c-fn">dnth_build_custom_website</span>();</div>
+						<div>&nbsp;&nbsp;<span class="dnth-c-fn">dnth_create_wp_plugins</span>();</div>
+						<div>} );</div>
+					</div>
 				</div>
 
 				<div class="dnth-eco-pills">
@@ -2211,6 +2349,21 @@ $video_items = array_slice( $video_pool, 0, 6 );
 
 <script>
 	document.addEventListener('DOMContentLoaded', function () {
+		// 0. Copy Code Snippet in Hero Showcase
+		const dnthSnippetBtn = document.getElementById('dnth-copy-snippet');
+		const dnthSnippetEl = document.getElementById('dnth-code-snippet-text');
+		if (dnthSnippetBtn && dnthSnippetEl && navigator.clipboard) {
+			dnthSnippetBtn.addEventListener('click', function () {
+				const snippetText = dnthSnippetEl.innerText.trim();
+				navigator.clipboard.writeText(snippetText).then(function () {
+					dnthSnippetBtn.textContent = '<?php echo esc_js( __( 'Copied!', 'devnahian' ) ); ?>';
+					setTimeout(function () {
+						dnthSnippetBtn.textContent = '<?php echo esc_js( __( 'Copy', 'devnahian' ) ); ?>';
+					}, 1800);
+				});
+			});
+		}
+
 		// 1. One-Click Copy Email in Hiring CTA
 		const dnthCopyBtn = document.getElementById('dnth-copy-email');
 		if (dnthCopyBtn && navigator.clipboard) {
@@ -2219,7 +2372,7 @@ $video_items = array_slice( $video_pool, 0, 6 );
 				navigator.clipboard.writeText(email).then(function () {
 					dnthCopyBtn.textContent = '<?php echo esc_js( __( 'Copied!', 'devnahian' ) ); ?>';
 					setTimeout(function () {
-						dnthCopyBtn.textContent = '<?php echo esc_js( __( 'Copy', 'devnahian' ) ); ?>';
+						dnthSnippetBtn.textContent = '<?php echo esc_js( __( 'Copy', 'devnahian' ) ); ?>';
 					}, 2000);
 				});
 			});
