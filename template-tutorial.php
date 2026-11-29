@@ -7,6 +7,28 @@
 
 get_header();
 
+if ( ! function_exists( 'dnth_get_youtube_thumbnail_from_url' ) ) {
+	/**
+	 * Extract YouTube video ID from common YouTube URL formats and return thumbnail URL.
+	 *
+	 * @param string $url YouTube video URL.
+	 * @return string
+	 */
+	function dnth_get_youtube_thumbnail_from_url( $url ) {
+		$url = trim( (string) $url );
+		if ( '' === $url ) {
+			return '';
+		}
+
+		$pattern = '/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|v\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/i';
+		if ( preg_match( $pattern, $url, $matches ) && ! empty( $matches[1] ) ) {
+			return 'https://i.ytimg.com/vi/' . $matches[1] . '/hqdefault.jpg';
+		}
+
+		return '';
+	}
+}
+
 $selected_cat = isset( $_GET['tutorial_cat'] ) ? sanitize_title( wp_unslash( $_GET['tutorial_cat'] ) ) : '';
 $paged        = max( 1, get_query_var( 'paged' ), get_query_var( 'page' ) );
 
@@ -79,11 +101,13 @@ $page_url        = get_permalink();
 					<?php
 					while ( $tutorials_query->have_posts() ) :
 						$tutorials_query->the_post();
-						$tut_id       = get_the_ID();
-						$tut_url      = get_permalink( $tut_id );
-						$youtube_url  = (string) get_post_meta( $tut_id, '_tutorial_youtube_url', true );
-						$resource_url = (string) get_post_meta( $tut_id, '_tutorial_resource_url', true );
-						$tut_terms    = get_the_terms( $tut_id, 'tutorial_category' );
+						$tut_id        = get_the_ID();
+						$tut_url       = get_permalink( $tut_id );
+						$youtube_url   = (string) get_post_meta( $tut_id, '_tutorial_youtube_url', true );
+						$resource_url  = (string) get_post_meta( $tut_id, '_tutorial_resource_url', true );
+						$tut_terms     = get_the_terms( $tut_id, 'tutorial_category' );
+						$yt_thumb_url  = dnth_get_youtube_thumbnail_from_url( $youtube_url );
+						$tut_title_alt = the_title_attribute( array( 'echo' => false ) );
 						?>
 						<article id="post-<?php echo (int) $tut_id; ?>" <?php post_class( 'dnth-tut-card' ); ?>>
 							<div class="dnth-tut-cover">
@@ -95,10 +119,16 @@ $page_url        = get_permalink();
 											'medium_large',
 											array(
 												'loading' => 'lazy',
-												'alt'     => the_title_attribute( array( 'echo' => false ) ),
+												'alt'     => $tut_title_alt,
 											)
 										);
 										?>
+									<?php elseif ( '' !== $yt_thumb_url ) : ?>
+										<img
+											src="<?php echo esc_url( $yt_thumb_url ); ?>"
+											alt="<?php echo esc_attr( $tut_title_alt ); ?>"
+											loading="lazy"
+										>
 									<?php endif; ?>
 								</a>
 								<?php if ( '' !== trim( $youtube_url ) ) : ?>
