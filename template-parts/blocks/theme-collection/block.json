@@ -1,0 +1,63 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "dnth/theme-collection",
+	"version": "1.0.0",
+	"title": "Guten Theme Block",
+	"category": "widgets",
+	"icon": "layout",
+	"description": "Display a theme collection card with image, description, features list, and demo/download links.",
+	"textdomain": "devnahian",
+	"attributes": {
+		"imageUrl": {
+			"type": "string",
+			"default": ""
+		},
+		"imageId": {
+			"type": "number",
+			"default": 0
+		},
+		"title": {
+			"type": "string",
+			"default": ""
+		},
+		"description": {
+			"type": "string",
+			"default": ""
+		},
+		"features": {
+			"type": "array",
+			"default": [],
+			"items": {
+				"type": "object",
+				"properties": {
+					"feature_title": {
+						"type": "string"
+					}
+				}
+			}
+		},
+		"demoLinkLabel": {
+			"type": "string",
+			"default": ""
+		},
+		"demoLink": {
+			"type": "string",
+			"default": ""
+		},
+		"downloadLinkLabel": {
+			"type": "string",
+			"default": ""
+		},
+		"downloadLink": {
+			"type": "string",
+			"default": ""
+		}
+	},
+	"supports": {
+		"html": false,
+		"align": [ "wide", "full" ]
+	},
+	"editorScript": "file:./index.js",
+	"render": "file:./render.php"
+}
