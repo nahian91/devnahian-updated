@@ -1212,3 +1212,319 @@ function devnahian_filter_posts_by_collection_block( $query ) {
 	);
 }
 add_action( 'pre_get_posts', 'devnahian_filter_posts_by_collection_block' );
+
+/**
+ * TEMPORARY MIGRATION TOOL: Convert acf/theme-collections blocks
+ * to native dnth/theme-collection blocks across posts.
+ * Remove this entire section once migration is complete.
+ *
+ * @package devnahian
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Resolve ACF image attribute (URL string, attachment ID, or image array) to URL & ID.
+ *
+ * @param mixed $raw_image Raw image value from ACF block data.
+ * @return array{url:string,id:int}
+ */
+function dnth_temp_resolve_acf_image( $raw_image ) {
+	$url = '';
+	$id  = 0;
+
+	if ( is_string( $raw_image ) ) {
+		$trimmed = trim( $raw_image );
+		if ( is_numeric( $trimmed ) ) {
+			$id  = (int) $trimmed;
+			$src = wp_get_attachment_image_url( $id, 'full' );
+			if ( $src ) {
+				$url = (string) $src;
+			}
+		} else {
+			$url = $trimmed;
+		}
+	} elseif ( is_int( $raw_image ) || is_float( $raw_image ) ) {
+		$id  = (int) $raw_image;
+		$src = wp_get_attachment_image_url( $id, 'full' );
+		if ( $src ) {
+			$url = (string) $src;
+		}
+	} elseif ( is_array( $raw_image ) ) {
+		if ( ! empty( $raw_image['url'] ) ) {
+			$url = (string) $raw_image['url'];
+		}
+		if ( ! empty( $raw_image['ID'] ) ) {
+			$id = (int) $raw_image['ID'];
+		} elseif ( ! empty( $raw_image['id'] ) ) {
+			$id = (int) $raw_image['id'];
+		}
+		if ( '' === $url && $id > 0 ) {
+			$src = wp_get_attachment_image_url( $id, 'full' );
+			if ( $src ) {
+				$url = (string) $src;
+			}
+		}
+	}
+
+	return array(
+		'url' => $url,
+		'id'  => $id,
+	);
+}
+
+/**
+ * Extract features list from ACF block data (array rows or features_N_feature_title keys).
+ *
+ * @param array $data ACF block data array.
+ * @return array<int, array{feature_title:string}>
+ */
+function dnth_temp_extract_acf_features( $data ) {
+	$features = array();
+
+	if ( ! is_array( $data ) ) {
+		return $features;
+	}
+
+	if ( ! empty( $data['features'] ) && is_array( $data['features'] ) ) {
+		foreach ( $data['features'] as $row ) {
+			if ( is_array( $row ) && ! empty( $row['feature_title'] ) ) {
+				$features[] = array(
+					'feature_title' => (string) $row['feature_title'],
+				);
+			} elseif ( is_string( $row ) && '' !== trim( $row ) ) {
+				$features[] = array(
+					'feature_title' => trim( $row ),
+				);
+			}
+		}
+	} elseif ( isset( $data['features'] ) && is_numeric( $data['features'] ) ) {
+		$count = (int) $data['features'];
+		for ( $i = 0; $i < $count; $i++ ) {
+			$key = 'features_' . $i . '_feature_title';
+			if ( ! empty( $data[ $key ] ) ) {
+				$features[] = array(
+					'feature_title' => (string) $data[ $key ],
+				);
+			}
+		}
+	}
+
+	return $features;
+}
+
+/**
+ * Recursively convert acf/theme-collections blocks inside parsed blocks.
+ *
+ * @param array $blocks        Parsed blocks array.
+ * @param int   $converted_num Counter for converted blocks.
+ * @return array
+ */
+function dnth_temp_convert_blocks_recursive( $blocks, &$converted_num ) {
+	foreach ( $blocks as $index => $block ) {
+		if ( ! is_array( $block ) ) {
+			continue;
+		}
+
+		if ( isset( $block['blockName'] ) && 'acf/theme-collections' === $block['blockName'] ) {
+			$acf_attrs = isset( $block['attrs'] ) && is_array( $block['attrs'] ) ? $block['attrs'] : array();
+			$acf_data  = isset( $acf_attrs['data'] ) && is_array( $acf_attrs['data'] ) ? $acf_attrs['data'] : array();
+			$image_info = dnth_temp_resolve_acf_image( isset( $acf_data['image'] ) ? $acf_data['image'] : '' );
+
+			$new_attrs = array(
+				'imageUrl'          => $image_info['url'],
+				'imageId'           => $image_info['id'],
+				'title'             => isset( $acf_data['title'] ) ? (string) $acf_data['title'] : '',
+				'description'       => isset( $acf_data['description'] ) ? (string) $acf_data['description'] : '',
+				'features'          => dnth_temp_extract_acf_features( $acf_data ),
+				'demoLinkLabel'     => isset( $acf_data['demo_link_label'] ) ? (string) $acf_data['demo_link_label'] : '',
+				'demoLink'          => isset( $acf_data['demo_link'] ) ? (string) $acf_data['demo_link'] : '',
+				'downloadLinkLabel' => isset( $acf_data['download_link_label'] ) ? (string) $acf_data['download_link_label'] : '',
+				'downloadLink'      => isset( $acf_data['download_link'] ) ? (string) $acf_data['download_link'] : '',
+			);
+
+			if ( ! empty( $acf_attrs['align'] ) ) {
+				$new_attrs['align'] = $acf_attrs['align'];
+			}
+
+			$blocks[ $index ] = array(
+				'blockName'    => 'dnth/theme-collection',
+				'attrs'        => $new_attrs,
+				'innerBlocks'  => isset( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) ? $block['innerBlocks'] : array(),
+				'innerHTML'    => '',
+				'innerContent' => array(),
+			);
+
+			$converted_num++;
+		}
+
+		if ( ! empty( $blocks[ $index ]['innerBlocks'] ) && is_array( $blocks[ $index ]['innerBlocks'] ) ) {
+			$blocks[ $index ]['innerBlocks'] = dnth_temp_convert_blocks_recursive( $blocks[ $index ]['innerBlocks'], $converted_num );
+		}
+	}
+
+	return $blocks;
+}
+
+/**
+ * Scan or convert matching posts.
+ *
+ * @param bool $apply_changes True to update post_content, false for dry run.
+ * @return array{posts_matched:int,posts_updated:int,blocks_converted:int,rows:array}
+ */
+function dnth_temp_run_theme_collection_migration( $apply_changes = false ) {
+	$query = new WP_Query(
+		array(
+			'post_type'      => array( 'post', 'page', 'tutorial', 'themes' ),
+			'post_status'    => array( 'publish', 'draft', 'pending', 'private', 'future' ),
+			'posts_per_page' => -1,
+			'no_found_rows'  => true,
+		)
+	);
+
+	$posts_matched    = 0;
+	$posts_updated    = 0;
+	$blocks_converted = 0;
+	$rows             = array();
+
+	if ( ! empty( $query->posts ) ) {
+		foreach ( $query->posts as $post ) {
+			if ( false === strpos( $post->post_content, 'acf/theme-collections' ) ) {
+				continue;
+			}
+
+			$parsed        = parse_blocks( $post->post_content );
+			$post_conv_num = 0;
+			$updated_tree  = dnth_temp_convert_blocks_recursive( $parsed, $post_conv_num );
+
+			if ( $post_conv_num <= 0 ) {
+				continue;
+			}
+
+			$posts_matched++;
+			$blocks_converted += $post_conv_num;
+
+			$serialized = serialize_blocks( $updated_tree );
+			$did_save   = false;
+
+			if ( $apply_changes && $serialized !== $post->post_content ) {
+				$result = wp_update_post(
+					array(
+						'ID'           => $post->ID,
+						'post_content' => wp_slash( $serialized ),
+					),
+					true
+				);
+				if ( ! is_wp_error( $result ) && (int) $result > 0 ) {
+					$did_save = true;
+					$posts_updated++;
+				}
+			}
+
+			$rows[] = array(
+				'id'        => $post->ID,
+				'title'     => get_the_title( $post->ID ),
+				'post_type' => $post->post_type,
+				'count'     => $post_conv_num,
+				'status'    => $apply_changes ? ( $did_save ? 'Converted' : 'Skipped / Error' ) : 'Preview Ready',
+			);
+		}
+	}
+
+	return array(
+		'posts_matched'    => $posts_matched,
+		'posts_updated'    => $posts_updated,
+		'blocks_converted' => $blocks_converted,
+		'rows'             => $rows,
+	);
+}
+
+/**
+ * Add temporary submenu under Tools.
+ */
+function dnth_temp_add_migration_admin_page() {
+	add_management_page(
+		__( 'Convert ACF Themes', 'devnahian' ),
+		__( 'Convert ACF Themes', 'devnahian' ),
+		'manage_options',
+		'dnth-convert-acf-themes',
+		'dnth_temp_render_migration_admin_page'
+	);
+}
+add_action( 'admin_menu', 'dnth_temp_add_migration_admin_page' );
+
+/**
+ * Render temporary migration admin UI.
+ */
+function dnth_temp_render_migration_admin_page() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( esc_html__( 'You do not have permission to run this tool.', 'devnahian' ) );
+	}
+
+	$action = '';
+	$report = null;
+
+	if ( isset( $_POST['dnth_migration_action'] ) ) {
+		check_admin_referer( 'dnth_temp_theme_migration_nonce', 'dnth_temp_nonce_field' );
+		$action = sanitize_key( wp_unslash( $_POST['dnth_migration_action'] ) );
+
+		if ( 'dry_run' === $action ) {
+			$report = dnth_temp_run_theme_collection_migration( false );
+		} elseif ( 'convert_now' === $action ) {
+			$report = dnth_temp_run_theme_collection_migration( true );
+		}
+	}
+	?>
+	<div class="wrap">
+		<h1><?php esc_html_e( 'Temporary Migration: ACF Theme Collections to Guten Theme Block', 'devnahian' ); ?></h1>
+		<p><?php esc_html_e( 'Converts acf/theme-collections blocks into dnth/theme-collection blocks. Run a Dry Run first, then click Convert All Now.', 'devnahian' ); ?></p>
+
+		<form method="post" style="margin:20px 0;display:flex;gap:12px;align-items:center;">
+			<?php wp_nonce_field( 'dnth_temp_theme_migration_nonce', 'dnth_temp_nonce_field' ); ?>
+			<button type="submit" name="dnth_migration_action" value="dry_run" class="button button-secondary">
+				<?php esc_html_e( 'Dry Run (Preview)', 'devnahian' ); ?>
+			</button>
+			<button type="submit" name="dnth_migration_action" value="convert_now" class="button button-primary" onclick="return confirm('Convert all matching ACF Theme Collections blocks to Guten Theme Block now?');">
+				<?php esc_html_e( 'Convert All Now', 'devnahian' ); ?>
+			</button>
+		</form>
+
+		<?php if ( is_array( $report ) ) : ?>
+			<div class="notice notice-info" style="padding:12px 16px;">
+				<p>
+					<strong><?php esc_html_e( 'Matched Posts:', 'devnahian' ); ?></strong> <?php echo absint( $report['posts_matched'] ); ?> &nbsp;|&nbsp;
+					<strong><?php esc_html_e( 'Blocks Found / Converted:', 'devnahian' ); ?></strong> <?php echo absint( $report['blocks_converted'] ); ?> &nbsp;|&nbsp;
+					<strong><?php esc_html_e( 'Posts Updated:', 'devnahian' ); ?></strong> <?php echo absint( $report['posts_updated'] ); ?>
+				</p>
+			</div>
+
+			<?php if ( ! empty( $report['rows'] ) ) : ?>
+				<table class="widefat striped" style="margin-top:16px;max-width:900px;">
+					<thead>
+						<tr>
+							<th><?php esc_html_e( 'ID', 'devnahian' ); ?></th>
+							<th><?php esc_html_e( 'Title', 'devnahian' ); ?></th>
+							<th><?php esc_html_e( 'Type', 'devnahian' ); ?></th>
+							<th><?php esc_html_e( 'Blocks', 'devnahian' ); ?></th>
+							<th><?php esc_html_e( 'Result', 'devnahian' ); ?></th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php foreach ( $report['rows'] as $row ) : ?>
+							<tr>
+								<td><?php echo absint( $row['id'] ); ?></td>
+								<td><?php echo esc_html( $row['title'] ); ?></td>
+								<td><?php echo esc_html( $row['post_type'] ); ?></td>
+								<td><?php echo absint( $row['count'] ); ?></td>
+								<td><?php echo esc_html( $row['status'] ); ?></td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+			<?php else : ?>
+				<p><?php esc_html_e( 'No posts containing acf/theme-collections blocks were found.', 'devnahian' ); ?></p>
+			<?php endif; ?>
+		<?php endif; ?>
+	</div>
+	<?php
+}
