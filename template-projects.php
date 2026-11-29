@@ -185,8 +185,15 @@ get_header();
 		flex: 1;
 	}
 
+	.dnth-project-meta-top {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		margin-bottom: 10px;
+	}
+
 	.dnth-project-tag {
-		align-self: flex-start;
 		font-family: 'JetBrains Mono', monospace;
 		font-size: 11px;
 		font-weight: 600;
@@ -197,7 +204,16 @@ get_header();
 		background: var(--dnth-primary-soft, #e0f2fe);
 		border: 1px solid var(--dnth-primary-border, #bae6fd);
 		color: var(--dnth-primary-dark, #0284c7);
-		margin-bottom: 10px;
+	}
+
+	.dnth-project-version {
+		font-family: 'JetBrains Mono', monospace;
+		font-size: 11px;
+		font-weight: 600;
+		padding: 3px 8px;
+		border-radius: 6px;
+		background: var(--dnth-bg-muted, #f1f5f9);
+		color: var(--dnth-text-muted, #64748b);
 	}
 
 	.dnth-project-title {
@@ -223,7 +239,37 @@ get_header();
 		font-size: 14px;
 		line-height: 1.65;
 		color: var(--dnth-text-body, #475569);
+		margin: 0 0 14px;
+	}
+
+	.dnth-project-tech-list {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin: 0 0 14px;
+		padding: 0;
+		list-style: none;
+	}
+
+	.dnth-project-tech-item {
+		font-size: 11.5px;
+		font-weight: 600;
+		padding: 3px 8px;
+		border-radius: 6px;
+		background: var(--dnth-bg-muted, #f1f5f9);
+		color: var(--dnth-text-body, #475569);
+	}
+
+	.dnth-project-features-preview {
 		margin: 0 0 18px;
+		padding: 0 0 0 16px;
+		font-size: 13px;
+		line-height: 1.55;
+		color: var(--dnth-text-body, #475569);
+	}
+
+	.dnth-project-features-preview li {
+		margin-bottom: 4px;
 	}
 
 	.dnth-project-foot {
@@ -341,7 +387,7 @@ get_header();
 			$paged = max( 1, get_query_var( 'paged' ), get_query_var( 'page' ) );
 
 			$args = array(
-				'post_type'      => 'project',
+				'post_type'      => 'projects',
 				'post_status'    => 'publish',
 				'posts_per_page' => 20,
 				'paged'          => $paged,
@@ -357,18 +403,21 @@ get_header();
 					<?php
 					while ( $projects_query->have_posts() ) :
 						$projects_query->the_post();
-						$details_url   = get_permalink();
-						$project_terms = get_the_terms( get_the_ID(), 'project-category' );
-						$tag_label     = ( ! empty( $project_terms ) && ! is_wp_error( $project_terms ) )
-							? $project_terms[0]->name
-							: __( 'Web Project', 'devnahian' );
+						$project_id  = get_the_ID();
+						$details_url = get_permalink( $project_id );
+						$description = (string) get_post_meta( $project_id, '_project_description', true );
+						$version     = (string) get_post_meta( $project_id, '_project_version', true );
+						$tech_stack  = get_post_meta( $project_id, '_project_tech_stack', true );
+						$features    = get_post_meta( $project_id, '_project_features', true );
+						$tag_label   = __( 'Web Project', 'devnahian' );
 						?>
-						<article id="post-<?php the_ID(); ?>" <?php post_class( 'dnth-project-card' ); ?>>
+						<article id="post-<?php echo (int) $project_id; ?>" <?php post_class( 'dnth-project-card' ); ?>>
 							<div class="dnth-project-cover">
 								<a href="<?php echo esc_url( $details_url ); ?>">
-									<?php if ( has_post_thumbnail() ) : ?>
+									<?php if ( has_post_thumbnail( $project_id ) ) : ?>
 										<?php
-										the_post_thumbnail(
+										echo get_the_post_thumbnail(
+											$project_id,
 											'medium_large',
 											array(
 												'loading' => 'lazy',
@@ -383,7 +432,12 @@ get_header();
 							</div>
 
 							<div class="dnth-project-body">
-								<span class="dnth-project-tag"><?php echo esc_html( $tag_label ); ?></span>
+								<div class="dnth-project-meta-top">
+									<span class="dnth-project-tag"><?php echo esc_html( $tag_label ); ?></span>
+									<?php if ( '' !== $version ) : ?>
+										<span class="dnth-project-version"><?php echo esc_html( $version ); ?></span>
+									<?php endif; ?>
+								</div>
 
 								<h2 class="dnth-project-title">
 									<a href="<?php echo esc_url( $details_url ); ?>">
@@ -391,8 +445,28 @@ get_header();
 									</a>
 								</h2>
 
-								<?php if ( has_excerpt() ) : ?>
-									<p class="dnth-project-excerpt"><?php echo esc_html( wp_trim_words( get_the_excerpt(), 18, '...' ) ); ?></p>
+								<?php if ( '' !== $description ) : ?>
+									<p class="dnth-project-excerpt"><?php echo esc_html( wp_trim_words( $description, 20, '...' ) ); ?></p>
+								<?php endif; ?>
+
+								<?php if ( is_array( $tech_stack ) && ! empty( $tech_stack ) ) : ?>
+									<ul class="dnth-project-tech-list">
+										<?php foreach ( array_slice( $tech_stack, 0, 3 ) as $tech_item ) : ?>
+											<?php if ( '' !== trim( (string) $tech_item ) ) : ?>
+												<li class="dnth-project-tech-item"><?php echo esc_html( $tech_item ); ?></li>
+											<?php endif; ?>
+										<?php endforeach; ?>
+									</ul>
+								<?php endif; ?>
+
+								<?php if ( is_array( $features ) && ! empty( $features ) ) : ?>
+									<ul class="dnth-project-features-preview">
+										<?php foreach ( array_slice( $features, 0, 2 ) as $feature_item ) : ?>
+											<?php if ( '' !== trim( (string) $feature_item ) ) : ?>
+												<li><?php echo esc_html( $feature_item ); ?></li>
+											<?php endif; ?>
+										<?php endforeach; ?>
+									</ul>
 								<?php endif; ?>
 
 								<div class="dnth-project-foot">
@@ -432,7 +506,7 @@ get_header();
 			wp_reset_postdata();
 			?>
 		</div>
-	</section><!--/-->
+	</section>
 
 </main><!-- #main -->
 

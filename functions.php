@@ -120,22 +120,12 @@ function devnahian_scripts() {
 	// phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion
 	wp_enqueue_style( 'devnahian-google-font', 'https://fonts.googleapis.com/css?family=Muli:300,400,500,600,700,800,900&display=swap', array(), null );
 
-	// Vendor & Theme CSS.
-	wp_enqueue_style( 'font-awesome', get_template_directory_uri() . '/assets/css/font-awesome.min.css', array(), _S_VERSION, 'all' );
-	wp_enqueue_style( 'elegant-font-icons', get_template_directory_uri() . '/assets/css/elegant-font-icons.css', array(), _S_VERSION, 'all' );
-	wp_enqueue_style( 'bootstrap', get_template_directory_uri() . '/assets/css/bootstrap.min.css', array(), _S_VERSION, 'all' );
-	wp_enqueue_style( 'slicknav', get_template_directory_uri() . '/assets/css/slicknav.min.css', array(), _S_VERSION, 'all' );
 	wp_enqueue_style( 'devnahian-theme-style', get_template_directory_uri() . '/assets/css/style.css', array(), _S_VERSION, 'all' );
-	wp_enqueue_style( 'devnahian-responsive', get_template_directory_uri() . '/assets/css/responsive.css', array(), _S_VERSION, 'all' );
 
 	// Main stylesheet.
 	wp_enqueue_style( 'devnahian-style', get_stylesheet_uri(), array(), _S_VERSION );
 	wp_style_add_data( 'devnahian-style', 'rtl', 'replace' );
 
-	// Vendor & Theme JS.
-	wp_enqueue_script( 'popper', get_template_directory_uri() . '/assets/js/popper.min.js', array( 'jquery' ), _S_VERSION, true );
-	wp_enqueue_script( 'bootstrap', get_template_directory_uri() . '/assets/js/bootstrap.min.js', array( 'jquery' ), _S_VERSION, true );
-	wp_enqueue_script( 'slicknav', get_template_directory_uri() . '/assets/js/slicknav.min.js', array( 'jquery' ), _S_VERSION, true );
 	wp_enqueue_script( 'devnahian-main', get_template_directory_uri() . '/assets/js/main.js', array( 'jquery' ), _S_VERSION, true );
 
 	if ( is_singular() && comments_open() && get_option( 'thread_comments' ) ) {
@@ -144,128 +134,8 @@ function devnahian_scripts() {
 }
 add_action( 'wp_enqueue_scripts', 'devnahian_scripts' );
 
-/**
- * Include theme helper and feature files.
- */
-require get_template_directory() . '/inc/shortcode/qrcode-generator.php';
-require get_template_directory() . '/inc/basic-seo.php';
-// require get_template_directory() . '/inc/post-views.php';
-require get_template_directory() . '/inc/custom-header.php';
-require get_template_directory() . '/inc/template-tags.php';
-require get_template_directory() . '/inc/template-functions.php';
-require get_template_directory() . '/inc/customizer.php';
 require get_template_directory() . '/inc/custom-post.php';
 
-if ( defined( 'JETPACK__VERSION' ) ) {
-	require get_template_directory() . '/inc/jetpack.php';
-}
-
-/**
- * Register custom ACF blocks.
- */
-function devnahian_register_acf_blocks() {
-	if ( function_exists( 'acf_register_block_type' ) ) {
-		acf_register_block_type(
-			array(
-				'name'            => 'collection',
-				'title'           => esc_html__( 'Collection', 'devnahian' ),
-				'description'     => esc_html__( 'Image background with text & call to action.', 'devnahian' ),
-				'render_callback' => 'devnahian_collection_render_callback',
-				'category'        => 'formatting',
-				'icon'            => 'format-image',
-				'mode'            => 'preview',
-				'keywords'        => array( 'collection', 'image' ),
-			)
-		);
-
-		acf_register_block_type(
-			array(
-				'name'            => 'theme-collections',
-				'title'           => esc_html__( 'Theme Collections', 'devnahian' ),
-				'description'     => esc_html__( 'Full width hero banner with title & button.', 'devnahian' ),
-				'render_callback' => 'devnahian_theme_collections_render_callback',
-				'category'        => 'layout',
-				'icon'            => 'cover-image',
-				'mode'            => 'preview',
-				'keywords'        => array( 'theme', 'collection' ),
-			)
-		);
-
-		acf_register_block_type(
-			array(
-				'name'            => 'code-collections',
-				'title'           => esc_html__( 'Code Collections', 'devnahian' ),
-				'description'     => esc_html__( 'Full width hero banner with title & button.', 'devnahian' ),
-				'render_callback' => 'devnahian_code_collections_render_callback',
-				'category'        => 'layout',
-				'icon'            => 'cover-image',
-				'mode'            => 'preview',
-				'keywords'        => array( 'code', 'collection' ),
-			)
-		);
-
-		acf_register_block_type(
-			array(
-				'name'            => 'internal-collections',
-				'title'           => esc_html__( 'Internal Collections', 'devnahian' ),
-				'description'     => esc_html__( 'Full width hero banner with title & button.', 'devnahian' ),
-				'render_callback' => 'devnahian_internal_collections_render_callback',
-				'category'        => 'layout',
-				'icon'            => 'cover-image',
-				'mode'            => 'preview',
-				'keywords'        => array( 'internal', 'collection' ),
-			)
-		);
-	}
-}
-add_action( 'acf/init', 'devnahian_register_acf_blocks' );
-
-/**
- * ACF block render callbacks.
- *
- * @param array $block The block settings and attributes.
- */
-function devnahian_collection_render_callback( $block ) {
-	include get_theme_file_path( '/template-parts/blocks/collection.php' );
-}
-
-/**
- * Render callback for Theme Collections block.
- *
- * @param array $block The block settings and attributes.
- */
-function devnahian_theme_collections_render_callback( $block ) {
-	include get_theme_file_path( '/template-parts/blocks/theme-collection.php' );
-}
-
-/**
- * Render callback for Code Collections block.
- *
- * @param array $block The block settings and attributes.
- */
-function devnahian_code_collections_render_callback( $block ) {
-	include get_theme_file_path( '/template-parts/blocks/code-collection.php' );
-}
-
-/**
- * Render callback for Internal Collections block.
- *
- * @param array $block The block settings and attributes.
- */
-function devnahian_internal_collections_render_callback( $block ) {
-	include get_theme_file_path( '/template-parts/blocks/internal-collection.php' );
-}
-
-/**
- * Change ACF JSON save point.
- *
- * @param string $path Default ACF JSON save path.
- * @return string
- */
-function devnahian_acf_json_save_point( $path ) {
-	return get_stylesheet_directory() . '/acf-json';
-}
-add_filter( 'acf/settings/save_json', 'devnahian_acf_json_save_point' );
 
 /**
  * Restrict username registration containing "blogspot".
