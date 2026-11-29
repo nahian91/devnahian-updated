@@ -17,8 +17,8 @@ get_header();
 					<svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
 					<span><?php esc_html_e( 'Home', 'devnahian' ); ?></span>
 				</a>
-				<span aria-hidden="true">/</span>
-				<span><?php the_title(); ?></span>
+				<span class="dnth-breadcrumb-sep" aria-hidden="true">/</span>
+				<span class="dnth-breadcrumb-current"><?php esc_html_e( 'Projects', 'devnahian' ); ?></span>
 			</nav>
 			<h1><?php the_title(); ?></h1>
 			<p><?php esc_html_e( 'A showcase of custom WordPress themes, plugins, WooCommerce stores, and client web applications.', 'devnahian' ); ?></p>
@@ -28,13 +28,11 @@ get_header();
 	<section class="dnth-projects-section">
 		<div class="dnth-container">
 			<?php
-			$paged = max( 1, get_query_var( 'paged' ), get_query_var( 'page' ) );
-
 			$args = array(
 				'post_type'      => 'projects',
 				'post_status'    => 'publish',
-				'posts_per_page' => 20,
-				'paged'          => $paged,
+				'posts_per_page' => -1,
+				'no_found_rows'  => true,
 				'orderby'        => 'date',
 				'order'          => 'DESC',
 			);
@@ -125,24 +123,6 @@ get_header();
 					endwhile;
 					?>
 				</div>
-
-				<?php if ( $projects_query->max_num_pages > 1 ) : ?>
-					<nav class="dnth-projects-pagination" aria-label="<?php esc_attr_e( 'Projects pagination', 'devnahian' ); ?>">
-						<?php
-						echo wp_kses_post(
-							paginate_links(
-								array(
-									'total'     => $projects_query->max_num_pages,
-									'current'   => $paged,
-									'prev_text' => esc_html__( 'Previous', 'devnahian' ),
-									'next_text' => esc_html__( 'Next', 'devnahian' ),
-								)
-							)
-						);
-						?>
-					</nav>
-				<?php endif; ?>
-
 				<?php
 			else :
 				get_template_part( 'template-parts/content', 'none' );
