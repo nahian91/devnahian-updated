@@ -5396,3 +5396,54 @@ a.dnth-footer-contact-row:hover {
 [data-dnth-theme="dark"] .dnth-article-body button.dnth-share-btn.is-copied {
 	color: #34d399;
 }
+
+.dnth-user-avatar {
+	border-radius: 50%;
+}
+
+.dnth-drawer-close-btn {
+	display: inline-flex;
+}
+
+.dnth-drawer-hire-btn {
+	width: 100%;
+	text-align: left;
+	background: none;
+	border: 0;
+	font-family: inherit;
+	font-size: 15px;
+	font-weight: 600;
+	color: var(--dnth-text-body);
+	padding: 10px 14px;
+	border-radius: 10px;
+	cursor: pointer;
+}
+
+.dnth-live-dot--static {
+	background: #10b981;
+	animation: none;
+}
+
+pre {
+	position: relative;
+}
+
+.dnth-code-copy-btn {
+	position: absolute;
+	top: 10px;
+	right: 10px;
+	padding: 4px 10px;
+	font-size: 12px;
+	line-height: 1.4;
+	border-radius: 6px;
+	border: 1px solid currentColor;
+	background: var(--dnth-surface-elevated, #1e293b);
+	color: var(--dnth-text-body, #f8fafc);
+	cursor: pointer;
+	opacity: 0.85;
+}
+
+.dnth-code-copy-btn:hover,
+.dnth-code-copy-btn.is-copied {
+	opacity: 1;
+}

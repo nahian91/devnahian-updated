@@ -1,21 +1,24 @@
 <?php
 /**
- * The header for our theme
+ * The header for our theme.
  *
- * This is the template that displays all of the <head> section and everything up until <div id="content">
+ * This is the template that displays all of the <head> section and everything up until <div id="content">.
  *
  * @link https://developer.wordpress.org/themes/basics/template-files/#template-partials
  *
  * @package devnahian
  */
 
+defined( 'ABSPATH' ) || exit;
+
 $dashboard_url = function_exists( 'tutor_utils' ) ? tutor_utils()->tutor_dashboard_url() : home_url( '/dashboard/' );
-$cart_count    = ( function_exists( 'WC' ) && WC()->cart ) ? WC()->cart->get_cart_contents_count() : 0;
+$cart_count    = ( function_exists( 'WC' ) && WC()->cart ) ? (int) WC()->cart->get_cart_contents_count() : 0;
 $brand_img_url = 'https://devnahian.com/wp-content/uploads/2024/03/409467863_1380508055885808_9019065517507342387_n.jpg';
 $contact_email = 'nahiansylhet@gmail.com';
 $contact_phone = '+880 1686-195607';
 $contact_wa    = 'https://wa.me/8801686195607';
 $wporg_url     = 'https://profiles.wordpress.org/nahian91/';
+$fonts_url     = 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
 ?>
 <!doctype html>
 <html <?php language_attributes(); ?> data-dnth-theme="light">
@@ -25,10 +28,11 @@ $wporg_url     = 'https://profiles.wordpress.org/nahian91/';
 	<meta name="google-adsense-account" content="ca-pub-5810116187271532">
 	<link rel="profile" href="https://gmpg.org/xfn/11">
 
-	<!-- Google Fonts -->
+	<!-- Non-blocking Google Fonts -->
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-	<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+	<link rel="stylesheet" href="<?php echo esc_url( $fonts_url ); ?>" media="print" onload="this.media='all'">
+	<noscript><link rel="stylesheet" href="<?php echo esc_url( $fonts_url ); ?>"></noscript>
 
 	<!-- Google Analytics -->
 	<script async src="https://www.googletagmanager.com/gtag/js?id=G-F2ER1G9M45"></script>
@@ -94,7 +98,7 @@ $wporg_url     = 'https://profiles.wordpress.org/nahian91/';
 		<div class="dnth-container dnth-header-inner">
 			<a href="<?php echo esc_url( home_url( '/' ) ); ?>" class="dnth-brand" rel="home">
 				<span class="dnth-brand-logo">
-					<img src="<?php echo esc_url( $brand_img_url ); ?>" alt="<?php esc_attr_e( 'Abdullah Nahian', 'devnahian' ); ?>">
+					<img src="<?php echo esc_url( $brand_img_url ); ?>" width="44" height="44" decoding="async" alt="<?php esc_attr_e( 'Abdullah Nahian', 'devnahian' ); ?>">
 				</span>
 				<span class="dnth-brand-text">
 					<strong><?php esc_html_e( 'Abdullah Nahian', 'devnahian' ); ?></strong>
@@ -129,18 +133,32 @@ $wporg_url     = 'https://profiles.wordpress.org/nahian91/';
 			</nav>
 
 			<div class="dnth-header-actions">
-				<?php if ( $cart_count > 0 ) : ?>
+				<?php if ( $cart_count > 0 && function_exists( 'wc_get_cart_url' ) ) : ?>
 					<a href="<?php echo esc_url( wc_get_cart_url() ); ?>" class="dnth-btn dnth-btn-outline dnth-btn-sm" aria-label="<?php esc_attr_e( 'View shopping cart', 'devnahian' ); ?>">
 						<svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
-						<span><?php echo absint( $cart_count ); ?></span>
+						<span><?php echo esc_html( (string) $cart_count ); ?></span>
 					</a>
 				<?php endif; ?>
 
-				<?php if ( is_user_logged_in() ) :
+				<?php
+				if ( is_user_logged_in() ) :
 					$current_user = wp_get_current_user();
 					?>
 					<a href="<?php echo esc_url( $dashboard_url ); ?>" class="dnth-btn dnth-btn-dashboard dnth-btn-sm">
-						<?php echo get_avatar( $current_user->ID, 22, '', '', array( 'style' => 'border-radius:50%;' ) ); ?>
+						<?php
+						echo wp_kses_post(
+							get_avatar(
+								$current_user->ID,
+								22,
+								'',
+								'',
+								array(
+									'class'    => 'dnth-user-avatar',
+									'decoding' => 'async',
+								)
+							)
+						);
+						?>
 						<span>
 							<?php
 							printf(
@@ -175,17 +193,17 @@ $wporg_url     = 'https://profiles.wordpress.org/nahian91/';
 		<div class="dnth-drawer-head">
 			<div class="dnth-brand">
 				<span class="dnth-brand-logo">
-					<img src="<?php echo esc_url( $brand_img_url ); ?>" alt="<?php esc_attr_e( 'Abdullah Nahian', 'devnahian' ); ?>">
+					<img src="<?php echo esc_url( $brand_img_url ); ?>" width="44" height="44" loading="lazy" decoding="async" alt="<?php esc_attr_e( 'Abdullah Nahian', 'devnahian' ); ?>">
 				</span>
 				<span class="dnth-brand-text">
 					<strong><?php esc_html_e( 'Abdullah Nahian', 'devnahian' ); ?></strong>
 					<span><?php esc_html_e( 'Menu', 'devnahian' ); ?></span>
 				</span>
 			</div>
-			<button type="button" class="dnth-mobile-toggle" style="display:inline-flex;" id="dnth-drawer-close" aria-label="<?php esc_attr_e( 'Close menu', 'devnahian' ); ?>">&times;</button>
+			<button type="button" class="dnth-mobile-toggle dnth-drawer-close-btn" id="dnth-drawer-close" aria-label="<?php esc_attr_e( 'Close menu', 'devnahian' ); ?>">&times;</button>
 		</div>
 
-		<nav class="dnth-drawer-links">
+		<nav class="dnth-drawer-links" aria-label="<?php esc_attr_e( 'Mobile Navigation', 'devnahian' ); ?>">
 			<?php
 			if ( has_nav_menu( 'menu-1' ) ) {
 				wp_nav_menu(
@@ -201,7 +219,7 @@ $wporg_url     = 'https://profiles.wordpress.org/nahian91/';
 				<a href="<?php echo esc_url( home_url( '/#dnth-home' ) ); ?>"><?php esc_html_e( 'Home', 'devnahian' ); ?></a>
 				<a href="<?php echo esc_url( home_url( '/#dnth-services' ) ); ?>"><?php esc_html_e( 'What I Do', 'devnahian' ); ?></a>
 				<a href="<?php echo esc_url( home_url( '/#dnth-plugins' ) ); ?>"><?php esc_html_e( 'WordPress.org Plugins', 'devnahian' ); ?></a>
-				<button type="button" class="dnth-hire-trigger" style="width:100%;text-align:left;background:none;border:0;font-family:inherit;font-size:15px;font-weight:600;color:var(--dnth-text-body);padding:10px 14px;border-radius:10px;cursor:pointer;"><?php esc_html_e( 'Hire Me', 'devnahian' ); ?></button>
+				<button type="button" class="dnth-hire-trigger dnth-drawer-hire-btn"><?php esc_html_e( 'Hire Me', 'devnahian' ); ?></button>
 				<a href="<?php echo esc_url( home_url( '/#dnth-courses' ) ); ?>"><?php esc_html_e( 'Free Courses', 'devnahian' ); ?></a>
 				<a href="<?php echo esc_url( home_url( '/#dnth-videos' ) ); ?>"><?php esc_html_e( 'Video Tutorials', 'devnahian' ); ?></a>
 				<a href="<?php echo esc_url( home_url( '/#dnth-faq' ) ); ?>"><?php esc_html_e( 'FAQ', 'devnahian' ); ?></a>
@@ -216,7 +234,13 @@ $wporg_url     = 'https://profiles.wordpress.org/nahian91/';
 				<?php echo is_user_logged_in() ? esc_html__( 'My Dashboard', 'devnahian' ) : esc_html__( 'Dashboard', 'devnahian' ); ?>
 			</a>
 			<a href="<?php echo esc_url( $contact_wa ); ?>" target="_blank" rel="noopener noreferrer" class="dnth-btn dnth-btn-wa">
-				<?php printf( esc_html__( 'WhatsApp %s', 'devnahian' ), esc_html( $contact_phone ) ); ?>
+				<?php
+				printf(
+					/* translators: %s: Contact phone number. */
+					esc_html__( 'WhatsApp %s', 'devnahian' ),
+					esc_html( $contact_phone )
+				);
+				?>
 			</a>
 		</div>
 	</aside>
@@ -227,7 +251,7 @@ $wporg_url     = 'https://profiles.wordpress.org/nahian91/';
 			<div class="dnth-hire-modal-head">
 				<div>
 					<span class="dnth-hire-modal-badge">
-						<span class="dnth-live-dot" style="background:#10b981;animation:none;"></span>
+						<span class="dnth-live-dot dnth-live-dot--static"></span>
 						<?php esc_html_e( 'Available for Freelance & Projects', 'devnahian' ); ?>
 					</span>
 					<h2 class="dnth-hire-modal-title" id="dnth-hire-modal-title"><?php esc_html_e( 'Hire Abdullah Nahian', 'devnahian' ); ?></h2>

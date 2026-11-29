@@ -70,21 +70,25 @@
 		}
 
 		function openDrawer() {
-			drawer.classList.add( 'dnth-open' );
-			backdrop.classList.add( 'dnth-open' );
-			document.body.classList.add( 'dnth-no-scroll' );
-			if ( toggle ) {
-				toggle.setAttribute( 'aria-expanded', 'true' );
-			}
+			window.requestAnimationFrame( function () {
+				drawer.classList.add( 'dnth-open' );
+				backdrop.classList.add( 'dnth-open' );
+				document.body.classList.add( 'dnth-no-scroll' );
+				if ( toggle ) {
+					toggle.setAttribute( 'aria-expanded', 'true' );
+				}
+			} );
 		}
 
 		function closeDrawer() {
-			drawer.classList.remove( 'dnth-open' );
-			backdrop.classList.remove( 'dnth-open' );
-			document.body.classList.remove( 'dnth-no-scroll' );
-			if ( toggle ) {
-				toggle.setAttribute( 'aria-expanded', 'false' );
-			}
+			window.requestAnimationFrame( function () {
+				drawer.classList.remove( 'dnth-open' );
+				backdrop.classList.remove( 'dnth-open' );
+				document.body.classList.remove( 'dnth-no-scroll' );
+				if ( toggle ) {
+					toggle.setAttribute( 'aria-expanded', 'false' );
+				}
+			} );
 		}
 
 		if ( toggle ) {
@@ -117,13 +121,17 @@
 		}
 
 		function openModal() {
-			modal.classList.add( 'dnth-open' );
-			document.body.classList.add( 'dnth-no-scroll' );
+			window.requestAnimationFrame( function () {
+				modal.classList.add( 'dnth-open' );
+				document.body.classList.add( 'dnth-no-scroll' );
+			} );
 		}
 
 		function closeModal() {
-			modal.classList.remove( 'dnth-open' );
-			document.body.classList.remove( 'dnth-no-scroll' );
+			window.requestAnimationFrame( function () {
+				modal.classList.remove( 'dnth-open' );
+				document.body.classList.remove( 'dnth-no-scroll' );
+			} );
 		}
 
 		document.addEventListener( 'click', function ( event ) {
@@ -148,7 +156,11 @@
 			return;
 		}
 
-		function updateProgress() {
+		var ticking = false;
+
+		function renderProgress() {
+			ticking = false;
+			// Read layout metrics first, then write style in the same rAF callback.
 			var docEl = document.documentElement;
 			var scrollTop = window.scrollY || docEl.scrollTop || 0;
 			var scrollHeight = docEl.scrollHeight - docEl.clientHeight;
@@ -156,8 +168,15 @@
 			bar.style.width = pct + '%';
 		}
 
-		window.addEventListener( 'scroll', updateProgress, { passive: true } );
-		updateProgress();
+		function scheduleProgress() {
+			if ( ! ticking ) {
+				ticking = true;
+				window.requestAnimationFrame( renderProgress );
+			}
+		}
+
+		window.addEventListener( 'scroll', scheduleProgress, { passive: true } );
+		scheduleProgress();
 	}
 
 	function copyToClipboard( text, onSuccess ) {
@@ -206,6 +225,46 @@
 					btn.textContent = original;
 				}, 1800 );
 			} );
+		} );
+	}
+
+	function initCodeCopyButtons() {
+		var codeBlocks = document.querySelectorAll( 'pre > code, pre.wp-block-code' );
+		if ( ! codeBlocks.length ) {
+			return;
+		}
+
+		codeBlocks.forEach( function ( target ) {
+			var pre = ( 'PRE' === target.tagName ) ? target : target.parentElement;
+			if ( ! pre || pre.querySelector( '.dnth-code-copy-btn' ) ) {
+				return;
+			}
+
+			var codeEl = ( 'CODE' === target.tagName ) ? target : pre.querySelector( 'code' );
+			var sourceText = codeEl ? codeEl.textContent : pre.textContent;
+			if ( ! sourceText || ! sourceText.trim() ) {
+				return;
+			}
+
+			var btn = document.createElement( 'button' );
+			btn.type = 'button';
+			btn.className = 'dnth-code-copy-btn';
+			btn.setAttribute( 'aria-label', 'Copy code snippet' );
+			btn.textContent = 'Copy';
+
+			btn.addEventListener( 'click', function () {
+				var currentCode = codeEl ? codeEl.textContent : pre.textContent;
+				copyToClipboard( currentCode, function () {
+					btn.textContent = 'Copied';
+					btn.classList.add( 'is-copied' );
+					setTimeout( function () {
+						btn.textContent = 'Copy';
+						btn.classList.remove( 'is-copied' );
+					}, 1800 );
+				} );
+			} );
+
+			pre.appendChild( btn );
 		} );
 	}
 
@@ -349,6 +408,7 @@
 		initHireModal();
 		initScrollProgress();
 		initCopyButtons();
+		initCodeCopyButtons();
 		initPostEngagement();
 	} );
 } )( jQuery );

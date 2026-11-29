@@ -1,6 +1,6 @@
 <?php
 /**
- * Devnahian functions and definitions
+ * Devnahian functions and definitions.
  *
  * @link https://developer.wordpress.org/themes/basics/theme-functions/
  *
@@ -114,17 +114,32 @@ add_action( 'widgets_init', 'devnahian_widgets_init' );
  * Enqueue scripts and styles.
  */
 function devnahian_scripts() {
-	// Google Font (version set to null to avoid WordPress appending ?ver=).
+	// Main theme stylesheet (loaded asynchronously in devnahian_style_loader_tag if desired).
+	wp_enqueue_style(
+		'devnahian-theme-style',
+		get_template_directory_uri() . '/assets/css/style.css',
+		array(),
+		_S_VERSION,
+		'all'
+	);
+
+	// Google Font stylesheet (version set to null to avoid WordPress appending ?ver=).
 	// phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion
-	wp_enqueue_style( 'devnahian-google-font', 'https://fonts.googleapis.com/css?family=Muli:300,400,500,600,700,800,900&display=swap', array(), null );
+	wp_enqueue_style(
+		'devnahian-google-font',
+		'https://fonts.googleapis.com/css?family=Muli:300,400,500,600,700,800,900&display=swap',
+		array(),
+		null,
+		'print'
+	);
 
-	wp_enqueue_style( 'devnahian-theme-style', get_template_directory_uri() . '/assets/css/style.css', array(), _S_VERSION, 'all' );
-
-	// Main stylesheet.
-	wp_enqueue_style( 'devnahian-style', get_stylesheet_uri(), array(), _S_VERSION );
-	wp_style_add_data( 'devnahian-style', 'rtl', 'replace' );
-
-	wp_enqueue_script( 'devnahian-main', get_template_directory_uri() . '/assets/js/main.js', array( 'jquery' ), _S_VERSION, true );
+	wp_enqueue_script(
+		'devnahian-main',
+		get_template_directory_uri() . '/assets/js/main.js',
+		array( 'jquery' ),
+		_S_VERSION,
+		true
+	);
 
 	if ( is_singular() && comments_open() && get_option( 'thread_comments' ) ) {
 		wp_enqueue_script( 'comment-reply' );
@@ -132,17 +147,42 @@ function devnahian_scripts() {
 }
 add_action( 'wp_enqueue_scripts', 'devnahian_scripts' );
 
+/**
+ * Swap print media to all on load for the Google Font stylesheet so it does not block render.
+ *
+ * @param string $html   Link tag HTML.
+ * @param string $handle Style handle.
+ * @param string $href   Stylesheet URL.
+ * @param string $media  Media attribute.
+ * @return string
+ */
+function devnahian_non_blocking_font_tag( $html, $handle, $href, $media ) {
+	if ( is_admin() || 'devnahian-google-font' !== $handle ) {
+		return $html;
+	}
+
+	return sprintf(
+		"<link rel='stylesheet' id='%s-css' href='%s' media='print' onload=\"this.media='all'\" />\n<noscript><link rel='stylesheet' href='%s' /></noscript>\n",
+		esc_attr( $handle ),
+		esc_url( $href ),
+		esc_url( $href )
+	);
+}
+add_filter( 'style_loader_tag', 'devnahian_non_blocking_font_tag', 10, 4 );
+
 // Modular theme includes.
 require get_template_directory() . '/inc/custom-post.php';
 require get_template_directory() . '/inc/theme-collection-block.php';
 require get_template_directory() . '/inc/post-analytics.php';
 require get_template_directory() . '/inc/php-code-highlighter.php';
+require get_template_directory() . '/inc/asset-trimmer.php';
+require get_template_directory() . '/inc/seo-robots.php';
 
 /**
  * Block obvious bad scraper/CLI User-Agents on front-end requests.
  */
 function devnahian_block_obvious_bad_bots() {
-	if ( is_admin() || wp_doing_ajax() || wp_doing_cron() ) {
+	if ( is_admin() || wp_doing_ajax() || wp_doing_cron() || is_robots() ) {
 		return;
 	}
 
@@ -440,7 +480,7 @@ function devnahian_evaluate_post_seo_checks( $post_id ) {
 function devnahian_render_post_admin_columns( $column, $post_id ) {
 	if ( 'devnahian_post_thumb' === $column ) {
 		if ( has_post_thumbnail( $post_id ) ) {
-			echo get_the_post_thumbnail( $post_id, array( 50, 50 ) );
+			echo wp_kses_post( get_the_post_thumbnail( $post_id, array( 50, 50 ) ) );
 		} else {
 			esc_html_e( 'No Image', 'devnahian' );
 		}
@@ -520,7 +560,7 @@ function devnahian_localize_post_rating_script() {
 add_action( 'wp_enqueue_scripts', 'devnahian_localize_post_rating_script', 20 );
 
 /**
- * Handle AJAX emoji rating submissions on single posts.
+ * Handle AJAX emoji rating submissions on single posts with rate limiting.
  */
 function devnahian_handle_emoji_rating() {
 	$post_id  = isset( $_POST['post_id'] ) ? absint( $_POST['post_id'] ) : 0;
@@ -536,6 +576,15 @@ function devnahian_handle_emoji_rating() {
 	if ( ! in_array( $reaction, $allowed, true ) ) {
 		wp_send_json_error( array( 'message' => esc_html__( 'Invalid reaction.', 'devnahian' ) ), 400 );
 	}
+
+	$ip        = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+	$ip_hash   = '' !== $ip ? md5( $ip . '|' . wp_salt( 'auth' ) ) : 'unknown';
+	$limit_key = 'dnth_rate_lim_' . $post_id . '_' . $ip_hash;
+
+	if ( false !== get_transient( $limit_key ) ) {
+		wp_send_json_error( array( 'message' => esc_html__( 'Please wait a moment before rating again.', 'devnahian' ) ), 429 );
+	}
+	set_transient( $limit_key, 1, 60 );
 
 	if ( $previous && in_array( $previous, $allowed, true ) && $previous !== $reaction ) {
 		$prev_meta  = '_dnth_emoji_' . $previous;
