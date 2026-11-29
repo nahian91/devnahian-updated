@@ -85,7 +85,7 @@ function dnth_enqueue_theme_collection_editor_assets( $hook ) {
 			'wp-components',
 			'wp-i18n',
 		),
-		'1.0.6',
+		'1.0.7',
 		true
 	);
 
@@ -408,7 +408,7 @@ JS;
 	wp_add_inline_script( $dnth_script_handle, $dnth_inline_js );
 	wp_enqueue_script( $dnth_script_handle );
 
-	wp_register_style( $dnth_style_handle, false, array(), '1.0.6' );
+	wp_register_style( $dnth_style_handle, false, array(), '1.0.7' );
 
 	$dnth_editor_css = '
 		.dnth-guten-theme-editor {
@@ -468,7 +468,7 @@ function dnth_enqueue_theme_collection_frontend_styles() {
 
 	$dnth_front_handle = 'dnth-theme-collection-frontend-css';
 
-	wp_register_style( $dnth_front_handle, false, array(), '1.0.6' );
+	wp_register_style( $dnth_front_handle, false, array(), '1.0.7' );
 
 	$dnth_front_css = '
 		.dnth-theme-collection-card,
@@ -512,32 +512,72 @@ function dnth_enqueue_theme_collection_frontend_styles() {
 			position: relative;
 			display: flex;
 			flex-direction: column;
-			justify-content: flex-end;
-			min-height: 220px;
-			padding: 24px 26px;
+			justify-content: space-between;
+			min-height: 230px;
+			padding: 22px 26px 26px;
 			background:
-				radial-gradient(ellipse 70% 75% at 88% 12%, rgba(14, 165, 233, 0.22), transparent 60%),
-				radial-gradient(ellipse 60% 75% at 12% 92%, rgba(99, 102, 241, 0.18), transparent 60%),
-				linear-gradient(155deg, #0f172a 0%, #1e293b 100%);
+				radial-gradient(ellipse 65% 70% at 90% 10%, rgba(56, 189, 248, 0.24), transparent 62%),
+				radial-gradient(ellipse 55% 65% at 10% 95%, rgba(99, 102, 241, 0.22), transparent 65%),
+				linear-gradient(145deg, #090e1a 0%, #111827 55%, #1e293b 100%);
+			border-bottom: 1px solid rgba(148, 163, 184, 0.16);
 			color: #ffffff;
+			overflow: hidden;
 		}
 		.dnth-theme-collection-css-cover::before {
 			content: "";
 			position: absolute;
 			inset: 0;
-			background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px);
-			background-size: 20px 20px;
+			background-image:
+				linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+				linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+			background-size: 24px 24px;
+			mask-image: linear-gradient(to bottom, #000 30%, transparent 100%);
+			-webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent 100%);
 			pointer-events: none;
+		}
+		.dnth-theme-collection-css-cover::after {
+			content: "";
+			position: absolute;
+			top: 0;
+			left: 0;
+			right: 0;
+			height: 3px;
+			background: linear-gradient(90deg, #38bdf8 0%, #818cf8 55%, #34d399 100%);
+			pointer-events: none;
+		}
+		.dnth-theme-collection-css-bar {
+			position: relative;
+			z-index: 1;
+			display: flex;
+			align-items: center;
+			gap: 6px;
+		}
+		.dnth-theme-collection-css-bar span {
+			width: 8px;
+			height: 8px;
+			border-radius: 999px;
+			background: rgba(148, 163, 184, 0.45);
+		}
+		.dnth-theme-collection-css-bar span:nth-child(1) {
+			background: rgba(248, 113, 113, 0.8);
+		}
+		.dnth-theme-collection-css-bar span:nth-child(2) {
+			background: rgba(251, 191, 36, 0.8);
+		}
+		.dnth-theme-collection-css-bar span:nth-child(3) {
+			background: rgba(52, 211, 153, 0.8);
 		}
 		.dnth-theme-collection-css-title {
 			position: relative;
 			z-index: 1;
 			margin: 0;
-			font-size: clamp(19px, 2.2vw, 25px);
+			padding-top: 18px;
+			font-size: clamp(20px, 2.3vw, 27px);
 			font-weight: 800;
-			line-height: 1.3;
-			letter-spacing: -0.4px;
-			color: #ffffff;
+			line-height: 1.25;
+			letter-spacing: -0.025em;
+			color: #f8fafc;
+			text-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
 		}
 		.dnth-theme-collection-body {
 			padding: 26px;
@@ -704,6 +744,9 @@ function dnth_render_theme_collection_block( $attributes ) {
 				/>
 			<?php else : ?>
 				<div class="dnth-theme-collection-css-cover">
+					<div class="dnth-theme-collection-css-bar" aria-hidden="true">
+						<span></span><span></span><span></span>
+					</div>
 					<?php if ( '' !== $dnth_plain_title ) : ?>
 						<div class="dnth-theme-collection-css-title"><?php echo esc_html( $dnth_plain_title ); ?></div>
 					<?php endif; ?>
