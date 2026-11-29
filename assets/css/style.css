@@ -2663,7 +2663,7 @@ a.dnth-hire-item:hover {
 
 .dnth-article-body a,
 .dnth-page-body a {
-	color: var(--dnth-primary-dark);
+	color: #fff;
 	text-decoration: underline;
 	text-underline-offset: 3px;
 }
