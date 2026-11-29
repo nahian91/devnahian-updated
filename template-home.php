@@ -5,10 +5,29 @@
  * @package devnahian
  */
 
+defined( 'ABSPATH' ) || exit;
+
 get_header();
 
 if ( ! function_exists( 'plugins_api' ) ) {
 	require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
+}
+
+if ( ! function_exists( 'devnahian_get_cover_title' ) ) {
+	/**
+	 * Resolve a custom cover title meta value with fallback to the post title.
+	 *
+	 * @param int    $post_id  Post ID.
+	 * @param string $meta_key Meta key storing custom cover title.
+	 * @return string
+	 */
+	function devnahian_get_cover_title( $post_id, $meta_key ) {
+		$custom = (string) get_post_meta( $post_id, $meta_key, true );
+		if ( '' !== trim( $custom ) ) {
+			return $custom;
+		}
+		return get_the_title( $post_id );
+	}
 }
 
 // 1. Live WordPress.org Plugins Data (cached for 6 hours).
@@ -62,26 +81,38 @@ foreach ( $wporg_plugins as $p_item ) {
 	$live_download_sum += isset( $p_obj->downloaded ) ? absint( $p_obj->downloaded ) : 0;
 }
 
-// 2. Dynamic Post / Project Counts for Hero Metrics.
-$published_posts_count  = (int) wp_count_posts( 'post' )->publish;
-$project_cpt_name       = post_type_exists( 'project' ) ? 'project' : ( post_type_exists( 'projects' ) ? 'projects' : '' );
-$published_projects_cnt = $project_cpt_name ? (int) wp_count_posts( $project_cpt_name )->publish : 0;
+// 2. Hero Counters (500+ Worldwide Projects, 30+ Countries, 10+ Years).
+$metric_1_val = get_theme_mod( 'dnth_hero_metric_1_val', '500+' );
+$metric_1_lbl = get_theme_mod( 'dnth_hero_metric_1_lbl', __( 'Worldwide Projects', 'devnahian' ) );
 
-$metric_1_val = $live_plugin_count > 0 ? $live_plugin_count . '+' : '15+';
-$metric_1_lbl = __( 'WP.org Plugins', 'devnahian' );
+$metric_2_val = get_theme_mod( 'dnth_hero_metric_2_val', '30+' );
+$metric_2_lbl = get_theme_mod( 'dnth_hero_metric_2_lbl', __( 'Countries', 'devnahian' ) );
 
-$metric_2_val = $published_projects_cnt > 0 ? $published_projects_cnt . '+' : ( $published_posts_count > 0 ? $published_posts_count . '+' : '80+' );
-$metric_2_lbl = $published_projects_cnt > 0 ? __( 'Projects Built', 'devnahian' ) : ( $published_posts_count > 0 ? __( 'Published Guides', 'devnahian' ) : __( 'Sites Built', 'devnahian' ) );
+$metric_3_val = get_theme_mod( 'dnth_hero_metric_3_val', '10+' );
+$metric_3_lbl = get_theme_mod( 'dnth_hero_metric_3_lbl', __( 'Years', 'devnahian' ) );
 
-$metric_3_val = $live_install_sum > 0 ? number_format_i18n( $live_install_sum ) . '+' : '500+';
-$metric_3_lbl = $live_install_sum > 0 ? __( 'Active Installs', 'devnahian' ) : __( 'Happy Clients', 'devnahian' );
-
-// 3. Dynamic Contact & Social Links (Customizer-ready with sensible defaults).
+// 3. Dynamic Contact, Social & Page Links.
 $contact_phone = get_theme_mod( 'dnth_contact_phone', '+880 1686-195607' );
 $contact_email = get_theme_mod( 'dnth_contact_email', 'nahiansylhet@gmail.com' );
 $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/8801686195607' );
 $youtube_url   = get_theme_mod( 'dnth_youtube_url', 'https://www.youtube.com/@CodewithAbdullahNahian' );
 $wporg_profile = 'https://profiles.wordpress.org/' . rawurlencode( $wp_author_slug ) . '/';
+
+$projects_page_url = '';
+$projects_pages    = get_pages(
+	array(
+		'meta_key'   => '_wp_page_template',
+		'meta_value' => 'template-projects.php',
+		'number'     => 1,
+	)
+);
+if ( ! empty( $projects_pages ) ) {
+	$projects_page_url = get_permalink( $projects_pages[0]->ID );
+} elseif ( post_type_exists( 'projects' ) && get_post_type_archive_link( 'projects' ) ) {
+	$projects_page_url = get_post_type_archive_link( 'projects' );
+} else {
+	$projects_page_url = home_url( '/projects/' );
+}
 
 $showcase_plugins_display   = $live_plugin_count > 0 ? $live_plugin_count . '+' : '15+';
 $showcase_installs_display  = $live_install_sum > 0 ? number_format_i18n( $live_install_sum ) . '+' : '10K+';
@@ -156,6 +187,9 @@ $video_pool = array(
 
 shuffle( $video_pool );
 $video_items = array_slice( $video_pool, 0, 6 );
+
+$home_projects_cpt    = post_type_exists( 'projects' ) ? 'projects' : ( post_type_exists( 'project' ) ? 'project' : '' );
+$fallback_project_img = get_template_directory_uri() . '/assets/img/default.jpg';
 ?>
 
 <main id="primary" class="site-main">
@@ -193,8 +227,8 @@ $video_items = array_slice( $video_pool, 0, 6 );
 							</svg>
 						</span>
 						<div class="dnth-metric-copy">
-							<strong><?php echo esc_html( get_theme_mod( 'dnth_hero_metric_1_val', '500+' ) ); ?></strong>
-							<span><?php echo esc_html( get_theme_mod( 'dnth_hero_metric_1_lbl', __( 'Worldwide Projects', 'devnahian' ) ) ); ?></span>
+							<strong><?php echo esc_html( $metric_1_val ); ?></strong>
+							<span><?php echo esc_html( $metric_1_lbl ); ?></span>
 						</div>
 					</div>
 
@@ -206,8 +240,8 @@ $video_items = array_slice( $video_pool, 0, 6 );
 							</svg>
 						</span>
 						<div class="dnth-metric-copy">
-							<strong><?php echo esc_html( get_theme_mod( 'dnth_hero_metric_2_val', '30+' ) ); ?></strong>
-							<span><?php echo esc_html( get_theme_mod( 'dnth_hero_metric_2_lbl', __( 'Countries', 'devnahian' ) ) ); ?></span>
+							<strong><?php echo esc_html( $metric_2_val ); ?></strong>
+							<span><?php echo esc_html( $metric_2_lbl ); ?></span>
 						</div>
 					</div>
 
@@ -219,8 +253,8 @@ $video_items = array_slice( $video_pool, 0, 6 );
 							</svg>
 						</span>
 						<div class="dnth-metric-copy">
-							<strong><?php echo esc_html( get_theme_mod( 'dnth_hero_metric_3_val', '10+' ) ); ?></strong>
-							<span><?php echo esc_html( get_theme_mod( 'dnth_hero_metric_3_lbl', __( 'Years', 'devnahian' ) ) ); ?></span>
+							<strong><?php echo esc_html( $metric_3_val ); ?></strong>
+							<span><?php echo esc_html( $metric_3_lbl ); ?></span>
 						</div>
 					</div>
 				</div>
@@ -408,7 +442,7 @@ $video_items = array_slice( $video_pool, 0, 6 );
 		</div>
 	</section>
 
-	<!-- Dark Hiring CTA Section (Positioned Above Projects & Plugins) -->
+	<!-- Dark Hiring CTA Section -->
 	<section id="dnth-hire-cta" class="dnth-hire-section" aria-labelledby="dnth-hire-heading">
 		<div class="dnth-container">
 			<div class="dnth-hire-card">
@@ -495,23 +529,29 @@ $video_items = array_slice( $video_pool, 0, 6 );
 		</div>
 	</section>
 
-	<!-- Projects Section (Dynamic CPT if available, with clean fallback cards) -->
+	<!-- Projects Section (Random CPT items + View All button) -->
 	<section id="dnth-projects" class="dnth-section">
 		<div class="dnth-container">
-			<div class="dnth-section-head">
-				<span class="dnth-eyebrow"><?php esc_html_e( 'Selected Work', 'devnahian' ); ?></span>
-				<h2><?php esc_html_e( 'Recent WordPress & Web Projects', 'devnahian' ); ?></h2>
-				<p><?php esc_html_e( 'Practical builds covering custom themes, Elementor & ACF workflows, and online stores.', 'devnahian' ); ?></p>
+			<div class="dnth-section-header-row">
+				<div class="dnth-section-header-copy">
+					<span class="dnth-eyebrow"><?php esc_html_e( 'Selected Work', 'devnahian' ); ?></span>
+					<h2><?php esc_html_e( 'Recent WordPress & Web Projects', 'devnahian' ); ?></h2>
+					<p><?php esc_html_e( 'Practical builds covering custom themes, Elementor & ACF workflows, and online stores.', 'devnahian' ); ?></p>
+				</div>
+				<a href="<?php echo esc_url( $projects_page_url ); ?>" class="dnth-btn dnth-btn-outline dnth-btn-sm">
+					<?php esc_html_e( 'View All Projects', 'devnahian' ); ?> &rarr;
+				</a>
 			</div>
 
 			<?php
 			$projects_query = null;
-			if ( $project_cpt_name ) {
+			if ( $home_projects_cpt ) {
 				$projects_query = new WP_Query(
 					array(
-						'post_type'           => $project_cpt_name,
+						'post_type'           => $home_projects_cpt,
 						'post_status'         => 'publish',
 						'posts_per_page'      => 6,
+						'orderby'             => 'rand',
 						'ignore_sticky_posts' => true,
 						'no_found_rows'       => true,
 					)
@@ -525,29 +565,54 @@ $video_items = array_slice( $video_pool, 0, 6 );
 						<?php
 						$projects_query->the_post();
 						$proj_id    = get_the_ID();
-						$proj_stack = get_post_meta( $proj_id, 'project_stack', true );
-						$proj_live  = get_post_meta( $proj_id, 'project_live_url', true );
-						$proj_badge = $proj_stack ? $proj_stack : __( 'WordPress', 'devnahian' );
-						$proj_link  = $proj_live ? $proj_live : get_permalink();
+						$proj_stack = get_post_meta( $proj_id, '_project_tech_stack', true );
+						if ( ! is_array( $proj_stack ) || empty( $proj_stack ) ) {
+							$proj_stack = get_post_meta( $proj_id, 'project_stack', true );
+						}
+						$proj_badge = is_array( $proj_stack ) ? (string) reset( $proj_stack ) : (string) $proj_stack;
+						$proj_badge = '' !== trim( $proj_badge ) ? $proj_badge : __( 'WordPress', 'devnahian' );
+
+						$proj_desc   = (string) get_post_meta( $proj_id, '_project_description', true );
+						$proj_desc   = '' !== trim( $proj_desc ) ? $proj_desc : get_the_excerpt();
+						$cover_title = devnahian_get_cover_title( $proj_id, '_project_cover_title' );
+						$proj_link   = get_permalink( $proj_id );
 						?>
 						<article class="dnth-project-card">
-							<a href="<?php echo esc_url( $proj_link ); ?>" <?php echo $proj_live ? 'target="_blank" rel="noopener noreferrer"' : ''; ?> class="dnth-project-thumb">
-								<?php if ( has_post_thumbnail() ) : ?>
-									<?php the_post_thumbnail( 'medium_large', array( 'loading' => 'lazy' ) ); ?>
+							<a href="<?php echo esc_url( $proj_link ); ?>" class="dnth-project-thumb">
+								<?php if ( has_post_thumbnail( $proj_id ) ) : ?>
+									<?php
+									echo get_the_post_thumbnail(
+										$proj_id,
+										'medium_large',
+										array(
+											'loading' => 'lazy',
+											'alt'     => $cover_title,
+										)
+									);
+									?>
+								<?php else : ?>
+									<img
+										src="<?php echo esc_url( $fallback_project_img ); ?>"
+										alt="<?php echo esc_attr( $cover_title ); ?>"
+										loading="lazy"
+									/>
 								<?php endif; ?>
-								<span class="dnth-project-badge"><?php echo esc_html( $proj_badge ); ?></span>
+								<div>
+									<span class="dnth-project-badge"><?php echo esc_html( $proj_badge ); ?></span>
+									<span class="dnth-project-cover-title"><?php echo esc_html( $cover_title ); ?></span>
+								</div>
 							</a>
 							<div class="dnth-project-body">
 								<h3>
-									<a href="<?php echo esc_url( $proj_link ); ?>" <?php echo $proj_live ? 'target="_blank" rel="noopener noreferrer"' : ''; ?>>
+									<a href="<?php echo esc_url( $proj_link ); ?>">
 										<?php the_title(); ?>
 									</a>
 								</h3>
-								<p><?php echo esc_html( wp_trim_words( get_the_excerpt(), 18, '...' ) ); ?></p>
+								<p><?php echo esc_html( wp_trim_words( $proj_desc, 18, '...' ) ); ?></p>
 								<div class="dnth-project-foot">
 									<span class="dnth-tech-tag"><?php echo esc_html( $proj_badge ); ?></span>
-									<a href="<?php echo esc_url( $proj_link ); ?>" <?php echo $proj_live ? 'target="_blank" rel="noopener noreferrer"' : ''; ?> class="dnth-project-link">
-										<?php echo $proj_live ? esc_html__( 'Live Preview', 'devnahian' ) : esc_html__( 'Case Details', 'devnahian' ); ?> &rarr;
+									<a href="<?php echo esc_url( $proj_link ); ?>" class="dnth-project-link">
+										<?php esc_html_e( 'Project Details', 'devnahian' ); ?> &rarr;
 									</a>
 								</div>
 							</div>
@@ -557,7 +622,10 @@ $video_items = array_slice( $video_pool, 0, 6 );
 				<?php else : ?>
 					<article class="dnth-project-card">
 						<div class="dnth-project-thumb">
-							<span class="dnth-project-badge">Elementor + ACF Pro</span>
+							<div>
+								<span class="dnth-project-badge">Elementor + ACF Pro</span>
+								<span class="dnth-project-cover-title"><?php esc_html_e( 'Vehicle & Car Booking Platform', 'devnahian' ); ?></span>
+							</div>
 						</div>
 						<div class="dnth-project-body">
 							<h3><?php esc_html_e( 'Vehicle & Car Booking Platform', 'devnahian' ); ?></h3>
@@ -571,7 +639,10 @@ $video_items = array_slice( $video_pool, 0, 6 );
 
 					<article class="dnth-project-card">
 						<div class="dnth-project-thumb">
-							<span class="dnth-project-badge">WooCommerce</span>
+							<div>
+								<span class="dnth-project-badge">WooCommerce</span>
+								<span class="dnth-project-cover-title"><?php esc_html_e( 'Custom Storefront & Loop Grids', 'devnahian' ); ?></span>
+							</div>
 						</div>
 						<div class="dnth-project-body">
 							<h3><?php esc_html_e( 'Custom Storefront & Loop Grids', 'devnahian' ); ?></h3>
@@ -585,7 +656,10 @@ $video_items = array_slice( $video_pool, 0, 6 );
 
 					<article class="dnth-project-card">
 						<div class="dnth-project-thumb">
-							<span class="dnth-project-badge">Custom Plugin &amp; Theme</span>
+							<div>
+								<span class="dnth-project-badge">Custom Plugin &amp; Theme</span>
+								<span class="dnth-project-cover-title"><?php esc_html_e( 'Agency & Service Business Sites', 'devnahian' ); ?></span>
+							</div>
 						</div>
 						<div class="dnth-project-body">
 							<h3><?php esc_html_e( 'Agency & Service Business Sites', 'devnahian' ); ?></h3>
@@ -711,13 +785,18 @@ $video_items = array_slice( $video_pool, 0, 6 );
 		</div>
 	</section>
 
-	<!-- 6 Random Video Tutorials Section with Thumbnails -->
+	<!-- 6 Random Video Tutorials Section with Thumbnails + View All button -->
 	<section id="dnth-videos" class="dnth-section dnth-dark-section">
 		<div class="dnth-container">
-			<div class="dnth-section-head">
-				<span class="dnth-eyebrow" style="background:rgba(56,189,248,0.14);border-color:rgba(56,189,248,0.3);color:#7dd3fc;"><?php esc_html_e( 'Video Tutorials', 'devnahian' ); ?></span>
-				<h2><?php esc_html_e( 'Watch Full Website Builds on YouTube', 'devnahian' ); ?></h2>
-				<p><?php esc_html_e( '6 random tutorials from Code with Abdullah Nahian on every load—tap any video to preview or watch on YouTube.', 'devnahian' ); ?></p>
+			<div class="dnth-section-header-row">
+				<div class="dnth-section-header-copy">
+					<span class="dnth-eyebrow" style="background:rgba(56,189,248,0.14);border-color:rgba(56,189,248,0.3);color:#7dd3fc;"><?php esc_html_e( 'Video Tutorials', 'devnahian' ); ?></span>
+					<h2><?php esc_html_e( 'Watch Full Website Builds on YouTube', 'devnahian' ); ?></h2>
+					<p><?php esc_html_e( '6 random tutorials from Code with Abdullah Nahian on every load—tap any video to preview or watch on YouTube.', 'devnahian' ); ?></p>
+				</div>
+				<a href="<?php echo esc_url( $youtube_url ); ?>" target="_blank" rel="noopener noreferrer" class="dnth-btn dnth-btn-outline dnth-btn-sm">
+					<?php esc_html_e( 'View All Tutorials', 'devnahian' ); ?> &nearr;
+				</a>
 			</div>
 
 			<div class="dnth-videos-grid">
@@ -805,7 +884,7 @@ $video_items = array_slice( $video_pool, 0, 6 );
 		</div>
 	</section>
 
-	<!-- Blog Section (Dynamic WP_Query for 3 Latest Posts) -->
+	<!-- Blog Section (Dynamic WP_Query for 3 Random Posts) -->
 	<section id="dnth-blog" class="dnth-section dnth-blog-section">
 		<div class="dnth-container">
 			<div class="dnth-blog-header-row">
@@ -823,6 +902,7 @@ $video_items = array_slice( $video_pool, 0, 6 );
 					'post_type'           => 'post',
 					'post_status'         => 'publish',
 					'posts_per_page'      => 3,
+					'orderby'             => 'rand',
 					'ignore_sticky_posts' => true,
 					'no_found_rows'       => true,
 				);

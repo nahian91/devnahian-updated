@@ -4641,3 +4641,61 @@ a.dnth-footer-contact-row:hover {
 .dnth-metric-copy {
 	min-width: 0;
 }
+
+.dnth-section-header-row {
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 16px;
+	margin-bottom: 36px;
+}
+
+.dnth-section-header-copy {
+	max-width: 580px;
+}
+
+.dnth-section-header-copy h2 {
+	font-size: clamp(26px, 3.6vw, 36px);
+	font-weight: 800;
+	letter-spacing: -0.7px;
+	line-height: 1.22;
+	margin: 0 0 8px;
+}
+
+.dnth-section-header-copy p {
+	color: var(--dnth-text-body);
+	font-size: 15.5px;
+	margin: 0;
+}
+
+.dnth-dark-section .dnth-section-header-copy h2 {
+	color: #ffffff;
+}
+
+.dnth-dark-section .dnth-section-header-copy p {
+	color: #94a3b8;
+}
+
+.dnth-dark-section .dnth-btn-outline {
+	background: rgba(255, 255, 255, 0.04);
+	border-color: rgba(255, 255, 255, 0.2);
+	color: #f8fafc;
+}
+
+.dnth-dark-section .dnth-btn-outline:hover {
+	background: rgba(56, 189, 248, 0.14);
+	border-color: #38bdf8;
+	color: #7dd3fc;
+}
+
+.dnth-project-cover-title {
+	position: relative;
+	z-index: 2;
+	display: block;
+	font-size: 15px;
+	font-weight: 800;
+	line-height: 1.32;
+	color: #ffffff;
+	margin-top: 8px;
+}
