@@ -388,3 +388,37 @@ function devnahian_admin_column_css() {
 	<?php
 }
 add_action( 'admin_head', 'devnahian_admin_column_css' );
+
+/**
+ * One-time admin helper to reset all post view counts for a given meta key.
+ * Remove this function after running once.
+ */
+function dnth_reset_all_post_views_once() {
+	if ( ! is_admin() || ! current_user_can( 'manage_options' ) ) {
+		return;
+	}
+
+	if ( empty( $_GET['dnth_reset_views'] ) || '1' !== $_GET['dnth_reset_views'] ) {
+		return;
+	}
+
+	check_admin_referer( 'dnth_reset_views_action' );
+
+	global $wpdb;
+	$meta_key = 'post_views_count'; // Change to match your actual meta key.
+
+	// Option A: Set all existing view counts to 0.
+	$wpdb->query(
+		$wpdb->prepare(
+			"UPDATE {$wpdb->postmeta} SET meta_value = '0' WHERE meta_key = %s",
+			$meta_key
+		)
+	);
+
+	// Option B (uncomment instead if you prefer deleting the meta rows completely):
+	// $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->postmeta} WHERE meta_key = %s", $meta_key ) );
+
+	wp_safe_redirect( admin_url( 'edit.php?dnth_views_reset_done=1' ) );
+	exit;
+}
+add_action( 'admin_init', 'dnth_reset_all_post_views_once' );
