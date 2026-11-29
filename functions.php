@@ -706,6 +706,120 @@ function dnth_display_single_post_conversion_notice() {
 add_action( 'admin_notices', 'dnth_display_single_post_conversion_notice' );
 
 /**
+ * Add "Convert to Guten" to the All Posts Bulk actions dropdown.
+ *
+ * @param array $bulk_actions Existing bulk actions.
+ * @return array
+ */
+function devnahian_register_bulk_convert_guten_action( $bulk_actions ) {
+	$bulk_actions['dnth_bulk_convert_guten'] = esc_html__( 'Convert to Guten', 'devnahian' );
+	return $bulk_actions;
+}
+add_filter( 'bulk_actions-edit-post', 'devnahian_register_bulk_convert_guten_action' );
+
+/**
+ * Handle bulk conversion of selected posts from acf/theme-collections to dnth/theme-collection.
+ *
+ * @param string $redirect_to Redirect URL after bulk action.
+ * @param string $doaction    Action slug being executed.
+ * @param int[]  $post_ids    Selected post IDs.
+ * @return string
+ */
+function devnahian_handle_bulk_convert_guten_action( $redirect_to, $doaction, $post_ids ) {
+	if ( 'dnth_bulk_convert_guten' !== $doaction ) {
+		return $redirect_to;
+	}
+
+	if ( empty( $post_ids ) || ! is_array( $post_ids ) ) {
+		return add_query_arg(
+			array(
+				'dnth_bulk_converted_posts'  => 0,
+				'dnth_bulk_converted_blocks' => 0,
+			),
+			$redirect_to
+		);
+	}
+
+	$converted_posts  = 0;
+	$converted_blocks = 0;
+
+	foreach ( $post_ids as $post_id ) {
+		$post_id = absint( $post_id );
+		if ( $post_id <= 0 || ! current_user_can( 'edit_post', $post_id ) ) {
+			continue;
+		}
+
+		$post = get_post( $post_id );
+		if ( ! $post || empty( $post->post_content ) || false === strpos( $post->post_content, 'acf/theme-collections' ) ) {
+			continue;
+		}
+
+		$parsed       = parse_blocks( $post->post_content );
+		$post_blocks  = 0;
+		$updated_tree = dnth_col_btn_convert_recursive( $parsed, $post_blocks );
+
+		if ( $post_blocks > 0 ) {
+			$serialized = serialize_blocks( $updated_tree );
+			$updated    = wp_update_post(
+				array(
+					'ID'           => $post_id,
+					'post_content' => wp_slash( $serialized ),
+				),
+				true
+			);
+
+			if ( ! is_wp_error( $updated ) && (int) $updated > 0 ) {
+				$converted_posts++;
+				$converted_blocks += $post_blocks;
+			}
+		}
+	}
+
+	return add_query_arg(
+		array(
+			'dnth_bulk_converted_posts'  => absint( $converted_posts ),
+			'dnth_bulk_converted_blocks' => absint( $converted_blocks ),
+		),
+		$redirect_to
+	);
+}
+add_filter( 'handle_bulk_actions-edit-post', 'devnahian_handle_bulk_convert_guten_action', 10, 3 );
+
+/**
+ * Display an admin notice after running bulk Convert to Guten on All Posts.
+ */
+function devnahian_display_bulk_convert_guten_notice() {
+	$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+	if ( ! $screen || 'edit-post' !== $screen->id ) {
+		return;
+	}
+
+	if ( ! isset( $_GET['dnth_bulk_converted_posts'], $_GET['dnth_bulk_converted_blocks'] ) ) {
+		return;
+	}
+
+	$posts_count  = absint( wp_unslash( $_GET['dnth_bulk_converted_posts'] ) );
+	$blocks_count = absint( wp_unslash( $_GET['dnth_bulk_converted_blocks'] ) );
+
+	echo '<div class="notice notice-success is-dismissible"><p>';
+	echo esc_html(
+		sprintf(
+			/* translators: 1: number of posts updated, 2: number of blocks converted */
+			_n(
+				'Bulk converted %2$d ACF block across %1$d post to Guten Theme Block.',
+				'Bulk converted %2$d ACF blocks across %1$d posts to Guten Theme Block.',
+				$posts_count,
+				'devnahian'
+			),
+			$posts_count,
+			$blocks_count
+		)
+	);
+	echo '</p></div>';
+}
+add_action( 'admin_notices', 'devnahian_display_bulk_convert_guten_notice' );
+
+/**
  * Enqueue confirmation prompt script on the All Posts screen.
  *
  * @param string $hook Current admin page hook suffix.
