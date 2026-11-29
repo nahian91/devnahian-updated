@@ -410,8 +410,8 @@ add_filter( 'manage_posts_columns', 'devnahian_add_post_admin_columns' );
 add_filter( 'manage_edit-post_columns', 'devnahian_add_post_admin_columns' );
 
 /**
- * Render custom admin column content for Posts, showing migration status
- * between legacy ACF blocks and native Gutenberg blocks.
+ * Render custom admin column content for Posts, showing Guten block
+ * and ACF block counts in the Collections column.
  *
  * @param string $column  Column identifier.
  * @param int    $post_id Current post ID.
@@ -434,14 +434,14 @@ function devnahian_render_post_admin_columns( $column, $post_id ) {
 		}
 
 		$blocks      = parse_blocks( $post->post_content );
-		$block_count = 0;
+		$guten_count = 0;
 		$acf_count   = 0;
 
-		$count_blocks_recursive = function ( $block_list ) use ( &$block_count, &$acf_count, &$count_blocks_recursive ) {
+		$count_blocks_recursive = function ( $block_list ) use ( &$guten_count, &$acf_count, &$count_blocks_recursive ) {
 			foreach ( $block_list as $block ) {
 				if ( isset( $block['blockName'] ) ) {
 					if ( 'dnth/theme-collection' === $block['blockName'] ) {
-						$block_count++;
+						$guten_count++;
 					} elseif ( 'acf/theme-collections' === $block['blockName'] ) {
 						$acf_count++;
 					}
@@ -454,17 +454,14 @@ function devnahian_render_post_admin_columns( $column, $post_id ) {
 
 		$count_blocks_recursive( $blocks );
 
-		if ( $acf_count > 0 ) {
-			echo '<div style="line-height:1.45;">';
-			echo '<span style="display:inline-block;background:#d97706;color:#fff;padding:3px 9px;border-radius:10px;font-weight:700;font-size:11px;">' . esc_html( sprintf( __( '%d ACF remaining', 'devnahian' ), $acf_count ) ) . '</span>';
-			if ( $block_count > 0 ) {
-				echo '<div style="margin-top:4px;font-size:11px;color:#3c434a;">' . esc_html( sprintf( __( '%d Gutenberg ready', 'devnahian' ), $block_count ) ) . '</div>';
+		if ( $guten_count > 0 || $acf_count > 0 ) {
+			echo '<div style="display:flex;flex-direction:column;gap:4px;line-height:1.3;">';
+			if ( $guten_count > 0 ) {
+				echo '<span style="display:inline-block;width:fit-content;background:#16a34a;color:#fff;padding:2px 8px;border-radius:10px;font-weight:700;font-size:11px;">' . esc_html( sprintf( __( 'Guten: %d', 'devnahian' ), $guten_count ) ) . '</span>';
 			}
-			echo '</div>';
-		} elseif ( $block_count > 0 ) {
-			echo '<div style="line-height:1.45;">';
-			echo '<span style="display:inline-block;background:#16a34a;color:#fff;padding:3px 9px;border-radius:10px;font-weight:700;font-size:11px;">' . esc_html__( 'All Gutenberg', 'devnahian' ) . '</span>';
-			echo '<div style="margin-top:4px;font-size:11px;color:#15803d;font-weight:600;">' . esc_html( sprintf( _n( '%d block', '%d blocks', $block_count, 'devnahian' ), $block_count ) ) . '</div>';
+			if ( $acf_count > 0 ) {
+				echo '<span style="display:inline-block;width:fit-content;background:#d97706;color:#fff;padding:2px 8px;border-radius:10px;font-weight:700;font-size:11px;">' . esc_html( sprintf( __( 'ACF: %d', 'devnahian' ), $acf_count ) ) . '</span>';
+			}
 			echo '</div>';
 		} else {
 			echo '<span style="color:#999;">0</span>';
@@ -493,7 +490,7 @@ function devnahian_admin_column_css() {
 			width: 60px;
 		}
 		.column-theme_col_count {
-			width: 155px;
+			width: 130px;
 		}
 	</style>
 	<?php
@@ -1141,3 +1138,77 @@ function dnth_render_theme_collection_block( $attributes ) {
 	<?php
 	return ob_get_clean();
 }
+
+/**
+ * Add a filter dropdown for Guten / ACF collection blocks on the All Posts screen.
+ *
+ * @param string $post_type Current post type slug.
+ */
+function devnahian_add_collection_block_filter_dropdown( $post_type ) {
+	if ( 'post' !== $post_type ) {
+		return;
+	}
+
+	$dnth_selected = isset( $_GET['dnth_col_filter'] ) ? sanitize_key( wp_unslash( $_GET['dnth_col_filter'] ) ) : '';
+	?>
+	<select name="dnth_col_filter" id="dnth-col-filter">
+		<option value=""><?php esc_html_e( 'All Collection Statuses', 'devnahian' ); ?></option>
+		<option value="guten" <?php selected( $dnth_selected, 'guten' ); ?>><?php esc_html_e( 'Has Guten Block', 'devnahian' ); ?></option>
+		<option value="acf" <?php selected( $dnth_selected, 'acf' ); ?>><?php esc_html_e( 'Has ACF Block', 'devnahian' ); ?></option>
+		<option value="any" <?php selected( $dnth_selected, 'any' ); ?>><?php esc_html_e( 'Has Any Collection Block', 'devnahian' ); ?></option>
+	</select>
+	<?php
+}
+add_action( 'restrict_manage_posts', 'devnahian_add_collection_block_filter_dropdown' );
+
+/**
+ * Filter the All Posts admin query by Guten or ACF collection block presence.
+ *
+ * @param WP_Query $query Current WordPress query object.
+ */
+function devnahian_filter_posts_by_collection_block( $query ) {
+	if ( ! is_admin() || ! $query->is_main_query() ) {
+		return;
+	}
+
+	$dnth_screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+	if ( ! $dnth_screen || 'edit-post' !== $dnth_screen->id ) {
+		return;
+	}
+
+	$dnth_filter = isset( $_GET['dnth_col_filter'] ) ? sanitize_key( wp_unslash( $_GET['dnth_col_filter'] ) ) : '';
+	if ( '' === $dnth_filter ) {
+		return;
+	}
+
+	$dnth_search_terms = array();
+	if ( 'guten' === $dnth_filter ) {
+		$dnth_search_terms[] = 'wp:dnth/theme-collection';
+	} elseif ( 'acf' === $dnth_filter ) {
+		$dnth_search_terms[] = 'wp:acf/theme-collections';
+	} elseif ( 'any' === $dnth_filter ) {
+		$dnth_search_terms[] = 'wp:dnth/theme-collection';
+		$dnth_search_terms[] = 'wp:acf/theme-collections';
+	} else {
+		return;
+	}
+
+	add_filter(
+		'posts_where',
+		function ( $where ) use ( $dnth_search_terms ) {
+			global $wpdb;
+			if ( empty( $dnth_search_terms ) ) {
+				return $where;
+			}
+
+			$clauses = array();
+			foreach ( $dnth_search_terms as $term ) {
+				$clauses[] = $wpdb->prepare( "{$wpdb->posts}.post_content LIKE %s", '%' . $wpdb->esc_like( $term ) . '%' );
+			}
+
+			$where .= ' AND (' . implode( ' OR ', $clauses ) . ')';
+			return $where;
+		}
+	);
+}
+add_action( 'pre_get_posts', 'devnahian_filter_posts_by_collection_block' );
