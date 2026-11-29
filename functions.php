@@ -396,109 +396,231 @@ function devnahian_disable_comments_hide_existing( $comments ) {
 add_filter( 'comments_array', 'devnahian_disable_comments_hide_existing', 10, 2 );
 
 /**
- * Register Analytics submenu under Posts.
- */
-function devnahian_register_analytics_menu() {
-	add_submenu_page(
-		'edit.php',
-		esc_html__( 'Analytics', 'devnahian' ),
-		esc_html__( 'Analytics', 'devnahian' ),
-		'edit_posts',
-		'devnahian-analytics',
-		'devnahian_render_analytics_page'
-	);
-}
-add_action( 'admin_menu', 'devnahian_register_analytics_menu' );
-
-/**
- * Get view count for a post across common post-view meta keys.
+ * Read numeric post meta safely across candidate keys.
  *
- * @param int $post_id Post ID.
+ * @param int      $post_id Post ID.
+ * @param string[] $keys    Meta keys to check.
  * @return int
  */
-function devnahian_get_post_views_count( $post_id ) {
-	$meta_keys = array(
-		'post_views_count',
-		'views',
-		'_post_views',
-		'dn_post_views',
-	);
-
-	foreach ( $meta_keys as $key ) {
+function devnahian_get_meta_int( $post_id, $keys ) {
+	foreach ( $keys as $key ) {
 		$val = get_post_meta( $post_id, $key, true );
 		if ( '' !== $val && is_numeric( $val ) ) {
 			return max( 0, (int) $val );
 		}
 	}
-
 	return 0;
 }
 
 /**
- * Render the Analytics submenu page showing post title and total views.
+ * Compute 7-day, previous/last-days, and today total view metrics for a post.
+ *
+ * @param int $post_id Post ID.
+ * @return array{last_7_days:int,prev_days:int,today_total:int,change_pct:float|null}
  */
-function devnahian_render_analytics_page() {
-	if ( ! current_user_can( 'edit_posts' ) ) {
-		wp_die( esc_html__( 'You do not have permission to view this page.', 'devnahian' ) );
-	}
+function devnahian_get_post_view_metrics( $post_id ) {
+	$today_key = 'dn_views_' . wp_date( 'Y_m_d' );
 
-	$posts_query = new WP_Query(
+	$today_total = devnahian_get_meta_int(
+		$post_id,
 		array(
-			'post_type'      => 'post',
-			'post_status'    => 'publish',
-			'posts_per_page' => -1,
+			$today_key,
+			'today_views',
+			'_today_views',
 		)
 	);
 
-	$rows = array();
+	$last_7_days = devnahian_get_meta_int(
+		$post_id,
+		array(
+			'views_last_7_days',
+			'_views_last_7_days',
+			'dn_views_7d',
+		)
+	);
 
-	if ( $posts_query->have_posts() ) {
-		foreach ( $posts_query->posts as $item ) {
-			$rows[] = array(
-				'ID'    => $item->ID,
-				'title' => get_the_title( $item->ID ),
-				'views' => devnahian_get_post_views_count( $item->ID ),
+	if ( 0 === $last_7_days ) {
+		$sum_7d = 0;
+		for ( $i = 0; $i < 7; $i++ ) {
+			$day_str = wp_date( 'Y_m_d', current_time( 'timestamp' ) - ( $i * DAY_IN_SECONDS ) );
+			$sum_7d += devnahian_get_meta_int( $post_id, array( 'dn_views_' . $day_str ) );
+		}
+		if ( $sum_7d > 0 ) {
+			$last_7_days = $sum_7d;
+		}
+	}
+
+	$prev_days = devnahian_get_meta_int(
+		$post_id,
+		array(
+			'views_prev_7_days',
+			'_views_prev_7_days',
+			'yesterday_views',
+			'_yesterday_views',
+		)
+	);
+
+	if ( 0 === $prev_days ) {
+		$sum_prev = 0;
+		for ( $i = 7; $i < 14; $i++ ) {
+			$day_str  = wp_date( 'Y_m_d', current_time( 'timestamp' ) - ( $i * DAY_IN_SECONDS ) );
+			$sum_prev += devnahian_get_meta_int( $post_id, array( 'dn_views_' . $day_str ) );
+		}
+		if ( $sum_prev > 0 ) {
+			$prev_days = $sum_prev;
+		}
+	}
+
+	$all_time_total = devnahian_get_meta_int(
+		$post_id,
+		array(
+			'post_views_count',
+			'views',
+			'_post_views',
+			'dn_post_views',
+		)
+	);
+
+	if ( 0 === $last_7_days && $all_time_total > 0 ) {
+		$last_7_days = $all_time_total;
+	}
+
+	if ( 0 === $today_total && $all_time_total > 0 ) {
+		$today_total = $all_time_total;
+	}
+
+	$change_pct = null;
+	if ( $prev_days > 0 ) {
+		$change_pct = round( ( ( $last_7_days - $prev_days ) / $prev_days ) * 100, 1 );
+	}
+
+	return array(
+		'last_7_days' => $last_7_days,
+		'prev_days'   => $prev_days,
+		'today_total' => $today_total,
+		'change_pct'  => $change_pct,
+	);
+}
+
+/**
+ * Render Top 10 Posts card (Last 7 Days vs. Last Days & Today Total Views) on All Posts screen.
+ */
+function devnahian_render_top10_posts_card_on_posts_list() {
+	$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+	if ( ! $screen || 'edit-post' !== $screen->id ) {
+		return;
+	}
+
+	$query = new WP_Query(
+		array(
+			'post_type'      => 'post',
+			'post_status'    => 'publish',
+			'posts_per_page' => 200,
+			'no_found_rows'  => true,
+		)
+	);
+
+	$items       = array();
+	$sum_7d_top  = 0;
+	$sum_td_top  = 0;
+
+	if ( $query->have_posts() ) {
+		foreach ( $query->posts as $post_obj ) {
+			$metrics = devnahian_get_post_view_metrics( $post_obj->ID );
+			$items[] = array(
+				'ID'          => $post_obj->ID,
+				'title'       => get_the_title( $post_obj->ID ),
+				'edit_link'   => get_edit_post_link( $post_obj->ID ),
+				'last_7_days' => $metrics['last_7_days'],
+				'prev_days'   => $metrics['prev_days'],
+				'today_total' => $metrics['today_total'],
+				'change_pct'  => $metrics['change_pct'],
 			);
 		}
 	}
 
 	usort(
-		$rows,
+		$items,
 		function ( $a, $b ) {
-			if ( $a['views'] === $b['views'] ) {
-				return $b['ID'] <=> $a['ID'];
+			if ( $a['last_7_days'] === $b['last_7_days'] ) {
+				return $b['today_total'] <=> $a['today_total'];
 			}
-			return $b['views'] <=> $a['views'];
+			return $b['last_7_days'] <=> $a['last_7_days'];
 		}
 	);
+
+	$top10 = array_slice( $items, 0, 10 );
+	foreach ( $top10 as $top_entry ) {
+		$sum_7d_top += $top_entry['last_7_days'];
+		$sum_td_top += $top_entry['today_total'];
+	}
 	?>
-	<div class="wrap">
-		<h1><?php esc_html_e( 'Analytics', 'devnahian' ); ?></h1>
-		<table class="widefat fixed striped">
-			<thead>
-				<tr>
-					<th scope="col"><?php esc_html_e( 'Post Title', 'devnahian' ); ?></th>
-					<th scope="col" style="width:160px;text-align:right;"><?php esc_html_e( 'Total Views', 'devnahian' ); ?></th>
-				</tr>
-			</thead>
-			<tbody>
-				<?php if ( ! empty( $rows ) ) : ?>
-					<?php foreach ( $rows as $row ) : ?>
-						<tr>
-							<td><?php echo esc_html( $row['title'] ? $row['title'] : __( '(no title)', 'devnahian' ) ); ?></td>
-							<td style="text-align:right;font-weight:700;"><?php echo esc_html( number_format_i18n( $row['views'] ) ); ?></td>
-						</tr>
-					<?php endforeach; ?>
-				<?php else : ?>
-					<tr>
-						<td colspan="2"><?php esc_html_e( 'No posts found.', 'devnahian' ); ?></td>
-					</tr>
-				<?php endif; ?>
-			</tbody>
-		</table>
+	<div class="dnth-top10-posts-card">
+		<div class="dnth-top10-header">
+			<div class="dnth-top10-heading-group">
+				<span class="dnth-top10-eyebrow"><?php esc_html_e( 'Performance Spotlight', 'devnahian' ); ?></span>
+				<h3><?php esc_html_e( 'Best 10 Posts — Last 7 Days vs. Last Days & Today Total Views', 'devnahian' ); ?></h3>
+			</div>
+			<div class="dnth-top10-summary-pills">
+				<span class="dnth-top10-chip">
+					<?php echo esc_html( sprintf( __( 'Top 10 (7d): %s', 'devnahian' ), number_format_i18n( $sum_7d_top ) ) ); ?>
+				</span>
+				<span class="dnth-top10-chip is-accent">
+					<?php echo esc_html( sprintf( __( 'Top 10 (Today): %s', 'devnahian' ), number_format_i18n( $sum_td_top ) ) ); ?>
+				</span>
+			</div>
+		</div>
+
+		<?php if ( ! empty( $top10 ) ) : ?>
+			<div class="dnth-top10-grid">
+				<?php foreach ( $top10 as $idx => $entry ) : ?>
+					<?php
+					$rank       = $idx + 1;
+					$pct        = $entry['change_pct'];
+					$is_pos     = ( null !== $pct && $pct >= 0 );
+					$pct_label  = ( null === $pct ) ? '—' : ( ( $is_pos ? '+' : '' ) . $pct . '%' );
+					$pct_class  = ( null === $pct ) ? 'is-neutral' : ( $is_pos ? 'is-up' : 'is-down' );
+					$rank_class = ( $rank <= 3 ) ? 'is-podium rank-' . $rank : '';
+					$post_title = $entry['title'] ? $entry['title'] : __( '(no title)', 'devnahian' );
+					?>
+					<div class="dnth-top10-item">
+						<div class="dnth-top10-rank <?php echo esc_attr( $rank_class ); ?>">#<?php echo (int) $rank; ?></div>
+						<div class="dnth-top10-main">
+							<div class="dnth-top10-title" title="<?php echo esc_attr( $post_title ); ?>">
+								<?php if ( $entry['edit_link'] ) : ?>
+									<a href="<?php echo esc_url( $entry['edit_link'] ); ?>"><?php echo esc_html( $post_title ); ?></a>
+								<?php else : ?>
+									<?php echo esc_html( $post_title ); ?>
+								<?php endif; ?>
+							</div>
+							<div class="dnth-top10-metrics">
+								<span class="dnth-top10-stat is-primary">
+									<small><?php esc_html_e( '7d', 'devnahian' ); ?></small>
+									<strong><?php echo esc_html( number_format_i18n( $entry['last_7_days'] ) ); ?></strong>
+								</span>
+								<span class="dnth-top10-stat">
+									<small><?php esc_html_e( 'Last Days', 'devnahian' ); ?></small>
+									<strong><?php echo esc_html( number_format_i18n( $entry['prev_days'] ) ); ?></strong>
+								</span>
+								<span class="dnth-top10-stat">
+									<small><?php esc_html_e( 'Today', 'devnahian' ); ?></small>
+									<strong><?php echo esc_html( number_format_i18n( $entry['today_total'] ) ); ?></strong>
+								</span>
+								<span class="dnth-top10-delta <?php echo esc_attr( $pct_class ); ?>">
+									<?php echo esc_html( $pct_label ); ?>
+								</span>
+							</div>
+						</div>
+					</div>
+				<?php endforeach; ?>
+			</div>
+		<?php else : ?>
+			<p class="dnth-top10-empty"><?php esc_html_e( 'No published posts found.', 'devnahian' ); ?></p>
+		<?php endif; ?>
 	</div>
 	<?php
 }
+add_action( 'all_admin_notices', 'devnahian_render_top10_posts_card_on_posts_list', 5 );
 
 /**
  * Add Featured Image and SEO columns to the All Posts admin list.
@@ -600,7 +722,7 @@ function devnahian_render_post_admin_columns( $column, $post_id ) {
 add_action( 'manage_posts_custom_column', 'devnahian_render_post_admin_columns', 20, 2 );
 
 /**
- * Output inline CSS for custom admin columns on the Posts list screen.
+ * Output inline CSS for custom admin columns and Top 10 Posts card on Posts list screen.
  */
 function devnahian_admin_column_css() {
 	$screen = get_current_screen();
@@ -620,6 +742,180 @@ function devnahian_admin_column_css() {
 		}
 		.column-devnahian_seo_status {
 			width: 155px;
+		}
+		.dnth-top10-posts-card {
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+			border: 1px solid #cbd5e1;
+			border-radius: 12px;
+			padding: 18px 20px;
+			margin: 16px 20px 14px 0;
+			box-shadow: 0 8px 24px -18px rgba(15, 23, 42, 0.25);
+		}
+		.dnth-top10-header {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			margin-bottom: 14px;
+			padding-bottom: 12px;
+			border-bottom: 1px solid #e2e8f0;
+		}
+		.dnth-top10-eyebrow {
+			display: inline-block;
+			font-size: 10px;
+			font-weight: 700;
+			letter-spacing: 0.06em;
+			text-transform: uppercase;
+			color: #2563eb;
+			background: #eff6ff;
+			border: 1px solid #bfdbfe;
+			padding: 2px 8px;
+			border-radius: 999px;
+			margin-bottom: 4px;
+		}
+		.dnth-top10-header h3 {
+			margin: 0;
+			font-size: 15px;
+			font-weight: 700;
+			color: #0f172a;
+		}
+		.dnth-top10-summary-pills {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 8px;
+		}
+		.dnth-top10-chip {
+			font-size: 11px;
+			font-weight: 600;
+			color: #334155;
+			background: #f1f5f9;
+			border: 1px solid #cbd5e1;
+			padding: 4px 10px;
+			border-radius: 999px;
+		}
+		.dnth-top10-chip.is-accent {
+			color: #1d4ed8;
+			background: #dbeafe;
+			border-color: #93c5fd;
+		}
+		.dnth-top10-grid {
+			display: grid;
+			grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+			gap: 12px;
+		}
+		.dnth-top10-item {
+			display: flex;
+			align-items: flex-start;
+			gap: 12px;
+			padding: 12px 14px;
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 10px;
+			transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+		}
+		.dnth-top10-item:hover {
+			transform: translateY(-2px);
+			border-color: #93c5fd;
+			box-shadow: 0 10px 18px -14px rgba(37, 99, 235, 0.35);
+		}
+		.dnth-top10-rank {
+			flex: 0 0 auto;
+			min-width: 30px;
+			text-align: center;
+			font-weight: 700;
+			font-size: 12px;
+			color: #334155;
+			background: #f1f5f9;
+			border: 1px solid #e2e8f0;
+			padding: 4px 7px;
+			border-radius: 8px;
+		}
+		.dnth-top10-rank.is-podium.rank-1 {
+			color: #92400e;
+			background: #fef3c7;
+			border-color: #fcd34d;
+		}
+		.dnth-top10-rank.is-podium.rank-2 {
+			color: #1e3a8a;
+			background: #dbeafe;
+			border-color: #93c5fd;
+		}
+		.dnth-top10-rank.is-podium.rank-3 {
+			color: #065f46;
+			background: #d1fae5;
+			border-color: #6ee7b7;
+		}
+		.dnth-top10-main {
+			min-width: 0;
+			flex: 1;
+		}
+		.dnth-top10-title {
+			font-size: 13px;
+			font-weight: 600;
+			line-height: 1.35;
+			margin-bottom: 8px;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+		.dnth-top10-title a {
+			text-decoration: none;
+			color: #0f172a;
+		}
+		.dnth-top10-title a:hover {
+			color: #2563eb;
+		}
+		.dnth-top10-metrics {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 6px;
+			font-size: 11px;
+		}
+		.dnth-top10-stat {
+			display: inline-flex;
+			align-items: center;
+			gap: 4px;
+			background: #f8fafc;
+			border: 1px solid #e2e8f0;
+			border-radius: 6px;
+			padding: 2px 7px;
+			color: #334155;
+		}
+		.dnth-top10-stat small {
+			font-size: 10px;
+			color: #64748b;
+			text-transform: uppercase;
+		}
+		.dnth-top10-stat.is-primary {
+			background: #eff6ff;
+			border-color: #bfdbfe;
+			color: #1e40af;
+		}
+		.dnth-top10-stat.is-primary small {
+			color: #2563eb;
+		}
+		.dnth-top10-delta {
+			padding: 2px 7px;
+			border-radius: 6px;
+			font-weight: 700;
+		}
+		.dnth-top10-delta.is-up {
+			background: #dcfce7;
+			color: #15803d;
+		}
+		.dnth-top10-delta.is-down {
+			background: #fee2e2;
+			color: #b91c1c;
+		}
+		.dnth-top10-delta.is-neutral {
+			background: #f1f5f9;
+			color: #475569;
+		}
+		.dnth-top10-empty {
+			margin: 0;
+			color: #64748b;
 		}
 	</style>
 	<?php
