@@ -85,7 +85,7 @@ function dnth_enqueue_theme_collection_editor_assets( $hook ) {
 			'wp-components',
 			'wp-i18n',
 		),
-		'1.0.5',
+		'1.0.6',
 		true
 	);
 
@@ -408,7 +408,7 @@ JS;
 	wp_add_inline_script( $dnth_script_handle, $dnth_inline_js );
 	wp_enqueue_script( $dnth_script_handle );
 
-	wp_register_style( $dnth_style_handle, false, array(), '1.0.5' );
+	wp_register_style( $dnth_style_handle, false, array(), '1.0.6' );
 
 	$dnth_editor_css = '
 		.dnth-guten-theme-editor {
@@ -468,7 +468,7 @@ function dnth_enqueue_theme_collection_frontend_styles() {
 
 	$dnth_front_handle = 'dnth-theme-collection-frontend-css';
 
-	wp_register_style( $dnth_front_handle, false, array(), '1.0.5' );
+	wp_register_style( $dnth_front_handle, false, array(), '1.0.6' );
 
 	$dnth_front_css = '
 		.dnth-theme-collection-card,
@@ -712,7 +712,7 @@ function dnth_render_theme_collection_block( $attributes ) {
 		</div>
 
 		<div class="dnth-theme-collection-body">
-			<?php if ( '' !== $dnth_plain_title ) : ?>
+			<?php if ( $dnth_has_image && '' !== $dnth_plain_title ) : ?>
 				<h3 class="dnth-theme-collection-title"><?php echo $dnth_title; ?></h3>
 			<?php endif; ?>
 

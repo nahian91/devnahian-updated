@@ -139,6 +139,51 @@ require get_template_directory() . '/inc/post-analytics.php';
 require get_template_directory() . '/inc/php-code-highlighter.php';
 
 /**
+ * Block obvious bad scraper/CLI User-Agents on front-end requests.
+ */
+function devnahian_block_obvious_bad_bots() {
+	if ( is_admin() || wp_doing_ajax() || wp_doing_cron() ) {
+		return;
+	}
+
+	$ua = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : '';
+	if ( '' === trim( $ua ) ) {
+		status_header( 403 );
+		nocache_headers();
+		exit( 'Forbidden' );
+	}
+
+	// Allow major search crawlers.
+	if ( preg_match( '/(Googlebot|bingbot|DuckDuckBot|Slurp)/i', $ua ) ) {
+		return;
+	}
+
+	$blocked_patterns = array(
+		'Bytespider',
+		'GPTBot',
+		'ClaudeBot',
+		'CCBot',
+		'AhrefsBot',
+		'SemrushBot',
+		'MJ12bot',
+		'DotBot',
+		'python-requests',
+		'Go-http-client',
+		'curl/',
+		'Wget/',
+	);
+
+	foreach ( $blocked_patterns as $pattern ) {
+		if ( false !== stripos( $ua, $pattern ) ) {
+			status_header( 403 );
+			nocache_headers();
+			exit( 'Forbidden' );
+		}
+	}
+}
+add_action( 'template_redirect', 'devnahian_block_obvious_bad_bots', 1 );
+
+/**
  * Restrict username registration containing "blogspot".
  *
  * @param string $user_login Username being registered.
@@ -183,6 +228,70 @@ function devnahian_get_post_reading_time( $post_id = null ) {
 	$reading_time = max( 1, (int) ceil( $word_count / 200 ) );
 
 	return $reading_time;
+}
+
+/**
+ * Get a clean post excerpt, falling back to post content when empty.
+ *
+ * @param int|WP_Post|null $post   Post ID or object.
+ * @param int              $length Word limit fallback.
+ * @return string
+ */
+function devnahian_get_clean_excerpt( $post = null, $length = 28 ) {
+	$post_obj = get_post( $post );
+	if ( ! $post_obj ) {
+		return '';
+	}
+
+	$raw_excerpt = trim( (string) $post_obj->post_excerpt );
+	if ( '' !== $raw_excerpt ) {
+		$text = wp_strip_all_tags( strip_shortcodes( $raw_excerpt ) );
+	} else {
+		$text = wp_strip_all_tags( strip_shortcodes( (string) $post_obj->post_content ) );
+	}
+
+	$text = preg_replace( '/\s+/', ' ', $text );
+	if ( '' === $text ) {
+		return '';
+	}
+
+	return wp_trim_words( $text, (int) $length, '...' );
+}
+
+/**
+ * Check if a post with a matching title or slug already exists.
+ *
+ * @param string $topic Proposed topic or title.
+ * @return bool
+ */
+function devnahian_post_topic_exists( $topic ) {
+	$clean_topic = trim( wp_strip_all_tags( (string) $topic ) );
+	if ( '' === $clean_topic ) {
+		return false;
+	}
+
+	$slug = sanitize_title( $clean_topic );
+	if ( '' !== $slug ) {
+		$by_slug = get_page_by_path( $slug, OBJECT, 'post' );
+		if ( $by_slug instanceof WP_Post ) {
+			return true;
+		}
+	}
+
+	$query = new WP_Query(
+		array(
+			'post_type'              => 'post',
+			'post_status'            => array( 'publish', 'draft', 'pending', 'future' ),
+			'title'                  => $clean_topic,
+			'posts_per_page'         => 1,
+			'fields'                 => 'ids',
+			'no_found_rows'          => true,
+			'update_post_meta_cache' => false,
+			'update_post_term_cache' => false,
+		)
+	);
+
+	return ! empty( $query->posts );
 }
 
 /**
@@ -388,31 +497,3 @@ function devnahian_admin_column_css() {
 	<?php
 }
 add_action( 'admin_head', 'devnahian_admin_column_css' );
-
-/**
- * Get a clean post excerpt, falling back to post content when empty.
- *
- * @param int|WP_Post|null $post   Post ID or object.
- * @param int              $length Word limit fallback.
- * @return string
- */
-function devnahian_get_clean_excerpt( $post = null, $length = 28 ) {
-	$post_obj = get_post( $post );
-	if ( ! $post_obj ) {
-		return '';
-	}
-
-	$raw_excerpt = trim( (string) $post_obj->post_excerpt );
-	if ( '' !== $raw_excerpt ) {
-		$text = wp_strip_all_tags( strip_shortcodes( $raw_excerpt ) );
-	} else {
-		$text = wp_strip_all_tags( strip_shortcodes( (string) $post_obj->post_content ) );
-	}
-
-	$text = preg_replace( '/\s+/', ' ', $text );
-	if ( '' === $text ) {
-		return '';
-	}
-
-	return wp_trim_words( $text, (int) $length, '...' );
-}
