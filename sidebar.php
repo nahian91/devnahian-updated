@@ -7,211 +7,12 @@
  * @package devnahian
  */
 
+defined( 'ABSPATH' ) || exit;
+
 if ( ! is_single() && ! is_active_sidebar( 'sidebar-1' ) ) {
 	return;
 }
-
-$default_thumb = get_template_directory_uri() . '/assets/img/default.jpg';
 ?>
-
-<style>
-	/* ==========================================================================
-	   DNTH SIDEBAR WIDGETS STYLES
-	   ========================================================================== */
-	.dnth-sidebar-inner {
-		display: flex;
-		flex-direction: column;
-		gap: 22px;
-	}
-
-	.dnth-widget-card {
-		background: var(--dnth-bg-surface, #ffffff);
-		border: 1px solid var(--dnth-border, #e2e8f0);
-		border-radius: 16px;
-		padding: 22px;
-	}
-
-	.dnth-widget-heading {
-		font-size: 15.5px;
-		font-weight: 700;
-		letter-spacing: -0.2px;
-		margin: 0 0 16px;
-		padding-bottom: 10px;
-		border-bottom: 1px solid var(--dnth-border, #e2e8f0);
-		color: var(--dnth-text-heading, #0f172a);
-	}
-
-	.dnth-support-box {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		text-align: center;
-		gap: 12px;
-	}
-
-	.dnth-support-box p {
-		margin: 0;
-		font-size: 13.5px;
-		line-height: 1.6;
-		color: var(--dnth-text-body, #475569);
-	}
-
-	.dnth-support-box img {
-		max-width: 100%;
-		height: auto;
-		display: block;
-	}
-
-	.dnth-yt-sub-btn {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 10px;
-		width: 100%;
-		min-height: 44px;
-		padding: 10px 16px;
-		border-radius: 12px;
-		background: #ff0000;
-		color: #ffffff;
-		font-size: 13.5px;
-		font-weight: 700;
-		text-decoration: none;
-		transition: background-color 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-	}
-
-	.dnth-yt-sub-btn:hover {
-		background: #cc0000;
-		color: #ffffff;
-		transform: translateY(-1px);
-	}
-
-	.dnth-yt-sub-btn img {
-		flex-shrink: 0;
-		display: block;
-	}
-
-	/* Categories List */
-	.dnth-cat-list {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 10px;
-	}
-
-	.dnth-cat-list li {
-		margin: 0;
-		padding: 0;
-	}
-
-	.dnth-cat-link {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 10px;
-		padding: 8px 12px;
-		border-radius: 10px;
-		background: var(--dnth-bg-subtle, #f1f5f9);
-		border: 1px solid transparent;
-		color: var(--dnth-text-heading, #0f172a);
-		font-size: 13.5px;
-		font-weight: 600;
-		text-decoration: none;
-		transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-	}
-
-	.dnth-cat-link:hover {
-		border-color: var(--dnth-primary, #0ea5e9);
-		color: var(--dnth-primary-dark, #0284c7);
-	}
-
-	.dnth-cat-count {
-		font-family: 'JetBrains Mono', monospace;
-		font-size: 11px;
-		font-weight: 600;
-		padding: 2px 8px;
-		border-radius: 999px;
-		background: var(--dnth-bg-surface, #ffffff);
-		border: 1px solid var(--dnth-border, #e2e8f0);
-		color: var(--dnth-text-muted, #64748b);
-		white-space: nowrap;
-	}
-
-	/* Popular & Latest Post Lists */
-	.dnth-post-list {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 14px;
-	}
-
-	.dnth-post-item {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		margin: 0;
-		padding: 0;
-	}
-
-	.dnth-post-thumb {
-		width: 64px;
-		height: 64px;
-		border-radius: 10px;
-		overflow: hidden;
-		flex-shrink: 0;
-		background: var(--dnth-bg-subtle, #f1f5f9);
-		border: 1px solid var(--dnth-border, #e2e8f0);
-	}
-
-	.dnth-post-thumb a {
-		display: block;
-		width: 100%;
-		height: 100%;
-	}
-
-	.dnth-post-thumb img {
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-		display: block;
-	}
-
-	.dnth-post-info {
-		min-width: 0;
-		flex: 1;
-	}
-
-	.dnth-post-title {
-		margin: 0;
-		font-size: 13.5px;
-		font-weight: 700;
-		line-height: 1.38;
-		color: var(--dnth-text-heading, #0f172a);
-	}
-
-	.dnth-post-title a {
-		color: inherit;
-		text-decoration: none;
-		transition: color 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-	}
-
-	.dnth-post-item:hover .dnth-post-title a {
-		color: var(--dnth-primary-dark, #0284c7);
-	}
-
-	.dnth-post-date {
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
-		margin-top: 4px;
-		font-size: 11.5px;
-		font-weight: 600;
-		color: var(--dnth-text-muted, #64748b);
-	}
-</style>
 
 <aside id="secondary" class="sidebar widget-area">
 	<div class="dnth-sidebar-inner">
@@ -297,13 +98,22 @@ $default_thumb = get_template_directory_uri() . '/assets/img/default.jpg';
 							$popular_posts->the_post();
 							$thumb_url = has_post_thumbnail()
 								? get_the_post_thumbnail_url( get_the_ID(), 'thumbnail' )
-								: $default_thumb;
+								: '';
 							?>
 							<li class="dnth-post-item">
 								<div class="dnth-post-thumb">
-									<a href="<?php the_permalink(); ?>" aria-label="<?php the_title_attribute(); ?>">
-										<img src="<?php echo esc_url( $thumb_url ); ?>" alt="<?php the_title_attribute(); ?>" loading="lazy">
-									</a>
+									<?php if ( $thumb_url ) : ?>
+										<a href="<?php the_permalink(); ?>" aria-label="<?php the_title_attribute(); ?>">
+											<img src="<?php echo esc_url( $thumb_url ); ?>" alt="<?php the_title_attribute(); ?>" loading="lazy">
+										</a>
+									<?php else : ?>
+										<a href="<?php the_permalink(); ?>" class="dnth-post-thumb-fallback" aria-label="<?php the_title_attribute(); ?>">
+											<span class="dnth-post-thumb-dots" aria-hidden="true">
+												<span></span><span></span><span></span>
+											</span>
+											<span class="dnth-post-thumb-title"><?php the_title(); ?></span>
+										</a>
+									<?php endif; ?>
 								</div>
 								<div class="dnth-post-info">
 									<p class="dnth-post-title"><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></p>
@@ -337,13 +147,22 @@ $default_thumb = get_template_directory_uri() . '/assets/img/default.jpg';
 							$latest_updates->the_post();
 							$thumb_url = has_post_thumbnail()
 								? get_the_post_thumbnail_url( get_the_ID(), 'thumbnail' )
-								: $default_thumb;
+								: '';
 							?>
 							<li class="dnth-post-item">
 								<div class="dnth-post-thumb">
-									<a href="<?php the_permalink(); ?>" aria-label="<?php the_title_attribute(); ?>">
-										<img src="<?php echo esc_url( $thumb_url ); ?>" alt="<?php the_title_attribute(); ?>" loading="lazy">
-									</a>
+									<?php if ( $thumb_url ) : ?>
+										<a href="<?php the_permalink(); ?>" aria-label="<?php the_title_attribute(); ?>">
+											<img src="<?php echo esc_url( $thumb_url ); ?>" alt="<?php the_title_attribute(); ?>" loading="lazy">
+										</a>
+									<?php else : ?>
+										<a href="<?php the_permalink(); ?>" class="dnth-post-thumb-fallback" aria-label="<?php the_title_attribute(); ?>">
+											<span class="dnth-post-thumb-dots" aria-hidden="true">
+												<span></span><span></span><span></span>
+											</span>
+											<span class="dnth-post-thumb-title"><?php the_title(); ?></span>
+										</a>
+									<?php endif; ?>
 								</div>
 								<div class="dnth-post-info">
 									<p class="dnth-post-title"><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></p>

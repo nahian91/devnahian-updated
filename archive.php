@@ -40,23 +40,28 @@ $devnahian_archive_title = wp_strip_all_tags( get_the_archive_title() );
 							the_post();
 							$post_id     = get_the_ID();
 							$post_type   = get_post_type( $post_id );
+							$has_thumb   = has_post_thumbnail( $post_id );
 							$author_id   = (int) get_the_author_meta( 'ID' );
 							$avatar_url  = get_avatar_url( $author_id, array( 'size' => 52 ) );
 							$author_name = get_the_author_meta( 'display_name', $author_id );
+							$word_count  = str_word_count( wp_strip_all_tags( get_the_content() ) );
+							$read_mins   = max( 1, (int) ceil( $word_count / 200 ) );
 							$card_text   = '';
 
 							if ( 'projects' === $post_type ) {
 								$proj_desc = (string) get_post_meta( $post_id, '_project_description', true );
 								if ( '' !== trim( $proj_desc ) ) {
-									$card_text = wp_trim_words( $proj_desc, 20, '...' );
+									$card_text = wp_trim_words( $proj_desc, 22, '...' );
 								}
+							} elseif ( function_exists( 'devnahian_get_clean_excerpt' ) ) {
+								$card_text = devnahian_get_clean_excerpt( $post_id, 28 );
 							} elseif ( has_excerpt( $post_id ) ) {
-								$card_text = wp_trim_words( get_the_excerpt( $post_id ), 20, '...' );
+								$card_text = wp_trim_words( get_the_excerpt( $post_id ), 22, '...' );
 							}
 							?>
 							<article id="post-<?php echo (int) $post_id; ?>" <?php post_class( 'dnth-index-card' ); ?>>
-								<?php if ( has_post_thumbnail( $post_id ) ) : ?>
-									<div class="dnth-index-cover">
+								<div class="dnth-index-cover">
+									<?php if ( $has_thumb ) : ?>
 										<a href="<?php the_permalink(); ?>">
 											<?php
 											the_post_thumbnail(
@@ -68,15 +73,33 @@ $devnahian_archive_title = wp_strip_all_tags( get_the_archive_title() );
 											);
 											?>
 										</a>
-									</div>
-								<?php endif; ?>
+									<?php else : ?>
+										<a href="<?php the_permalink(); ?>" class="dnth-index-cover-frame">
+											<div class="dnth-index-cover-top">
+												<span class="dnth-index-cover-dots" aria-hidden="true">
+													<span></span><span></span><span></span>
+												</span>
+											</div>
+											<h3 class="dnth-index-cover-headline"><?php the_title(); ?></h3>
+											<div class="dnth-index-cover-foot">
+												<span><?php echo esc_html( $author_name ); ?></span>
+												<span>
+													<?php
+													/* translators: %d: reading time in minutes */
+													printf( esc_html( _n( '%d min read', '%d mins read', $read_mins, 'devnahian' ) ), (int) $read_mins );
+													?>
+												</span>
+											</div>
+										</a>
+									<?php endif; ?>
+								</div>
 
 								<div class="dnth-index-body">
-									<?php if ( 'post' === $post_type && has_category( '', $post_id ) ) : ?>
+									<?php if ( ! $has_thumb && 'post' === $post_type && has_category( '', $post_id ) ) : ?>
 										<div class="dnth-index-cats">
 											<?php the_category( ' ' ); ?>
 										</div>
-									<?php elseif ( 'tutorial' === $post_type ) : ?>
+									<?php elseif ( ! $has_thumb && 'tutorial' === $post_type ) : ?>
 										<?php
 										$tut_terms = get_the_term_list( $post_id, 'tutorial_category', '<div class="dnth-index-cats">', '', '</div>' );
 										if ( $tut_terms && ! is_wp_error( $tut_terms ) ) {

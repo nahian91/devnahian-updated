@@ -45,16 +45,18 @@ $devnahian_blog_title = ( is_home() && ! is_front_page() ) ? single_post_title( 
 						/* Start the Loop */
 						while ( have_posts() ) :
 							the_post();
-							$post_id     = get_the_ID();
-							$author_id   = get_the_author_meta( 'ID' );
-							$categories  = get_the_category( $post_id );
-							$primary_cat = ( ! empty( $categories ) && ! is_wp_error( $categories ) ) ? $categories[0]->name : __( 'Guide', 'devnahian' );
-							$word_count  = str_word_count( wp_strip_all_tags( get_the_content() ) );
-							$read_mins   = max( 1, (int) ceil( $word_count / 200 ) );
+							$post_id      = get_the_ID();
+							$has_thumb    = has_post_thumbnail( $post_id );
+							$author_id    = get_the_author_meta( 'ID' );
+							$word_count   = str_word_count( wp_strip_all_tags( get_the_content() ) );
+							$read_mins    = max( 1, (int) ceil( $word_count / 200 ) );
+							$excerpt_text = function_exists( 'devnahian_get_clean_excerpt' )
+								? devnahian_get_clean_excerpt( $post_id, 28 )
+								: wp_trim_words( wp_strip_all_tags( get_the_excerpt() ), 28, '...' );
 							?>
 							<article id="post-<?php echo (int) $post_id; ?>" <?php post_class( 'dnth-index-card' ); ?>>
 								<div class="dnth-index-cover">
-									<?php if ( has_post_thumbnail() ) : ?>
+									<?php if ( $has_thumb ) : ?>
 										<a href="<?php the_permalink(); ?>">
 											<?php the_post_thumbnail( 'medium_large', array( 'loading' => 'lazy' ) ); ?>
 										</a>
@@ -64,7 +66,6 @@ $devnahian_blog_title = ( is_home() && ! is_front_page() ) ? single_post_title( 
 												<span class="dnth-index-cover-dots" aria-hidden="true">
 													<span></span><span></span><span></span>
 												</span>
-												<span class="dnth-index-cover-pill"><?php echo esc_html( $primary_cat ); ?></span>
 											</div>
 											<h3 class="dnth-index-cover-headline"><?php the_title(); ?></h3>
 											<div class="dnth-index-cover-foot">
@@ -81,7 +82,7 @@ $devnahian_blog_title = ( is_home() && ! is_front_page() ) ? single_post_title( 
 								</div>
 
 								<div class="dnth-index-body">
-									<?php if ( has_category() ) : ?>
+									<?php if ( ! $has_thumb && has_category() ) : ?>
 										<div class="dnth-index-cats">
 											<?php the_category( ' ' ); ?>
 										</div>
@@ -92,8 +93,8 @@ $devnahian_blog_title = ( is_home() && ! is_front_page() ) ? single_post_title( 
 									</h2>
 
 									<div class="dnth-index-excerpt">
-	<?php echo esc_html( devnahian_get_clean_excerpt( $post_id, 28 ) ); ?>
-</div>
+										<?php echo esc_html( $excerpt_text ); ?>
+									</div>
 
 									<div class="dnth-index-meta">
 										<?php echo wp_kses_post( get_avatar( $author_id, 52 ) ); ?>
