@@ -22,12 +22,14 @@ while ( have_posts() ) :
 		infinity_track_unique_post_views();
 	}
 
+	$post_id      = get_the_ID();
 	$reading_time = function_exists( 'devnahian_get_post_reading_time' )
-		? devnahian_get_post_reading_time( get_the_ID() )
+		? devnahian_get_post_reading_time( $post_id )
 		: 1;
 
-	$categories = get_the_category();
-	$author_id  = get_the_author_meta( 'ID' );
+	$categories  = get_the_category();
+	$author_id   = get_the_author_meta( 'ID' );
+	$author_name = get_the_author_meta( 'display_name', $author_id );
 	?>
 
 	<main id="primary" class="site-main">
@@ -95,12 +97,33 @@ while ( have_posts() ) :
 			<div class="dnth-container">
 				<div class="dnth-single-layout">
 					<div>
-						<article id="post-<?php the_ID(); ?>" <?php post_class( 'dnth-article-card' ); ?>>
-							<?php if ( has_post_thumbnail() ) : ?>
-								<div class="dnth-article-cover">
-									<?php the_post_thumbnail( 'full', array( 'loading' => 'lazy' ) ); ?>
-								</div>
-							<?php endif; ?>
+						<article id="post-<?php echo (int) $post_id; ?>" <?php post_class( 'dnth-article-card' ); ?>>
+							<div class="dnth-article-cover">
+								<?php if ( has_post_thumbnail( $post_id ) ) : ?>
+									<?php the_post_thumbnail( 'full', array( 'loading' => 'eager' ) ); ?>
+								<?php else : ?>
+									<div class="dnth-index-cover-frame">
+										<div class="dnth-index-cover-top">
+											<span class="dnth-index-cover-dots" aria-hidden="true">
+												<span></span><span></span><span></span>
+											</span>
+										</div>
+										<h2 class="dnth-index-cover-headline"><?php the_title(); ?></h2>
+										<div class="dnth-index-cover-foot">
+											<span><?php echo esc_html( $author_name ); ?></span>
+											<span>
+												<?php
+												printf(
+													/* translators: %d: Estimated reading time in minutes. */
+													esc_html( _n( '%d min read', '%d mins read', $reading_time, 'devnahian' ) ),
+													absint( $reading_time )
+												);
+												?>
+											</span>
+										</div>
+									</div>
+								<?php endif; ?>
+							</div>
 
 							<div class="dnth-article-body">
 								<?php
