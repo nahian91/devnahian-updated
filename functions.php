@@ -389,3 +389,30 @@ function devnahian_admin_column_css() {
 }
 add_action( 'admin_head', 'devnahian_admin_column_css' );
 
+/**
+ * Get a clean post excerpt, falling back to post content when empty.
+ *
+ * @param int|WP_Post|null $post   Post ID or object.
+ * @param int              $length Word limit fallback.
+ * @return string
+ */
+function devnahian_get_clean_excerpt( $post = null, $length = 28 ) {
+	$post_obj = get_post( $post );
+	if ( ! $post_obj ) {
+		return '';
+	}
+
+	$raw_excerpt = trim( (string) $post_obj->post_excerpt );
+	if ( '' !== $raw_excerpt ) {
+		$text = wp_strip_all_tags( strip_shortcodes( $raw_excerpt ) );
+	} else {
+		$text = wp_strip_all_tags( strip_shortcodes( (string) $post_obj->post_content ) );
+	}
+
+	$text = preg_replace( '/\s+/', ' ', $text );
+	if ( '' === $text ) {
+		return '';
+	}
+
+	return wp_trim_words( $text, (int) $length, '...' );
+}

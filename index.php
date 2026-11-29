@@ -14,59 +14,6 @@
 
 get_header();
 
-if ( ! function_exists( 'devnahian_build_alternate_cover_title' ) ) {
-	/**
-	 * Build a varied cover headline from the post title without repeating it verbatim.
-	 *
-	 * @param string $title   Original post title.
-	 * @param int    $post_id Post ID for deterministic variation.
-	 * @return array{kicker:string,headline:string}
-	 */
-	function devnahian_build_alternate_cover_title( $title, $post_id ) {
-		$clean = trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( (string) $title ) ) );
-		if ( '' === $clean ) {
-			return array(
-				'kicker'   => __( 'Developer Note', 'devnahian' ),
-				'headline' => __( 'Practical Web & WordPress Guide', 'devnahian' ),
-			);
-		}
-
-		$words = preg_split( '/\s+/', $clean );
-		$count = count( $words );
-
-		if ( $count >= 4 ) {
-			$mid      = (int) floor( $count / 2 );
-			$tail     = implode( ' ', array_slice( $words, $mid ) );
-			$head     = implode( ' ', array_slice( $words, 0, $mid ) );
-			$patterns = array(
-				array( __( 'Deep Dive', 'devnahian' ), $tail . ' — ' . __( 'Walkthrough', 'devnahian' ) ),
-				array( __( 'Field Guide', 'devnahian' ), __( 'Mastering', 'devnahian' ) . ' ' . $tail ),
-				array( __( 'Code & Setup', 'devnahian' ), $head . ' · ' . __( 'Step by Step', 'devnahian' ) ),
-			);
-		} elseif ( $count >= 2 ) {
-			$last     = $words[ $count - 1 ];
-			$first    = $words[0];
-			$patterns = array(
-				array( __( 'Dev Notes', 'devnahian' ), $last . ' — ' . __( 'Practical Guide', 'devnahian' ) ),
-				array( __( 'How-To', 'devnahian' ), __( 'Working with', 'devnahian' ) . ' ' . $clean ),
-				array( __( 'Workflow', 'devnahian' ), $first . ' ' . __( 'Implementation Tips', 'devnahian' ) ),
-			);
-		} else {
-			$patterns = array(
-				array( __( 'Dev Notes', 'devnahian' ), $clean . ' — ' . __( 'Guide & Tips', 'devnahian' ) ),
-				array( __( 'How-To', 'devnahian' ), __( 'Practical', 'devnahian' ) . ' ' . $clean ),
-				array( __( 'Workflow', 'devnahian' ), $clean . ' ' . __( 'in Practice', 'devnahian' ) ),
-			);
-		}
-
-		$index = absint( $post_id ) % count( $patterns );
-		return array(
-			'kicker'   => $patterns[ $index ][0],
-			'headline' => $patterns[ $index ][1],
-		);
-	}
-}
-
 $devnahian_blog_title = ( is_home() && ! is_front_page() ) ? single_post_title( '', false ) : __( 'Blogs', 'devnahian' );
 ?>
 
@@ -98,9 +45,12 @@ $devnahian_blog_title = ( is_home() && ! is_front_page() ) ? single_post_title( 
 						/* Start the Loop */
 						while ( have_posts() ) :
 							the_post();
-							$post_id   = get_the_ID();
-							$author_id = get_the_author_meta( 'ID' );
-							$alt_cover = devnahian_build_alternate_cover_title( get_the_title( $post_id ), $post_id );
+							$post_id     = get_the_ID();
+							$author_id   = get_the_author_meta( 'ID' );
+							$categories  = get_the_category( $post_id );
+							$primary_cat = ( ! empty( $categories ) && ! is_wp_error( $categories ) ) ? $categories[0]->name : __( 'Guide', 'devnahian' );
+							$word_count  = str_word_count( wp_strip_all_tags( get_the_content() ) );
+							$read_mins   = max( 1, (int) ceil( $word_count / 200 ) );
 							?>
 							<article id="post-<?php echo (int) $post_id; ?>" <?php post_class( 'dnth-index-card' ); ?>>
 								<div class="dnth-index-cover">
@@ -109,9 +59,23 @@ $devnahian_blog_title = ( is_home() && ! is_front_page() ) ? single_post_title( 
 											<?php the_post_thumbnail( 'medium_large', array( 'loading' => 'lazy' ) ); ?>
 										</a>
 									<?php else : ?>
-										<a href="<?php the_permalink(); ?>" class="dnth-index-cover-generated">
-											<span class="dnth-index-cover-kicker"><?php echo esc_html( $alt_cover['kicker'] ); ?></span>
-											<span class="dnth-index-cover-alt-title"><?php echo esc_html( $alt_cover['headline'] ); ?></span>
+										<a href="<?php the_permalink(); ?>" class="dnth-index-cover-frame">
+											<div class="dnth-index-cover-top">
+												<span class="dnth-index-cover-dots" aria-hidden="true">
+													<span></span><span></span><span></span>
+												</span>
+												<span class="dnth-index-cover-pill"><?php echo esc_html( $primary_cat ); ?></span>
+											</div>
+											<h3 class="dnth-index-cover-headline"><?php the_title(); ?></h3>
+											<div class="dnth-index-cover-foot">
+												<span><?php echo esc_html( get_the_author() ); ?></span>
+												<span>
+													<?php
+													/* translators: %d: reading time in minutes */
+													printf( esc_html( _n( '%d min read', '%d mins read', $read_mins, 'devnahian' ) ), (int) $read_mins );
+													?>
+												</span>
+											</div>
 										</a>
 									<?php endif; ?>
 								</div>
@@ -128,8 +92,8 @@ $devnahian_blog_title = ( is_home() && ! is_front_page() ) ? single_post_title( 
 									</h2>
 
 									<div class="dnth-index-excerpt">
-										<?php the_excerpt(); ?>
-									</div>
+	<?php echo esc_html( devnahian_get_clean_excerpt( $post_id, 28 ) ); ?>
+</div>
 
 									<div class="dnth-index-meta">
 										<?php echo wp_kses_post( get_avatar( $author_id, 52 ) ); ?>
