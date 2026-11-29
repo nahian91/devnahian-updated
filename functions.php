@@ -396,6 +396,184 @@ function devnahian_disable_comments_hide_existing( $comments ) {
 add_filter( 'comments_array', 'devnahian_disable_comments_hide_existing', 10, 2 );
 
 /**
+ * Register the top-level Analytics admin menu for all post-wise views.
+ */
+function devnahian_register_analytics_menu() {
+	add_menu_page(
+		esc_html__( 'Analytics — All Post Wise Views', 'devnahian' ),
+		esc_html__( 'Analytics', 'devnahian' ),
+		'edit_posts',
+		'devnahian-analytics',
+		'devnahian_render_analytics_page',
+		'dashicons-chart-bar',
+		26
+	);
+}
+add_action( 'admin_menu', 'devnahian_register_analytics_menu' );
+
+/**
+ * Get view count for a post across common post-view meta keys.
+ *
+ * @param int $post_id Post ID.
+ * @return int
+ */
+function devnahian_get_post_views_count( $post_id ) {
+	$meta_keys = array(
+		'post_views_count',
+		'views',
+		'_post_views',
+		'dn_post_views',
+	);
+
+	foreach ( $meta_keys as $key ) {
+		$val = get_post_meta( $post_id, $key, true );
+		if ( '' !== $val && is_numeric( $val ) ) {
+			return max( 0, (int) $val );
+		}
+	}
+
+	return 0;
+}
+
+/**
+ * Render the Analytics admin page showing all post-wise views.
+ */
+function devnahian_render_analytics_page() {
+	if ( ! current_user_can( 'edit_posts' ) ) {
+		wp_die( esc_html__( 'You do not have permission to view this page.', 'devnahian' ) );
+	}
+
+	$search_query = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
+
+	$args = array(
+		'post_type'      => array( 'post', 'tutorial', 'themes' ),
+		'post_status'    => array( 'publish', 'draft', 'pending', 'private' ),
+		'posts_per_page' => 200,
+		'orderby'        => 'date',
+		'order'          => 'DESC',
+	);
+
+	if ( '' !== $search_query ) {
+		$args['s'] = $search_query;
+	}
+
+	$posts_query = new WP_Query( $args );
+	$rows        = array();
+	$total_views = 0;
+
+	if ( $posts_query->have_posts() ) {
+		foreach ( $posts_query->posts as $item ) {
+			$views        = devnahian_get_post_views_count( $item->ID );
+			$total_views += $views;
+			$rows[]       = array(
+				'ID'     => $item->ID,
+				'title'  => get_the_title( $item->ID ),
+				'type'   => $item->post_type,
+				'status' => $item->post_status,
+				'date'   => get_the_date( '', $item->ID ),
+				'views'  => $views,
+			);
+		}
+	}
+
+	usort(
+		$rows,
+		function ( $a, $b ) {
+			if ( $a['views'] === $b['views'] ) {
+				return $b['ID'] <=> $a['ID'];
+			}
+			return $b['views'] <=> $a['views'];
+		}
+	);
+	?>
+	<div class="wrap">
+		<h1><?php esc_html_e( 'Analytics — All Post Wise Views', 'devnahian' ); ?></h1>
+		<p class="description">
+			<?php
+			echo esc_html(
+				sprintf(
+					/* translators: 1: number of posts listed, 2: total views across listed posts */
+					__( 'Showing %1$d posts | Total Views: %2$s', 'devnahian' ),
+					count( $rows ),
+					number_format_i18n( $total_views )
+				)
+			);
+			?>
+		</p>
+
+		<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" style="margin:14px 0 18px;">
+			<input type="hidden" name="page" value="devnahian-analytics" />
+			<input
+				type="search"
+				name="s"
+				value="<?php echo esc_attr( $search_query ); ?>"
+				placeholder="<?php esc_attr_e( 'Search posts…', 'devnahian' ); ?>"
+				class="regular-text"
+			/>
+			<?php submit_button( __( 'Filter', 'devnahian' ), 'secondary', '', false ); ?>
+		</form>
+
+		<table class="widefat fixed striped">
+			<thead>
+				<tr>
+					<th scope="col" style="width:70px;"><?php esc_html_e( 'ID', 'devnahian' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Post Title', 'devnahian' ); ?></th>
+					<th scope="col" style="width:120px;"><?php esc_html_e( 'Type', 'devnahian' ); ?></th>
+					<th scope="col" style="width:110px;"><?php esc_html_e( 'Status', 'devnahian' ); ?></th>
+					<th scope="col" style="width:130px;"><?php esc_html_e( 'Date', 'devnahian' ); ?></th>
+					<th scope="col" style="width:120px;text-align:right;"><?php esc_html_e( 'Total Views', 'devnahian' ); ?></th>
+					<th scope="col" style="width:140px;"><?php esc_html_e( 'Actions', 'devnahian' ); ?></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php if ( ! empty( $rows ) ) : ?>
+					<?php foreach ( $rows as $row ) : ?>
+						<?php
+						$edit_link = get_edit_post_link( $row['ID'] );
+						$view_link = get_permalink( $row['ID'] );
+						?>
+						<tr>
+							<td><?php echo (int) $row['ID']; ?></td>
+							<td>
+								<?php if ( $edit_link ) : ?>
+									<a href="<?php echo esc_url( $edit_link ); ?>">
+										<strong><?php echo esc_html( $row['title'] ? $row['title'] : __( '(no title)', 'devnahian' ) ); ?></strong>
+									</a>
+								<?php else : ?>
+									<strong><?php echo esc_html( $row['title'] ? $row['title'] : __( '(no title)', 'devnahian' ) ); ?></strong>
+								<?php endif; ?>
+							</td>
+							<td><?php echo esc_html( $row['type'] ); ?></td>
+							<td><?php echo esc_html( $row['status'] ); ?></td>
+							<td><?php echo esc_html( $row['date'] ); ?></td>
+							<td style="text-align:right;font-weight:700;">
+								<?php echo esc_html( number_format_i18n( $row['views'] ) ); ?>
+							</td>
+							<td>
+								<?php if ( $edit_link ) : ?>
+									<a href="<?php echo esc_url( $edit_link ); ?>"><?php esc_html_e( 'Edit', 'devnahian' ); ?></a>
+								<?php endif; ?>
+								<?php if ( $edit_link && $view_link ) : ?>
+									<?php echo ' | '; ?>
+								<?php endif; ?>
+								<?php if ( $view_link ) : ?>
+									<a href="<?php echo esc_url( $view_link ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'View', 'devnahian' ); ?></a>
+								<?php endif; ?>
+							</td>
+						</tr>
+					<?php endforeach; ?>
+				<?php else : ?>
+					<tr>
+						<td colspan="7"><?php esc_html_e( 'No posts found.', 'devnahian' ); ?></td>
+					</tr>
+				<?php endif; ?>
+			</tbody>
+		</table>
+	</div>
+	<?php
+}
+
+/**
  * Add Featured Image and SEO columns to the All Posts admin list.
  *
  * @param array  $columns   Existing admin columns.
