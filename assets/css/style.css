@@ -4699,3 +4699,63 @@ a.dnth-footer-contact-row:hover {
 	color: #ffffff;
 	margin-top: 8px;
 }
+
+.dnth-index-cover-generated {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: 8px;
+	min-height: 210px;
+	padding: 24px 26px;
+	background:
+		radial-gradient(ellipse 65% 80% at 88% 15%, rgba(14, 165, 233, 0.16), transparent 60%),
+		radial-gradient(ellipse 55% 70% at 10% 90%, rgba(99, 102, 241, 0.13), transparent 60%),
+		linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+	border-bottom: 1px solid var(--dnth-border, #e2e8f0);
+	text-decoration: none;
+	overflow: hidden;
+}
+
+[data-dnth-theme="dark"] .dnth-index-cover-generated {
+	background:
+		radial-gradient(ellipse 65% 80% at 88% 15%, rgba(56, 189, 248, 0.18), transparent 60%),
+		radial-gradient(ellipse 55% 70% at 10% 90%, rgba(129, 140, 248, 0.15), transparent 60%),
+		linear-gradient(180deg, #0b1120 0%, #050811 100%);
+}
+
+.dnth-index-cover-generated::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background-image: radial-gradient(rgba(15, 23, 42, 0.085) 1px, transparent 1px);
+	background-size: 20px 20px;
+	mask-image: linear-gradient(to bottom, #000 20%, transparent 95%);
+	-webkit-mask-image: linear-gradient(to bottom, #000 20%, transparent 95%);
+	pointer-events: none;
+}
+
+[data-dnth-theme="dark"] .dnth-index-cover-generated::before {
+	background-image: radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px);
+}
+
+.dnth-index-cover-kicker {
+	position: relative;
+	z-index: 1;
+	font-family: 'JetBrains Mono', monospace;
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.6px;
+	text-transform: uppercase;
+	color: var(--dnth-primary-dark, #0284c7);
+}
+
+.dnth-index-cover-alt-title {
+	position: relative;
+	z-index: 1;
+	font-size: 19px;
+	font-weight: 800;
+	line-height: 1.3;
+	letter-spacing: -0.4px;
+	color: var(--dnth-text-heading, #0f172a);
+}
