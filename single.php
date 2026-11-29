@@ -28,6 +28,7 @@ while ( have_posts() ) :
 		: 1;
 
 	$categories  = get_the_category();
+	$primary_cat = ! empty( $categories ) ? $categories[0] : null;
 	$author_id   = get_the_author_meta( 'ID' );
 	$author_name = get_the_author_meta( 'display_name', $author_id );
 	?>
@@ -49,16 +50,6 @@ while ( have_posts() ) :
 					<span><?php the_title(); ?></span>
 				</nav>
 
-				<?php if ( ! empty( $categories ) ) : ?>
-					<div class="dnth-single-cats">
-						<?php
-						foreach ( $categories as $cat ) {
-							echo '<a href="' . esc_url( get_category_link( $cat->term_id ) ) . '">' . esc_html( $cat->name ) . '</a>';
-						}
-						?>
-					</div>
-				<?php endif; ?>
-
 				<h1 class="dnth-single-title"><?php the_title(); ?></h1>
 
 				<div class="dnth-single-meta">
@@ -68,6 +59,12 @@ while ( have_posts() ) :
 							<?php echo esc_html( get_the_author() ); ?>
 						</a>
 					</span>
+					<?php if ( $primary_cat ) : ?>
+						<span aria-hidden="true">&bull;</span>
+						<a href="<?php echo esc_url( get_category_link( $primary_cat->term_id ) ); ?>">
+							<?php echo esc_html( $primary_cat->name ); ?>
+						</a>
+					<?php endif; ?>
 					<span aria-hidden="true">&bull;</span>
 					<span>
 						<?php
