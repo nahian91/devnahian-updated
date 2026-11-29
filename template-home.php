@@ -186,16 +186,42 @@ $video_items = array_slice( $video_pool, 0, 6 );
 
 				<div class="dnth-hero-metrics">
 					<div class="dnth-metric-item">
-						<strong><?php echo esc_html( $metric_1_val ); ?></strong>
-						<span><?php echo esc_html( $metric_1_lbl ); ?></span>
+						<span class="dnth-metric-icon" aria-hidden="true">
+							<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+								<rect x="2" y="3" width="20" height="14" rx="2"/>
+								<path d="M8 21h8M12 17v4"/>
+							</svg>
+						</span>
+						<div class="dnth-metric-copy">
+							<strong><?php echo esc_html( get_theme_mod( 'dnth_hero_metric_1_val', '500+' ) ); ?></strong>
+							<span><?php echo esc_html( get_theme_mod( 'dnth_hero_metric_1_lbl', __( 'Worldwide Projects', 'devnahian' ) ) ); ?></span>
+						</div>
 					</div>
+
 					<div class="dnth-metric-item">
-						<strong><?php echo esc_html( $metric_2_val ); ?></strong>
-						<span><?php echo esc_html( $metric_2_lbl ); ?></span>
+						<span class="dnth-metric-icon" aria-hidden="true">
+							<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+								<circle cx="12" cy="12" r="10"/>
+								<path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+							</svg>
+						</span>
+						<div class="dnth-metric-copy">
+							<strong><?php echo esc_html( get_theme_mod( 'dnth_hero_metric_2_val', '30+' ) ); ?></strong>
+							<span><?php echo esc_html( get_theme_mod( 'dnth_hero_metric_2_lbl', __( 'Countries', 'devnahian' ) ) ); ?></span>
+						</div>
 					</div>
+
 					<div class="dnth-metric-item">
-						<strong><?php echo esc_html( $metric_3_val ); ?></strong>
-						<span><?php echo esc_html( $metric_3_lbl ); ?></span>
+						<span class="dnth-metric-icon" aria-hidden="true">
+							<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+								<circle cx="12" cy="12" r="10"/>
+								<polyline points="12 6 12 12 16 14"/>
+							</svg>
+						</span>
+						<div class="dnth-metric-copy">
+							<strong><?php echo esc_html( get_theme_mod( 'dnth_hero_metric_3_val', '10+' ) ); ?></strong>
+							<span><?php echo esc_html( get_theme_mod( 'dnth_hero_metric_3_lbl', __( 'Years', 'devnahian' ) ) ); ?></span>
+						</div>
 					</div>
 				</div>
 			</div>
