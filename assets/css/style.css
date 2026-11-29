@@ -4815,7 +4815,7 @@ a.dnth-footer-contact-row:hover {
 }
 
 .dnth-article-cover .dnth-index-cover-frame {
-	min-height: 260px;
+	height: 100%;
 	padding: 24px 28px;
 }
 
