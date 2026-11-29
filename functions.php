@@ -396,7 +396,7 @@ function devnahian_disable_comments_hide_existing( $comments ) {
 add_filter( 'comments_array', 'devnahian_disable_comments_hide_existing', 10, 2 );
 
 /**
- * Add custom columns (Featured Image and Collections count) to the Posts admin list.
+ * Add custom columns (Featured Image and Collections count) to the All Posts admin list.
  *
  * @param array $columns Existing admin columns.
  * @return array
@@ -407,9 +407,11 @@ function devnahian_add_post_admin_columns( $columns ) {
 	return $columns;
 }
 add_filter( 'manage_posts_columns', 'devnahian_add_post_admin_columns' );
+add_filter( 'manage_edit-post_columns', 'devnahian_add_post_admin_columns' );
 
 /**
- * Render custom admin column content for Posts.
+ * Render custom admin column content for Posts, showing migration status
+ * between legacy ACF blocks and native Gutenberg blocks.
  *
  * @param string $column  Column identifier.
  * @param int    $post_id Current post ID.
@@ -426,19 +428,23 @@ function devnahian_render_post_admin_columns( $column, $post_id ) {
 	if ( 'theme_col_count' === $column ) {
 		$post = get_post( $post_id );
 
-		if ( empty( $post->post_content ) ) {
+		if ( ! $post || empty( $post->post_content ) ) {
 			echo '<span style="color:#999;">0</span>';
 			return;
 		}
 
-		$blocks       = parse_blocks( $post->post_content );
-		$target_block = 'acf/theme-collections';
-		$count        = 0;
+		$blocks      = parse_blocks( $post->post_content );
+		$block_count = 0;
+		$acf_count   = 0;
 
-		$count_blocks_recursive = function ( $blocks ) use ( &$count, $target_block, &$count_blocks_recursive ) {
-			foreach ( $blocks as $block ) {
-				if ( isset( $block['blockName'] ) && $block['blockName'] === $target_block ) {
-					$count++;
+		$count_blocks_recursive = function ( $block_list ) use ( &$block_count, &$acf_count, &$count_blocks_recursive ) {
+			foreach ( $block_list as $block ) {
+				if ( isset( $block['blockName'] ) ) {
+					if ( 'dnth/theme-collection' === $block['blockName'] ) {
+						$block_count++;
+					} elseif ( 'acf/theme-collections' === $block['blockName'] ) {
+						$acf_count++;
+					}
 				}
 				if ( ! empty( $block['innerBlocks'] ) ) {
 					$count_blocks_recursive( $block['innerBlocks'] );
@@ -448,8 +454,18 @@ function devnahian_render_post_admin_columns( $column, $post_id ) {
 
 		$count_blocks_recursive( $blocks );
 
-		if ( $count > 0 ) {
-			echo '<span style="background:#2271b1; color:#fff; padding:2px 8px; border-radius:10px; font-weight:bold;">' . absint( $count ) . '</span>';
+		if ( $acf_count > 0 ) {
+			echo '<div style="line-height:1.45;">';
+			echo '<span style="display:inline-block;background:#d97706;color:#fff;padding:3px 9px;border-radius:10px;font-weight:700;font-size:11px;">' . esc_html( sprintf( __( '%d ACF remaining', 'devnahian' ), $acf_count ) ) . '</span>';
+			if ( $block_count > 0 ) {
+				echo '<div style="margin-top:4px;font-size:11px;color:#3c434a;">' . esc_html( sprintf( __( '%d Gutenberg ready', 'devnahian' ), $block_count ) ) . '</div>';
+			}
+			echo '</div>';
+		} elseif ( $block_count > 0 ) {
+			echo '<div style="line-height:1.45;">';
+			echo '<span style="display:inline-block;background:#16a34a;color:#fff;padding:3px 9px;border-radius:10px;font-weight:700;font-size:11px;">' . esc_html__( 'All Gutenberg', 'devnahian' ) . '</span>';
+			echo '<div style="margin-top:4px;font-size:11px;color:#15803d;font-weight:600;">' . esc_html( sprintf( _n( '%d block', '%d blocks', $block_count, 'devnahian' ), $block_count ) ) . '</div>';
+			echo '</div>';
 		} else {
 			echo '<span style="color:#999;">0</span>';
 		}
@@ -476,11 +492,13 @@ function devnahian_admin_column_css() {
 		.column-devnahian_post_thumb {
 			width: 60px;
 		}
+		.column-theme_col_count {
+			width: 155px;
+		}
 	</style>
 	<?php
 }
 add_action( 'admin_head', 'devnahian_admin_column_css' );
-
 /**
  * Full single-file native Guten Theme Block (dnth/theme-collection)
  * with ACF block transform support, uncropped responsive images,
