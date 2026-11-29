@@ -562,7 +562,7 @@ body.admin-bar .dnth-header {
 .dnth-hire-modal-card {
 	position: relative;
 	width: 100%;
-	max-width: 560px;
+	max-width: 670px;
 	border-radius: 22px;
 	background: var(--dnth-bg-surface);
 	border: 1px solid var(--dnth-border-strong);
