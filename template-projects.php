@@ -6,6 +6,25 @@
  */
 
 get_header();
+
+if ( ! function_exists( 'devnahian_get_cover_title' ) ) {
+	/**
+	 * Fallback cover title resolver if helper is not defined.
+	 *
+	 * @param int    $post_id  Post ID.
+	 * @param string $meta_key Meta key storing custom cover title.
+	 * @return string
+	 */
+	function devnahian_get_cover_title( $post_id, $meta_key ) {
+		$custom = (string) get_post_meta( $post_id, $meta_key, true );
+		if ( '' !== trim( $custom ) ) {
+			return $custom;
+		}
+		return get_the_title( $post_id );
+	}
+}
+
+$fallback_cover_img = get_template_directory_uri() . '/assets/img/default.jpg';
 ?>
 
 <main id="primary" class="site-main">
@@ -45,13 +64,14 @@ get_header();
 					<?php
 					while ( $projects_query->have_posts() ) :
 						$projects_query->the_post();
-						$project_id  = get_the_ID();
-						$details_url = get_permalink( $project_id );
-						$description = (string) get_post_meta( $project_id, '_project_description', true );
-						$version     = (string) get_post_meta( $project_id, '_project_version', true );
-						$tech_stack  = get_post_meta( $project_id, '_project_tech_stack', true );
-						$features    = get_post_meta( $project_id, '_project_features', true );
-						$tag_label   = __( 'Web Project', 'devnahian' );
+						$project_id          = get_the_ID();
+						$details_url         = get_permalink( $project_id );
+						$display_cover_title = devnahian_get_cover_title( $project_id, '_project_cover_title' );
+						$description         = (string) get_post_meta( $project_id, '_project_description', true );
+						$version             = (string) get_post_meta( $project_id, '_project_version', true );
+						$tech_stack          = get_post_meta( $project_id, '_project_tech_stack', true );
+						$features            = get_post_meta( $project_id, '_project_features', true );
+						$tag_label           = __( 'Web Project', 'devnahian' );
 						?>
 						<article id="post-<?php echo (int) $project_id; ?>" <?php post_class( 'dnth-project-card' ); ?>>
 							<div class="dnth-project-cover">
@@ -63,12 +83,16 @@ get_header();
 											'medium_large',
 											array(
 												'loading' => 'lazy',
-												'alt'     => the_title_attribute( array( 'echo' => false ) ),
+												'alt'     => $display_cover_title,
 											)
 										);
 										?>
 									<?php else : ?>
-										<div class="dnth-project-cover-placeholder"><?php the_title(); ?></div>
+										<img
+											src="<?php echo esc_url( $fallback_cover_img ); ?>"
+											alt="<?php echo esc_attr( $display_cover_title ); ?>"
+											loading="lazy"
+										/>
 									<?php endif; ?>
 								</a>
 							</div>

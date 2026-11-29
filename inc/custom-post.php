@@ -151,6 +151,7 @@ add_action( 'add_meta_boxes', 'devnahian_add_cpt_metaboxes' );
 function devnahian_render_project_details_metabox( $post ) {
 	wp_nonce_field( 'devnahian_save_project_meta', 'devnahian_project_meta_nonce' );
 
+	$cover_title  = (string) get_post_meta( $post->ID, '_project_cover_title', true );
 	$description  = (string) get_post_meta( $post->ID, '_project_description', true );
 	$live_url     = (string) get_post_meta( $post->ID, '_project_live_url', true );
 	$download_url = (string) get_post_meta( $post->ID, '_project_download_url', true );
@@ -230,6 +231,18 @@ function devnahian_render_project_details_metabox( $post ) {
 	</style>
 
 	<div class="dnth-meta-wrap">
+		<div class="dnth-meta-field">
+			<label for="devnahian_project_cover_title"><?php esc_html_e( 'Cover Title', 'devnahian' ); ?></label>
+			<input
+				type="text"
+				id="devnahian_project_cover_title"
+				name="devnahian_project_cover_title"
+				value="<?php echo esc_attr( $cover_title ); ?>"
+				placeholder="<?php esc_attr_e( 'Optional cover title (defaults to post title)', 'devnahian' ); ?>"
+			/>
+			<p class="dnth-meta-hint"><?php esc_html_e( 'Shown on the project cover when displayed; falls back to the post title if left blank.', 'devnahian' ); ?></p>
+		</div>
+
 		<div class="dnth-meta-field">
 			<label for="devnahian_project_description"><?php esc_html_e( 'Description', 'devnahian' ); ?></label>
 			<textarea
@@ -417,17 +430,31 @@ function devnahian_render_project_details_metabox( $post ) {
 }
 
 /**
- * Render Tutorial Details metabox UI (YouTube Video URL + Resource Download URL).
+ * Render Tutorial Details metabox UI (Cover Title + YouTube Video URL + Resource Download URL).
  *
  * @param WP_Post $post Current post object.
  */
 function devnahian_render_tutorial_details_metabox( $post ) {
 	wp_nonce_field( 'devnahian_save_tutorial_meta', 'devnahian_tutorial_meta_nonce' );
 
+	$cover_title  = (string) get_post_meta( $post->ID, '_tutorial_cover_title', true );
 	$youtube_url  = (string) get_post_meta( $post->ID, '_tutorial_youtube_url', true );
 	$resource_url = (string) get_post_meta( $post->ID, '_tutorial_resource_url', true );
 	?>
 	<div style="display:flex;flex-direction:column;gap:14px;padding:6px 0;">
+		<p style="margin:0;">
+			<label for="devnahian_tutorial_cover_title"><strong><?php esc_html_e( 'Cover Title', 'devnahian' ); ?></strong></label><br />
+			<input
+				type="text"
+				id="devnahian_tutorial_cover_title"
+				name="devnahian_tutorial_cover_title"
+				value="<?php echo esc_attr( $cover_title ); ?>"
+				class="large-text"
+				placeholder="<?php esc_attr_e( 'Optional cover title (defaults to post title)', 'devnahian' ); ?>"
+			/>
+			<span class="description"><?php esc_html_e( 'Custom cover title for tutorial cards; falls back to the tutorial title if left blank.', 'devnahian' ); ?></span>
+		</p>
+
 		<p style="margin:0;">
 			<label for="devnahian_tutorial_youtube_url"><strong><?php esc_html_e( 'YouTube Video URL', 'devnahian' ); ?></strong></label><br />
 			<input
@@ -458,7 +485,7 @@ function devnahian_render_tutorial_details_metabox( $post ) {
 }
 
 /**
- * Save Project Details, Video Preview, Tech Stack, and Features metabox data.
+ * Save Project Details, Cover Title, Video Preview, Tech Stack, and Features metabox data.
  *
  * @param int $post_id Post ID.
  */
@@ -477,6 +504,15 @@ function devnahian_save_project_metaboxes( $post_id ) {
 
 	if ( ! current_user_can( 'edit_post', $post_id ) ) {
 		return;
+	}
+
+	if ( isset( $_POST['devnahian_project_cover_title'] ) ) {
+		$clean_cover_title = sanitize_text_field( trim( wp_unslash( $_POST['devnahian_project_cover_title'] ) ) );
+		if ( '' !== $clean_cover_title ) {
+			update_post_meta( $post_id, '_project_cover_title', $clean_cover_title );
+		} else {
+			delete_post_meta( $post_id, '_project_cover_title' );
+		}
 	}
 
 	if ( isset( $_POST['devnahian_project_description'] ) ) {
@@ -543,7 +579,7 @@ function devnahian_save_project_metaboxes( $post_id ) {
 add_action( 'save_post_projects', 'devnahian_save_project_metaboxes' );
 
 /**
- * Save Tutorial Details metabox data.
+ * Save Tutorial Details metabox data (Cover Title, YouTube URL, Resource URL).
  *
  * @param int $post_id Post ID.
  */
@@ -564,6 +600,15 @@ function devnahian_save_tutorial_metaboxes( $post_id ) {
 		return;
 	}
 
+	if ( isset( $_POST['devnahian_tutorial_cover_title'] ) ) {
+		$clean_cover_title = sanitize_text_field( trim( wp_unslash( $_POST['devnahian_tutorial_cover_title'] ) ) );
+		if ( '' !== $clean_cover_title ) {
+			update_post_meta( $post_id, '_tutorial_cover_title', $clean_cover_title );
+		} else {
+			delete_post_meta( $post_id, '_tutorial_cover_title' );
+		}
+	}
+
 	$url_fields = array(
 		'devnahian_tutorial_youtube_url'  => '_tutorial_youtube_url',
 		'devnahian_tutorial_resource_url' => '_tutorial_resource_url',
@@ -581,6 +626,21 @@ function devnahian_save_tutorial_metaboxes( $post_id ) {
 	}
 }
 add_action( 'save_post_tutorial', 'devnahian_save_tutorial_metaboxes' );
+
+/**
+ * Helper to resolve a post's cover title with fallback to the post title.
+ *
+ * @param int    $post_id  Post ID.
+ * @param string $meta_key Meta key storing custom cover title.
+ * @return string
+ */
+function devnahian_get_cover_title( $post_id, $meta_key ) {
+	$custom = (string) get_post_meta( $post_id, $meta_key, true );
+	if ( '' !== trim( $custom ) ) {
+		return $custom;
+	}
+	return get_the_title( $post_id );
+}
 
 /**
  * Convert a YouTube URL into an embeddable URL.
