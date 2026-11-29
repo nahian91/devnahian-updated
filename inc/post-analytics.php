@@ -1390,3 +1390,141 @@ function devnahian_render_top10_posts_card_on_analytics_page() {
 	</div>
 	<?php
 }
+
+/**
+ * Count Gutenberg blocks in post content, including dnth/theme-collection usage.
+ *
+ * @param string $content Post content HTML.
+ * @return array{total:int, collection:int}
+ */
+function devnahian_count_gutenberg_blocks( $content ) {
+	$raw_content = (string) $content;
+	if ( '' === $raw_content ) {
+		return array(
+			'total'      => 0,
+			'collection' => 0,
+		);
+	}
+
+	if ( function_exists( 'parse_blocks' ) ) {
+		$blocks           = parse_blocks( $raw_content );
+		$total_count      = 0;
+		$collection_count = 0;
+
+		$walk_blocks = static function ( $items ) use ( &$walk_blocks, &$total_count, &$collection_count ) {
+			foreach ( (array) $items as $block ) {
+				if ( ! is_array( $block ) ) {
+					continue;
+				}
+				$block_name = isset( $block['blockName'] ) ? (string) $block['blockName'] : '';
+				if ( '' !== $block_name ) {
+					$total_count++;
+					if ( 'dnth/theme-collection' === $block_name ) {
+						$collection_count++;
+					}
+				}
+				if ( ! empty( $block['innerBlocks'] ) ) {
+					$walk_blocks( $block['innerBlocks'] );
+				}
+			}
+		};
+
+		$walk_blocks( $blocks );
+
+		return array(
+			'total'      => $total_count,
+			'collection' => $collection_count,
+		);
+	}
+
+	// Fallback if parse_blocks() is unavailable.
+	preg_match_all( '/<!--\s+wp:([a-z0-9_-]+\/)?[a-z0-9_-]+(?:\s|\s*\/-->)/i', $raw_content, $matches );
+	$total = isset( $matches[0] ) ? count( $matches[0] ) : 0;
+
+	preg_match_all( '/<!--\s+wp:dnth\/theme-collection(?:\s|\s*\/-->)/i', $raw_content, $col_matches );
+	$collection = isset( $col_matches[0] ) ? count( $col_matches[0] ) : 0;
+
+	return array(
+		'total'      => $total,
+		'collection' => $collection,
+	);
+}
+
+/**
+ * Add "GB Blocks" column to All Posts list table.
+ *
+ * @param array $columns Existing columns.
+ * @return array
+ */
+function devnahian_add_gutenberg_blocks_column( $columns ) {
+	$new_columns = array();
+
+	foreach ( $columns as $key => $label ) {
+		$new_columns[ $key ] = $label;
+		if ( 'title' === $key ) {
+			$new_columns['dnth_gb_blocks'] = __( 'GB Blocks', 'devnahian' );
+		}
+	}
+
+	if ( ! isset( $new_columns['dnth_gb_blocks'] ) ) {
+		$new_columns['dnth_gb_blocks'] = __( 'GB Blocks', 'devnahian' );
+	}
+
+	return $new_columns;
+}
+add_filter( 'manage_post_posts_columns', 'devnahian_add_gutenberg_blocks_column' );
+
+/**
+ * Render Gutenberg block count in the All Posts column.
+ *
+ * @param string $column_name Column slug.
+ * @param int    $post_id     Post ID.
+ */
+function devnahian_render_gutenberg_blocks_column( $column_name, $post_id ) {
+	if ( 'dnth_gb_blocks' !== $column_name ) {
+		return;
+	}
+
+	$post_obj = get_post( $post_id );
+	$counts   = devnahian_count_gutenberg_blocks( $post_obj ? $post_obj->post_content : '' );
+	$total    = (int) $counts['total'];
+	$col_cnt  = (int) $counts['collection'];
+
+	if ( $total <= 0 ) {
+		echo '<span style="color:#64748b;">0</span>';
+		return;
+	}
+
+	$title_attr = sprintf(
+		/* translators: 1: total blocks, 2: collection blocks */
+		__( 'Total Gutenberg blocks: %1$d (Theme Collection: %2$d)', 'devnahian' ),
+		$total,
+		$col_cnt
+	);
+
+	echo '<span title="' . esc_attr( $title_attr ) . '" style="display:inline-flex;align-items:center;gap:6px;font-weight:600;">';
+	echo '<span>' . esc_html( number_format_i18n( $total ) ) . '</span>';
+	if ( $col_cnt > 0 ) {
+		echo '<span style="font-size:11px;font-weight:600;padding:1px 6px;border-radius:999px;background:#e0f2fe;color:#0369a1;">' . esc_html( sprintf( __( '%d col', 'devnahian' ), $col_cnt ) ) . '</span>';
+	}
+	echo '</span>';
+}
+add_action( 'manage_post_posts_custom_column', 'devnahian_render_gutenberg_blocks_column', 10, 2 );
+
+/**
+ * Keep the new column compact on the All Posts screen.
+ */
+function devnahian_gutenberg_blocks_column_css() {
+	$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+	if ( ! $screen || 'edit-post' !== $screen->id ) {
+		return;
+	}
+	?>
+	<style>
+		.wp-list-table .column-dnth_gb_blocks {
+			width: 110px;
+		}
+	</style>
+	<?php
+}
+add_action( 'admin_head', 'devnahian_gutenberg_blocks_column_css' );
