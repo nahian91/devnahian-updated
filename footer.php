@@ -23,7 +23,7 @@ $footer_avatar_url = 'https://devnahian.com/wp-content/uploads/2024/03/409467863
 					</span>
 					<span class="dnth-footer-brand-text">
 						<strong><?php esc_html_e( 'Abdullah Nahian', 'devnahian' ); ?></strong>
-						<span><?php esc_html_e( 'WordPress & Web Developer', 'devnahian' ); ?></span>
+						<span><?php esc_html_e( 'WordPress Full-Stack Developer', 'devnahian' ); ?></span>
 					</span>
 				</a>
 				<p style="font-size:14px;line-height:1.75;max-width:340px;margin:0;">

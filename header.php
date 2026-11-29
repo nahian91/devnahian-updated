@@ -98,7 +98,7 @@ $wporg_url     = 'https://profiles.wordpress.org/nahian91/';
 				</span>
 				<span class="dnth-brand-text">
 					<strong><?php esc_html_e( 'Abdullah Nahian', 'devnahian' ); ?></strong>
-					<span><?php esc_html_e( 'WordPress & Web Developer', 'devnahian' ); ?></span>
+					<span><?php esc_html_e( 'WordPress Full-Stack Developer', 'devnahian' ); ?></span>
 				</span>
 			</a>
 
