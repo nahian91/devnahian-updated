@@ -396,165 +396,66 @@ function devnahian_disable_comments_hide_existing( $comments ) {
 add_filter( 'comments_array', 'devnahian_disable_comments_hide_existing', 10, 2 );
 
 /**
- * Resolve ACF image value (URL string, attachment ID, or array) into URL and ID.
+ * Add Featured Image and SEO columns to the All Posts admin list.
  *
- * @param mixed $raw_image Raw image value from ACF block data.
- * @return array{url:string,id:int}
+ * @param array  $columns   Existing admin columns.
+ * @param string $post_type Current post type slug.
+ * @return array
  */
-function dnth_col_btn_resolve_acf_image( $raw_image ) {
-	$url = '';
-	$id  = 0;
-
-	if ( is_string( $raw_image ) ) {
-		$trimmed = trim( $raw_image );
-		if ( is_numeric( $trimmed ) ) {
-			$id  = (int) $trimmed;
-			$src = wp_get_attachment_image_url( $id, 'full' );
-			if ( $src ) {
-				$url = (string) $src;
-			}
-		} else {
-			$url = $trimmed;
-		}
-	} elseif ( is_int( $raw_image ) || is_float( $raw_image ) ) {
-		$id  = (int) $raw_image;
-		$src = wp_get_attachment_image_url( $id, 'full' );
-		if ( $src ) {
-			$url = (string) $src;
-		}
-	} elseif ( is_array( $raw_image ) ) {
-		if ( ! empty( $raw_image['url'] ) ) {
-			$url = (string) $raw_image['url'];
-		}
-		if ( ! empty( $raw_image['ID'] ) ) {
-			$id = (int) $raw_image['ID'];
-		} elseif ( ! empty( $raw_image['id'] ) ) {
-			$id = (int) $raw_image['id'];
-		}
-		if ( '' === $url && $id > 0 ) {
-			$src = wp_get_attachment_image_url( $id, 'full' );
-			if ( $src ) {
-				$url = (string) $src;
-			}
-		}
+function devnahian_add_post_admin_columns( $columns, $post_type = 'post' ) {
+	if ( 'post' !== $post_type ) {
+		return $columns;
 	}
 
+	$columns['devnahian_post_thumb'] = esc_html__( 'Featured Image', 'devnahian' );
+	$columns['devnahian_seo_status']   = esc_html__( 'SEO', 'devnahian' );
+	return $columns;
+}
+add_filter( 'manage_posts_columns', 'devnahian_add_post_admin_columns', 20, 2 );
+add_filter( 'manage_edit-post_columns', 'devnahian_add_post_admin_columns', 20, 1 );
+
+/**
+ * Evaluate basic on-page SEO checks for a post.
+ *
+ * @param int $post_id Post ID.
+ * @return array{passed:int,total:int,missing:string[]}
+ */
+function devnahian_evaluate_post_seo_checks( $post_id ) {
+	$post    = get_post( $post_id );
+	$missing = array();
+	$total   = 4;
+
+	$title_len = mb_strlen( trim( wp_strip_all_tags( get_the_title( $post_id ) ) ) );
+	if ( $title_len < 15 || $title_len > 70 ) {
+		$missing[] = __( 'Title length', 'devnahian' );
+	}
+
+	$excerpt_text = $post ? trim( (string) $post->post_excerpt ) : '';
+	if ( '' === $excerpt_text ) {
+		$missing[] = __( 'Meta/Excerpt', 'devnahian' );
+	}
+
+	if ( ! has_post_thumbnail( $post_id ) ) {
+		$missing[] = __( 'Featured image', 'devnahian' );
+	}
+
+	$plain_content = $post ? trim( wp_strip_all_tags( (string) $post->post_content ) ) : '';
+	$word_count    = '' === $plain_content ? 0 : str_word_count( $plain_content );
+	if ( $word_count < 300 ) {
+		$missing[] = __( 'Content depth', 'devnahian' );
+	}
+
+	$passed = max( 0, $total - count( $missing ) );
+
 	return array(
-		'url' => $url,
-		'id'  => $id,
+		'passed'  => $passed,
+		'total'   => $total,
+		'missing' => $missing,
 	);
 }
 
 /**
- * Extract repeater rows from ACF block data (array rows or features_N_feature_title keys).
- *
- * @param array $data ACF block data array.
- * @return array<int, array{feature_title:string}>
- */
-function dnth_col_btn_extract_features( $data ) {
-	$features = array();
-
-	if ( ! is_array( $data ) ) {
-		return $features;
-	}
-
-	if ( ! empty( $data['features'] ) && is_array( $data['features'] ) ) {
-		foreach ( $data['features'] as $row ) {
-			if ( is_array( $row ) && ! empty( $row['feature_title'] ) ) {
-				$features[] = array(
-					'feature_title' => (string) $row['feature_title'],
-				);
-			} elseif ( is_string( $row ) && '' !== trim( $row ) ) {
-				$features[] = array(
-					'feature_title' => trim( $row ),
-				);
-			}
-		}
-	} elseif ( isset( $data['features'] ) && is_numeric( $data['features'] ) ) {
-		$count = (int) $data['features'];
-		for ( $i = 0; $i < $count; $i++ ) {
-			$key = 'features_' . $i . '_feature_title';
-			if ( ! empty( $data[ $key ] ) ) {
-				$features[] = array(
-					'feature_title' => (string) $data[ $key ],
-				);
-			}
-		}
-	}
-
-	return $features;
-}
-
-/**
- * Recursively convert acf/theme-collections blocks to dnth/theme-collection.
- *
- * @param array $blocks        Parsed block array.
- * @param int   $converted_num Converted block counter.
- * @return array
- */
-function dnth_col_btn_convert_recursive( $blocks, &$converted_num ) {
-	foreach ( $blocks as $index => $block ) {
-		if ( ! is_array( $block ) ) {
-			continue;
-		}
-
-		if ( isset( $block['blockName'] ) && 'acf/theme-collections' === $block['blockName'] ) {
-			$acf_attrs  = isset( $block['attrs'] ) && is_array( $block['attrs'] ) ? $block['attrs'] : array();
-			$acf_data   = isset( $acf_attrs['data'] ) && is_array( $acf_attrs['data'] ) ? $acf_attrs['data'] : array();
-			$image_info = dnth_col_btn_resolve_acf_image( isset( $acf_data['image'] ) ? $acf_data['image'] : '' );
-
-			$new_attrs = array(
-				'imageUrl'          => $image_info['url'],
-				'imageId'           => $image_info['id'],
-				'title'             => isset( $acf_data['title'] ) ? (string) $acf_data['title'] : '',
-				'description'       => isset( $acf_data['description'] ) ? (string) $acf_data['description'] : '',
-				'features'          => dnth_col_btn_extract_features( $acf_data ),
-				'demoLinkLabel'     => isset( $acf_data['demo_link_label'] ) ? (string) $acf_data['demo_link_label'] : '',
-				'demoLink'          => isset( $acf_data['demo_link'] ) ? (string) $acf_data['demo_link'] : '',
-				'downloadLinkLabel' => isset( $acf_data['download_link_label'] ) ? (string) $acf_data['download_link_label'] : '',
-				'downloadLink'      => isset( $acf_data['download_link'] ) ? (string) $acf_data['download_link'] : '',
-			);
-
-			if ( ! empty( $acf_attrs['align'] ) ) {
-				$new_attrs['align'] = $acf_attrs['align'];
-			}
-
-			$blocks[ $index ] = array(
-				'blockName'    => 'dnth/theme-collection',
-				'attrs'        => $new_attrs,
-				'innerBlocks'  => isset( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) ? $block['innerBlocks'] : array(),
-				'innerHTML'    => '',
-				'innerContent' => array(),
-			);
-
-			$converted_num++;
-		}
-
-		if ( ! empty( $blocks[ $index ]['innerBlocks'] ) && is_array( $blocks[ $index ]['innerBlocks'] ) ) {
-			$blocks[ $index ]['innerBlocks'] = dnth_col_btn_convert_recursive( $blocks[ $index ]['innerBlocks'], $converted_num );
-		}
-	}
-
-	return $blocks;
-}
-
-/**
- * Add custom columns (Featured Image and Collections count) to the All Posts admin list.
- *
- * @param array $columns Existing admin columns.
- * @return array
- */
-function devnahian_add_post_admin_columns( $columns ) {
-	$columns['devnahian_post_thumb'] = esc_html__( 'Featured Image', 'devnahian' );
-	$columns['theme_col_count']      = esc_html__( 'Collections', 'devnahian' );
-	return $columns;
-}
-add_filter( 'manage_posts_columns', 'devnahian_add_post_admin_columns' );
-add_filter( 'manage_edit-post_columns', 'devnahian_add_post_admin_columns' );
-
-/**
- * Render custom admin column content for Posts, showing Guten / ACF counts
- * and a one-click convert button when ACF theme collection blocks are present.
+ * Render Featured Image and SEO column content for Posts.
  *
  * @param string $column  Column identifier.
  * @param int    $post_id Current post ID.
@@ -566,371 +467,32 @@ function devnahian_render_post_admin_columns( $column, $post_id ) {
 		} else {
 			esc_html_e( 'No Image', 'devnahian' );
 		}
+		return;
 	}
 
-	if ( 'theme_col_count' === $column ) {
-		$post = get_post( $post_id );
+	if ( 'devnahian_seo_status' === $column ) {
+		$result = devnahian_evaluate_post_seo_checks( $post_id );
+		$is_ok  = ( $result['passed'] === $result['total'] );
+		$bg     = $is_ok ? '#16a34a' : ( $result['passed'] >= 2 ? '#d97706' : '#dc2626' );
 
-		if ( ! $post || empty( $post->post_content ) ) {
-			echo '<span style="color:#999;">0</span>';
-			return;
-		}
+		echo '<div style="display:flex;flex-direction:column;gap:4px;line-height:1.3;">';
+		echo '<span style="display:inline-block;width:fit-content;background:' . esc_attr( $bg ) . ';color:#fff;padding:2px 8px;border-radius:10px;font-weight:700;font-size:11px;">'
+			. esc_html( sprintf( __( 'SEO: %1$d/%2$d', 'devnahian' ), $result['passed'], $result['total'] ) )
+			. '</span>';
 
-		$blocks      = parse_blocks( $post->post_content );
-		$guten_count = 0;
-		$acf_count   = 0;
-
-		$count_blocks_recursive = function ( $block_list ) use ( &$guten_count, &$acf_count, &$count_blocks_recursive ) {
-			foreach ( $block_list as $block ) {
-				if ( isset( $block['blockName'] ) ) {
-					if ( 'dnth/theme-collection' === $block['blockName'] ) {
-						$guten_count++;
-					} elseif ( 'acf/theme-collections' === $block['blockName'] ) {
-						$acf_count++;
-					}
-				}
-				if ( ! empty( $block['innerBlocks'] ) ) {
-					$count_blocks_recursive( $block['innerBlocks'] );
-				}
-			}
-		};
-
-		$count_blocks_recursive( $blocks );
-
-		if ( $guten_count > 0 || $acf_count > 0 ) {
-			echo '<div style="display:flex;flex-direction:column;gap:5px;line-height:1.3;">';
-			if ( $guten_count > 0 ) {
-				echo '<span style="display:inline-block;width:fit-content;background:#16a34a;color:#fff;padding:2px 8px;border-radius:10px;font-weight:700;font-size:11px;">' . esc_html( sprintf( __( 'Guten: %d', 'devnahian' ), $guten_count ) ) . '</span>';
-			}
-			if ( $acf_count > 0 ) {
-				echo '<span style="display:inline-block;width:fit-content;background:#d97706;color:#fff;padding:2px 8px;border-radius:10px;font-weight:700;font-size:11px;">' . esc_html( sprintf( __( 'ACF: %d', 'devnahian' ), $acf_count ) ) . '</span>';
-
-				if ( current_user_can( 'edit_post', $post_id ) ) {
-					$convert_url = wp_nonce_url(
-						add_query_arg(
-							array(
-								'action'  => 'dnth_convert_post_acf_collections',
-								'post_id' => $post_id,
-							),
-							admin_url( 'admin-post.php' )
-						),
-						'dnth_convert_post_' . $post_id
-					);
-
-					printf(
-						'<a href="%1$s" class="button button-small dnth-confirm-convert-guten" data-post-title="%2$s" style="width:fit-content;margin-top:2px;">%3$s</a>',
-						esc_url( $convert_url ),
-						esc_attr( get_the_title( $post_id ) ),
-						esc_html__( 'Convert to Guten', 'devnahian' )
-					);
-				}
-			}
-			echo '</div>';
+		if ( ! empty( $result['missing'] ) ) {
+			echo '<span style="color:#475569;font-size:11px;">'
+				. esc_html( implode( ', ', $result['missing'] ) )
+				. '</span>';
 		} else {
-			echo '<span style="color:#999;">0</span>';
+			echo '<span style="color:#15803d;font-size:11px;font-weight:600;">'
+				. esc_html__( 'All basic checks passed', 'devnahian' )
+				. '</span>';
 		}
+		echo '</div>';
 	}
 }
-add_action( 'manage_posts_custom_column', 'devnahian_render_post_admin_columns', 10, 2 );
-
-/**
- * Handle one-click conversion of a single post's ACF theme collection blocks.
- */
-function dnth_handle_single_post_acf_conversion() {
-	$post_id = isset( $_GET['post_id'] ) ? absint( wp_unslash( $_GET['post_id'] ) ) : 0;
-
-	if ( $post_id <= 0 ) {
-		wp_die( esc_html__( 'Invalid post ID.', 'devnahian' ) );
-	}
-
-	check_admin_referer( 'dnth_convert_post_' . $post_id );
-
-	if ( ! current_user_can( 'edit_post', $post_id ) ) {
-		wp_die( esc_html__( 'You do not have permission to edit this post.', 'devnahian' ) );
-	}
-
-	$post     = get_post( $post_id );
-	$redirect = wp_get_referer();
-	if ( ! $redirect ) {
-		$redirect = admin_url( 'edit.php' );
-	}
-
-	if ( ! $post || empty( $post->post_content ) ) {
-		wp_safe_redirect( add_query_arg( 'dnth_converted', '0', $redirect ) );
-		exit;
-	}
-
-	$parsed        = parse_blocks( $post->post_content );
-	$converted_num = 0;
-	$updated_tree  = dnth_col_btn_convert_recursive( $parsed, $converted_num );
-
-	if ( $converted_num > 0 ) {
-		$serialized = serialize_blocks( $updated_tree );
-		wp_update_post(
-			array(
-				'ID'           => $post_id,
-				'post_content' => wp_slash( $serialized ),
-			)
-		);
-	}
-
-	wp_safe_redirect( add_query_arg( 'dnth_converted', absint( $converted_num ), $redirect ) );
-	exit;
-}
-add_action( 'admin_post_dnth_convert_post_acf_collections', 'dnth_handle_single_post_acf_conversion' );
-
-/**
- * Show an admin notice after converting a post via the Collections column button.
- */
-function dnth_display_single_post_conversion_notice() {
-	$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-	if ( ! $screen || 'edit-post' !== $screen->id || ! isset( $_GET['dnth_converted'] ) ) {
-		return;
-	}
-
-	$count = absint( wp_unslash( $_GET['dnth_converted'] ) );
-	echo '<div class="notice notice-success is-dismissible"><p>';
-	echo esc_html(
-		sprintf(
-			_n(
-				'Converted %d ACF Theme Collections block to Guten Theme Block.',
-				'Converted %d ACF Theme Collections blocks to Guten Theme Block.',
-				$count,
-				'devnahian'
-			),
-			$count
-		)
-	);
-	echo '</p></div>';
-}
-add_action( 'admin_notices', 'dnth_display_single_post_conversion_notice' );
-
-/**
- * Add "Convert to Guten" to the All Posts Bulk actions dropdown.
- *
- * @param array $bulk_actions Existing bulk actions.
- * @return array
- */
-function devnahian_register_bulk_convert_guten_action( $bulk_actions ) {
-	$bulk_actions['dnth_bulk_convert_guten'] = esc_html__( 'Convert to Guten', 'devnahian' );
-	return $bulk_actions;
-}
-add_filter( 'bulk_actions-edit-post', 'devnahian_register_bulk_convert_guten_action' );
-
-/**
- * Handle bulk conversion of selected posts from acf/theme-collections to dnth/theme-collection.
- *
- * @param string $redirect_to Redirect URL after bulk action.
- * @param string $doaction    Action slug being executed.
- * @param int[]  $post_ids    Selected post IDs.
- * @return string
- */
-function devnahian_handle_bulk_convert_guten_action( $redirect_to, $doaction, $post_ids ) {
-	if ( 'dnth_bulk_convert_guten' !== $doaction ) {
-		return $redirect_to;
-	}
-
-	if ( empty( $post_ids ) || ! is_array( $post_ids ) ) {
-		return add_query_arg(
-			array(
-				'dnth_bulk_converted_posts'  => 0,
-				'dnth_bulk_converted_blocks' => 0,
-			),
-			$redirect_to
-		);
-	}
-
-	$converted_posts  = 0;
-	$converted_blocks = 0;
-
-	foreach ( $post_ids as $post_id ) {
-		$post_id = absint( $post_id );
-		if ( $post_id <= 0 || ! current_user_can( 'edit_post', $post_id ) ) {
-			continue;
-		}
-
-		$post = get_post( $post_id );
-		if ( ! $post || empty( $post->post_content ) || false === strpos( $post->post_content, 'acf/theme-collections' ) ) {
-			continue;
-		}
-
-		$parsed       = parse_blocks( $post->post_content );
-		$post_blocks  = 0;
-		$updated_tree = dnth_col_btn_convert_recursive( $parsed, $post_blocks );
-
-		if ( $post_blocks > 0 ) {
-			$serialized = serialize_blocks( $updated_tree );
-			$updated    = wp_update_post(
-				array(
-					'ID'           => $post_id,
-					'post_content' => wp_slash( $serialized ),
-				),
-				true
-			);
-
-			if ( ! is_wp_error( $updated ) && (int) $updated > 0 ) {
-				$converted_posts++;
-				$converted_blocks += $post_blocks;
-			}
-		}
-	}
-
-	return add_query_arg(
-		array(
-			'dnth_bulk_converted_posts'  => absint( $converted_posts ),
-			'dnth_bulk_converted_blocks' => absint( $converted_blocks ),
-		),
-		$redirect_to
-	);
-}
-add_filter( 'handle_bulk_actions-edit-post', 'devnahian_handle_bulk_convert_guten_action', 10, 3 );
-
-/**
- * Display an admin notice after running bulk Convert to Guten on All Posts.
- */
-function devnahian_display_bulk_convert_guten_notice() {
-	$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-	if ( ! $screen || 'edit-post' !== $screen->id ) {
-		return;
-	}
-
-	if ( ! isset( $_GET['dnth_bulk_converted_posts'], $_GET['dnth_bulk_converted_blocks'] ) ) {
-		return;
-	}
-
-	$posts_count  = absint( wp_unslash( $_GET['dnth_bulk_converted_posts'] ) );
-	$blocks_count = absint( wp_unslash( $_GET['dnth_bulk_converted_blocks'] ) );
-
-	echo '<div class="notice notice-success is-dismissible"><p>';
-	echo esc_html(
-		sprintf(
-			/* translators: 1: number of posts updated, 2: number of blocks converted */
-			_n(
-				'Bulk converted %2$d ACF block across %1$d post to Guten Theme Block.',
-				'Bulk converted %2$d ACF blocks across %1$d posts to Guten Theme Block.',
-				$posts_count,
-				'devnahian'
-			),
-			$posts_count,
-			$blocks_count
-		)
-	);
-	echo '</p></div>';
-}
-add_action( 'admin_notices', 'devnahian_display_bulk_convert_guten_notice' );
-
-/**
- * Enqueue confirmation prompt script on the All Posts screen.
- *
- * @param string $hook Current admin page hook suffix.
- */
-function dnth_enqueue_convert_guten_confirm_script( $hook ) {
-	if ( 'edit.php' !== $hook ) {
-		return;
-	}
-
-	$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-	if ( ! $screen || 'edit-post' !== $screen->id ) {
-		return;
-	}
-
-	$handle = 'dnth-convert-guten-confirm';
-	wp_register_script( $handle, false, array(), '1.0.0', true );
-
-	$inline_js = <<<'JS'
-document.addEventListener( 'click', function ( event ) {
-	var link = event.target.closest( '.dnth-confirm-convert-guten' );
-	if ( ! link ) {
-		return;
-	}
-
-	var title = link.getAttribute( 'data-post-title' ) || 'this post';
-	var message = 'Convert ACF Theme Collections blocks to Guten Theme Block in "' + title + '"?';
-
-	if ( ! window.confirm( message ) ) {
-		event.preventDefault();
-	}
-} );
-JS;
-
-	wp_add_inline_script( $handle, $inline_js );
-	wp_enqueue_script( $handle );
-}
-add_action( 'admin_enqueue_scripts', 'dnth_enqueue_convert_guten_confirm_script' );
-
-/**
- * Add a filter dropdown for Guten / ACF collection blocks on the All Posts screen.
- *
- * @param string $post_type Current post type slug.
- */
-function devnahian_add_collection_block_filter_dropdown( $post_type ) {
-	if ( 'post' !== $post_type ) {
-		return;
-	}
-
-	$dnth_selected = isset( $_GET['dnth_col_filter'] ) ? sanitize_key( wp_unslash( $_GET['dnth_col_filter'] ) ) : '';
-	?>
-	<select name="dnth_col_filter" id="dnth-col-filter">
-		<option value=""><?php esc_html_e( 'All Collection Statuses', 'devnahian' ); ?></option>
-		<option value="guten" <?php selected( $dnth_selected, 'guten' ); ?>><?php esc_html_e( 'Has Guten Block', 'devnahian' ); ?></option>
-		<option value="acf" <?php selected( $dnth_selected, 'acf' ); ?>><?php esc_html_e( 'Has ACF Block', 'devnahian' ); ?></option>
-		<option value="any" <?php selected( $dnth_selected, 'any' ); ?>><?php esc_html_e( 'Has Any Collection Block', 'devnahian' ); ?></option>
-	</select>
-	<?php
-}
-add_action( 'restrict_manage_posts', 'devnahian_add_collection_block_filter_dropdown' );
-
-/**
- * Filter the All Posts admin query by Guten or ACF collection block presence.
- *
- * @param WP_Query $query Current WordPress query object.
- */
-function devnahian_filter_posts_by_collection_block( $query ) {
-	if ( ! is_admin() || ! $query->is_main_query() ) {
-		return;
-	}
-
-	$dnth_screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-	if ( ! $dnth_screen || 'edit-post' !== $dnth_screen->id ) {
-		return;
-	}
-
-	$dnth_filter = isset( $_GET['dnth_col_filter'] ) ? sanitize_key( wp_unslash( $_GET['dnth_col_filter'] ) ) : '';
-	if ( '' === $dnth_filter ) {
-		return;
-	}
-
-	$dnth_search_terms = array();
-	if ( 'guten' === $dnth_filter ) {
-		$dnth_search_terms[] = 'wp:dnth/theme-collection';
-	} elseif ( 'acf' === $dnth_filter ) {
-		$dnth_search_terms[] = 'wp:acf/theme-collections';
-	} elseif ( 'any' === $dnth_filter ) {
-		$dnth_search_terms[] = 'wp:dnth/theme-collection';
-		$dnth_search_terms[] = 'wp:acf/theme-collections';
-	} else {
-		return;
-	}
-
-	add_filter(
-		'posts_where',
-		function ( $where ) use ( $dnth_search_terms ) {
-			global $wpdb;
-			if ( empty( $dnth_search_terms ) ) {
-				return $where;
-			}
-
-			$clauses = array();
-			foreach ( $dnth_search_terms as $term ) {
-				$clauses[] = $wpdb->prepare( "{$wpdb->posts}.post_content LIKE %s", '%' . $wpdb->esc_like( $term ) . '%' );
-			}
-
-			$where .= ' AND (' . implode( ' OR ', $clauses ) . ')';
-			return $where;
-		}
-	);
-}
-add_action( 'pre_get_posts', 'devnahian_filter_posts_by_collection_block' );
+add_action( 'manage_posts_custom_column', 'devnahian_render_post_admin_columns', 20, 2 );
 
 /**
  * Output inline CSS for custom admin columns on the Posts list screen.
@@ -951,7 +513,7 @@ function devnahian_admin_column_css() {
 		.column-devnahian_post_thumb {
 			width: 60px;
 		}
-		.column-theme_col_count {
+		.column-devnahian_seo_status {
 			width: 155px;
 		}
 	</style>
