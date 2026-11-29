@@ -85,7 +85,7 @@ function dnth_enqueue_theme_collection_editor_assets( $hook ) {
 			'wp-components',
 			'wp-i18n',
 		),
-		'1.0.3',
+		'1.0.4',
 		true
 	);
 
@@ -178,6 +178,29 @@ function dnth_enqueue_theme_collection_editor_assets( $hook ) {
 				setAttributes( { features: updated } );
 			}
 
+			function moveFeature( index, direction ) {
+				const targetIndex = index + direction;
+				if ( targetIndex < 0 || targetIndex >= features.length ) {
+					return;
+				}
+				const updated = features.slice();
+				const temp = updated[ index ];
+				updated[ index ] = updated[ targetIndex ];
+				updated[ targetIndex ] = temp;
+				setAttributes( { features: updated } );
+			}
+
+			function duplicateFeature( index ) {
+				const source = features[ index ] || { feature_title: '' };
+				const copy = {
+					id: makeFeatureId(),
+					feature_title: source.feature_title || '',
+				};
+				const updated = features.slice();
+				updated.splice( index + 1, 0, copy );
+				setAttributes( { features: updated } );
+			}
+
 			function removeFeature( index ) {
 				const updated = features.filter( function ( _, idx ) {
 					return idx !== index;
@@ -198,15 +221,57 @@ function dnth_enqueue_theme_collection_editor_assets( $hook ) {
 						},
 					} ),
 					el(
-						Button,
-						{
-							variant: 'tertiary',
-							isDestructive: true,
-							onClick: function () {
-								removeFeature( index );
+						'div',
+						{ className: 'dnth-guten-theme-feature-actions' },
+						el(
+							Button,
+							{
+								size: 'small',
+								variant: 'tertiary',
+								disabled: 0 === index,
+								'aria-label': __( 'Move feature up', 'devnahian' ),
+								onClick: function () {
+									moveFeature( index, -1 );
+								},
 							},
-						},
-						__( 'Remove', 'devnahian' )
+							'↑'
+						),
+						el(
+							Button,
+							{
+								size: 'small',
+								variant: 'tertiary',
+								disabled: features.length - 1 === index,
+								'aria-label': __( 'Move feature down', 'devnahian' ),
+								onClick: function () {
+									moveFeature( index, 1 );
+								},
+							},
+							'↓'
+						),
+						el(
+							Button,
+							{
+								size: 'small',
+								variant: 'tertiary',
+								onClick: function () {
+									duplicateFeature( index );
+								},
+							},
+							__( 'Duplicate', 'devnahian' )
+						),
+						el(
+							Button,
+							{
+								size: 'small',
+								variant: 'tertiary',
+								isDestructive: true,
+								onClick: function () {
+									removeFeature( index );
+								},
+							},
+							__( 'Remove', 'devnahian' )
+						)
 					)
 				);
 			} );
@@ -343,7 +408,7 @@ JS;
 	wp_add_inline_script( $dnth_script_handle, $dnth_inline_js );
 	wp_enqueue_script( $dnth_script_handle );
 
-	wp_register_style( $dnth_style_handle, false, array(), '1.0.3' );
+	wp_register_style( $dnth_style_handle, false, array(), '1.0.4' );
 
 	$dnth_editor_css = '
 		.dnth-guten-theme-editor {
@@ -370,6 +435,7 @@ JS;
 		}
 		.dnth-guten-theme-feature-row {
 			display: flex;
+			flex-wrap: wrap;
 			align-items: center;
 			gap: 8px;
 			padding-bottom: 8px;
@@ -380,8 +446,13 @@ JS;
 			border-bottom: 0;
 		}
 		.dnth-guten-theme-feature-row .components-base-control {
-			flex: 1;
+			flex: 1 1 220px;
 			margin-bottom: 0;
+		}
+		.dnth-guten-theme-feature-actions {
+			display: inline-flex;
+			align-items: center;
+			gap: 4px;
 		}
 	';
 
@@ -397,7 +468,7 @@ function dnth_enqueue_theme_collection_frontend_styles() {
 
 	$dnth_front_handle = 'dnth-theme-collection-frontend-css';
 
-	wp_register_style( $dnth_front_handle, false, array(), '1.0.3' );
+	wp_register_style( $dnth_front_handle, false, array(), '1.0.4' );
 
 	$dnth_front_css = '
 		.dnth-theme-collection-card,
@@ -437,54 +508,6 @@ function dnth_enqueue_theme_collection_frontend_styles() {
 			height: auto;
 			display: block;
 		}
-		.dnth-theme-collection-css-cover {
-			position: relative;
-			display: flex;
-			flex-direction: column;
-			justify-content: space-between;
-			gap: 14px;
-			min-height: 220px;
-			padding: 24px 26px;
-			background:
-				radial-gradient(ellipse 70% 75% at 88% 12%, rgba(14, 165, 233, 0.22), transparent 60%),
-				radial-gradient(ellipse 60% 75% at 12% 92%, rgba(99, 102, 241, 0.18), transparent 60%),
-				linear-gradient(155deg, #0f172a 0%, #1e293b 100%);
-			color: #ffffff;
-		}
-		.dnth-theme-collection-css-cover::before {
-			content: "";
-			position: absolute;
-			inset: 0;
-			background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px);
-			background-size: 20px 20px;
-			pointer-events: none;
-		}
-		.dnth-theme-collection-css-badge,
-		.dnth-theme-collection-css-title {
-			position: relative;
-			z-index: 1;
-		}
-		.dnth-theme-collection-css-badge {
-			align-self: flex-start;
-			font-family: "JetBrains Mono", monospace;
-			font-size: 11px;
-			font-weight: 700;
-			letter-spacing: 0.6px;
-			text-transform: uppercase;
-			padding: 4px 10px;
-			border-radius: 999px;
-			background: rgba(56, 189, 248, 0.16);
-			border: 1px solid rgba(56, 189, 248, 0.35);
-			color: #7dd3fc;
-		}
-		.dnth-theme-collection-css-title {
-			margin: 0;
-			font-size: clamp(19px, 2.2vw, 25px);
-			font-weight: 800;
-			line-height: 1.3;
-			letter-spacing: -0.4px;
-			color: #ffffff;
-		}
 		.dnth-theme-collection-body {
 			padding: 26px;
 		}
@@ -500,6 +523,9 @@ function dnth_enqueue_theme_collection_frontend_styles() {
 			color: var(--dnth-text-body, #475569);
 			font-size: 0.96rem;
 			line-height: 1.65;
+		}
+		.dnth-theme-collection-desc p:last-child {
+			margin-bottom: 0;
 		}
 		.dnth-theme-collection-features {
 			list-style: none;
@@ -638,22 +664,15 @@ function dnth_render_theme_collection_block( $attributes ) {
 	ob_start();
 	?>
 	<div <?php echo $dnth_wrapper_attributes; ?>>
-		<div class="dnth-theme-collection-media">
-			<?php if ( $dnth_has_image ) : ?>
+		<?php if ( $dnth_has_image ) : ?>
+			<div class="dnth-theme-collection-media">
 				<img
 					src="<?php echo esc_url( $dnth_image_url ); ?>"
 					alt="<?php echo esc_attr( $dnth_plain_title ); ?>"
 					loading="lazy"
 				/>
-			<?php else : ?>
-				<div class="dnth-theme-collection-css-cover">
-					<span class="dnth-theme-collection-css-badge"><?php esc_html_e( 'WordPress Theme', 'devnahian' ); ?></span>
-					<?php if ( '' !== $dnth_plain_title ) : ?>
-						<div class="dnth-theme-collection-css-title"><?php echo esc_html( $dnth_plain_title ); ?></div>
-					<?php endif; ?>
-				</div>
-			<?php endif; ?>
-		</div>
+			</div>
+		<?php endif; ?>
 
 		<div class="dnth-theme-collection-body">
 			<?php if ( '' !== $dnth_plain_title ) : ?>
@@ -661,7 +680,7 @@ function dnth_render_theme_collection_block( $attributes ) {
 			<?php endif; ?>
 
 			<?php if ( '' !== $dnth_description ) : ?>
-				<p class="dnth-theme-collection-desc"><?php echo nl2br( esc_html( $dnth_description ) ); ?></p>
+				<div class="dnth-theme-collection-desc"><?php echo wp_kses_post( wpautop( $dnth_description ) ); ?></div>
 			<?php endif; ?>
 
 			<?php if ( ! empty( $dnth_features ) ) : ?>
