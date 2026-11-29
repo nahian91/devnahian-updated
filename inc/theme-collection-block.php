@@ -1,0 +1,643 @@
+<?php
+/**
+ * Full single-file native Guten Theme Block (dnth/theme-collection)
+ * with ACF block transform support, uncropped responsive images,
+ * feature separators, and editor/frontend styling.
+ *
+ * @package devnahian
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+function dnth_register_theme_collection_block_single_file() {
+	register_block_type(
+		'dnth/theme-collection',
+		array(
+			'api_version'     => 3,
+			'title'           => __( 'Guten Theme Block', 'devnahian' ),
+			'category'        => 'widgets',
+			'icon'            => 'layout',
+			'description'     => __( 'Display a theme collection card with image, description, features list, and demo/download links.', 'devnahian' ),
+			'textdomain'      => 'devnahian',
+			'supports'        => array(
+				'html'  => false,
+				'align' => array( 'wide', 'full' ),
+			),
+			'attributes'      => array(
+				'imageUrl'          => array(
+					'type'    => 'string',
+					'default' => '',
+				),
+				'imageId'           => array(
+					'type'    => 'number',
+					'default' => 0,
+				),
+				'title'             => array(
+					'type'    => 'string',
+					'default' => '',
+				),
+				'description'       => array(
+					'type'    => 'string',
+					'default' => '',
+				),
+				'features'          => array(
+					'type'    => 'array',
+					'default' => array(),
+				),
+				'demoLinkLabel'     => array(
+					'type'    => 'string',
+					'default' => '',
+				),
+				'demoLink'          => array(
+					'type'    => 'string',
+					'default' => '',
+				),
+				'downloadLinkLabel' => array(
+					'type'    => 'string',
+					'default' => '',
+				),
+				'downloadLink'      => array(
+					'type'    => 'string',
+					'default' => '',
+				),
+			),
+			'render_callback' => 'dnth_render_theme_collection_block',
+		)
+	);
+}
+add_action( 'init', 'dnth_register_theme_collection_block_single_file' );
+
+function dnth_enqueue_theme_collection_editor_assets( $hook ) {
+	if ( 'post.php' !== $hook && 'post-new.php' !== $hook && 'site-editor.php' !== $hook ) {
+		return;
+	}
+
+	$dnth_script_handle = 'dnth-theme-collection-editor';
+	$dnth_style_handle  = 'dnth-theme-collection-editor-css';
+
+	wp_register_script(
+		$dnth_script_handle,
+		false,
+		array(
+			'wp-blocks',
+			'wp-element',
+			'wp-block-editor',
+			'wp-components',
+			'wp-i18n',
+		),
+		'1.0.0',
+		true
+	);
+
+	$dnth_inline_js = <<<'JS'
+( function ( blocks, element, blockEditor, components, i18n ) {
+	const el = element.createElement;
+	const Fragment = element.Fragment;
+	const useBlockProps = blockEditor.useBlockProps;
+	const MediaUpload = blockEditor.MediaUpload;
+	const MediaUploadCheck = blockEditor.MediaUploadCheck;
+	const RichText = blockEditor.RichText;
+	const InspectorControls = blockEditor.InspectorControls;
+	const Button = components.Button;
+	const TextControl = components.TextControl;
+	const TextareaControl = components.TextareaControl;
+	const PanelBody = components.PanelBody;
+	const __ = i18n.__;
+
+	blocks.registerBlockType( 'dnth/theme-collection', {
+		transforms: {
+			from: [
+				{
+					type: 'block',
+					blocks: [ 'acf/theme-collections' ],
+					transform: function ( acfAttributes ) {
+						const data = acfAttributes && acfAttributes.data ? acfAttributes.data : {};
+						const parsedFeatures = [];
+
+						if ( Array.isArray( data.features ) ) {
+							data.features.forEach( function ( row ) {
+								if ( row && row.feature_title ) {
+									parsedFeatures.push( { feature_title: String( row.feature_title ) } );
+								}
+							} );
+						} else if ( data.features && ! isNaN( Number( data.features ) ) ) {
+							const count = Number( data.features );
+							for ( let i = 0; i < count; i++ ) {
+								const key = 'features_' + i + '_feature_title';
+								if ( data[ key ] ) {
+									parsedFeatures.push( { feature_title: String( data[ key ] ) } );
+								}
+							}
+						}
+
+						return blocks.createBlock( 'dnth/theme-collection', {
+							imageUrl: typeof data.image === 'string' ? data.image : '',
+							imageId: typeof data.image === 'number' ? data.image : 0,
+							title: data.title || '',
+							description: data.description || '',
+							features: parsedFeatures,
+							demoLinkLabel: data.demo_link_label || '',
+							demoLink: data.demo_link || '',
+							downloadLinkLabel: data.download_link_label || '',
+							downloadLink: data.download_link || '',
+						} );
+					},
+				},
+			],
+		},
+		edit: function ( props ) {
+			const attributes = props.attributes;
+			const setAttributes = props.setAttributes;
+			const features = Array.isArray( attributes.features ) ? attributes.features : [];
+			const blockProps = useBlockProps( { className: 'dnth-guten-theme-editor' } );
+
+			function addFeature() {
+				setAttributes( {
+					features: features.concat( [ { feature_title: '' } ] ),
+				} );
+			}
+
+			function updateFeature( index, value ) {
+				const updated = features.map( function ( item, idx ) {
+					if ( idx !== index ) {
+						return item;
+					}
+					return Object.assign( {}, item, { feature_title: value } );
+				} );
+				setAttributes( { features: updated } );
+			}
+
+			function removeFeature( index ) {
+				const updated = features.filter( function ( _, idx ) {
+					return idx !== index;
+				} );
+				setAttributes( { features: updated } );
+			}
+
+			const featureRows = features.map( function ( item, index ) {
+				return el(
+					'div',
+					{ key: index, className: 'dnth-guten-theme-feature-row' },
+					el( TextControl, {
+						placeholder: __( 'Feature Title…', 'devnahian' ),
+						value: item && item.feature_title ? item.feature_title : '',
+						onChange: function ( val ) {
+							updateFeature( index, val );
+						},
+					} ),
+					el(
+						Button,
+						{
+							variant: 'tertiary',
+							isDestructive: true,
+							onClick: function () {
+								removeFeature( index );
+							},
+						},
+						__( 'Remove', 'devnahian' )
+					)
+				);
+			} );
+
+			return el(
+				Fragment,
+				null,
+				el(
+					InspectorControls,
+					null,
+					el(
+						PanelBody,
+						{ title: __( 'Action Links', 'devnahian' ), initialOpen: true },
+						el( TextControl, {
+							label: __( 'Demo Link Label', 'devnahian' ),
+							value: attributes.demoLinkLabel || '',
+							onChange: function ( val ) {
+								setAttributes( { demoLinkLabel: val } );
+							},
+						} ),
+						el( TextControl, {
+							label: __( 'Demo Link URL', 'devnahian' ),
+							type: 'url',
+							value: attributes.demoLink || '',
+							onChange: function ( val ) {
+								setAttributes( { demoLink: val } );
+							},
+						} ),
+						el( TextControl, {
+							label: __( 'Download Link Label', 'devnahian' ),
+							value: attributes.downloadLinkLabel || '',
+							onChange: function ( val ) {
+								setAttributes( { downloadLinkLabel: val } );
+							},
+						} ),
+						el( TextControl, {
+							label: __( 'Download Link URL', 'devnahian' ),
+							type: 'url',
+							value: attributes.downloadLink || '',
+							onChange: function ( val ) {
+								setAttributes( { downloadLink: val } );
+							},
+						} )
+					)
+				),
+				el(
+					'div',
+					blockProps,
+					el(
+						MediaUploadCheck,
+						null,
+						el( MediaUpload, {
+							onSelect: function ( media ) {
+								setAttributes( {
+									imageUrl: media && media.url ? media.url : '',
+									imageId: media && media.id ? media.id : 0,
+								} );
+							},
+							allowedTypes: [ 'image' ],
+							value: attributes.imageId || 0,
+							render: function ( mediaProps ) {
+								return el(
+									'div',
+									{ className: 'dnth-guten-theme-media' },
+									attributes.imageUrl
+										? el( 'img', {
+											src: attributes.imageUrl,
+											alt: attributes.title || '',
+										} )
+										: null,
+									el(
+										Button,
+										{ variant: 'secondary', onClick: mediaProps.open },
+										attributes.imageUrl
+											? __( 'Replace Image', 'devnahian' )
+											: __( 'Select Image', 'devnahian' )
+									),
+									attributes.imageUrl
+										? el(
+											Button,
+											{
+												variant: 'link',
+												isDestructive: true,
+												style: { marginLeft: '8px' },
+												onClick: function () {
+													setAttributes( { imageUrl: '', imageId: 0 } );
+												},
+											},
+											__( 'Remove', 'devnahian' )
+										)
+										: null
+								);
+							},
+						} )
+					),
+					el( RichText, {
+						tagName: 'h3',
+						placeholder: __( 'Theme Title…', 'devnahian' ),
+						value: attributes.title || '',
+						onChange: function ( val ) {
+							setAttributes( { title: val } );
+						},
+					} ),
+					el( TextareaControl, {
+						label: __( 'Description', 'devnahian' ),
+						value: attributes.description || '',
+						onChange: function ( val ) {
+							setAttributes( { description: val } );
+						},
+					} ),
+					el(
+						'div',
+						{ className: 'dnth-guten-theme-features', style: { marginTop: '12px' } },
+						el( 'strong', { style: { display: 'block', marginBottom: '8px' } }, __( 'Features', 'devnahian' ) ),
+						featureRows,
+						el( Button, { variant: 'secondary', onClick: addFeature }, __( '+ Add Feature', 'devnahian' ) )
+					)
+				)
+			);
+		},
+		save: function () {
+			return null;
+		},
+	} );
+} )(
+	window.wp.blocks,
+	window.wp.element,
+	window.wp.blockEditor,
+	window.wp.components,
+	window.wp.i18n
+);
+JS;
+
+	wp_add_inline_script( $dnth_script_handle, $dnth_inline_js );
+	wp_enqueue_script( $dnth_script_handle );
+
+	wp_register_style( $dnth_style_handle, false, array(), '1.0.0' );
+
+	$dnth_editor_css = '
+		.dnth-guten-theme-editor {
+			background: #ffffff;
+			border: 1px solid #cbd5e1;
+			border-radius: 12px;
+			padding: 20px;
+			box-sizing: border-box;
+		}
+		.dnth-guten-theme-editor a {
+			text-decoration: none;
+		}
+		.dnth-guten-theme-media {
+			margin-bottom: 16px;
+			width: 100%;
+		}
+		.dnth-guten-theme-media img {
+			width: 100%;
+			max-width: 100%;
+			height: auto;
+			border-radius: 8px;
+			margin-bottom: 10px;
+			display: block;
+		}
+		.dnth-guten-theme-feature-row {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			padding-bottom: 8px;
+			margin-bottom: 8px;
+			border-bottom: 1px solid #e2e8f0;
+		}
+		.dnth-guten-theme-feature-row:last-of-type {
+			border-bottom: 0;
+		}
+		.dnth-guten-theme-feature-row .components-base-control {
+			flex: 1;
+			margin-bottom: 0;
+		}
+	';
+
+	wp_add_inline_style( $dnth_style_handle, $dnth_editor_css );
+	wp_enqueue_style( $dnth_style_handle );
+}
+add_action( 'admin_enqueue_scripts', 'dnth_enqueue_theme_collection_editor_assets' );
+
+function dnth_enqueue_theme_collection_frontend_styles() {
+	if ( is_admin() ) {
+		return;
+	}
+
+	$dnth_front_handle = 'dnth-theme-collection-frontend-css';
+
+	wp_register_style( $dnth_front_handle, false, array(), '1.0.0' );
+
+	$dnth_front_css = '
+		.dnth-theme-collection-card,
+		.dnth-theme-collection-card a,
+		.dnth-theme-collection-card a:hover,
+		.dnth-theme-collection-card a:focus,
+		.dnth-theme-collection-card a:active {
+			text-decoration: none;
+		}
+		.dnth-theme-collection-card {
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 16px;
+			overflow: hidden;
+			box-shadow: 0 12px 28px -16px rgba(15, 23, 42, 0.18);
+			margin-bottom: 28px;
+			transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+		}
+		.dnth-theme-collection-card:hover {
+			transform: translateY(-3px);
+			border-color: #cbd5e1;
+			box-shadow: 0 20px 36px -18px rgba(15, 23, 42, 0.24);
+		}
+		.dnth-theme-collection-media {
+			width: 100%;
+			overflow: hidden;
+			background: #0f172a;
+		}
+		.dnth-theme-collection-media img {
+			width: 100%;
+			max-width: 100%;
+			height: auto;
+			display: block;
+		}
+		.dnth-theme-collection-body {
+			padding: 26px;
+		}
+		.dnth-theme-collection-title {
+			margin: 0 0 10px;
+			font-size: 1.3rem;
+			font-weight: 700;
+			line-height: 1.35;
+			color: #0f172a;
+		}
+		.dnth-theme-collection-desc {
+			margin: 0 0 20px;
+			color: #475569;
+			font-size: 0.96rem;
+			line-height: 1.65;
+		}
+		.dnth-theme-collection-features {
+			list-style: none;
+			margin: 0 0 24px;
+			padding: 6px 18px;
+			background: #f8fafc;
+			border: 1px solid #e2e8f0;
+			border-radius: 12px;
+		}
+		.dnth-theme-collection-feature {
+			display: flex;
+			align-items: flex-start;
+			gap: 10px;
+			padding: 11px 0;
+			border-bottom: 1px solid #e2e8f0;
+			color: #1e293b;
+			font-size: 0.92rem;
+			font-weight: 500;
+			line-height: 1.45;
+		}
+		.dnth-theme-collection-feature:last-child {
+			border-bottom: 0;
+		}
+		.dnth-theme-feature-icon {
+			flex: 0 0 18px;
+			width: 18px;
+			height: 18px;
+			margin-top: 2px;
+			color: #16a34a;
+		}
+		.dnth-theme-collection-actions {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 12px;
+		}
+		.dnth-theme-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			gap: 8px;
+			padding: 11px 20px;
+			border-radius: 10px;
+			font-weight: 600;
+			font-size: 0.92rem;
+			line-height: 1.2;
+			text-decoration: none;
+			cursor: pointer;
+			transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+		}
+		.dnth-theme-btn svg {
+			width: 16px;
+			height: 16px;
+			flex-shrink: 0;
+			transition: transform 0.2s ease;
+		}
+		.dnth-theme-btn-demo {
+			background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+			color: #ffffff;
+			border: 1px solid #1d4ed8;
+			box-shadow: 0 6px 14px -6px rgba(37, 99, 235, 0.55);
+		}
+		.dnth-theme-btn-demo:hover {
+			background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%);
+			color: #ffffff;
+			transform: translateY(-1px);
+			box-shadow: 0 10px 18px -6px rgba(37, 99, 235, 0.65);
+		}
+		.dnth-theme-btn-demo:hover svg {
+			transform: translate(1px, -1px);
+		}
+		.dnth-theme-btn-download {
+			background-color: #ffffff;
+			color: #0f172a;
+			border: 1px solid #cbd5e1;
+			box-shadow: 0 4px 10px -6px rgba(15, 23, 42, 0.18);
+		}
+		.dnth-theme-btn-download:hover {
+			background-color: #f8fafc;
+			border-color: #94a3b8;
+			color: #0f172a;
+			transform: translateY(-1px);
+		}
+		.dnth-theme-btn-download:hover svg {
+			transform: translateY(1px);
+		}
+		.dnth-theme-btn:active {
+			transform: translateY(0);
+		}
+		@media (max-width: 575.98px) {
+			.dnth-theme-collection-body {
+				padding: 20px;
+			}
+			.dnth-theme-collection-actions .dnth-theme-btn {
+				width: 100%;
+			}
+		}
+	';
+
+	wp_add_inline_style( $dnth_front_handle, $dnth_front_css );
+	wp_enqueue_style( $dnth_front_handle );
+}
+add_action( 'wp_enqueue_scripts', 'dnth_enqueue_theme_collection_frontend_styles' );
+
+function dnth_render_theme_collection_block( $attributes ) {
+	$dnth_image_url           = isset( $attributes['imageUrl'] ) ? trim( (string) $attributes['imageUrl'] ) : '';
+	$dnth_title               = isset( $attributes['title'] ) ? wp_kses_post( $attributes['title'] ) : '';
+	$dnth_description         = isset( $attributes['description'] ) ? trim( (string) $attributes['description'] ) : '';
+	$dnth_features            = isset( $attributes['features'] ) && is_array( $attributes['features'] ) ? $attributes['features'] : array();
+	$dnth_demo_link_label     = isset( $attributes['demoLinkLabel'] ) ? trim( (string) $attributes['demoLinkLabel'] ) : '';
+	$dnth_demo_link           = isset( $attributes['demoLink'] ) ? trim( (string) $attributes['demoLink'] ) : '';
+	$dnth_download_link_label = isset( $attributes['downloadLinkLabel'] ) ? trim( (string) $attributes['downloadLinkLabel'] ) : '';
+	$dnth_download_link       = isset( $attributes['downloadLink'] ) ? trim( (string) $attributes['downloadLink'] ) : '';
+
+	$dnth_wrapper_attributes = get_block_wrapper_attributes(
+		array(
+			'class' => 'dnth-theme-collection-card',
+		)
+	);
+
+	ob_start();
+	?>
+	<div <?php echo $dnth_wrapper_attributes; ?>>
+		<?php if ( '' !== $dnth_image_url && filter_var( $dnth_image_url, FILTER_VALIDATE_URL ) ) : ?>
+			<div class="dnth-theme-collection-media">
+				<img
+					src="<?php echo esc_url( $dnth_image_url ); ?>"
+					alt="<?php echo esc_attr( wp_strip_all_tags( $dnth_title ) ); ?>"
+					loading="lazy"
+				/>
+			</div>
+		<?php endif; ?>
+
+		<div class="dnth-theme-collection-body">
+			<?php if ( '' !== wp_strip_all_tags( $dnth_title ) ) : ?>
+				<h3 class="dnth-theme-collection-title"><?php echo $dnth_title; ?></h3>
+			<?php endif; ?>
+
+			<?php if ( '' !== $dnth_description ) : ?>
+				<p class="dnth-theme-collection-desc"><?php echo nl2br( esc_html( $dnth_description ) ); ?></p>
+			<?php endif; ?>
+
+			<?php if ( ! empty( $dnth_features ) ) : ?>
+				<ul class="dnth-theme-collection-features">
+					<?php
+					foreach ( $dnth_features as $dnth_feature ) :
+						$dnth_feature_title = isset( $dnth_feature['feature_title'] ) ? trim( (string) $dnth_feature['feature_title'] ) : '';
+						if ( '' !== $dnth_feature_title ) :
+							?>
+							<li class="dnth-theme-collection-feature">
+								<svg class="dnth-theme-feature-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+									<path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+								</svg>
+								<span><?php echo esc_html( $dnth_feature_title ); ?></span>
+							</li>
+							<?php
+						endif;
+					endforeach;
+					?>
+				</ul>
+			<?php endif; ?>
+
+			<?php
+			$dnth_has_demo     = ( '' !== $dnth_demo_link && '' !== $dnth_demo_link_label );
+			$dnth_has_download = ( '' !== $dnth_download_link && '' !== $dnth_download_link_label );
+			if ( $dnth_has_demo || $dnth_has_download ) :
+				?>
+				<div class="dnth-theme-collection-actions">
+					<?php if ( $dnth_has_demo ) : ?>
+						<a
+							href="<?php echo esc_url( $dnth_demo_link ); ?>"
+							class="dnth-theme-btn dnth-theme-btn-demo"
+							target="_blank"
+							rel="noopener noreferrer"
+						>
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+								<polyline points="15 3 21 3 21 9" />
+								<line x1="10" y1="14" x2="21" y2="3" />
+							</svg>
+							<span><?php echo esc_html( $dnth_demo_link_label ); ?></span>
+						</a>
+					<?php endif; ?>
+
+					<?php if ( $dnth_has_download ) : ?>
+						<a
+							href="<?php echo esc_url( $dnth_download_link ); ?>"
+							class="dnth-theme-btn dnth-theme-btn-download"
+							target="_blank"
+							rel="noopener noreferrer"
+						>
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+								<polyline points="7 10 12 15 17 10" />
+								<line x1="12" y1="15" x2="12" y2="3" />
+							</svg>
+							<span><?php echo esc_html( $dnth_download_link_label ); ?></span>
+						</a>
+					<?php endif; ?>
+				</div>
+			<?php endif; ?>
+		</div>
+	</div>
+	<?php
+	return ob_get_clean();
+}
