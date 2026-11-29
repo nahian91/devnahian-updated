@@ -3568,5 +3568,7 @@ body.rtl {
   justify-content: space-between;
   margin-top: 25px;
 }
-
+.dnth-article-body a {
+  color: #fff !important;
+}
 
