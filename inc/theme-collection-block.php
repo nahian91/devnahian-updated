@@ -85,7 +85,7 @@ function dnth_enqueue_theme_collection_editor_assets( $hook ) {
 			'wp-components',
 			'wp-i18n',
 		),
-		'1.0.4',
+		'1.0.5',
 		true
 	);
 
@@ -408,7 +408,7 @@ JS;
 	wp_add_inline_script( $dnth_script_handle, $dnth_inline_js );
 	wp_enqueue_script( $dnth_script_handle );
 
-	wp_register_style( $dnth_style_handle, false, array(), '1.0.4' );
+	wp_register_style( $dnth_style_handle, false, array(), '1.0.5' );
 
 	$dnth_editor_css = '
 		.dnth-guten-theme-editor {
@@ -468,7 +468,7 @@ function dnth_enqueue_theme_collection_frontend_styles() {
 
 	$dnth_front_handle = 'dnth-theme-collection-frontend-css';
 
-	wp_register_style( $dnth_front_handle, false, array(), '1.0.4' );
+	wp_register_style( $dnth_front_handle, false, array(), '1.0.5' );
 
 	$dnth_front_css = '
 		.dnth-theme-collection-card,
@@ -507,6 +507,37 @@ function dnth_enqueue_theme_collection_frontend_styles() {
 			max-width: 100%;
 			height: auto;
 			display: block;
+		}
+		.dnth-theme-collection-css-cover {
+			position: relative;
+			display: flex;
+			flex-direction: column;
+			justify-content: flex-end;
+			min-height: 220px;
+			padding: 24px 26px;
+			background:
+				radial-gradient(ellipse 70% 75% at 88% 12%, rgba(14, 165, 233, 0.22), transparent 60%),
+				radial-gradient(ellipse 60% 75% at 12% 92%, rgba(99, 102, 241, 0.18), transparent 60%),
+				linear-gradient(155deg, #0f172a 0%, #1e293b 100%);
+			color: #ffffff;
+		}
+		.dnth-theme-collection-css-cover::before {
+			content: "";
+			position: absolute;
+			inset: 0;
+			background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px);
+			background-size: 20px 20px;
+			pointer-events: none;
+		}
+		.dnth-theme-collection-css-title {
+			position: relative;
+			z-index: 1;
+			margin: 0;
+			font-size: clamp(19px, 2.2vw, 25px);
+			font-weight: 800;
+			line-height: 1.3;
+			letter-spacing: -0.4px;
+			color: #ffffff;
 		}
 		.dnth-theme-collection-body {
 			padding: 26px;
@@ -664,15 +695,21 @@ function dnth_render_theme_collection_block( $attributes ) {
 	ob_start();
 	?>
 	<div <?php echo $dnth_wrapper_attributes; ?>>
-		<?php if ( $dnth_has_image ) : ?>
-			<div class="dnth-theme-collection-media">
+		<div class="dnth-theme-collection-media">
+			<?php if ( $dnth_has_image ) : ?>
 				<img
 					src="<?php echo esc_url( $dnth_image_url ); ?>"
 					alt="<?php echo esc_attr( $dnth_plain_title ); ?>"
 					loading="lazy"
 				/>
-			</div>
-		<?php endif; ?>
+			<?php else : ?>
+				<div class="dnth-theme-collection-css-cover">
+					<?php if ( '' !== $dnth_plain_title ) : ?>
+						<div class="dnth-theme-collection-css-title"><?php echo esc_html( $dnth_plain_title ); ?></div>
+					<?php endif; ?>
+				</div>
+			<?php endif; ?>
+		</div>
 
 		<div class="dnth-theme-collection-body">
 			<?php if ( '' !== $dnth_plain_title ) : ?>
