@@ -70,6 +70,72 @@ if ( ! function_exists( 'devnahian_resolve_project_video' ) ) {
 	}
 }
 
+if ( ! function_exists( 'devnahian_get_project_cover_palette' ) ) {
+	/**
+	 * Resolve a deterministic visual palette for project fallback CSS thumbnails.
+	 *
+	 * @param string $seed_text Seed string (tech stack or project title/slug).
+	 * @return array{bg:string,accent:string,pill_bg:string,pill_border:string,pill_text:string}
+	 */
+	function devnahian_get_project_cover_palette( $seed_text ) {
+		$palettes = array(
+			'sky'     => array(
+				'bg'          => 'radial-gradient(ellipse 75% 75% at 88% 14%, rgba(56, 189, 248, 0.30), transparent 62%), radial-gradient(ellipse 65% 65% at 12% 92%, rgba(14, 165, 233, 0.24), transparent 65%), linear-gradient(145deg, #071324 0%, #0c2d48 56%, #0f172a 100%)',
+				'accent'      => 'linear-gradient(90deg, #38bdf8 0%, #0ea5e9 55%, #7dd3fc 100%)',
+				'pill_bg'     => 'rgba(56, 189, 248, 0.18)',
+				'pill_border' => 'rgba(56, 189, 248, 0.45)',
+				'pill_text'   => '#7dd3fc',
+			),
+			'indigo'  => array(
+				'bg'          => 'radial-gradient(ellipse 75% 75% at 88% 14%, rgba(129, 140, 248, 0.30), transparent 62%), radial-gradient(ellipse 65% 65% at 12% 92%, rgba(99, 102, 241, 0.24), transparent 65%), linear-gradient(145deg, #111633 0%, #1e1b4b 56%, #0f172a 100%)',
+				'accent'      => 'linear-gradient(90deg, #818cf8 0%, #a78bfa 55%, #38bdf8 100%)',
+				'pill_bg'     => 'rgba(129, 140, 248, 0.18)',
+				'pill_border' => 'rgba(129, 140, 248, 0.45)',
+				'pill_text'   => '#a5b4fc',
+			),
+			'emerald' => array(
+				'bg'          => 'radial-gradient(ellipse 75% 75% at 88% 14%, rgba(52, 211, 153, 0.28), transparent 62%), radial-gradient(ellipse 65% 65% at 12% 92%, rgba(16, 185, 129, 0.22), transparent 65%), linear-gradient(145deg, #06221c 0%, #064e3b 56%, #0f172a 100%)',
+				'accent'      => 'linear-gradient(90deg, #34d399 0%, #2dd4bf 55%, #38bdf8 100%)',
+				'pill_bg'     => 'rgba(52, 211, 153, 0.18)',
+				'pill_border' => 'rgba(52, 211, 153, 0.45)',
+				'pill_text'   => '#6ee7b7',
+			),
+			'rose'    => array(
+				'bg'          => 'radial-gradient(ellipse 75% 75% at 88% 14%, rgba(251, 113, 133, 0.28), transparent 62%), radial-gradient(ellipse 65% 65% at 12% 92%, rgba(244, 63, 94, 0.22), transparent 65%), linear-gradient(145deg, #270e14 0%, #4c0519 56%, #0f172a 100%)',
+				'accent'      => 'linear-gradient(90deg, #fb7185 0%, #f472b6 55%, #fbbf24 100%)',
+				'pill_bg'     => 'rgba(251, 113, 133, 0.18)',
+				'pill_border' => 'rgba(251, 113, 133, 0.45)',
+				'pill_text'   => '#fda4af',
+			),
+			'amber'   => array(
+				'bg'          => 'radial-gradient(ellipse 75% 75% at 88% 14%, rgba(251, 191, 36, 0.26), transparent 62%), radial-gradient(ellipse 65% 65% at 12% 92%, rgba(245, 158, 11, 0.22), transparent 65%), linear-gradient(145deg, #1c1917 0%, #422006 56%, #0f172a 100%)',
+				'accent'      => 'linear-gradient(90deg, #fbbf24 0%, #fb923c 55%, #fde047 100%)',
+				'pill_bg'     => 'rgba(251, 191, 36, 0.18)',
+				'pill_border' => 'rgba(251, 191, 36, 0.45)',
+				'pill_text'   => '#fde047',
+			),
+		);
+
+		$lower = strtolower( trim( (string) $seed_text ) );
+		if ( false !== strpos( $lower, 'woo' ) || false !== strpos( $lower, 'shop' ) || false !== strpos( $lower, 'store' ) ) {
+			return $palettes['emerald'];
+		}
+		if ( false !== strpos( $lower, 'elementor' ) || false !== strpos( $lower, 'react' ) || false !== strpos( $lower, 'block' ) ) {
+			return $palettes['indigo'];
+		}
+		if ( false !== strpos( $lower, 'plugin' ) || false !== strpos( $lower, 'php' ) || false !== strpos( $lower, 'api' ) ) {
+			return $palettes['rose'];
+		}
+		if ( false !== strpos( $lower, 'acf' ) || false !== strpos( $lower, 'theme' ) ) {
+			return $palettes['amber'];
+		}
+
+		$list = array_values( $palettes );
+		$idx  = abs( (int) crc32( '' !== $lower ? $lower : 'devnahian-project' ) ) % count( $list );
+		return $list[ $idx ];
+	}
+}
+
 $contact_phone = get_theme_mod( 'dnth_contact_phone', '+880 1686-195607' );
 $contact_email = get_theme_mod( 'dnth_contact_email', 'nahiansylhet@gmail.com' );
 $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/8801686195607' );
@@ -80,6 +146,8 @@ $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/88016861
 	while ( have_posts() ) :
 		the_post();
 		$post_id      = get_the_ID();
+		$cover_meta   = (string) get_post_meta( $post_id, '_project_cover_title', true );
+		$cover_title  = '' !== trim( $cover_meta ) ? trim( $cover_meta ) : get_the_title( $post_id );
 		$proj_desc    = (string) get_post_meta( $post_id, '_project_description', true );
 		$proj_live    = (string) get_post_meta( $post_id, '_project_live_url', true );
 		$proj_dl      = (string) get_post_meta( $post_id, '_project_download_url', true );
@@ -109,6 +177,17 @@ $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/88016861
 				}
 			}
 		}
+
+		$badge_text  = ! empty( $stack_tags ) ? $stack_tags[0] : __( 'Web Project', 'devnahian' );
+		$palette     = devnahian_get_project_cover_palette( $badge_text . ' ' . $cover_title );
+		$cover_style = sprintf(
+			'--dnth-proj-bg:%1$s;--dnth-proj-accent:%2$s;--dnth-proj-pill-bg:%3$s;--dnth-proj-pill-border:%4$s;--dnth-proj-pill-text:%5$s;',
+			$palette['bg'],
+			$palette['accent'],
+			$palette['pill_bg'],
+			$palette['pill_border'],
+			$palette['pill_text']
+		);
 
 		$video_embed = devnahian_resolve_project_video( $proj_video );
 		$archive_url = get_post_type_archive_link( get_post_type() );
@@ -178,6 +257,27 @@ $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/88016861
 									<?php elseif ( 'video' === $video_embed['type'] ) : ?>
 										<video src="<?php echo esc_url( $video_embed['src'] ); ?>" controls preload="metadata"></video>
 									<?php endif; ?>
+								</div>
+							</div>
+						<?php endif; ?>
+
+						<?php if ( ! has_post_thumbnail() && '' === $video_embed['src'] ) : ?>
+							<div class="dnth-single-cover">
+								<div
+									class="dnth-project-cover-frame"
+									style="min-height: 290px; padding: 28px 30px; <?php echo esc_attr( $cover_style ); ?>"
+								>
+									<div class="dnth-project-cover-top">
+										<span class="dnth-project-cover-dots" aria-hidden="true">
+											<span></span><span></span><span></span>
+										</span>
+										<span class="dnth-project-cover-pill" style="max-width: none;"><?php echo esc_html( $badge_text ); ?></span>
+									</div>
+									<h2 class="dnth-project-cover-heading" style="font-size: clamp(24px, 3.2vw, 34px); margin: 0;"><?php echo esc_html( $cover_title ); ?></h2>
+									<div class="dnth-project-cover-foot">
+										<span><?php esc_html_e( 'Case Study Showcase', 'devnahian' ); ?></span>
+										<span><?php echo esc_html( '' !== trim( $proj_version ) ? $proj_version : get_the_date( 'Y', $post_id ) ); ?></span>
+									</div>
 								</div>
 							</div>
 						<?php endif; ?>
