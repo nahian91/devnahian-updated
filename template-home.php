@@ -30,6 +30,26 @@ if ( ! function_exists( 'devnahian_get_cover_title' ) ) {
 	}
 }
 
+if ( ! function_exists( 'devnahian_get_home_card_gradient' ) ) {
+	/**
+	 * Resolve a deterministic gradient background for fallback cards without thumbnails.
+	 *
+	 * @param string $seed Seed text for color selection.
+	 * @return string
+	 */
+	function devnahian_get_home_card_gradient( $seed ) {
+		$gradients = array(
+			'linear-gradient(135deg, #0f172a 0%, #0284c7 100%)',
+			'linear-gradient(135deg, #1e1b4b 0%, #4f46e5 100%)',
+			'linear-gradient(135deg, #064e3b 0%, #059669 100%)',
+			'linear-gradient(135deg, #4c0519 0%, #db2777 100%)',
+			'linear-gradient(135deg, #422006 0%, #d97706 100%)',
+		);
+		$idx       = abs( (int) crc32( '' !== trim( (string) $seed ) ? (string) $seed : 'devnahian-home' ) ) % count( $gradients );
+		return $gradients[ $idx ];
+	}
+}
+
 // 1. Live WordPress.org Plugins Data (cached for 6 hours).
 $wp_author_slug = get_theme_mod( 'dnth_wporg_author', 'nahian91' );
 $transient_key  = 'dnth_home_wporg_' . sanitize_key( $wp_author_slug );
@@ -198,8 +218,7 @@ $video_pool = array(
 shuffle( $video_pool );
 $video_items = array_slice( $video_pool, 0, 6 );
 
-$home_projects_cpt    = post_type_exists( 'projects' ) ? 'projects' : ( post_type_exists( 'project' ) ? 'project' : '' );
-$fallback_project_img = get_template_directory_uri() . '/assets/img/default.jpg';
+$home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_exists( 'project' ) ? 'project' : '' );
 ?>
 
 <main id="primary" class="site-main">
@@ -587,26 +606,23 @@ $fallback_project_img = get_template_directory_uri() . '/assets/img/default.jpg'
 						$proj_desc   = '' !== trim( $proj_desc ) ? $proj_desc : get_the_excerpt();
 						$cover_title = devnahian_get_cover_title( $proj_id, '_project_cover_title' );
 						$proj_link   = get_permalink( $proj_id );
+						$proj_bg     = devnahian_get_home_card_gradient( $proj_badge . $cover_title );
 						?>
 						<article class="dnth-project-card">
-							<a href="<?php echo esc_url( $proj_link ); ?>" class="dnth-project-thumb">
+							<a href="<?php echo esc_url( $proj_link ); ?>" class="dnth-project-thumb" style="background:<?php echo esc_attr( $proj_bg ); ?>;">
 								<?php if ( has_post_thumbnail( $proj_id ) ) : ?>
 									<?php
-									echo get_the_post_thumbnail(
-										$proj_id,
-										'medium_large',
-										array(
-											'loading' => 'lazy',
-											'alt'     => $cover_title,
+									echo wp_kses_post(
+										get_the_post_thumbnail(
+											$proj_id,
+											'medium_large',
+											array(
+												'loading' => 'lazy',
+												'alt'     => $cover_title,
+											)
 										)
 									);
 									?>
-								<?php else : ?>
-									<img
-										src="<?php echo esc_url( $fallback_project_img ); ?>"
-										alt="<?php echo esc_attr( $cover_title ); ?>"
-										loading="lazy"
-									/>
 								<?php endif; ?>
 								<div>
 									<span class="dnth-project-badge"><?php echo esc_html( $proj_badge ); ?></span>
@@ -632,7 +648,7 @@ $fallback_project_img = get_template_directory_uri() . '/assets/img/default.jpg'
 					<?php wp_reset_postdata(); ?>
 				<?php else : ?>
 					<article class="dnth-project-card">
-						<div class="dnth-project-thumb">
+						<div class="dnth-project-thumb" style="background:linear-gradient(135deg,#0f172a,#0284c7);">
 							<div>
 								<span class="dnth-project-badge">Elementor + ACF Pro</span>
 								<span class="dnth-project-cover-title"><?php esc_html_e( 'Vehicle & Car Booking Platform', 'devnahian' ); ?></span>
@@ -649,7 +665,7 @@ $fallback_project_img = get_template_directory_uri() . '/assets/img/default.jpg'
 					</article>
 
 					<article class="dnth-project-card">
-						<div class="dnth-project-thumb">
+						<div class="dnth-project-thumb" style="background:linear-gradient(135deg,#064e3b,#059669);">
 							<div>
 								<span class="dnth-project-badge">WooCommerce</span>
 								<span class="dnth-project-cover-title"><?php esc_html_e( 'Custom Storefront & Loop Grids', 'devnahian' ); ?></span>
@@ -666,7 +682,7 @@ $fallback_project_img = get_template_directory_uri() . '/assets/img/default.jpg'
 					</article>
 
 					<article class="dnth-project-card">
-						<div class="dnth-project-thumb">
+						<div class="dnth-project-thumb" style="background:linear-gradient(135deg,#312e81,#6366f1);">
 							<div>
 								<span class="dnth-project-badge">Custom Plugin &amp; Theme</span>
 								<span class="dnth-project-cover-title"><?php esc_html_e( 'Agency & Service Business Sites', 'devnahian' ); ?></span>
@@ -922,25 +938,17 @@ $fallback_project_img = get_template_directory_uri() . '/assets/img/default.jpg'
 				$latest_posts_query = new WP_Query( $args );
 
 				if ( $latest_posts_query->have_posts() ) :
-					$blog_gradients = array(
-						'linear-gradient(135deg,#0f172a,#0284c7)',
-						'linear-gradient(135deg,#064e3b,#059669)',
-						'linear-gradient(135deg,#312e81,#6366f1)',
-					);
-					$b_idx          = 0;
-
 					while ( $latest_posts_query->have_posts() ) :
 						$latest_posts_query->the_post();
 						$author_id   = get_the_author_meta( 'ID' );
 						$categories  = get_the_category();
 						$primary_cat = ! empty( $categories ) ? $categories[0]->name : __( 'Article', 'devnahian' );
-						$cover_bg    = $blog_gradients[ $b_idx % count( $blog_gradients ) ];
-						$b_idx++;
+						$cover_bg    = devnahian_get_home_card_gradient( $primary_cat . get_the_ID() );
 						?>
 						<article id="post-<?php the_ID(); ?>" <?php post_class( 'dnth-blog-card' ); ?>>
 							<a href="<?php the_permalink(); ?>" class="dnth-blog-cover" style="background:<?php echo esc_attr( $cover_bg ); ?>;">
 								<?php if ( has_post_thumbnail() ) : ?>
-									<?php the_post_thumbnail( 'medium_large', array( 'loading' => 'lazy' ) ); ?>
+									<?php echo wp_kses_post( get_the_post_thumbnail( get_the_ID(), 'medium_large', array( 'loading' => 'lazy' ) ) ); ?>
 								<?php endif; ?>
 								<span class="dnth-blog-cat"><?php echo esc_html( $primary_cat ); ?></span>
 								<div class="dnth-blog-cover-title"><?php the_title(); ?></div>
