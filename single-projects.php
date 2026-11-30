@@ -7,8 +7,6 @@
 
 defined( 'ABSPATH' ) || exit;
 
-get_header();
-
 if ( ! function_exists( 'devnahian_resolve_project_video' ) ) {
 	/**
 	 * Convert a YouTube or Vimeo URL into an embeddable URL, or return direct video URL.
@@ -135,6 +133,121 @@ if ( ! function_exists( 'devnahian_get_project_cover_palette' ) ) {
 		return $list[ $idx ];
 	}
 }
+
+if ( ! function_exists( 'devnahian_enqueue_single_project_cover_styles' ) ) {
+	/**
+	 * Ensure single project CSS fallback thumbnail styles are always present.
+	 */
+	function devnahian_enqueue_single_project_cover_styles() {
+		if ( is_admin() || ! is_singular( 'projects' ) ) {
+			return;
+		}
+
+		$handle = wp_style_is( 'devnahian-style', 'enqueued' ) ? 'devnahian-style' : 'devnahian-single-project-cover';
+		if ( 'devnahian-single-project-cover' === $handle ) {
+			wp_register_style( $handle, false, array(), defined( 'DEVNAHIAN_VERSION' ) ? DEVNAHIAN_VERSION : '1.0.0' );
+			wp_enqueue_style( $handle );
+		}
+
+		$css = '
+			.dnth-single-cover-frame {
+				position: relative;
+				width: 100%;
+				min-height: 300px;
+				padding: 28px 30px;
+				display: flex;
+				flex-direction: column;
+				justify-content: space-between;
+				gap: 18px;
+				background: var(--dnth-proj-bg, linear-gradient(145deg, #071324 0%, #0c2d48 56%, #0f172a 100%));
+				color: #f8fafc;
+				overflow: hidden;
+			}
+			.dnth-single-cover-frame::before {
+				content: "";
+				position: absolute;
+				inset: 0;
+				background-image:
+					linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+					linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+				background-size: 24px 24px;
+				mask-image: linear-gradient(to bottom, #000 25%, transparent 100%);
+				-webkit-mask-image: linear-gradient(to bottom, #000 25%, transparent 100%);
+				pointer-events: none;
+			}
+			.dnth-single-cover-frame::after {
+				content: "";
+				position: absolute;
+				left: 0;
+				right: 0;
+				bottom: 0;
+				height: 4px;
+				background: var(--dnth-proj-accent, linear-gradient(90deg, #38bdf8 0%, #0ea5e9 55%, #7dd3fc 100%));
+				pointer-events: none;
+			}
+			.dnth-single-cover-top {
+				position: relative;
+				z-index: 1;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 12px;
+			}
+			.dnth-single-cover-dots {
+				display: inline-flex;
+				align-items: center;
+				gap: 6px;
+			}
+			.dnth-single-cover-dots span {
+				width: 8px;
+				height: 8px;
+				border-radius: 999px;
+			}
+			.dnth-single-cover-dots span:nth-child(1) { background: rgba(248, 113, 113, 0.88); }
+			.dnth-single-cover-dots span:nth-child(2) { background: rgba(251, 191, 36, 0.88); }
+			.dnth-single-cover-dots span:nth-child(3) { background: rgba(52, 211, 153, 0.88); }
+			.dnth-single-cover-pill {
+				font-family: "JetBrains Mono", monospace;
+				font-size: 11px;
+				font-weight: 700;
+				letter-spacing: 0.4px;
+				padding: 4px 11px;
+				border-radius: 999px;
+				background: var(--dnth-proj-pill-bg, rgba(56, 189, 248, 0.18));
+				border: 1px solid var(--dnth-proj-pill-border, rgba(56, 189, 248, 0.45));
+				color: var(--dnth-proj-pill-text, #7dd3fc);
+			}
+			.dnth-single-cover-heading {
+				position: relative;
+				z-index: 1;
+				margin: 0;
+				font-size: clamp(24px, 3.2vw, 34px);
+				font-weight: 800;
+				line-height: 1.24;
+				letter-spacing: -0.5px;
+				color: #f8fafc;
+			}
+			.dnth-single-cover-foot {
+				position: relative;
+				z-index: 1;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 12px;
+				padding-top: 12px;
+				border-top: 1px solid rgba(255, 255, 255, 0.15);
+				font-family: "JetBrains Mono", monospace;
+				font-size: 11.5px;
+				color: #cbd5e1;
+			}
+		';
+
+		wp_add_inline_style( $handle, $css );
+	}
+}
+add_action( 'wp_enqueue_scripts', 'devnahian_enqueue_single_project_cover_styles', 35 );
+
+get_header();
 
 $contact_phone = get_theme_mod( 'dnth_contact_phone', '+880 1686-195607' );
 $contact_email = get_theme_mod( 'dnth_contact_email', 'nahiansylhet@gmail.com' );
@@ -264,17 +377,17 @@ $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/88016861
 						<?php if ( ! has_post_thumbnail() && '' === $video_embed['src'] ) : ?>
 							<div class="dnth-single-cover">
 								<div
-									class="dnth-project-cover-frame"
-									style="min-height: 290px; padding: 28px 30px; <?php echo esc_attr( $cover_style ); ?>"
+									class="dnth-single-cover-frame"
+									style="<?php echo esc_attr( $cover_style ); ?>"
 								>
-									<div class="dnth-project-cover-top">
-										<span class="dnth-project-cover-dots" aria-hidden="true">
+									<div class="dnth-single-cover-top">
+										<span class="dnth-single-cover-dots" aria-hidden="true">
 											<span></span><span></span><span></span>
 										</span>
-										<span class="dnth-project-cover-pill" style="max-width: none;"><?php echo esc_html( $badge_text ); ?></span>
+										<span class="dnth-single-cover-pill"><?php echo esc_html( $badge_text ); ?></span>
 									</div>
-									<h2 class="dnth-project-cover-heading" style="font-size: clamp(24px, 3.2vw, 34px); margin: 0;"><?php echo esc_html( $cover_title ); ?></h2>
-									<div class="dnth-project-cover-foot">
+									<h2 class="dnth-single-cover-heading"><?php echo esc_html( $cover_title ); ?></h2>
+									<div class="dnth-single-cover-foot">
 										<span><?php esc_html_e( 'Case Study Showcase', 'devnahian' ); ?></span>
 										<span><?php echo esc_html( '' !== trim( $proj_version ) ? $proj_version : get_the_date( 'Y', $post_id ) ); ?></span>
 									</div>
