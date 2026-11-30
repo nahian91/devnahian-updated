@@ -28,11 +28,10 @@ $fonts_url     = 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@5
 	<meta name="google-adsense-account" content="ca-pub-5810116187271532">
 	<link rel="profile" href="https://gmpg.org/xfn/11">
 
-	<!-- Non-blocking Google Fonts -->
+	<!-- Google Fonts -->
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-	<link rel="stylesheet" href="<?php echo esc_url( $fonts_url ); ?>" media="print" onload="this.media='all'">
-	<noscript><link rel="stylesheet" href="<?php echo esc_url( $fonts_url ); ?>"></noscript>
+	<link rel="stylesheet" href="<?php echo esc_url( $fonts_url ); ?>">
 
 	<!-- Google Analytics -->
 	<script async src="https://www.googletagmanager.com/gtag/js?id=G-F2ER1G9M45"></script>
@@ -118,16 +117,6 @@ $fonts_url     = 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@5
 							'depth'          => 1,
 						)
 					);
-				} else {
-					?>
-					<a href="<?php echo esc_url( home_url( '/#dnth-home' ) ); ?>" class="dnth-active"><?php esc_html_e( 'Home', 'devnahian' ); ?></a>
-					<a href="<?php echo esc_url( home_url( '/#dnth-services' ) ); ?>"><?php esc_html_e( 'What I Do', 'devnahian' ); ?></a>
-					<a href="<?php echo esc_url( home_url( '/#dnth-plugins' ) ); ?>"><?php esc_html_e( 'WP Plugins', 'devnahian' ); ?></a>
-					<a href="<?php echo esc_url( home_url( '/#dnth-courses' ) ); ?>"><?php esc_html_e( 'Courses', 'devnahian' ); ?></a>
-					<a href="<?php echo esc_url( home_url( '/#dnth-videos' ) ); ?>"><?php esc_html_e( 'Videos', 'devnahian' ); ?></a>
-					<a href="<?php echo esc_url( home_url( '/#dnth-faq' ) ); ?>"><?php esc_html_e( 'FAQ', 'devnahian' ); ?></a>
-					<a href="<?php echo esc_url( home_url( '/#dnth-blog' ) ); ?>"><?php esc_html_e( 'Blog', 'devnahian' ); ?></a>
-					<?php
 				}
 				?>
 			</nav>
@@ -214,17 +203,6 @@ $fonts_url     = 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@5
 						'depth'          => 1,
 					)
 				);
-			} else {
-				?>
-				<a href="<?php echo esc_url( home_url( '/#dnth-home' ) ); ?>"><?php esc_html_e( 'Home', 'devnahian' ); ?></a>
-				<a href="<?php echo esc_url( home_url( '/#dnth-services' ) ); ?>"><?php esc_html_e( 'What I Do', 'devnahian' ); ?></a>
-				<a href="<?php echo esc_url( home_url( '/#dnth-plugins' ) ); ?>"><?php esc_html_e( 'WordPress.org Plugins', 'devnahian' ); ?></a>
-				<button type="button" class="dnth-hire-trigger dnth-drawer-hire-btn"><?php esc_html_e( 'Hire Me', 'devnahian' ); ?></button>
-				<a href="<?php echo esc_url( home_url( '/#dnth-courses' ) ); ?>"><?php esc_html_e( 'Free Courses', 'devnahian' ); ?></a>
-				<a href="<?php echo esc_url( home_url( '/#dnth-videos' ) ); ?>"><?php esc_html_e( 'Video Tutorials', 'devnahian' ); ?></a>
-				<a href="<?php echo esc_url( home_url( '/#dnth-faq' ) ); ?>"><?php esc_html_e( 'FAQ', 'devnahian' ); ?></a>
-				<a href="<?php echo esc_url( home_url( '/#dnth-blog' ) ); ?>"><?php esc_html_e( 'Latest Articles', 'devnahian' ); ?></a>
-				<?php
 			}
 			?>
 		</nav>

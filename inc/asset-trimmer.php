@@ -104,11 +104,6 @@ function devnahian_trim_unused_assets() {
 			'jquery-ui-mouse',
 			'jquery-ui-core',
 			'jquery-touch-punch',
-			'wp-date',
-			'moment',
-			'react',
-			'react-dom',
-			'wp-element',
 		);
 		foreach ( $tutor_scripts as $handle ) {
 			wp_dequeue_script( $handle );
@@ -122,7 +117,7 @@ function devnahian_trim_unused_assets() {
 add_action( 'wp_enqueue_scripts', 'devnahian_trim_unused_assets', 999 );
 
 /**
- * Defer front-end jQuery and theme scripts so HTML parsing is not blocked.
+ * Defer front-end theme scripts so HTML parsing is not blocked.
  *
  * @param string $tag    Script HTML tag.
  * @param string $handle Script handle.
@@ -134,8 +129,6 @@ function devnahian_defer_non_critical_scripts( $tag, $handle ) {
 	}
 
 	$defer_handles = array(
-		'jquery-core',
-		'jquery-migrate',
 		'devnahian-main',
 		'devnahian-script',
 		'devnahian-scripts',

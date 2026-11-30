@@ -1,6 +1,7 @@
 <?php
 /**
  * Lightweight PHP code block syntax highlighter using PHP's built-in tokenizer.
+ * Styled with a VS Code Dark+ inspired color palette.
  *
  * @package devnahian
  */
@@ -115,19 +116,18 @@ function dnth_highlight_php_code( $code ) {
 	$has_tag = ( 0 === strpos( $trimmed, '<?php' ) || 0 === strpos( $trimmed, '<?=' ) || 0 === strpos( $trimmed, '<?' ) );
 	$source  = $has_tag ? $code : "<?php\n" . $code;
 
-	$tokens = @token_get_all( $source );
+	if ( ! function_exists( 'token_get_all' ) ) {
+		return '<span class="dnth-php-ident">' . esc_html( $code ) . '</span>';
+	}
+
+	$tokens = token_get_all( $source );
 	if ( ! is_array( $tokens ) ) {
-		return esc_html( $code );
+		return '<span class="dnth-php-ident">' . esc_html( $code ) . '</span>';
 	}
 
 	$out      = '';
 	$count    = count( $tokens );
-	$skip_one = false;
-
-	// If we prepended "<?php\n", skip that synthetic opening token.
-	if ( ! $has_tag && $count > 0 && is_array( $tokens[0] ) && T_OPEN_TAG === $tokens[0][0] ) {
-		$skip_one = true;
-	}
+	$skip_one = ( ! $has_tag && $count > 0 && is_array( $tokens[0] ) && T_OPEN_TAG === $tokens[0][0] );
 
 	for ( $i = 0; $i < $count; $i++ ) {
 		$token = $tokens[ $i ];
@@ -139,24 +139,18 @@ function dnth_highlight_php_code( $code ) {
 
 		list( $id, $text ) = $token;
 
-		if ( $skip_one && 0 === $i ) {
-			if ( preg_match( '/^<\?php\s*$/', $text ) ) {
-				continue;
-			}
+		if ( $skip_one && 0 === $i && preg_match( '/^<\?php\s*$/', $text ) ) {
+			continue;
 		}
 
 		$cls = dnth_get_php_token_class( $id );
 
-		// Distinguish function/method call names from plain identifiers.
 		if ( 'ident' === $cls ) {
-			$next = $tokens[ $i + 1 ] ?? null;
-			while ( is_array( $next ) && T_WHITESPACE === $next[0] && isset( $tokens[ $i + 2 ] ) ) {
-				$i++;
-				$out .= '<span class="dnth-php-ws">' . esc_html( $next[1] ) . '</span>';
-				$token = $tokens[ $i ];
-				$next  = $tokens[ $i + 1 ] ?? null;
+			$peek = $i + 1;
+			while ( $peek < $count && is_array( $tokens[ $peek ] ) && T_WHITESPACE === $tokens[ $peek ][0] ) {
+				$peek++;
 			}
-			if ( '(' === $next ) {
+			if ( $peek < $count && '(' === $tokens[ $peek ] ) {
 				$cls = 'func';
 			}
 		}
@@ -172,6 +166,21 @@ function dnth_highlight_php_code( $code ) {
 }
 
 /**
+ * Extract plain code from shortcode or block inner HTML without stripping code comparisons.
+ *
+ * @param string $raw_html Raw HTML/text inside code block or shortcode.
+ * @return string
+ */
+function dnth_normalize_php_source_text( $raw_html ) {
+	$text = (string) $raw_html;
+	$text = preg_replace( '/<br\s*\/?>/i', "\n", $text );
+	// Strip only known HTML tags instead of wp_strip_all_tags() so "<" in PHP code stays intact.
+	$text = preg_replace( '/<\/?(?:code|pre|span|p|div|b|strong|i|em|mark)\b[^>]*>/i', '', $text );
+	$text = html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+	return $text;
+}
+
+/**
  * Shortcode: [php]...[/php]
  *
  * @param array  $atts    Shortcode attributes.
@@ -179,16 +188,28 @@ function dnth_highlight_php_code( $code ) {
  * @return string
  */
 function dnth_php_code_shortcode( $atts, $content = '' ) {
-	if ( '' === trim( (string) $content ) ) {
+	$raw_code = dnth_normalize_php_source_text( $content );
+	if ( '' === trim( $raw_code ) ) {
 		return '';
 	}
 
-	$decoded     = html_entity_decode( (string) $content, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-	$highlighted = dnth_highlight_php_code( $decoded );
+	$highlighted = dnth_highlight_php_code( $raw_code );
 
 	return '<div class="dnth-php-block-wrap"><pre class="dnth-php-highlight"><code>' . $highlighted . '</code></pre></div>';
 }
 add_shortcode( 'php', 'dnth_php_code_shortcode' );
+
+/**
+ * Prevent wptexturize from mangling [php]...[/php] shortcode content.
+ *
+ * @param array $shortcodes Shortcodes to skip during wptexturize.
+ * @return array
+ */
+function dnth_skip_wptexturize_for_php_shortcode( $shortcodes ) {
+	$shortcodes[] = 'php';
+	return $shortcodes;
+}
+add_filter( 'no_texturize_shortcodes', 'dnth_skip_wptexturize_for_php_shortcode' );
 
 /**
  * Highlight Gutenberg code blocks marked with language-php.
@@ -210,11 +231,7 @@ function dnth_highlight_gutenberg_php_block( $block_content, $block ) {
 	}
 
 	if ( preg_match( '/<code[^>]*>(.*?)<\/code>/is', $block_content, $matches ) ) {
-		// Convert <br> tags to newlines before stripping HTML tags.
-		$with_newlines = preg_replace( '/<br\s*\/?>/i', "\n", $matches[1] );
-		$decoded       = html_entity_decode( (string) $with_newlines, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-		$raw_code      = wp_strip_all_tags( $decoded );
-
+		$raw_code = dnth_normalize_php_source_text( $matches[1] );
 		if ( '' === trim( $raw_code ) ) {
 			return $block_content;
 		}
@@ -230,7 +247,56 @@ function dnth_highlight_gutenberg_php_block( $block_content, $block ) {
 add_filter( 'render_block', 'dnth_highlight_gutenberg_php_block', 20, 2 );
 
 /**
- * Enqueue syntax highlighting styles on the front-end.
+ * Return VS Code Dark+ inspired syntax highlighting CSS.
+ *
+ * @return string
+ */
+function dnth_get_php_highlighter_css() {
+	return '
+		.dnth-php-block-wrap {
+			margin: 20px 0;
+			border-radius: 10px;
+			overflow: hidden;
+			border: 1px solid #2d2d2d;
+			background: #1e1e1e;
+		}
+		.dnth-php-block-wrap pre.dnth-php-highlight,
+		.dnth-php-block-wrap pre.dnth-php-highlight code,
+		.dnth-php-block-wrap pre.dnth-php-highlight code * {
+			font-family: "Cascadia Code", "Fira Code", Consolas, "Courier New", monospace !important;
+			line-height: 1.65 !important;
+			box-sizing: border-box;
+		}
+		.dnth-php-block-wrap pre.dnth-php-highlight {
+			margin: 0 !important;
+			padding: 18px 20px !important;
+			overflow-x: auto !important;
+			background: #1e1e1e !important;
+			color: #d4d4d4 !important;
+			font-size: 13.5px !important;
+			tab-size: 4;
+		}
+		.dnth-php-block-wrap pre.dnth-php-highlight code {
+			display: block;
+			background: transparent !important;
+			color: #d4d4d4 !important;
+			padding: 0 !important;
+		}
+		.dnth-php-block-wrap code .dnth-php-comment { color: #6a9955 !important; font-style: italic !important; }
+		.dnth-php-block-wrap code .dnth-php-keyword { color: #c586c0 !important; }
+		.dnth-php-block-wrap code .dnth-php-func { color: #dcdcaa !important; }
+		.dnth-php-block-wrap code .dnth-php-string { color: #ce9178 !important; }
+		.dnth-php-block-wrap code .dnth-php-var { color: #9cdcfe !important; }
+		.dnth-php-block-wrap code .dnth-php-number { color: #b5cea8 !important; }
+		.dnth-php-block-wrap code .dnth-php-tag { color: #569cd6 !important; }
+		.dnth-php-block-wrap code .dnth-php-operator,
+		.dnth-php-block-wrap code .dnth-php-punct { color: #d4d4d4 !important; }
+		.dnth-php-block-wrap code .dnth-php-ident { color: #9cdcfe !important; }
+	';
+}
+
+/**
+ * Enqueue syntax highlighting styles on front-end views.
  */
 function dnth_enqueue_php_highlighter_styles() {
 	if ( is_admin() ) {
@@ -238,50 +304,8 @@ function dnth_enqueue_php_highlighter_styles() {
 	}
 
 	$handle = 'dnth-php-highlighter';
-	wp_register_style( $handle, false, array(), '1.0.2' );
-
-	$css = '
-		.dnth-php-block-wrap {
-			margin: 20px 0;
-			border-radius: 14px;
-			overflow: hidden;
-			border: 1px solid rgba(148, 163, 184, 0.22);
-			background: #060b16;
-		}
-		pre.dnth-php-highlight,
-		.dnth-article-body pre.dnth-php-highlight,
-		.wp-block-code.dnth-php-highlight {
-			margin: 0;
-			padding: 18px 20px;
-			overflow-x: auto;
-			background: #060b16;
-			color: #e2e8f0;
-			font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-			font-size: 13px;
-			line-height: 1.7;
-			tab-size: 4;
-		}
-		pre.dnth-php-highlight code,
-		.dnth-article-body pre.dnth-php-highlight code {
-			font-family: inherit;
-			font-size: inherit;
-			background: transparent;
-			color: #e2e8f0;
-			padding: 0;
-		}
-		pre.dnth-php-highlight code span.dnth-php-comment { color: #64748b; font-style: italic; }
-		pre.dnth-php-highlight code span.dnth-php-keyword { color: #c084fc; font-weight: 600; }
-		pre.dnth-php-highlight code span.dnth-php-func { color: #38bdf8; }
-		pre.dnth-php-highlight code span.dnth-php-string { color: #34d399; }
-		pre.dnth-php-highlight code span.dnth-php-var { color: #fbbf24; }
-		pre.dnth-php-highlight code span.dnth-php-number { color: #f472b6; }
-		pre.dnth-php-highlight code span.dnth-php-tag { color: #f87171; font-weight: 600; }
-		pre.dnth-php-highlight code span.dnth-php-operator,
-		pre.dnth-php-highlight code span.dnth-php-punct { color: #94a3b8; }
-		pre.dnth-php-highlight code span.dnth-php-ident { color: #e2e8f0; }
-	';
-
+	wp_register_style( $handle, false, array(), '1.0.4' );
 	wp_enqueue_style( $handle );
-	wp_add_inline_style( $handle, $css );
+	wp_add_inline_style( $handle, dnth_get_php_highlighter_css() );
 }
-add_action( 'wp_enqueue_scripts', 'dnth_enqueue_php_highlighter_styles', 25 );
+add_action( 'wp_enqueue_scripts', 'dnth_enqueue_php_highlighter_styles', 99 );

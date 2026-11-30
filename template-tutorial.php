@@ -5,6 +5,8 @@
  * @package devnahian
  */
 
+defined( 'ABSPATH' ) || exit;
+
 get_header();
 
 if ( ! function_exists( 'dnth_get_youtube_thumbnail_from_url' ) ) {
@@ -30,7 +32,7 @@ if ( ! function_exists( 'dnth_get_youtube_thumbnail_from_url' ) ) {
 }
 
 $selected_cat = isset( $_GET['tutorial_cat'] ) ? sanitize_title( wp_unslash( $_GET['tutorial_cat'] ) ) : '';
-$paged        = max( 1, get_query_var( 'paged' ), get_query_var( 'page' ) );
+$paged        = max( 1, (int) get_query_var( 'paged' ), (int) get_query_var( 'page' ) );
 
 $terms = get_terms(
 	array(
@@ -114,12 +116,14 @@ $page_url        = get_permalink();
 								<a href="<?php echo esc_url( $tut_url ); ?>">
 									<?php if ( has_post_thumbnail( $tut_id ) ) : ?>
 										<?php
-										echo get_the_post_thumbnail(
-											$tut_id,
-											'medium_large',
-											array(
-												'loading' => 'lazy',
-												'alt'     => $tut_title_alt,
+										echo wp_kses_post(
+											get_the_post_thumbnail(
+												$tut_id,
+												'medium_large',
+												array(
+													'loading' => 'lazy',
+													'alt'     => $tut_title_alt,
+												)
 											)
 										);
 										?>

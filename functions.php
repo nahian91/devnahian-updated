@@ -9,25 +9,20 @@
 
 defined( 'ABSPATH' ) || exit;
 
-if ( ! defined( '_S_VERSION' ) ) {
-	// Replace the version number of the theme on each release.
-	define( '_S_VERSION', '1.0.0' );
+if ( ! defined( 'DEVNAHIAN_VERSION' ) ) {
+	define( 'DEVNAHIAN_VERSION', '1.0.0' );
 }
 
 /**
  * Sets up theme defaults and registers support for various WordPress features.
  */
 function devnahian_setup() {
-	// Make theme available for translation.
 	load_theme_textdomain( 'devnahian', get_template_directory() . '/languages' );
 
-	// Let WordPress manage the document title.
 	add_theme_support( 'title-tag' );
 
-	// Enable support for Post Thumbnails on posts and custom post types.
 	add_theme_support( 'post-thumbnails', array( 'post', 'tutorial', 'themes' ) );
 
-	// Register navigation menus.
 	register_nav_menus(
 		array(
 			'menu-1'   => esc_html__( 'Primary', 'devnahian' ),
@@ -36,7 +31,6 @@ function devnahian_setup() {
 		)
 	);
 
-	// Switch default core markup for search form, comment form, and comments to output valid HTML5.
 	add_theme_support(
 		'html5',
 		array(
@@ -50,7 +44,6 @@ function devnahian_setup() {
 		)
 	);
 
-	// Set up the WordPress core custom background feature.
 	add_theme_support(
 		'custom-background',
 		apply_filters(
@@ -62,10 +55,8 @@ function devnahian_setup() {
 		)
 	);
 
-	// Add theme support for selective refresh for widgets.
 	add_theme_support( 'customize-selective-refresh-widgets' );
 
-	// Add support for core custom logo.
 	add_theme_support(
 		'custom-logo',
 		array(
@@ -80,8 +71,6 @@ add_action( 'after_setup_theme', 'devnahian_setup' );
 
 /**
  * Set the content width in pixels, based on the theme's design and stylesheet.
- *
- * Priority 0 to make it available to lower priority callbacks.
  *
  * @global int $content_width
  */
@@ -114,30 +103,28 @@ add_action( 'widgets_init', 'devnahian_widgets_init' );
  * Enqueue scripts and styles.
  */
 function devnahian_scripts() {
-	// Main theme stylesheet (loaded asynchronously in devnahian_style_loader_tag if desired).
 	wp_enqueue_style(
 		'devnahian-theme-style',
 		get_template_directory_uri() . '/assets/css/style.css',
 		array(),
-		_S_VERSION,
+		DEVNAHIAN_VERSION,
 		'all'
 	);
 
-	// Google Font stylesheet (version set to null to avoid WordPress appending ?ver=).
 	// phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion
 	wp_enqueue_style(
 		'devnahian-google-font',
 		'https://fonts.googleapis.com/css?family=Muli:300,400,500,600,700,800,900&display=swap',
 		array(),
 		null,
-		'print'
+		'all'
 	);
 
 	wp_enqueue_script(
 		'devnahian-main',
 		get_template_directory_uri() . '/assets/js/main.js',
 		array( 'jquery' ),
-		_S_VERSION,
+		DEVNAHIAN_VERSION,
 		true
 	);
 
@@ -147,36 +134,11 @@ function devnahian_scripts() {
 }
 add_action( 'wp_enqueue_scripts', 'devnahian_scripts' );
 
-/**
- * Swap print media to all on load for the Google Font stylesheet so it does not block render.
- *
- * @param string $html   Link tag HTML.
- * @param string $handle Style handle.
- * @param string $href   Stylesheet URL.
- * @param string $media  Media attribute.
- * @return string
- */
-function devnahian_non_blocking_font_tag( $html, $handle, $href, $media ) {
-	if ( is_admin() || 'devnahian-google-font' !== $handle ) {
-		return $html;
-	}
-
-	return sprintf(
-		"<link rel='stylesheet' id='%s-css' href='%s' media='print' onload=\"this.media='all'\" />\n<noscript><link rel='stylesheet' href='%s' /></noscript>\n",
-		esc_attr( $handle ),
-		esc_url( $href ),
-		esc_url( $href )
-	);
-}
-add_filter( 'style_loader_tag', 'devnahian_non_blocking_font_tag', 10, 4 );
-
 // Modular theme includes.
 require get_template_directory() . '/inc/custom-post.php';
 require get_template_directory() . '/inc/theme-collection-block.php';
-require get_template_directory() . '/inc/post-analytics.php';
 require get_template_directory() . '/inc/php-code-highlighter.php';
 require get_template_directory() . '/inc/asset-trimmer.php';
-require get_template_directory() . '/inc/seo-robots.php';
 
 /**
  * Block obvious bad scraper/CLI User-Agents on front-end requests.
@@ -193,7 +155,6 @@ function devnahian_block_obvious_bad_bots() {
 		exit( 'Forbidden' );
 	}
 
-	// Allow major search crawlers.
 	if ( preg_match( '/(Googlebot|bingbot|DuckDuckBot|Slurp)/i', $ua ) ) {
 		return;
 	}
@@ -305,6 +266,8 @@ function devnahian_get_clean_excerpt( $post = null, $length = 28 ) {
  * @return bool
  */
 function devnahian_post_topic_exists( $topic ) {
+	global $wpdb;
+
 	$clean_topic = trim( wp_strip_all_tags( (string) $topic ) );
 	if ( '' === $clean_topic ) {
 		return false;
@@ -312,26 +275,25 @@ function devnahian_post_topic_exists( $topic ) {
 
 	$slug = sanitize_title( $clean_topic );
 	if ( '' !== $slug ) {
-		$by_slug = get_page_by_path( $slug, OBJECT, 'post' );
-		if ( $by_slug instanceof WP_Post ) {
+		$slug_exists = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT ID FROM {$wpdb->posts} WHERE post_type = 'post' AND post_name = %s LIMIT 1",
+				$slug
+			)
+		);
+		if ( $slug_exists ) {
 			return true;
 		}
 	}
 
-	$query = new WP_Query(
-		array(
-			'post_type'              => 'post',
-			'post_status'            => array( 'publish', 'draft', 'pending', 'future' ),
-			'title'                  => $clean_topic,
-			'posts_per_page'         => 1,
-			'fields'                 => 'ids',
-			'no_found_rows'          => true,
-			'update_post_meta_cache' => false,
-			'update_post_term_cache' => false,
+	$title_exists = $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT ID FROM {$wpdb->posts} WHERE post_type = 'post' AND post_status IN ('publish','draft','pending','future') AND post_title = %s LIMIT 1",
+			$clean_topic
 		)
 	);
 
-	return ! empty( $query->posts );
+	return (bool) $title_exists;
 }
 
 /**
@@ -413,7 +375,7 @@ function devnahian_disable_comments_hide_existing( $comments ) {
 add_filter( 'comments_array', 'devnahian_disable_comments_hide_existing', 10, 2 );
 
 /**
- * Add Featured Image and SEO columns to the All Posts admin list.
+ * Add Featured Image column to the All Posts admin list.
  *
  * @param array  $columns   Existing admin columns.
  * @param string $post_type Current post type slug.
@@ -425,54 +387,13 @@ function devnahian_add_post_admin_columns( $columns, $post_type = 'post' ) {
 	}
 
 	$columns['devnahian_post_thumb'] = esc_html__( 'Featured Image', 'devnahian' );
-	$columns['devnahian_seo_status']   = esc_html__( 'SEO', 'devnahian' );
 	return $columns;
 }
 add_filter( 'manage_posts_columns', 'devnahian_add_post_admin_columns', 20, 2 );
 add_filter( 'manage_edit-post_columns', 'devnahian_add_post_admin_columns', 20, 1 );
 
 /**
- * Evaluate basic on-page SEO checks for a post.
- *
- * @param int $post_id Post ID.
- * @return array{passed:int,total:int,missing:string[]}
- */
-function devnahian_evaluate_post_seo_checks( $post_id ) {
-	$post    = get_post( $post_id );
-	$missing = array();
-	$total   = 4;
-
-	$title_len = mb_strlen( trim( wp_strip_all_tags( get_the_title( $post_id ) ) ) );
-	if ( $title_len < 15 || $title_len > 70 ) {
-		$missing[] = __( 'Title length', 'devnahian' );
-	}
-
-	$excerpt_text = $post ? trim( (string) $post->post_excerpt ) : '';
-	if ( '' === $excerpt_text ) {
-		$missing[] = __( 'Meta/Excerpt', 'devnahian' );
-	}
-
-	if ( ! has_post_thumbnail( $post_id ) ) {
-		$missing[] = __( 'Featured image', 'devnahian' );
-	}
-
-	$plain_content = $post ? trim( wp_strip_all_tags( (string) $post->post_content ) ) : '';
-	$word_count    = '' === $plain_content ? 0 : str_word_count( $plain_content );
-	if ( $word_count < 300 ) {
-		$missing[] = __( 'Content depth', 'devnahian' );
-	}
-
-	$passed = max( 0, $total - count( $missing ) );
-
-	return array(
-		'passed'  => $passed,
-		'total'   => $total,
-		'missing' => $missing,
-	);
-}
-
-/**
- * Render Featured Image and SEO column content for Posts.
+ * Render Featured Image column content for Posts.
  *
  * @param string $column  Column identifier.
  * @param int    $post_id Current post ID.
@@ -484,35 +405,12 @@ function devnahian_render_post_admin_columns( $column, $post_id ) {
 		} else {
 			esc_html_e( 'No Image', 'devnahian' );
 		}
-		return;
-	}
-
-	if ( 'devnahian_seo_status' === $column ) {
-		$result = devnahian_evaluate_post_seo_checks( $post_id );
-		$is_ok  = ( $result['passed'] === $result['total'] );
-		$bg     = $is_ok ? '#16a34a' : ( $result['passed'] >= 2 ? '#d97706' : '#dc2626' );
-
-		echo '<div style="display:flex;flex-direction:column;gap:4px;line-height:1.3;">';
-		echo '<span style="display:inline-block;width:fit-content;background:' . esc_attr( $bg ) . ';color:#fff;padding:2px 8px;border-radius:10px;font-weight:700;font-size:11px;">'
-			. esc_html( sprintf( __( 'SEO: %1$d/%2$d', 'devnahian' ), $result['passed'], $result['total'] ) )
-			. '</span>';
-
-		if ( ! empty( $result['missing'] ) ) {
-			echo '<span style="color:#475569;font-size:11px;">'
-				. esc_html( implode( ', ', $result['missing'] ) )
-				. '</span>';
-		} else {
-			echo '<span style="color:#15803d;font-size:11px;font-weight:600;">'
-				. esc_html__( 'All basic checks passed', 'devnahian' )
-				. '</span>';
-		}
-		echo '</div>';
 	}
 }
 add_action( 'manage_posts_custom_column', 'devnahian_render_post_admin_columns', 20, 2 );
 
 /**
- * Output inline CSS for custom admin columns on the Posts list screen.
+ * Output inline CSS for custom admin column on the Posts list screen.
  */
 function devnahian_admin_column_css() {
 	$screen = get_current_screen();
@@ -529,9 +427,6 @@ function devnahian_admin_column_css() {
 		}
 		.column-devnahian_post_thumb {
 			width: 60px;
-		}
-		.column-devnahian_seo_status {
-			width: 155px;
 		}
 	</style>
 	<?php
@@ -572,19 +467,32 @@ function devnahian_handle_emoji_rating() {
 		wp_send_json_error( array( 'message' => esc_html__( 'Invalid request.', 'devnahian' ) ), 403 );
 	}
 
+	if ( 'publish' !== get_post_status( $post_id ) ) {
+		wp_send_json_error( array( 'message' => esc_html__( 'Invalid post.', 'devnahian' ) ), 400 );
+	}
+
 	$allowed = array( 'love', 'fire', 'clap', 'bulb', 'meh' );
 	if ( ! in_array( $reaction, $allowed, true ) ) {
 		wp_send_json_error( array( 'message' => esc_html__( 'Invalid reaction.', 'devnahian' ) ), 400 );
 	}
 
-	$ip        = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
-	$ip_hash   = '' !== $ip ? md5( $ip . '|' . wp_salt( 'auth' ) ) : 'unknown';
-	$limit_key = 'dnth_rate_lim_' . $post_id . '_' . $ip_hash;
+	$ip      = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+	$ip_hash = '' !== $ip ? md5( $ip . '|' . wp_salt( 'auth' ) ) : 'unknown';
 
-	if ( false !== get_transient( $limit_key ) ) {
+	// Use object cache when available to prevent wp_options transient bloat at 10,000+ posts.
+	$limit_key   = 'dnth_rl_' . $post_id . '_' . $ip_hash;
+	$use_obj_ext = wp_using_ext_object_cache();
+
+	if ( $use_obj_ext ) {
+		if ( false !== wp_cache_get( $limit_key, 'devnahian_rate' ) ) {
+			wp_send_json_error( array( 'message' => esc_html__( 'Please wait a moment before rating again.', 'devnahian' ) ), 429 );
+		}
+		wp_cache_set( $limit_key, 1, 'devnahian_rate', 60 );
+	} elseif ( false !== get_transient( $limit_key ) ) {
 		wp_send_json_error( array( 'message' => esc_html__( 'Please wait a moment before rating again.', 'devnahian' ) ), 429 );
+	} else {
+		set_transient( $limit_key, 1, 60 );
 	}
-	set_transient( $limit_key, 1, 60 );
 
 	if ( $previous && in_array( $previous, $allowed, true ) && $previous !== $reaction ) {
 		$prev_meta  = '_dnth_emoji_' . $previous;

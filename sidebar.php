@@ -1,6 +1,6 @@
 <?php
 /**
- * The sidebar containing the main widget area
+ * The sidebar containing the main widget area.
  *
  * @link https://developer.wordpress.org/themes/basics/template-files/#template-partials
  *
@@ -17,10 +17,11 @@ $about_author_id = (int) get_post_field( 'post_author', get_queried_object_id() 
 if ( $about_author_id <= 0 ) {
 	$about_author_id = 1;
 }
-$about_name        = get_the_author_meta( 'display_name', $about_author_id );
 $about_designation = __( 'WordPress Full-Stack Developer', 'devnahian' );
-$about_email       = get_option( 'admin_email' );
-$about_website     = home_url( '/' );
+$about_email       = get_theme_mod( 'dnth_contact_email', 'nahiansylhet@gmail.com' );
+$about_phone       = get_theme_mod( 'dnth_contact_phone', '+880 1686-195607' );
+$about_wp_org      = 'https://profiles.wordpress.org/nahian91/';
+$about_wp_user     = 'profiles.wordpress.org/nahian91';
 ?>
 
 <aside id="secondary" class="sidebar widget-area">
@@ -29,78 +30,72 @@ $about_website     = home_url( '/' );
 		<?php if ( is_single() || is_home() ) : ?>
 
 			<!-- About Me Widget -->
-<div class="dnth-widget-card">
-	<h5 class="dnth-widget-heading"><?php esc_html_e( 'About Me', 'devnahian' ); ?></h5>
-	<div class="dnth-about-card">
-		<div class="dnth-about-profile">
-			<div class="dnth-about-avatar">
-				<?php echo wp_kses_post( get_avatar( $about_author_id, 64 ) ); ?>
+			<div class="dnth-widget-card">
+				<h5 class="dnth-widget-heading"><?php esc_html_e( 'About Me', 'devnahian' ); ?></h5>
+				<div class="dnth-about-card">
+					<div class="dnth-about-profile">
+						<div class="dnth-about-avatar">
+							<?php echo wp_kses_post( get_avatar( $about_author_id, 64 ) ); ?>
+						</div>
+						<div class="dnth-about-identity">
+							<strong class="dnth-about-name"><?php esc_html_e( 'Abdullah Nahian', 'devnahian' ); ?></strong>
+							<span class="dnth-about-role"><?php echo esc_html( $about_designation ); ?></span>
+						</div>
+					</div>
+
+					<ul class="dnth-about-contacts">
+						<?php if ( '' !== trim( (string) $about_phone ) ) : ?>
+							<li>
+								<a href="<?php echo esc_url( 'tel:' . preg_replace( '/[^+\d]/', '', (string) $about_phone ) ); ?>" class="dnth-about-contact-link">
+									<svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+										<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+									</svg>
+									<span><?php echo esc_html( $about_phone ); ?></span>
+								</a>
+							</li>
+						<?php endif; ?>
+
+						<?php if ( '' !== trim( (string) $about_email ) ) : ?>
+							<li>
+								<a href="<?php echo esc_url( 'mailto:' . sanitize_email( (string) $about_email ) ); ?>" class="dnth-about-contact-link">
+									<svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+										<rect width="20" height="16" x="2" y="4" rx="2"/>
+										<path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+									</svg>
+									<span><?php echo esc_html( $about_email ); ?></span>
+								</a>
+							</li>
+						<?php endif; ?>
+
+						<?php if ( '' !== trim( $about_wp_org ) ) : ?>
+							<li>
+								<a href="<?php echo esc_url( $about_wp_org ); ?>" target="_blank" rel="noopener noreferrer" class="dnth-about-contact-link">
+									<svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+										<circle cx="12" cy="12" r="10"/>
+										<path d="M4.93 19.07 9.5 7.5"/>
+										<path d="m14.5 7.5 4.57 11.57"/>
+										<path d="M12 12l-2.5 7.07"/>
+										<path d="m12 12 2.5 7.07"/>
+									</svg>
+									<span><?php echo esc_html( $about_wp_user ); ?></span>
+								</a>
+							</li>
+						<?php endif; ?>
+					</ul>
+				</div>
 			</div>
-			<div class="dnth-about-identity">
-				<strong class="dnth-about-name">Abdullah Nahian</strong>
-				<span class="dnth-about-role"><?php echo esc_html( $about_designation ); ?></span>
-			</div>
-		</div>
-
-		<ul class="dnth-about-contacts">
-			<?php
-			$about_phone   = '+8801XXXXXXXXX'; // Replace with your phone number.
-			$about_wp_org  = 'https://profiles.wordpress.org/nahian/'; // Replace with your WordPress.org profile URL.
-			$about_wp_user = 'profiles.wordpress.org/nahian';
-			?>
-
-			<?php if ( ! empty( $about_phone ) ) : ?>
-				<li>
-					<a href="<?php echo esc_url( 'tel:' . preg_replace( '/[^+\d]/', '', $about_phone ) ); ?>" class="dnth-about-contact-link">
-						<svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-							<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
-						</svg>
-						<span><?php echo esc_html( $about_phone ); ?></span>
-					</a>
-				</li>
-			<?php endif; ?>
-
-			<?php if ( ! empty( $about_email ) ) : ?>
-				<li>
-					<a href="<?php echo esc_url( 'mailto:' . sanitize_email( $about_email ) ); ?>" class="dnth-about-contact-link">
-						<svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-							<rect width="20" height="16" x="2" y="4" rx="2"/>
-							<path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
-						</svg>
-						<span><?php echo esc_html( $about_email ); ?></span>
-					</a>
-				</li>
-			<?php endif; ?>
-
-			<?php if ( ! empty( $about_wp_org ) ) : ?>
-				<li>
-					<a href="<?php echo esc_url( $about_wp_org ); ?>" target="_blank" rel="noopener noreferrer" class="dnth-about-contact-link">
-						<svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-							<circle cx="12" cy="12" r="10"/>
-							<path d="M4.93 19.07 9.5 7.5"/>
-							<path d="m14.5 7.5 4.57 11.57"/>
-							<path d="M12 12l-2.5 7.07"/>
-							<path d="m12 12 2.5 7.07"/>
-						</svg>
-						<span><?php echo esc_html( $about_wp_user ); ?></span>
-					</a>
-				</li>
-			<?php endif; ?>
-		</ul>
-	</div>
-</div>
 
 			<!-- Support Me Widget -->
-<div class="dnth-widget-card">
-	<h5 class="dnth-widget-heading"><?php esc_html_e( 'Support Me', 'devnahian' ); ?></h5>
-	<div class="dnth-support-box">
-		<p><?php esc_html_e( 'Enjoying the free tutorials and plugins? Consider buying me a coffee.', 'devnahian' ); ?></p>
-		<a href="<?php echo esc_url( 'https://www.buymeacoffee.com/nahian' ); ?>" class="dnth-bmc-btn" target="_blank" rel="noopener noreferrer">
-			<span aria-hidden="true">☕</span>
-			<span><?php esc_html_e( 'Buy Me a Coffee', 'devnahian' ); ?></span>
-		</a>
-	</div>
-</div>
+			<div class="dnth-widget-card">
+				<h5 class="dnth-widget-heading"><?php esc_html_e( 'Support Me', 'devnahian' ); ?></h5>
+				<div class="dnth-support-box">
+					<p><?php esc_html_e( 'Enjoying the free tutorials and plugins? Consider buying me a coffee.', 'devnahian' ); ?></p>
+					<a href="<?php echo esc_url( 'https://www.buymeacoffee.com/nahian' ); ?>" class="dnth-bmc-btn" target="_blank" rel="noopener noreferrer">
+						<span aria-hidden="true">☕</span>
+						<span><?php esc_html_e( 'Buy Me a Coffee', 'devnahian' ); ?></span>
+					</a>
+				</div>
+			</div>
 
 			<!-- YouTube Channel Widget -->
 			<div class="dnth-widget-card">
@@ -124,7 +119,7 @@ $about_website     = home_url( '/' );
 							'hide_empty' => true,
 						)
 					);
-					if ( ! empty( $categories ) ) :
+					if ( ! empty( $categories ) && ! is_wp_error( $categories ) ) :
 						foreach ( $categories as $cat ) :
 							$cat_link = get_category_link( $cat->term_id );
 							?>
@@ -157,6 +152,7 @@ $about_website     = home_url( '/' );
 					$popular_posts = new WP_Query(
 						array(
 							'post_type'           => array( 'post', 'tutorial', 'themes' ),
+							'post_status'         => 'publish',
 							'posts_per_page'      => 5,
 							'meta_key'            => 'post_views_count', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
 							'orderby'             => 'meta_value_num',
@@ -207,6 +203,7 @@ $about_website     = home_url( '/' );
 					$latest_updates = new WP_Query(
 						array(
 							'post_type'           => 'post',
+							'post_status'         => 'publish',
 							'posts_per_page'      => 5,
 							'orderby'             => 'date',
 							'order'               => 'DESC',

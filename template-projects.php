@@ -5,6 +5,8 @@
  * @package devnahian
  */
 
+defined( 'ABSPATH' ) || exit;
+
 get_header();
 
 if ( ! function_exists( 'devnahian_get_cover_title' ) ) {
@@ -48,12 +50,13 @@ $fallback_cover_img = get_template_directory_uri() . '/assets/img/default.jpg';
 		<div class="dnth-container">
 			<?php
 			$args = array(
-				'post_type'      => 'projects',
-				'post_status'    => 'publish',
-				'posts_per_page' => -1,
-				'no_found_rows'  => true,
-				'orderby'        => 'date',
-				'order'          => 'DESC',
+				'post_type'           => 'projects',
+				'post_status'         => 'publish',
+				'posts_per_page'      => 24,
+				'ignore_sticky_posts' => true,
+				'no_found_rows'       => true,
+				'orderby'             => 'date',
+				'order'               => 'DESC',
 			);
 
 			$projects_query = new WP_Query( $args );
@@ -78,12 +81,14 @@ $fallback_cover_img = get_template_directory_uri() . '/assets/img/default.jpg';
 								<a href="<?php echo esc_url( $details_url ); ?>">
 									<?php if ( has_post_thumbnail( $project_id ) ) : ?>
 										<?php
-										echo get_the_post_thumbnail(
-											$project_id,
-											'medium_large',
-											array(
-												'loading' => 'lazy',
-												'alt'     => $display_cover_title,
+										echo wp_kses_post(
+											get_the_post_thumbnail(
+												$project_id,
+												'medium_large',
+												array(
+													'loading' => 'lazy',
+													'alt'     => $display_cover_title,
+												)
 											)
 										);
 										?>

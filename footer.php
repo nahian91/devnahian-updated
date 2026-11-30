@@ -1,6 +1,6 @@
 <?php
 /**
- * The template for displaying the footer
+ * The template for displaying the footer.
  *
  * Contains the closing of the #content div and all content after.
  *
@@ -8,6 +8,8 @@
  *
  * @package devnahian
  */
+
+defined( 'ABSPATH' ) || exit;
 
 $footer_avatar_url = 'https://devnahian.com/wp-content/uploads/2024/03/409467863_1380508055885808_9019065517507342387_n.jpg';
 ?>

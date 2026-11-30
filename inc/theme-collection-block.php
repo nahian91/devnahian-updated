@@ -9,6 +9,9 @@
 
 defined( 'ABSPATH' ) || exit;
 
+/**
+ * Register the native Theme Collection Gutenberg block.
+ */
 function dnth_register_theme_collection_block_single_file() {
 	register_block_type(
 		'dnth/theme-collection',
@@ -67,6 +70,11 @@ function dnth_register_theme_collection_block_single_file() {
 }
 add_action( 'init', 'dnth_register_theme_collection_block_single_file' );
 
+/**
+ * Enqueue block editor scripts and styles for the Theme Collection block.
+ *
+ * @param string $hook Current admin page hook.
+ */
 function dnth_enqueue_theme_collection_editor_assets( $hook ) {
 	if ( 'post.php' !== $hook && 'post-new.php' !== $hook && 'site-editor.php' !== $hook ) {
 		return;
@@ -461,8 +469,11 @@ JS;
 }
 add_action( 'admin_enqueue_scripts', 'dnth_enqueue_theme_collection_editor_assets' );
 
+/**
+ * Enqueue frontend styles for the Theme Collection block on singular views.
+ */
 function dnth_enqueue_theme_collection_frontend_styles() {
-	if ( is_admin() ) {
+	if ( is_admin() || ! is_singular() ) {
 		return;
 	}
 
@@ -705,6 +716,37 @@ function dnth_enqueue_theme_collection_frontend_styles() {
 }
 add_action( 'wp_enqueue_scripts', 'dnth_enqueue_theme_collection_frontend_styles' );
 
+/**
+ * Validate external/relative URLs for block action links.
+ *
+ * @param string $url Raw URL string.
+ * @return string Sanitized URL or empty string if unsafe.
+ */
+function dnth_sanitize_collection_link_url( $url ) {
+	$url = trim( (string) $url );
+	if ( '' === $url ) {
+		return '';
+	}
+
+	$safe_url = esc_url_raw( $url );
+	if ( '' === $safe_url ) {
+		return '';
+	}
+
+	$scheme = wp_parse_url( $safe_url, PHP_URL_SCHEME );
+	if ( is_string( $scheme ) && '' !== $scheme && ! in_array( strtolower( $scheme ), array( 'http', 'https' ), true ) ) {
+		return '';
+	}
+
+	return $safe_url;
+}
+
+/**
+ * Render callback for the dnth/theme-collection Gutenberg block.
+ *
+ * @param array $attributes Block attributes.
+ * @return string
+ */
 function dnth_render_theme_collection_block( $attributes ) {
 	$dnth_image_url = isset( $attributes['imageUrl'] ) ? trim( (string) $attributes['imageUrl'] ) : '';
 	$dnth_image_id  = isset( $attributes['imageId'] ) ? absint( $attributes['imageId'] ) : 0;
@@ -722,9 +764,9 @@ function dnth_render_theme_collection_block( $attributes ) {
 	$dnth_description         = isset( $attributes['description'] ) ? trim( (string) $attributes['description'] ) : '';
 	$dnth_features            = isset( $attributes['features'] ) && is_array( $attributes['features'] ) ? $attributes['features'] : array();
 	$dnth_demo_link_label     = isset( $attributes['demoLinkLabel'] ) ? trim( (string) $attributes['demoLinkLabel'] ) : '';
-	$dnth_demo_link           = isset( $attributes['demoLink'] ) ? trim( (string) $attributes['demoLink'] ) : '';
+	$dnth_demo_link           = isset( $attributes['demoLink'] ) ? dnth_sanitize_collection_link_url( $attributes['demoLink'] ) : '';
 	$dnth_download_link_label = isset( $attributes['downloadLinkLabel'] ) ? trim( (string) $attributes['downloadLinkLabel'] ) : '';
-	$dnth_download_link       = isset( $attributes['downloadLink'] ) ? trim( (string) $attributes['downloadLink'] ) : '';
+	$dnth_download_link       = isset( $attributes['downloadLink'] ) ? dnth_sanitize_collection_link_url( $attributes['downloadLink'] ) : '';
 
 	$dnth_wrapper_attributes = get_block_wrapper_attributes(
 		array(
@@ -734,7 +776,7 @@ function dnth_render_theme_collection_block( $attributes ) {
 
 	ob_start();
 	?>
-	<div <?php echo $dnth_wrapper_attributes; ?>>
+	<div <?php echo wp_kses_data( $dnth_wrapper_attributes ); ?>>
 		<div class="dnth-theme-collection-media">
 			<?php if ( $dnth_has_image ) : ?>
 				<img
@@ -756,7 +798,7 @@ function dnth_render_theme_collection_block( $attributes ) {
 
 		<div class="dnth-theme-collection-body">
 			<?php if ( $dnth_has_image && '' !== $dnth_plain_title ) : ?>
-				<h3 class="dnth-theme-collection-title"><?php echo $dnth_title; ?></h3>
+				<h3 class="dnth-theme-collection-title"><?php echo wp_kses_post( $dnth_title ); ?></h3>
 			<?php endif; ?>
 
 			<?php if ( '' !== $dnth_description ) : ?>

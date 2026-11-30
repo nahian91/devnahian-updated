@@ -9,10 +9,31 @@
  * @package devnahian
  */
 
+defined( 'ABSPATH' ) || exit;
+
 get_header();
 
 if ( ! function_exists( 'plugins_api' ) ) {
 	require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
+}
+
+if ( ! function_exists( 'dnth_format_active_installs' ) ) {
+	/**
+	 * Format active installs count to match WordPress.org display (e.g., 1,000+, 100+).
+	 *
+	 * @param int $installs Raw active installs number from API.
+	 * @return string
+	 */
+	function dnth_format_active_installs( $installs ) {
+		$installs = absint( $installs );
+		if ( $installs >= 1000000 ) {
+			return number_format_i18n( floor( $installs / 1000000 ) ) . 'M+';
+		}
+		if ( $installs >= 10 ) {
+			return number_format_i18n( $installs ) . '+';
+		}
+		return __( 'Less than 10', 'devnahian' );
+	}
 }
 
 $wp_author_slug = 'nahian91';
@@ -80,23 +101,6 @@ if ( false === $wporg_plugins ) {
 	}
 }
 
-/**
- * Format active installs count to match WordPress.org display (e.g., 1,000+, 100+).
- *
- * @param int $installs Raw active installs number from API.
- * @return string
- */
-function dnth_format_active_installs( $installs ) {
-	$installs = absint( $installs );
-	if ( $installs >= 1000000 ) {
-		return number_format_i18n( floor( $installs / 1000000 ) ) . 'M+';
-	}
-	if ( $installs >= 10 ) {
-		return number_format_i18n( $installs ) . '+';
-	}
-	return __( 'Less than 10', 'devnahian' );
-}
-
 // Compute portfolio totals for hero highlight strip.
 $total_plugins   = count( $wporg_plugins );
 $total_installs  = 0;
@@ -144,7 +148,7 @@ foreach ( $wporg_plugins as $p_item ) {
 					foreach ( $wporg_plugins as $plugin ) :
 						$plugin = (object) $plugin;
 
-						$slug          = isset( $plugin->slug ) ? $plugin->slug : '';
+						$slug          = isset( $plugin->slug ) ? sanitize_key( $plugin->slug ) : '';
 						$name          = isset( $plugin->name ) ? html_entity_decode( wp_strip_all_tags( $plugin->name ), ENT_QUOTES, 'UTF-8' ) : '';
 						$short_desc    = isset( $plugin->short_description ) ? wp_strip_all_tags( $plugin->short_description ) : '';
 						$author_clean  = isset( $plugin->author ) ? wp_strip_all_tags( $plugin->author ) : __( 'Abdullah Nahian', 'devnahian' );
@@ -156,12 +160,12 @@ foreach ( $wporg_plugins as $p_item ) {
 						$download_link = ! empty( $plugin->download_link ) ? $plugin->download_link : 'https://downloads.wordpress.org/plugin/' . rawurlencode( $slug ) . '.zip';
 						$wporg_url     = 'https://wordpress.org/plugins/' . rawurlencode( $slug ) . '/';
 
-						// Format Last Updated Date (e.g., November 25, 2026)
+						// Format Last Updated Date.
 						$last_updated_raw = ! empty( $plugin->last_updated ) ? $plugin->last_updated : '';
 						$last_updated_ts  = $last_updated_raw ? strtotime( $last_updated_raw ) : false;
 						$last_updated     = $last_updated_ts ? date_i18n( 'F j, Y', $last_updated_ts ) : $last_updated_raw;
 
-						// Select Best Available Banner (high -> low -> fallback icon)
+						// Select Best Available Banner (high -> low -> fallback icon).
 						$banners    = isset( $plugin->banners ) ? (array) $plugin->banners : array();
 						$banner_url = '';
 						if ( ! empty( $banners['high'] ) ) {

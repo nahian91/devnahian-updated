@@ -1,6 +1,6 @@
 <?php
 /**
- * The template for displaying all single posts
+ * The template for displaying all single posts.
  *
  * Optimized for:
  * - Unique post views tracking
@@ -13,6 +13,8 @@
  * @package devnahian
  */
 
+defined( 'ABSPATH' ) || exit;
+
 get_header();
 
 while ( have_posts() ) :
@@ -23,13 +25,15 @@ while ( have_posts() ) :
 		infinity_track_unique_post_views();
 	}
 
-	$post_id      = get_the_ID();$reading_time = function_exists( 'devnahian_get_post_reading_time' )
+	$post_id      = get_the_ID();
+	$reading_time = function_exists( 'devnahian_get_post_reading_time' )
 		? devnahian_get_post_reading_time( $post_id )
 		: 1;
 
-	$categories  = get_the_category();$primary_cat = ! empty( $categories ) ?$categories[0] : null;
+	$categories  = get_the_category();
+	$primary_cat = ! empty( $categories ) ? $categories[0] : null;
 	$author_id   = get_the_author_meta( 'ID' );
-	$author_name = get_the_author_meta( 'display_name',$author_id );
+	$author_name = get_the_author_meta( 'display_name', $author_id );
 	?>
 
 	<main id="primary" class="site-main">
@@ -96,7 +100,7 @@ while ( have_posts() ) :
 						<article id="post-<?php echo (int) $post_id; ?>" <?php post_class( 'dnth-article-card' ); ?>>
 							<div class="dnth-article-cover">
 								<?php if ( has_post_thumbnail( $post_id ) ) : ?>
-									<?php the_post_thumbnail( 'full', array( 'loading' => 'eager' ) ); ?>
+									<?php echo wp_kses_post( get_the_post_thumbnail( $post_id, 'full', array( 'loading' => 'eager' ) ) ); ?>
 								<?php else : ?>
 									<div class="dnth-index-cover-frame">
 										<div class="dnth-index-cover-top">
@@ -132,8 +136,8 @@ while ( have_posts() ) :
 									)
 								);
 
-								$share_url   = rawurlencode( get_permalink($post_id ) );
-								$share_title = rawurlencode( wp_strip_all_tags( get_the_title($post_id ) ) );
+								$share_url   = rawurlencode( get_permalink( $post_id ) );
+								$share_title = rawurlencode( wp_strip_all_tags( get_the_title( $post_id ) ) );
 
 								$reactions = array(
 									'love' => array(
@@ -158,10 +162,12 @@ while ( have_posts() ) :
 									),
 								);
 
-								$reaction_counts = array();$total_reactions = 0;
-								foreach ( $reactions as $key =>$info ) {
-									$cnt                     = max( 0, (int) get_post_meta($post_id, '_dnth_emoji_' . $key, true ) );$reaction_counts[ $key ] =$cnt;
-									$total_reactions        +=$cnt;
+								$reaction_counts = array();
+								$total_reactions = 0;
+								foreach ( $reactions as $key => $info ) {
+									$cnt                     = max( 0, (int) get_post_meta( $post_id, '_dnth_emoji_' . $key, true ) );
+									$reaction_counts[ $key ] = $cnt;
+									$total_reactions        += $cnt;
 								}
 								?>
 
@@ -174,13 +180,14 @@ while ( have_posts() ) :
 										</div>
 										<div class="dnth-emoji-list" role="group" aria-label="<?php esc_attr_e( 'Post emoji reactions', 'devnahian' ); ?>">
 											<?php
-											foreach ( $reactions as$key => $info ) :$pct = $total_reactions > 0 ? (int) round( ($reaction_counts[ $key ] /$total_reactions ) * 100 ) : 0;
+											foreach ( $reactions as $key => $info ) :
+												$pct = $total_reactions > 0 ? (int) round( ( $reaction_counts[ $key ] / $total_reactions ) * 100 ) : 0;
 												?>
 												<button
 													type="button"
 													class="dnth-emoji-btn"
 													data-reaction="<?php echo esc_attr( $key ); ?>"
-													data-count="<?php echo (int) $reaction_counts[$key ]; ?>"
+													data-count="<?php echo (int) $reaction_counts[ $key ]; ?>"
 													aria-label="<?php echo esc_attr( $info['label'] ); ?>"
 													title="<?php echo esc_attr( $info['label'] ); ?>"
 												>
@@ -199,7 +206,7 @@ while ( have_posts() ) :
 										</div>
 										<div class="dnth-share-buttons">
 											<a
-												href="<?php echo esc_url( 'https://x.com/intent/tweet?url=' . $share_url . '&text=' .$share_title ); ?>"
+												href="<?php echo esc_url( 'https://x.com/intent/tweet?url=' . $share_url . '&text=' . $share_title ); ?>"
 												target="_blank"
 												rel="noopener noreferrer"
 												class="dnth-share-btn"
@@ -229,7 +236,7 @@ while ( have_posts() ) :
 											</a>
 
 											<a
-												href="<?php echo esc_url( 'https://api.whatsapp.com/send?text=' . $share_title . '%20' .$share_url ); ?>"
+												href="<?php echo esc_url( 'https://api.whatsapp.com/send?text=' . $share_title . '%20' . $share_url ); ?>"
 												target="_blank"
 												rel="noopener noreferrer"
 												class="dnth-share-btn"
@@ -249,90 +256,106 @@ while ( have_posts() ) :
 						</article><!-- #post-<?php the_ID(); ?> -->
 
 						<?php
-						// Related Posts via standard WP_Query (WPCS compliant & object-cached).
+						// Related Posts via standard WP_Query without post__not_in overhead.
 						$current_post_id = get_the_ID();
-						$category_ids    = wp_get_post_categories($current_post_id );
+						$category_ids    = wp_get_post_categories( $current_post_id );
 
-						if ( ! empty( $category_ids ) ) :$related_query = new WP_Query(
+						if ( ! empty( $category_ids ) ) :
+							$related_query = new WP_Query(
 								array(
 									'post_type'           => 'post',
 									'post_status'         => 'publish',
 									'category__in'        => $category_ids,
-									'post__not_in'        => array( $current_post_id ),
-									'posts_per_page'      => 4,
+									'posts_per_page'      => 5,
 									'ignore_sticky_posts' => true,
 									'no_found_rows'       => true,
 								)
 							);
 
 							if ( $related_query->have_posts() ) :
-								?>
-								<div class="dnth-related-box">
-									<h3 class="dnth-related-heading"><?php esc_html_e( 'Related Posts', 'devnahian' ); ?></h3>
-									<div class="dnth-related-grid">
-										<?php
-										while ( $related_query->have_posts() ) :
-											$related_query->the_post();$rel_post_id     = get_the_ID();
-											$rel_has_thumb   = has_post_thumbnail($rel_post_id );
-											$rel_author_id   = (int) get_the_author_meta( 'ID' );$rel_author_name = get_the_author_meta( 'display_name', $rel_author_id );$rel_read_mins   = function_exists( 'devnahian_get_post_reading_time' )
-												? devnahian_get_post_reading_time( $rel_post_id )
-												: max( 1, (int) ceil( str_word_count( wp_strip_all_tags( get_the_content() ) ) / 200 ) );
-											$post_categories = get_the_category();$first_cat       = ! empty( $post_categories ) ?$post_categories[0] : null;
-											?>
-											<article class="dnth-related-card">
-												<div class="dnth-related-cover">
-													<?php if ( $rel_has_thumb ) : ?>
-														<a href="<?php the_permalink(); ?>">
+								$shown_related = 0;
+								ob_start();
+								while ( $related_query->have_posts() && $shown_related < 4 ) :
+									$related_query->the_post();
+									$rel_post_id = get_the_ID();
+									if ( $rel_post_id === $current_post_id ) {
+										continue;
+									}
+									$shown_related++;
+									$rel_has_thumb   = has_post_thumbnail( $rel_post_id );
+									$rel_author_id   = (int) get_the_author_meta( 'ID' );
+									$rel_author_name = get_the_author_meta( 'display_name', $rel_author_id );
+									$rel_read_mins   = function_exists( 'devnahian_get_post_reading_time' )
+										? devnahian_get_post_reading_time( $rel_post_id )
+										: max( 1, (int) ceil( str_word_count( wp_strip_all_tags( get_the_content() ) ) / 200 ) );
+									$post_categories = get_the_category();
+									$first_cat       = ! empty( $post_categories ) ? $post_categories[0] : null;
+									?>
+									<article class="dnth-related-card">
+										<div class="dnth-related-cover">
+											<?php if ( $rel_has_thumb ) : ?>
+												<a href="<?php the_permalink(); ?>">
+													<?php
+													echo wp_kses_post(
+														get_the_post_thumbnail(
+															$rel_post_id,
+															'medium_large',
+															array(
+																'loading' => 'lazy',
+															)
+														)
+													);
+													?>
+												</a>
+											<?php else : ?>
+												<a href="<?php the_permalink(); ?>" class="dnth-index-cover-frame">
+													<div class="dnth-index-cover-top">
+														<span class="dnth-index-cover-dots" aria-hidden="true">
+															<span></span><span></span><span></span>
+														</span>
+													</div>
+													<h4 class="dnth-index-cover-headline"><?php the_title(); ?></h4>
+													<div class="dnth-index-cover-foot">
+														<span><?php echo esc_html( $rel_author_name ); ?></span>
+														<span>
 															<?php
-															the_post_thumbnail(
-																'medium_large',
-																array(
-																	'loading' => 'lazy',
-																)
+															printf(
+																/* translators: %d: Estimated reading time in minutes. */
+																esc_html( _n( '%d min read', '%d mins read', $rel_read_mins, 'devnahian' ) ),
+																absint( $rel_read_mins )
 															);
 															?>
-														</a>
-													<?php else : ?>
-														<a href="<?php the_permalink(); ?>" class="dnth-index-cover-frame">
-															<div class="dnth-index-cover-top">
-																<span class="dnth-index-cover-dots" aria-hidden="true">
-																	<span></span><span></span><span></span>
-																</span>
-															</div>
-															<h4 class="dnth-index-cover-headline"><?php the_title(); ?></h4>
-															<div class="dnth-index-cover-foot">
-																<span><?php echo esc_html( $rel_author_name ); ?></span>
-																<span>
-																	<?php
-																	printf(
-																		/* translators: %d: Estimated reading time in minutes. */
-																		esc_html( _n( '%d min read', '%d mins read', $rel_read_mins, 'devnahian' ) ),
-																		absint( $rel_read_mins )
-																	);
-																	?>
-																</span>
-															</div>
-														</a>
-													<?php endif; ?>
-												</div>
-												<div class="dnth-related-body">
-													<?php if ( $first_cat ) : ?>
-														<a class="dnth-related-cat" href="<?php echo esc_url( get_category_link( $first_cat->term_id ) ); ?>">
-															<?php echo esc_html( $first_cat->name ); ?>
-														</a>
-													<?php endif; ?>
-													<h4 class="dnth-related-title">
-														<a href="<?php the_permalink(); ?>"><?php the_title(); ?></a>
-													</h4>
-												</div>
-											</article>
-											<?php
-										endwhile;
-										wp_reset_postdata();
-										?>
+														</span>
+													</div>
+												</a>
+											<?php endif; ?>
+										</div>
+										<div class="dnth-related-body">
+											<?php if ( $first_cat ) : ?>
+												<a class="dnth-related-cat" href="<?php echo esc_url( get_category_link( $first_cat->term_id ) ); ?>">
+													<?php echo esc_html( $first_cat->name ); ?>
+												</a>
+											<?php endif; ?>
+											<h4 class="dnth-related-title">
+												<a href="<?php the_permalink(); ?>"><?php the_title(); ?></a>
+											</h4>
+										</div>
+									</article>
+									<?php
+								endwhile;
+								$related_cards_html = ob_get_clean();
+								wp_reset_postdata();
+
+								if ( $shown_related > 0 ) :
+									?>
+									<div class="dnth-related-box">
+										<h3 class="dnth-related-heading"><?php esc_html_e( 'Related Posts', 'devnahian' ); ?></h3>
+										<div class="dnth-related-grid">
+											<?php echo $related_cards_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside related card loop. ?>
+										</div>
 									</div>
-								</div>
-								<?php
+									<?php
+								endif;
 							endif;
 						endif;
 						?>

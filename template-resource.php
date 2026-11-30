@@ -5,6 +5,31 @@
  * @package devnahian
  */
 
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Enqueue card hover styles for the Resources Showcase template.
+ */
+function devnahian_enqueue_resources_showcase_styles() {
+	if ( is_admin() || ! is_page_template() ) {
+		return;
+	}
+
+	$handle = 'devnahian-resources-showcase';
+	wp_register_style( $handle, false, array(), defined( 'DEVNAHIAN_VERSION' ) ? DEVNAHIAN_VERSION : '1.0.0' );
+	wp_enqueue_style( $handle );
+	wp_add_inline_style(
+		$handle,
+		'
+		.dnr-card { transition: all 0.3s ease; }
+		.dnr-card:hover { transform: translateY(-8px); box-shadow: 0 12px 25px rgba(0,0,0,0.1) !important; }
+		.dnr-card:hover img { transform: scale(1.1); }
+		.hover-blue:hover { color: #0d6efd !important; }
+		'
+	);
+}
+add_action( 'wp_enqueue_scripts', 'devnahian_enqueue_resources_showcase_styles', 25 );
+
 get_header();
 ?>
 
@@ -26,7 +51,7 @@ get_header();
 		<div class="container">
 			<div class="row">
 				<?php
-				$paged = max( 1, get_query_var( 'paged' ) );
+				$paged = max( 1, (int) get_query_var( 'paged' ), (int) get_query_var( 'page' ) );
 
 				$args = array(
 					'post_type'      => 'resource',
@@ -44,44 +69,50 @@ get_header();
 
 					while ( $resources_query->have_posts() ) :
 						$resources_query->the_post();
+						$res_id = get_the_ID();
 
 						// 1. Fetch ACF Fields safely.
-						$acf_image  = $has_acf ? get_field( 'resource_image' ) : null;
-						$badge      = $has_acf ? get_field( 'resource_badge' ) : '';
-						$price      = ( $has_acf && get_field( 'resource_price' ) ) ? get_field( 'resource_price' ) : '0';
-						$short_desc = $has_acf ? get_field( 'resource_short_description' ) : '';
+						$acf_image  = $has_acf ? get_field( 'resource_image', $res_id ) : null;
+						$raw_badge  = $has_acf ? get_field( 'resource_badge', $res_id ) : '';
+						$badge      = is_scalar( $raw_badge ) ? trim( (string) $raw_badge ) : '';
+						$raw_price  = $has_acf ? get_field( 'resource_price', $res_id ) : '';
+						$price      = ( is_scalar( $raw_price ) && '' !== trim( (string) $raw_price ) ) ? trim( (string) $raw_price ) : '0';
+						$raw_desc   = $has_acf ? get_field( 'resource_short_description', $res_id ) : '';
+						$short_desc = is_scalar( $raw_desc ) ? (string) $raw_desc : '';
 
 						// 2. Taxonomy Fallback for Badge.
-						if ( empty( $badge ) ) {
-							$terms = get_the_terms( get_the_ID(), 'resource_cat' );
+						if ( '' === $badge ) {
+							$terms = get_the_terms( $res_id, 'resource_cat' );
 							$badge = ( ! is_wp_error( $terms ) && ! empty( $terms ) ) ? $terms[0]->name : __( 'Resource', 'devnahian' );
 						}
 
 						// 3. Image Logic: Priority to ACF Image (Array, ID, or URL), then Featured Image, then Placeholder.
 						$img_url = '';
 						if ( is_array( $acf_image ) && ! empty( $acf_image['url'] ) ) {
-							$img_url = $acf_image['url'];
+							$img_url = (string) $acf_image['url'];
 						} elseif ( is_numeric( $acf_image ) ) {
-							$img_url = wp_get_attachment_image_url( (int) $acf_image, 'medium_large' );
-						} elseif ( is_string( $acf_image ) && ! empty( $acf_image ) ) {
-							$img_url = $acf_image;
-						} elseif ( has_post_thumbnail() ) {
-							$img_url = get_the_post_thumbnail_url( get_the_ID(), 'medium_large' );
+							$resolved_img = wp_get_attachment_image_url( (int) $acf_image, 'medium_large' );
+							$img_url      = is_string( $resolved_img ) ? $resolved_img : '';
+						} elseif ( is_string( $acf_image ) && '' !== trim( $acf_image ) ) {
+							$img_url = trim( $acf_image );
+						} elseif ( has_post_thumbnail( $res_id ) ) {
+							$thumb_url = get_the_post_thumbnail_url( $res_id, 'medium_large' );
+							$img_url   = is_string( $thumb_url ) ? $thumb_url : '';
 						}
 
-						if ( empty( $img_url ) ) {
+						if ( '' === $img_url ) {
 							$img_url = get_template_directory_uri() . '/assets/img/placeholder.jpg';
 						}
 
-						$excerpt_text = ! empty( $short_desc )
+						$excerpt_text = '' !== trim( $short_desc )
 							? wp_trim_words( wp_strip_all_tags( $short_desc ), 12 )
 							: wp_trim_words( wp_strip_all_tags( get_the_excerpt() ), 10 );
 						?>
 						<div class="col-lg-4 col-md-6 mb-4">
-							<article id="post-<?php the_ID(); ?>" <?php post_class( 'dnr-card shadow-sm h-100 bg-white rounded overflow-hidden d-flex flex-column' ); ?> style="transition: 0.3s; border: 1px solid #eee;">
+							<article id="post-<?php echo (int) $res_id; ?>" <?php post_class( 'dnr-card shadow-sm h-100 bg-white rounded overflow-hidden d-flex flex-column' ); ?> style="transition: 0.3s; border: 1px solid #eee;">
 
 								<div class="dnr-img-wrapper position-relative overflow-hidden">
-									<?php if ( ! empty( $badge ) ) : ?>
+									<?php if ( '' !== $badge ) : ?>
 										<span class="position-absolute badge bg-primary m-3 px-3 py-2" style="z-index: 2; top: 0; left: 0; border-radius: 50px;">
 											<?php echo esc_html( $badge ); ?>
 										</span>
@@ -150,13 +181,6 @@ get_header();
 		</div>
 	</section>
 </main><!-- #main -->
-
-<style>
-.dnr-card { transition: all 0.3s ease; }
-.dnr-card:hover { transform: translateY(-8px); box-shadow: 0 12px 25px rgba(0,0,0,0.1) !important; }
-.dnr-card:hover img { transform: scale(1.1); }
-.hover-blue:hover { color: #0d6efd !important; }
-</style>
 
 <?php
 get_footer();

@@ -1,13 +1,20 @@
 <?php
 /**
- * The template for displaying 404 pages (not found)
+ * The template for displaying 404 pages (not found).
  *
  * @link https://codex.wordpress.org/Creating_an_Error_404_Page
  *
  * @package devnahian
  */
 
+defined( 'ABSPATH' ) || exit;
+
 get_header();
+
+$blog_archive_url = get_post_type_archive_link( 'post' );
+if ( ! is_string( $blog_archive_url ) || '' === $blog_archive_url ) {
+	$blog_archive_url = home_url( '/' );
+}
 ?>
 
 <main id="primary" class="site-main">
@@ -41,7 +48,7 @@ get_header();
 					<a class="dnth-btn dnth-btn-outline" href="<?php echo esc_url( home_url( '/#dnth-courses' ) ); ?>">
 						<span><?php esc_html_e( 'Browse Courses', 'devnahian' ); ?></span>
 					</a>
-					<a class="dnth-btn dnth-btn-outline" href="<?php echo esc_url( get_post_type_archive_link( 'post' ) ); ?>">
+					<a class="dnth-btn dnth-btn-outline" href="<?php echo esc_url( $blog_archive_url ); ?>">
 						<span><?php esc_html_e( 'Read Blog', 'devnahian' ); ?></span>
 					</a>
 				</div>

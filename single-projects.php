@@ -1,102 +1,75 @@
 <?php
 /**
- * The template for displaying single project items
+ * The template for displaying single project items.
  *
  * @package devnahian
  */
 
+defined( 'ABSPATH' ) || exit;
+
 get_header();
 
-/**
- * Convert a YouTube or Vimeo URL into an embeddable URL, or return direct video URL.
- *
- * @param string $url Raw video URL.
- * @return array{type:string,src:string}
- */
-function devnahian_resolve_project_video( $url ) {
-	$url = trim( (string) $url );
-	if ( '' === $url ) {
-		return array( 'type' => '', 'src' => '' );
-	}
+if ( ! function_exists( 'devnahian_resolve_project_video' ) ) {
+	/**
+	 * Convert a YouTube or Vimeo URL into an embeddable URL, or return direct video URL.
+	 *
+	 * @param string $url Raw video URL.
+	 * @return array{type:string,src:string}
+	 */
+	function devnahian_resolve_project_video( $url ) {
+		$url = trim( (string) $url );
+		if ( '' === $url ) {
+			return array( 'type' => '', 'src' => '' );
+		}
 
-	$parts = wp_parse_url( $url );
-	if ( ! empty( $parts['host'] ) ) {
-		$host = strtolower( $parts['host'] );
-		$path = isset( $parts['path'] ) ? trim( $parts['path'], '/' ) : '';
+		$parts = wp_parse_url( $url );
+		if ( ! empty( $parts['host'] ) ) {
+			$host = strtolower( $parts['host'] );
+			$path = isset( $parts['path'] ) ? trim( $parts['path'], '/' ) : '';
 
-		if ( false !== strpos( $host, 'youtu.be' ) ) {
-			$segments = explode( '/', $path );
-			$vid      = preg_replace( '/[^A-Za-z0-9_-]/', '', (string) ( $segments[0] ?? '' ) );
-			if ( '' !== $vid ) {
-				return array( 'type' => 'iframe', 'src' => 'https://www.youtube.com/embed/' . $vid );
-			}
-		} elseif ( false !== strpos( $host, 'youtube.com' ) ) {
-			$vid = '';
-			if ( ! empty( $parts['query'] ) ) {
-				parse_str( $parts['query'], $q );
-				if ( ! empty( $q['v'] ) ) {
-					$vid = (string) $q['v'];
+			if ( false !== strpos( $host, 'youtu.be' ) ) {
+				$segments = explode( '/', $path );
+				$vid      = preg_replace( '/[^A-Za-z0-9_-]/', '', (string) ( $segments[0] ?? '' ) );
+				if ( '' !== $vid ) {
+					return array( 'type' => 'iframe', 'src' => 'https://www.youtube.com/embed/' . $vid );
+				}
+			} elseif ( false !== strpos( $host, 'youtube.com' ) ) {
+				$vid = '';
+				if ( ! empty( $parts['query'] ) ) {
+					parse_str( $parts['query'], $q );
+					if ( ! empty( $q['v'] ) ) {
+						$vid = (string) $q['v'];
+					}
+				}
+				if ( '' === $vid && 0 === strpos( $path, 'embed/' ) ) {
+					$vid = substr( $path, strlen( 'embed/' ) );
+				} elseif ( '' === $vid && 0 === strpos( $path, 'shorts/' ) ) {
+					$vid = substr( $path, strlen( 'shorts/' ) );
+				}
+				$vid = preg_replace( '/[^A-Za-z0-9_-]/', '', $vid );
+				if ( '' !== $vid ) {
+					return array( 'type' => 'iframe', 'src' => 'https://www.youtube.com/embed/' . $vid );
+				}
+			} elseif ( false !== strpos( $host, 'vimeo.com' ) ) {
+				$segments = explode( '/', $path );
+				$vid      = preg_replace( '/[^0-9]/', '', (string) end( $segments ) );
+				if ( '' !== $vid ) {
+					return array( 'type' => 'iframe', 'src' => 'https://player.vimeo.com/video/' . $vid );
 				}
 			}
-			if ( '' === $vid && 0 === strpos( $path, 'embed/' ) ) {
-				$vid = substr( $path, strlen( 'embed/' ) );
-			} elseif ( '' === $vid && 0 === strpos( $path, 'shorts/' ) ) {
-				$vid = substr( $path, strlen( 'shorts/' ) );
-			}
-			$vid = preg_replace( '/[^A-Za-z0-9_-]/', '', $vid );
-			if ( '' !== $vid ) {
-				return array( 'type' => 'iframe', 'src' => 'https://www.youtube.com/embed/' . $vid );
-			}
-		} elseif ( false !== strpos( $host, 'vimeo.com' ) ) {
-			$segments = explode( '/', $path );
-			$vid      = preg_replace( '/[^0-9]/', '', (string) end( $segments ) );
-			if ( '' !== $vid ) {
-				return array( 'type' => 'iframe', 'src' => 'https://player.vimeo.com/video/' . $vid );
+		}
+
+		if ( preg_match( '/\.(mp4|webm|ogg)(\?.*)?$/i', $url ) ) {
+			$scheme = strtolower( (string) wp_parse_url( $url, PHP_URL_SCHEME ) );
+			if ( '' === $scheme || in_array( $scheme, array( 'http', 'https' ), true ) ) {
+				return array( 'type' => 'video', 'src' => $url );
 			}
 		}
-	}
 
-	if ( preg_match( '/\.(mp4|webm|ogg)(\?.*)?$/i', $url ) ) {
-		return array( 'type' => 'video', 'src' => $url );
-	}
-
-	return array( 'type' => '', 'src' => '' );
-}
-
-$post_id      = get_the_ID();
-$proj_desc    = (string) get_post_meta( $post_id, '_project_description', true );
-$proj_live    = (string) get_post_meta( $post_id, '_project_live_url', true );
-$proj_dl      = (string) get_post_meta( $post_id, '_project_download_url', true );
-$proj_video   = (string) get_post_meta( $post_id, '_project_video_url', true );
-$proj_version = (string) get_post_meta( $post_id, '_project_version', true );
-$proj_stack   = get_post_meta( $post_id, '_project_tech_stack', true );
-$proj_feats   = get_post_meta( $post_id, '_project_features', true );
-
-$stack_tags = array();
-if ( is_array( $proj_stack ) ) {
-	foreach ( $proj_stack as $item ) {
-		$trimmed = trim( (string) $item );
-		if ( '' !== $trimmed ) {
-			$stack_tags[] = $trimmed;
-		}
-	}
-} elseif ( is_string( $proj_stack ) && '' !== trim( $proj_stack ) ) {
-	$stack_tags = array_filter( array_map( 'trim', explode( ',', $proj_stack ) ) );
-}
-
-$clean_features = array();
-if ( is_array( $proj_feats ) ) {
-	foreach ( $proj_feats as $feat ) {
-		$trimmed = trim( (string) $feat );
-		if ( '' !== $trimmed ) {
-			$clean_features[] = $trimmed;
-		}
+		return array( 'type' => '', 'src' => '' );
 	}
 }
 
-$video_embed   = devnahian_resolve_project_video( $proj_video );
-$archive_url   = get_post_type_archive_link( get_post_type() );
-$archive_url   = $archive_url ? $archive_url : home_url( '/projects/' );
 $contact_phone = get_theme_mod( 'dnth_contact_phone', '+880 1686-195607' );
 $contact_email = get_theme_mod( 'dnth_contact_email', 'nahiansylhet@gmail.com' );
 $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/8801686195607' );
@@ -106,8 +79,42 @@ $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/88016861
 	<?php
 	while ( have_posts() ) :
 		the_post();
-		$prev_post = get_previous_post();
-		$next_post = get_next_post();
+		$post_id      = get_the_ID();
+		$proj_desc    = (string) get_post_meta( $post_id, '_project_description', true );
+		$proj_live    = (string) get_post_meta( $post_id, '_project_live_url', true );
+		$proj_dl      = (string) get_post_meta( $post_id, '_project_download_url', true );
+		$proj_video   = (string) get_post_meta( $post_id, '_project_video_url', true );
+		$proj_version = (string) get_post_meta( $post_id, '_project_version', true );
+		$proj_stack   = get_post_meta( $post_id, '_project_tech_stack', true );
+		$proj_feats   = get_post_meta( $post_id, '_project_features', true );
+
+		$stack_tags = array();
+		if ( is_array( $proj_stack ) ) {
+			foreach ( $proj_stack as $item ) {
+				$trimmed = trim( (string) $item );
+				if ( '' !== $trimmed ) {
+					$stack_tags[] = $trimmed;
+				}
+			}
+		} elseif ( is_string( $proj_stack ) && '' !== trim( $proj_stack ) ) {
+			$stack_tags = array_filter( array_map( 'trim', explode( ',', $proj_stack ) ) );
+		}
+
+		$clean_features = array();
+		if ( is_array( $proj_feats ) ) {
+			foreach ( $proj_feats as $feat ) {
+				$trimmed = trim( (string) $feat );
+				if ( '' !== $trimmed ) {
+					$clean_features[] = $trimmed;
+				}
+			}
+		}
+
+		$video_embed = devnahian_resolve_project_video( $proj_video );
+		$archive_url = get_post_type_archive_link( get_post_type() );
+		$archive_url = $archive_url ? $archive_url : home_url( '/projects/' );
+		$prev_post   = get_previous_post();
+		$next_post   = get_next_post();
 		?>
 
 		<section class="dnth-single-hero" aria-label="<?php esc_attr_e( 'Project Header and Breadcrumb', 'devnahian' ); ?>">
@@ -154,7 +161,7 @@ $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/88016861
 					<div class="dnth-single-main">
 						<?php if ( has_post_thumbnail() ) : ?>
 							<div class="dnth-single-cover">
-								<?php the_post_thumbnail( 'large', array( 'loading' => 'eager' ) ); ?>
+								<?php echo wp_kses_post( get_the_post_thumbnail( $post_id, 'large', array( 'loading' => 'eager' ) ) ); ?>
 							</div>
 						<?php endif; ?>
 
@@ -176,7 +183,7 @@ $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/88016861
 						<?php endif; ?>
 
 						<?php if ( '' !== trim( $proj_desc ) || ! empty( $clean_features ) ) : ?>
-							<article id="post-<?php the_ID(); ?>" <?php post_class( 'dnth-single-article' ); ?>>
+							<article id="post-<?php echo (int) $post_id; ?>" <?php post_class( 'dnth-single-article' ); ?>>
 								<?php if ( '' !== trim( $proj_desc ) ) : ?>
 									<h2><?php esc_html_e( 'About This Project', 'devnahian' ); ?></h2>
 									<p class="dnth-single-desc-text"><?php echo esc_html( $proj_desc ); ?></p>

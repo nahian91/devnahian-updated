@@ -1,6 +1,6 @@
 <?php
 /**
- * Devnahian functions and definitions
+ * Devnahian custom post types, taxonomies, metaboxes, and tutorial download flow.
  *
  * @package devnahian
  */
@@ -142,6 +142,84 @@ function devnahian_add_cpt_metaboxes() {
 	);
 }
 add_action( 'add_meta_boxes', 'devnahian_add_cpt_metaboxes' );
+
+/**
+ * Enqueue inline script for Project repeater fields only on the Projects edit screen.
+ *
+ * @param string $hook_suffix Current admin page hook suffix.
+ */
+function devnahian_enqueue_project_repeater_script( $hook_suffix ) {
+	if ( ! in_array( $hook_suffix, array( 'post.php', 'post-new.php' ), true ) ) {
+		return;
+	}
+
+	$screen = get_current_screen();
+	if ( ! $screen || 'projects' !== $screen->post_type ) {
+		return;
+	}
+
+	$remove_label = wp_json_encode( __( 'Remove', 'devnahian' ) );
+	$js           = <<<JS
+( function () {
+	const removeLabel = {$remove_label};
+
+	document.addEventListener( 'click', function ( event ) {
+		const addBtn = event.target.closest( '.dnth-add-row' );
+		if ( addBtn ) {
+			const targetId    = addBtn.getAttribute( 'data-target' );
+			const fieldName   = addBtn.getAttribute( 'data-name' );
+			const placeholder = addBtn.getAttribute( 'data-placeholder' ) || '';
+			const listEl      = targetId ? document.getElementById( targetId ) : null;
+
+			if ( ! listEl || ! fieldName ) {
+				return;
+			}
+
+			const row = document.createElement( 'div' );
+			row.className = 'dnth-repeater-row';
+
+			const input = document.createElement( 'input' );
+			input.type = 'text';
+			input.name = fieldName;
+			input.placeholder = placeholder;
+
+			const removeBtn = document.createElement( 'button' );
+			removeBtn.type = 'button';
+			removeBtn.className = 'button dnth-remove-row';
+			removeBtn.textContent = removeLabel;
+
+			row.appendChild( input );
+			row.appendChild( removeBtn );
+			listEl.appendChild( row );
+			input.focus();
+			return;
+		}
+
+		const removeBtn = event.target.closest( '.dnth-remove-row' );
+		if ( removeBtn ) {
+			const listEl = removeBtn.closest( '.dnth-repeater-list' );
+			const row    = removeBtn.closest( '.dnth-repeater-row' );
+			if ( ! listEl || ! row ) {
+				return;
+			}
+
+			const rows = listEl.querySelectorAll( '.dnth-repeater-row' );
+			if ( rows.length > 1 ) {
+				row.remove();
+			} else {
+				const input = row.querySelector( 'input[type="text"]' );
+				if ( input ) {
+					input.value = '';
+				}
+			}
+		}
+	} );
+} )();
+JS;
+
+	wp_add_inline_script( 'jquery-core', $js );
+}
+add_action( 'admin_enqueue_scripts', 'devnahian_enqueue_project_repeater_script' );
 
 /**
  * Render Project Details metabox UI.
@@ -368,64 +446,6 @@ function devnahian_render_project_details_metabox( $post ) {
 			</div>
 		</div>
 	</div>
-
-	<script>
-	( function () {
-		const removeLabel = <?php echo wp_json_encode( __( 'Remove', 'devnahian' ) ); ?>;
-
-		document.addEventListener( 'click', function ( event ) {
-			const addBtn = event.target.closest( '.dnth-add-row' );
-			if ( addBtn ) {
-				const targetId    = addBtn.getAttribute( 'data-target' );
-				const fieldName   = addBtn.getAttribute( 'data-name' );
-				const placeholder = addBtn.getAttribute( 'data-placeholder' ) || '';
-				const listEl      = targetId ? document.getElementById( targetId ) : null;
-
-				if ( ! listEl || ! fieldName ) {
-					return;
-				}
-
-				const row = document.createElement( 'div' );
-				row.className = 'dnth-repeater-row';
-
-				const input = document.createElement( 'input' );
-				input.type = 'text';
-				input.name = fieldName;
-				input.placeholder = placeholder;
-
-				const removeBtn = document.createElement( 'button' );
-				removeBtn.type = 'button';
-				removeBtn.className = 'button dnth-remove-row';
-				removeBtn.textContent = removeLabel;
-
-				row.appendChild( input );
-				row.appendChild( removeBtn );
-				listEl.appendChild( row );
-				input.focus();
-				return;
-			}
-
-			const removeBtn = event.target.closest( '.dnth-remove-row' );
-			if ( removeBtn ) {
-				const listEl = removeBtn.closest( '.dnth-repeater-list' );
-				const row    = removeBtn.closest( '.dnth-repeater-row' );
-				if ( ! listEl || ! row ) {
-					return;
-				}
-
-				const rows = listEl.querySelectorAll( '.dnth-repeater-row' );
-				if ( rows.length > 1 ) {
-					row.remove();
-				} else {
-					const input = row.querySelector( 'input[type="text"]' );
-					if ( input ) {
-						input.value = '';
-					}
-				}
-			}
-		} );
-	} )();
-	</script>
 	<?php
 }
 
@@ -689,6 +709,23 @@ function devnahian_get_youtube_embed_url( $url ) {
 }
 
 /**
+ * Build a per-requester key for transient flash messages (works for logged-in and guest users).
+ *
+ * @param int $post_id Tutorial post ID.
+ * @return string
+ */
+function devnahian_get_tutorial_requester_key( $post_id ) {
+	$uid = (int) get_current_user_id();
+	if ( $uid > 0 ) {
+		return 'dnth_tut_msg_' . $post_id . '_u' . $uid;
+	}
+
+	$ip      = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+	$ip_hash = '' !== $ip ? md5( $ip . '|' . wp_salt( 'auth' ) ) : 'guest';
+	return 'dnth_tut_msg_' . $post_id . '_g' . $ip_hash;
+}
+
+/**
  * Register custom query var and rewrite rule for one-time tutorial resource downloads.
  */
 function devnahian_register_tutorial_download_route() {
@@ -727,8 +764,29 @@ function devnahian_handle_tutorial_download_token() {
 		);
 	}
 
+	$target_url = esc_url_raw( (string) $payload['url'] );
+	$scheme     = strtolower( (string) wp_parse_url( $target_url, PHP_URL_SCHEME ) );
+
+	if ( ! in_array( $scheme, array( 'http', 'https' ), true ) ) {
+		wp_die(
+			esc_html__( 'Invalid download URL.', 'devnahian' ),
+			esc_html__( 'Download Link Invalid', 'devnahian' ),
+			array( 'response' => 400 )
+		);
+	}
+
 	delete_transient( $transient_key );
-	wp_redirect( esc_url_raw( $payload['url'] ) );
+	add_filter(
+		'allowed_redirect_hosts',
+		function ( $hosts ) use ( $target_url ) {
+			$host = wp_parse_url( $target_url, PHP_URL_HOST );
+			if ( is_string( $host ) && '' !== $host ) {
+				$hosts[] = $host;
+			}
+			return $hosts;
+		}
+	);
+	wp_safe_redirect( $target_url );
 	exit;
 }
 add_action( 'template_redirect', 'devnahian_handle_tutorial_download_token', 5 );
@@ -737,7 +795,8 @@ add_action( 'template_redirect', 'devnahian_handle_tutorial_download_token', 5 )
  * Handle email submission form for tutorial resource downloads.
  */
 function devnahian_process_tutorial_email_request() {
-	if ( 'POST' !== $_SERVER['REQUEST_METHOD'] || empty( $_POST['dnth_tutorial_download_submit'] ) ) {
+	$method = isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : '';
+	if ( 'POST' !== $method || empty( $_POST['dnth_tutorial_download_submit'] ) ) {
 		return;
 	}
 
@@ -753,10 +812,12 @@ function devnahian_process_tutorial_email_request() {
 		return;
 	}
 
-	$email = isset( $_POST['dnth_subscriber_email'] ) ? sanitize_email( wp_unslash( $_POST['dnth_subscriber_email'] ) ) : '';
+	$msg_key = devnahian_get_tutorial_requester_key( $post_id );
+	$email   = isset( $_POST['dnth_subscriber_email'] ) ? sanitize_email( wp_unslash( $_POST['dnth_subscriber_email'] ) ) : '';
+
 	if ( ! is_email( $email ) ) {
 		set_transient(
-			'dnth_tut_msg_' . $post_id . '_' . get_current_user_id(),
+			$msg_key,
 			array(
 				'type' => 'error',
 				'text' => __( 'Please enter a valid email address.', 'devnahian' ),
@@ -765,6 +826,32 @@ function devnahian_process_tutorial_email_request() {
 		);
 		wp_safe_redirect( get_permalink( $post_id ) );
 		exit;
+	}
+
+	$ip        = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+	$ip_hash   = '' !== $ip ? md5( $ip . '|' . wp_salt( 'auth' ) ) : 'unknown';
+	$rate_key  = 'dnth_tut_rl_' . $post_id . '_' . $ip_hash;
+	$is_limited = wp_using_ext_object_cache()
+		? ( false !== wp_cache_get( $rate_key, 'devnahian_tut_dl' ) )
+		: ( false !== get_transient( $rate_key ) );
+
+	if ( $is_limited ) {
+		set_transient(
+			$msg_key,
+			array(
+				'type' => 'error',
+				'text' => __( 'Please wait a moment before requesting another download link.', 'devnahian' ),
+			),
+			60
+		);
+		wp_safe_redirect( get_permalink( $post_id ) );
+		exit;
+	}
+
+	if ( wp_using_ext_object_cache() ) {
+		wp_cache_set( $rate_key, 1, 'devnahian_tut_dl', 60 );
+	} else {
+		set_transient( $rate_key, 1, 60 );
 	}
 
 	$resource_url = (string) get_post_meta( $post_id, '_tutorial_resource_url', true );
@@ -798,7 +885,7 @@ function devnahian_process_tutorial_email_request() {
 	$sent = wp_mail( $email, $subject, $message );
 
 	set_transient(
-		'dnth_tut_msg_' . $post_id . '_' . get_current_user_id(),
+		$msg_key,
 		array(
 			'type' => $sent ? 'success' : 'error',
 			'text' => $sent
@@ -829,7 +916,7 @@ function devnahian_render_tutorial_frontend_block( $content ) {
 	$embed_url    = devnahian_get_youtube_embed_url( $youtube_raw );
 	$resource_url = (string) get_post_meta( $post_id, '_tutorial_resource_url', true );
 	$terms        = get_the_terms( $post_id, 'tutorial_category' );
-	$msg_key      = 'dnth_tut_msg_' . $post_id . '_' . get_current_user_id();
+	$msg_key      = devnahian_get_tutorial_requester_key( $post_id );
 	$flash_msg    = get_transient( $msg_key );
 
 	if ( false !== $flash_msg ) {

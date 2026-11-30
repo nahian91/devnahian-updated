@@ -99,11 +99,16 @@ $youtube_url   = get_theme_mod( 'dnth_youtube_url', 'https://www.youtube.com/@Co
 $wporg_profile = 'https://profiles.wordpress.org/' . rawurlencode( $wp_author_slug ) . '/';
 
 $projects_page_url = '';
-$projects_pages    = get_pages(
+$projects_pages    = get_posts(
 	array(
-		'meta_key'   => '_wp_page_template',
-		'meta_value' => 'template-projects.php',
-		'number'     => 1,
+		'post_type'              => 'page',
+		'post_status'            => 'publish',
+		'meta_key'               => '_wp_page_template',
+		'meta_value'             => 'template-projects.php',
+		'posts_per_page'         => 1,
+		'no_found_rows'          => true,
+		'update_post_meta_cache' => false,
+		'update_post_term_cache' => false,
 	)
 );
 if ( ! empty( $projects_pages ) ) {
@@ -112,6 +117,11 @@ if ( ! empty( $projects_pages ) ) {
 	$projects_page_url = get_post_type_archive_link( 'projects' );
 } else {
 	$projects_page_url = home_url( '/projects/' );
+}
+
+$blog_archive_url = get_post_type_archive_link( 'post' );
+if ( ! is_string( $blog_archive_url ) || '' === $blog_archive_url ) {
+	$blog_archive_url = home_url( '/' );
 }
 
 $showcase_plugins_display   = $live_plugin_count > 0 ? $live_plugin_count . '+' : '15+';
@@ -529,7 +539,7 @@ $fallback_project_img = get_template_directory_uri() . '/assets/img/default.jpg'
 		</div>
 	</section>
 
-	<!-- Projects Section (Random CPT items + View All button) -->
+	<!-- Projects Section (Recent CPT items + View All button) -->
 	<section id="dnth-projects" class="dnth-section">
 		<div class="dnth-container">
 			<div class="dnth-section-header-row">
@@ -551,7 +561,8 @@ $fallback_project_img = get_template_directory_uri() . '/assets/img/default.jpg'
 						'post_type'           => $home_projects_cpt,
 						'post_status'         => 'publish',
 						'posts_per_page'      => 6,
-						'orderby'             => 'rand',
+						'orderby'             => 'date',
+						'order'               => 'DESC',
 						'ignore_sticky_posts' => true,
 						'no_found_rows'       => true,
 					)
@@ -709,7 +720,7 @@ $fallback_project_img = get_template_directory_uri() . '/assets/img/default.jpg'
 						$p_desc      = isset( $plugin->short_description ) ? wp_strip_all_tags( $plugin->short_description ) : '';
 						$p_ver       = ! empty( $plugin->version ) ? 'v' . ltrim( $plugin->version, 'vV' ) : 'v1.0';
 						$p_installs  = isset( $plugin->active_installs ) ? absint( $plugin->active_installs ) : 0;
-						$p_inst_text = $p_installs >= 10 ? number_format_i18n( $p_installs ) . '+' : __( '<10', 'devnahian' );
+						$p_inst_text = $p_installs >= 10 ? number_format_i18n( $p_installs ) . '+' : __( 'Fewer than 10', 'devnahian' );
 						$p_url       = 'https://wordpress.org/plugins/' . rawurlencode( $p_slug ) . '/';
 						$p_icons     = isset( $plugin->icons ) ? (array) $plugin->icons : array();
 						$p_icon_url  = ! empty( $p_icons['2x'] ) ? $p_icons['2x'] : ( ! empty( $p_icons['1x'] ) ? $p_icons['1x'] : '' );
@@ -884,7 +895,7 @@ $fallback_project_img = get_template_directory_uri() . '/assets/img/default.jpg'
 		</div>
 	</section>
 
-	<!-- Blog Section (Dynamic WP_Query for 3 Random Posts) -->
+	<!-- Blog Section (Dynamic WP_Query for 3 Recent Posts) -->
 	<section id="dnth-blog" class="dnth-section dnth-blog-section">
 		<div class="dnth-container">
 			<div class="dnth-blog-header-row">
@@ -893,7 +904,7 @@ $fallback_project_img = get_template_directory_uri() . '/assets/img/default.jpg'
 					<h2><?php esc_html_e( 'Explore Our Recent Blog Posts', 'devnahian' ); ?></h2>
 					<p><?php esc_html_e( 'Stay updated with fresh insights, practical tips, and in-depth guides crafted to help you grow your skills and stay ahead in the digital world.', 'devnahian' ); ?></p>
 				</div>
-				<a href="<?php echo esc_url( get_post_type_archive_link( 'post' ) ); ?>" class="dnth-btn dnth-btn-outline dnth-btn-sm"><?php esc_html_e( 'View All Posts', 'devnahian' ); ?> &rarr;</a>
+				<a href="<?php echo esc_url( $blog_archive_url ); ?>" class="dnth-btn dnth-btn-outline dnth-btn-sm"><?php esc_html_e( 'View All Posts', 'devnahian' ); ?> &rarr;</a>
 			</div>
 
 			<div class="dnth-blog-grid">
@@ -902,7 +913,8 @@ $fallback_project_img = get_template_directory_uri() . '/assets/img/default.jpg'
 					'post_type'           => 'post',
 					'post_status'         => 'publish',
 					'posts_per_page'      => 3,
-					'orderby'             => 'rand',
+					'orderby'             => 'date',
+					'order'               => 'DESC',
 					'ignore_sticky_posts' => true,
 					'no_found_rows'       => true,
 				);

@@ -63,7 +63,7 @@
 		var toggle = document.querySelector( '.dnth-mobile-toggle' );
 		var drawer = document.querySelector( '.dnth-drawer' );
 		var backdrop = document.querySelector( '.dnth-drawer-backdrop' );
-		var closeBtn = document.querySelector( '.dnth-drawer-close' );
+		var closeBtn = document.querySelector( '#dnth-drawer-close, .dnth-drawer-close' );
 
 		if ( ! drawer || ! backdrop ) {
 			return;
@@ -115,36 +115,39 @@
 	}
 
 	function initHireModal() {
-		var modal = document.querySelector( '.dnth-hire-modal-backdrop' );
+		var modal = document.querySelector( '#dnth-hire-modal, .dnth-hire-modal-backdrop' );
 		if ( ! modal ) {
 			return;
 		}
 
 		function openModal() {
 			window.requestAnimationFrame( function () {
-				modal.classList.add( 'dnth-open' );
+				modal.classList.add( 'dnth-open', 'is-open' );
 				document.body.classList.add( 'dnth-no-scroll' );
 			} );
 		}
 
 		function closeModal() {
 			window.requestAnimationFrame( function () {
-				modal.classList.remove( 'dnth-open' );
+				modal.classList.remove( 'dnth-open', 'is-open' );
 				document.body.classList.remove( 'dnth-no-scroll' );
 			} );
 		}
 
 		document.addEventListener( 'click', function ( event ) {
-			if ( event.target.closest( '[data-dnth-open-hire]' ) ) {
+			if ( event.target.closest( '.dnth-hire-trigger, [data-dnth-open-hire]' ) ) {
 				event.preventDefault();
 				openModal();
-			} else if ( event.target.closest( '.dnth-hire-modal-close' ) || event.target === modal ) {
+			} else if (
+				event.target.closest( '#dnth-hire-modal-close, .dnth-hire-modal-close' ) ||
+				event.target === modal
+			) {
 				closeModal();
 			}
 		} );
 
 		document.addEventListener( 'keydown', function ( event ) {
-			if ( 'Escape' === event.key && modal.classList.contains( 'dnth-open' ) ) {
+			if ( 'Escape' === event.key && ( modal.classList.contains( 'dnth-open' ) || modal.classList.contains( 'is-open' ) ) ) {
 				closeModal();
 			}
 		} );
@@ -160,7 +163,6 @@
 
 		function renderProgress() {
 			ticking = false;
-			// Read layout metrics first, then write style in the same rAF callback.
 			var docEl = document.documentElement;
 			var scrollTop = window.scrollY || docEl.scrollTop || 0;
 			var scrollHeight = docEl.scrollHeight - docEl.clientHeight;
@@ -213,11 +215,16 @@
 
 	function initCopyButtons() {
 		document.addEventListener( 'click', function ( event ) {
-			var btn = event.target.closest( '[data-copy-value]' );
+			var btn = event.target.closest( '[data-copy-value], [data-email], [data-dnth-email], #dnth-modal-copy-email, #dnth-copy-email' );
 			if ( ! btn ) {
 				return;
 			}
-			var val = btn.getAttribute( 'data-copy-value' ) || '';
+			var val = btn.getAttribute( 'data-copy-value' ) ||
+				btn.getAttribute( 'data-email' ) ||
+				btn.getAttribute( 'data-dnth-email' ) || '';
+			if ( ! val ) {
+				return;
+			}
 			var original = btn.textContent;
 			copyToClipboard( val, function () {
 				btn.textContent = 'Copied';

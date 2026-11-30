@@ -1,6 +1,6 @@
 <?php
 /**
- * The template for displaying single tutorial posts
+ * The template for displaying single tutorial posts.
  *
  * @link https://developer.wordpress.org/themes/basics/template-hierarchy/#single-post
  *
@@ -78,7 +78,10 @@ while ( have_posts() ) :
 	$dnth_reading_time   = max( 1, (int) ceil( $dnth_word_count / 200 ) );
 	$dnth_author_id      = (int) get_the_author_meta( 'ID' );
 
-	$dnth_msg_key   = 'dnth_tut_msg_' . $dnth_post_id . '_' . get_current_user_id();
+	$dnth_msg_key = function_exists( 'devnahian_get_tutorial_requester_key' )
+		? devnahian_get_tutorial_requester_key( $dnth_post_id )
+		: 'dnth_tut_msg_' . $dnth_post_id . '_' . get_current_user_id();
+
 	$dnth_flash_msg = get_transient( $dnth_msg_key );
 	if ( false !== $dnth_flash_msg ) {
 		delete_transient( $dnth_msg_key );
@@ -147,7 +150,7 @@ while ( have_posts() ) :
 						<article id="post-<?php echo (int) $dnth_post_id; ?>" <?php post_class( 'dnth-article-card' ); ?>>
 							<?php if ( '' === $dnth_embed_url && has_post_thumbnail( $dnth_post_id ) ) : ?>
 								<div class="dnth-article-cover">
-									<?php echo get_the_post_thumbnail( $dnth_post_id, 'large', array( 'loading' => 'lazy' ) ); ?>
+									<?php echo wp_kses_post( get_the_post_thumbnail( $dnth_post_id, 'large', array( 'loading' => 'lazy' ) ) ); ?>
 								</div>
 							<?php endif; ?>
 
