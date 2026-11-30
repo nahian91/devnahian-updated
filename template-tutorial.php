@@ -7,8 +7,6 @@
 
 defined( 'ABSPATH' ) || exit;
 
-get_header();
-
 if ( ! function_exists( 'dnth_get_youtube_thumbnail_from_url' ) ) {
 	/**
 	 * Extract YouTube video ID from common YouTube URL formats and return thumbnail URL.
@@ -30,6 +28,140 @@ if ( ! function_exists( 'dnth_get_youtube_thumbnail_from_url' ) ) {
 		return '';
 	}
 }
+
+if ( ! function_exists( 'dnth_get_tutorial_cover_palette' ) ) {
+	/**
+	 * Resolve a deterministic color palette for tutorial CSS fallback covers.
+	 *
+	 * @param WP_Term|null $term Primary tutorial_category term.
+	 * @return array{bg:string,accent:string,pill_bg:string,pill_border:string,pill_text:string}
+	 */
+	function dnth_get_tutorial_cover_palette( $term ) {
+		$palettes = array(
+			'sky'     => array(
+				'bg'          => 'radial-gradient(ellipse 75% 75% at 88% 14%, rgba(56, 189, 248, 0.30), transparent 62%), radial-gradient(ellipse 65% 65% at 12% 92%, rgba(14, 165, 233, 0.24), transparent 65%), linear-gradient(145deg, #071324 0%, #0c2d48 56%, #0f172a 100%)',
+				'accent'      => 'linear-gradient(90deg, #38bdf8 0%, #0ea5e9 55%, #7dd3fc 100%)',
+				'pill_bg'     => 'rgba(56, 189, 248, 0.18)',
+				'pill_border' => 'rgba(56, 189, 248, 0.45)',
+				'pill_text'   => '#7dd3fc',
+			),
+			'indigo'  => array(
+				'bg'          => 'radial-gradient(ellipse 75% 75% at 88% 14%, rgba(129, 140, 248, 0.30), transparent 62%), radial-gradient(ellipse 65% 65% at 12% 92%, rgba(99, 102, 241, 0.24), transparent 65%), linear-gradient(145deg, #111633 0%, #1e1b4b 56%, #0f172a 100%)',
+				'accent'      => 'linear-gradient(90deg, #818cf8 0%, #a78bfa 55%, #38bdf8 100%)',
+				'pill_bg'     => 'rgba(129, 140, 248, 0.18)',
+				'pill_border' => 'rgba(129, 140, 248, 0.45)',
+				'pill_text'   => '#a5b4fc',
+			),
+			'emerald' => array(
+				'bg'          => 'radial-gradient(ellipse 75% 75% at 88% 14%, rgba(52, 211, 153, 0.28), transparent 62%), radial-gradient(ellipse 65% 65% at 12% 92%, rgba(16, 185, 129, 0.22), transparent 65%), linear-gradient(145deg, #06221c 0%, #064e3b 56%, #0f172a 100%)',
+				'accent'      => 'linear-gradient(90deg, #34d399 0%, #2dd4bf 55%, #38bdf8 100%)',
+				'pill_bg'     => 'rgba(52, 211, 153, 0.18)',
+				'pill_border' => 'rgba(52, 211, 153, 0.45)',
+				'pill_text'   => '#6ee7b7',
+			),
+			'amber'   => array(
+				'bg'          => 'radial-gradient(ellipse 75% 75% at 88% 14%, rgba(251, 191, 36, 0.26), transparent 62%), radial-gradient(ellipse 65% 65% at 12% 92%, rgba(245, 158, 11, 0.22), transparent 65%), linear-gradient(145deg, #1c1917 0%, #422006 56%, #0f172a 100%)',
+				'accent'      => 'linear-gradient(90deg, #fbbf24 0%, #fb923c 55%, #fde047 100%)',
+				'pill_bg'     => 'rgba(251, 191, 36, 0.18)',
+				'pill_border' => 'rgba(251, 191, 36, 0.45)',
+				'pill_text'   => '#fde047',
+			),
+		);
+
+		$slug = ( $term && ! empty( $term->slug ) ) ? strtolower( (string) $term->slug ) : '';
+		if ( false !== strpos( $slug, 'elementor' ) || false !== strpos( $slug, 'block' ) || false !== strpos( $slug, 'react' ) ) {
+			return $palettes['indigo'];
+		}
+		if ( false !== strpos( $slug, 'woo' ) || false !== strpos( $slug, 'plugin' ) || false !== strpos( $slug, 'php' ) ) {
+			return $palettes['emerald'];
+		}
+		if ( false !== strpos( $slug, 'css' ) || false !== strpos( $slug, 'js' ) || false !== strpos( $slug, 'html' ) ) {
+			return $palettes['amber'];
+		}
+
+		$list = array_values( $palettes );
+		$idx  = abs( (int) crc32( '' !== $slug ? $slug : 'devnahian-tutorial' ) ) % count( $list );
+		return $list[ $idx ];
+	}
+}
+
+if ( ! function_exists( 'dnth_enqueue_tutorial_fallback_styles' ) ) {
+	/**
+	 * Enqueue styles for CSS fallback covers in the tutorial grid.
+	 */
+	function dnth_enqueue_tutorial_fallback_styles() {
+		if ( is_admin() ) {
+			return;
+		}
+
+		$handle = wp_style_is( 'devnahian-style', 'enqueued' ) ? 'devnahian-style' : 'devnahian-tutorial-covers';
+		if ( 'devnahian-tutorial-covers' === $handle ) {
+			wp_register_style( $handle, false, array(), defined( 'DEVNAHIAN_VERSION' ) ? DEVNAHIAN_VERSION : '1.0.0' );
+			wp_enqueue_style( $handle );
+		}
+
+		$css = '
+			.dnth-tut-cover-frame {
+				position: relative;
+				width: 100%;
+				height: 100%;
+				padding: 18px 20px;
+				display: flex;
+				flex-direction: column;
+				justify-content: space-between;
+				gap: 10px;
+				background: var(--dnth-tut-bg, linear-gradient(145deg, #071324 0%, #0c2d48 56%, #0f172a 100%));
+				color: #f8fafc;
+				overflow: hidden;
+			}
+			.dnth-tut-cover-frame::after {
+				content: "";
+				position: absolute;
+				left: 0;
+				right: 0;
+				bottom: 0;
+				height: 3px;
+				background: var(--dnth-tut-accent, linear-gradient(90deg, #38bdf8 0%, #0ea5e9 55%, #7dd3fc 100%));
+			}
+			.dnth-tut-cover-top {
+				position: relative;
+				z-index: 1;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 8px;
+			}
+			.dnth-tut-cover-pill {
+				font-family: "JetBrains Mono", monospace;
+				font-size: 10.5px;
+				font-weight: 700;
+				padding: 3px 9px;
+				border-radius: 999px;
+				background: var(--dnth-tut-pill-bg, rgba(56, 189, 248, 0.18));
+				border: 1px solid var(--dnth-tut-pill-border, rgba(56, 189, 248, 0.45));
+				color: var(--dnth-tut-pill-text, #7dd3fc);
+			}
+			.dnth-tut-cover-heading {
+				position: relative;
+				z-index: 1;
+				margin: 0;
+				font-size: 17px;
+				font-weight: 800;
+				line-height: 1.3;
+				color: #f8fafc;
+				display: -webkit-box;
+				-webkit-line-clamp: 3;
+				-webkit-box-orient: vertical;
+				overflow: hidden;
+			}
+		';
+
+		wp_add_inline_style( $handle, $css );
+	}
+}
+add_action( 'wp_enqueue_scripts', 'dnth_enqueue_tutorial_fallback_styles', 32 );
+
+get_header();
 
 $selected_cat = isset( $_GET['tutorial_cat'] ) ? sanitize_title( wp_unslash( $_GET['tutorial_cat'] ) ) : '';
 $paged        = max( 1, (int) get_query_var( 'paged' ), (int) get_query_var( 'page' ) );
@@ -108,8 +240,19 @@ $page_url        = get_permalink();
 						$youtube_url   = (string) get_post_meta( $tut_id, '_tutorial_youtube_url', true );
 						$resource_url  = (string) get_post_meta( $tut_id, '_tutorial_resource_url', true );
 						$tut_terms     = get_the_terms( $tut_id, 'tutorial_category' );
+						$primary_term  = ( ! empty( $tut_terms ) && ! is_wp_error( $tut_terms ) ) ? $tut_terms[0] : null;
 						$yt_thumb_url  = dnth_get_youtube_thumbnail_from_url( $youtube_url );
 						$tut_title_alt = the_title_attribute( array( 'echo' => false ) );
+						$palette       = dnth_get_tutorial_cover_palette( $primary_term );
+						$cat_pill_text = ( $primary_term && ! empty( $primary_term->name ) ) ? $primary_term->name : __( 'Tutorial', 'devnahian' );
+						$cover_style   = sprintf(
+							'--dnth-tut-bg:%1$s;--dnth-tut-accent:%2$s;--dnth-tut-pill-bg:%3$s;--dnth-tut-pill-border:%4$s;--dnth-tut-pill-text:%5$s;',
+							$palette['bg'],
+							$palette['accent'],
+							$palette['pill_bg'],
+							$palette['pill_border'],
+							$palette['pill_text']
+						);
 						?>
 						<article id="post-<?php echo (int) $tut_id; ?>" <?php post_class( 'dnth-tut-card' ); ?>>
 							<div class="dnth-tut-cover">
@@ -133,6 +276,13 @@ $page_url        = get_permalink();
 											alt="<?php echo esc_attr( $tut_title_alt ); ?>"
 											loading="lazy"
 										>
+									<?php else : ?>
+										<div class="dnth-tut-cover-frame" style="<?php echo esc_attr( $cover_style ); ?>">
+											<div class="dnth-tut-cover-top">
+												<span class="dnth-tut-cover-pill"><?php echo esc_html( $cat_pill_text ); ?></span>
+											</div>
+											<h3 class="dnth-tut-cover-heading"><?php the_title(); ?></h3>
+										</div>
 									<?php endif; ?>
 								</a>
 								<?php if ( '' !== trim( $youtube_url ) ) : ?>
