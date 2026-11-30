@@ -7,6 +7,210 @@
 
 defined( 'ABSPATH' ) || exit;
 
+if ( ! function_exists( 'devnahian_get_home_inner_palette' ) ) {
+	/**
+	 * Resolve a deterministic visual palette matching inner page cover thumbnails.
+	 *
+	 * @param string $seed_text Seed text (category slug/name, tech stack, or title).
+	 * @return array{bg:string,accent:string,pill_bg:string,pill_border:string,pill_text:string}
+	 */
+	function devnahian_get_home_inner_palette( $seed_text ) {
+		$palettes = array(
+			'wordpress'  => array(
+				'bg'          => 'radial-gradient(ellipse 75% 75% at 88% 12%, rgba(56, 189, 248, 0.30), transparent 60%), radial-gradient(ellipse 65% 65% at 12% 92%, rgba(14, 165, 233, 0.24), transparent 65%), linear-gradient(145deg, #071324 0%, #0c2d48 55%, #0f172a 100%)',
+				'accent'      => 'linear-gradient(90deg, #38bdf8 0%, #0ea5e9 55%, #7dd3fc 100%)',
+				'pill_bg'     => 'rgba(56, 189, 248, 0.18)',
+				'pill_border' => 'rgba(56, 189, 248, 0.45)',
+				'pill_text'   => '#7dd3fc',
+			),
+			'css'        => array(
+				'bg'          => 'radial-gradient(ellipse 75% 75% at 88% 12%, rgba(236, 72, 153, 0.28), transparent 60%), radial-gradient(ellipse 65% 65% at 12% 92%, rgba(168, 85, 247, 0.24), transparent 65%), linear-gradient(145deg, #1a0b2e 0%, #3b0764 55%, #0f172a 100%)',
+				'accent'      => 'linear-gradient(90deg, #f472b6 0%, #c084fc 55%, #38bdf8 100%)',
+				'pill_bg'     => 'rgba(244, 114, 182, 0.18)',
+				'pill_border' => 'rgba(244, 114, 182, 0.45)',
+				'pill_text'   => '#f9a8d4',
+			),
+			'javascript' => array(
+				'bg'          => 'radial-gradient(ellipse 75% 75% at 88% 12%, rgba(250, 204, 21, 0.26), transparent 60%), radial-gradient(ellipse 65% 65% at 12% 92%, rgba(245, 158, 11, 0.22), transparent 65%), linear-gradient(145deg, #1c1917 0%, #422006 58%, #0f172a 100%)',
+				'accent'      => 'linear-gradient(90deg, #facc15 0%, #fb923c 55%, #fde047 100%)',
+				'pill_bg'     => 'rgba(250, 204, 21, 0.18)',
+				'pill_border' => 'rgba(250, 204, 21, 0.45)',
+				'pill_text'   => '#fde047',
+			),
+			'php'        => array(
+				'bg'          => 'radial-gradient(ellipse 75% 75% at 88% 12%, rgba(129, 140, 248, 0.30), transparent 60%), radial-gradient(ellipse 65% 65% at 12% 92%, rgba(99, 102, 241, 0.25), transparent 65%), linear-gradient(145deg, #111633 0%, #1e1b4b 55%, #0f172a 100%)',
+				'accent'      => 'linear-gradient(90deg, #818cf8 0%, #a78bfa 55%, #38bdf8 100%)',
+				'pill_bg'     => 'rgba(129, 140, 248, 0.18)',
+				'pill_border' => 'rgba(129, 140, 248, 0.45)',
+				'pill_text'   => '#a5b4fc',
+			),
+			'emerald'    => array(
+				'bg'          => 'radial-gradient(ellipse 75% 75% at 88% 12%, rgba(52, 211, 153, 0.28), transparent 60%), radial-gradient(ellipse 65% 65% at 12% 92%, rgba(16, 185, 129, 0.22), transparent 65%), linear-gradient(145deg, #06221c 0%, #064e3b 55%, #0f172a 100%)',
+				'accent'      => 'linear-gradient(90deg, #34d399 0%, #2dd4bf 55%, #38bdf8 100%)',
+				'pill_bg'     => 'rgba(52, 211, 153, 0.18)',
+				'pill_border' => 'rgba(52, 211, 153, 0.45)',
+				'pill_text'   => '#6ee7b7',
+			),
+		);
+
+		$lower = strtolower( trim( (string) $seed_text ) );
+		if ( false !== strpos( $lower, 'woo' ) || false !== strpos( $lower, 'shop' ) || false !== strpos( $lower, 'store' ) || false !== strpos( $lower, 'tutorial' ) || false !== strpos( $lower, 'guide' ) ) {
+			return $palettes['emerald'];
+		}
+		if ( 'js' === $lower || false !== strpos( $lower, 'javascript' ) || false !== strpos( $lower, 'js' ) || false !== strpos( $lower, 'acf' ) ) {
+			return $palettes['javascript'];
+		}
+		if ( false !== strpos( $lower, 'css' ) || false !== strpos( $lower, 'tailwind' ) || false !== strpos( $lower, 'sass' ) ) {
+			return $palettes['css'];
+		}
+		if ( false !== strpos( $lower, 'php' ) || false !== strpos( $lower, 'elementor' ) || false !== strpos( $lower, 'react' ) || false !== strpos( $lower, 'block' ) ) {
+			return $palettes['php'];
+		}
+		if ( false !== strpos( $lower, 'wordpress' ) || 'wp' === $lower || false !== strpos( $lower, 'plugin' ) ) {
+			return $palettes['wordpress'];
+		}
+
+		$list = array_values( $palettes );
+		$idx  = abs( (int) crc32( '' !== $lower ? $lower : 'devnahian-home' ) ) % count( $list );
+		return $list[ $idx ];
+	}
+}
+
+if ( ! function_exists( 'devnahian_enqueue_home_inner_cover_styles' ) ) {
+	/**
+	 * Enqueue inner-page-style CSS thumbnail styles for home project & blog fallback covers.
+	 */
+	function devnahian_enqueue_home_inner_cover_styles() {
+		if ( is_admin() ) {
+			return;
+		}
+
+		$handle = wp_style_is( 'devnahian-style', 'enqueued' ) ? 'devnahian-style' : 'devnahian-home-covers';
+		if ( 'devnahian-home-covers' === $handle ) {
+			wp_register_style( $handle, false, array(), defined( 'DEVNAHIAN_VERSION' ) ? DEVNAHIAN_VERSION : '1.0.0' );
+			wp_enqueue_style( $handle );
+		}
+
+		$css = '
+			.dnth-home-inner-cover {
+				position: relative;
+				width: 100%;
+				height: 100%;
+				min-height: 205px;
+				padding: 16px 18px;
+				display: flex;
+				flex-direction: column;
+				justify-content: space-between;
+				gap: 12px;
+				background: var(--dnth-hc-bg, linear-gradient(145deg, #071324 0%, #0c2d48 55%, #0f172a 100%));
+				color: #f8fafc;
+				overflow: hidden;
+			}
+			.dnth-home-inner-cover::before {
+				content: "";
+				position: absolute;
+				inset: 0;
+				background-image:
+					linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+					linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+				background-size: 22px 22px;
+				mask-image: linear-gradient(to bottom, #000 25%, transparent 100%);
+				-webkit-mask-image: linear-gradient(to bottom, #000 25%, transparent 100%);
+				pointer-events: none;
+			}
+			.dnth-home-inner-cover::after {
+				content: "";
+				position: absolute;
+				left: 0;
+				right: 0;
+				bottom: 0;
+				height: 3.5px;
+				background: var(--dnth-hc-accent, linear-gradient(90deg, #38bdf8 0%, #0ea5e9 55%, #7dd3fc 100%));
+				pointer-events: none;
+			}
+			.dnth-home-inner-cover-top {
+				position: relative;
+				z-index: 2;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 8px;
+			}
+			.dnth-home-inner-cover-dots {
+				display: inline-flex;
+				align-items: center;
+				gap: 5px;
+			}
+			.dnth-home-inner-cover-dots span {
+				width: 7px;
+				height: 7px;
+				border-radius: 999px;
+			}
+			.dnth-home-inner-cover-dots span:nth-child(1) { background: rgba(248, 113, 113, 0.88); }
+			.dnth-home-inner-cover-dots span:nth-child(2) { background: rgba(251, 191, 36, 0.88); }
+			.dnth-home-inner-cover-dots span:nth-child(3) { background: rgba(52, 211, 153, 0.88); }
+			.dnth-home-inner-cover-pill {
+				font-family: "JetBrains Mono", monospace;
+				font-size: 10.5px;
+				font-weight: 700;
+				letter-spacing: 0.4px;
+				padding: 3px 9px;
+				border-radius: 999px;
+				background: var(--dnth-hc-pill-bg, rgba(56, 189, 248, 0.18));
+				border: 1px solid var(--dnth-hc-pill-border, rgba(56, 189, 248, 0.45));
+				color: var(--dnth-hc-pill-text, #7dd3fc);
+				white-space: nowrap;
+				max-width: 175px;
+				overflow: hidden;
+				text-overflow: ellipsis;
+			}
+			.dnth-home-inner-cover-title {
+				position: relative;
+				z-index: 2;
+				margin: 0;
+				font-size: 17px;
+				font-weight: 800;
+				line-height: 1.3;
+				letter-spacing: -0.35px;
+				color: #f8fafc;
+				display: -webkit-box;
+				-webkit-line-clamp: 3;
+				-webkit-box-orient: vertical;
+				overflow: hidden;
+			}
+			.dnth-home-inner-cover-foot {
+				position: relative;
+				z-index: 2;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 10px;
+				padding-top: 9px;
+				border-top: 1px solid rgba(255, 255, 255, 0.14);
+				font-family: "JetBrains Mono", monospace;
+				font-size: 10.5px;
+				color: #cbd5e1;
+			}
+			.dnth-project-thumb.has-inner-cover,
+			.dnth-blog-cover.has-inner-cover {
+				padding: 0;
+				display: block;
+			}
+			.dnth-project-thumb.has-inner-cover::after,
+			.dnth-blog-cover.has-inner-cover::after,
+			.dnth-project-thumb.has-inner-cover .dnth-project-badge,
+			.dnth-project-thumb.has-inner-cover .dnth-project-cover-title,
+			.dnth-blog-cover.has-inner-cover .dnth-blog-cat,
+			.dnth-blog-cover.has-inner-cover .dnth-blog-cover-title {
+				display: none;
+			}
+		';
+
+		wp_add_inline_style( $handle, $css );
+	}
+}
+add_action( 'wp_enqueue_scripts', 'devnahian_enqueue_home_inner_cover_styles', 33 );
+
 get_header();
 
 if ( ! function_exists( 'plugins_api' ) ) {
@@ -27,26 +231,6 @@ if ( ! function_exists( 'devnahian_get_cover_title' ) ) {
 			return $custom;
 		}
 		return get_the_title( $post_id );
-	}
-}
-
-if ( ! function_exists( 'devnahian_get_home_card_gradient' ) ) {
-	/**
-	 * Resolve a deterministic gradient background for fallback cards without thumbnails.
-	 *
-	 * @param string $seed Seed text for color selection.
-	 * @return string
-	 */
-	function devnahian_get_home_card_gradient( $seed ) {
-		$gradients = array(
-			'linear-gradient(135deg, #0f172a 0%, #0284c7 100%)',
-			'linear-gradient(135deg, #1e1b4b 0%, #4f46e5 100%)',
-			'linear-gradient(135deg, #064e3b 0%, #059669 100%)',
-			'linear-gradient(135deg, #4c0519 0%, #db2777 100%)',
-			'linear-gradient(135deg, #422006 0%, #d97706 100%)',
-		);
-		$idx       = abs( (int) crc32( '' !== trim( (string) $seed ) ? (string) $seed : 'devnahian-home' ) ) % count( $gradients );
-		return $gradients[ $idx ];
 	}
 }
 
@@ -600,17 +784,26 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 							$proj_stack = get_post_meta( $proj_id, 'project_stack', true );
 						}
 						$proj_badge = is_array( $proj_stack ) ? (string) reset( $proj_stack ) : (string) $proj_stack;
-						$proj_badge = '' !== trim( $proj_badge ) ? $proj_badge : __( 'WordPress', 'devnahian' );
+						$proj_badge = '' !== trim( $proj_badge ) ? trim( $proj_badge ) : __( 'WordPress', 'devnahian' );
 
 						$proj_desc   = (string) get_post_meta( $proj_id, '_project_description', true );
 						$proj_desc   = '' !== trim( $proj_desc ) ? $proj_desc : get_the_excerpt();
 						$cover_title = devnahian_get_cover_title( $proj_id, '_project_cover_title' );
 						$proj_link   = get_permalink( $proj_id );
-						$proj_bg     = devnahian_get_home_card_gradient( $proj_badge . $cover_title );
+						$has_thumb   = has_post_thumbnail( $proj_id );
+						$palette     = devnahian_get_home_inner_palette( $proj_badge . ' ' . $cover_title );
+						$cover_style = sprintf(
+							'--dnth-hc-bg:%1$s;--dnth-hc-accent:%2$s;--dnth-hc-pill-bg:%3$s;--dnth-hc-pill-border:%4$s;--dnth-hc-pill-text:%5$s;',
+							$palette['bg'],
+							$palette['accent'],
+							$palette['pill_bg'],
+							$palette['pill_border'],
+							$palette['pill_text']
+						);
 						?>
 						<article class="dnth-project-card">
-							<a href="<?php echo esc_url( $proj_link ); ?>" class="dnth-project-thumb" style="background:<?php echo esc_attr( $proj_bg ); ?>;">
-								<?php if ( has_post_thumbnail( $proj_id ) ) : ?>
+							<a href="<?php echo esc_url( $proj_link ); ?>" class="dnth-project-thumb <?php echo ! $has_thumb ? 'has-inner-cover' : ''; ?>">
+								<?php if ( $has_thumb ) : ?>
 									<?php
 									echo wp_kses_post(
 										get_the_post_thumbnail(
@@ -623,11 +816,25 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 										)
 									);
 									?>
+									<div>
+										<span class="dnth-project-badge"><?php echo esc_html( $proj_badge ); ?></span>
+										<span class="dnth-project-cover-title"><?php echo esc_html( $cover_title ); ?></span>
+									</div>
+								<?php else : ?>
+									<div class="dnth-home-inner-cover" style="<?php echo esc_attr( $cover_style ); ?>">
+										<div class="dnth-home-inner-cover-top">
+											<span class="dnth-home-inner-cover-dots" aria-hidden="true">
+												<span></span><span></span><span></span>
+											</span>
+											<span class="dnth-home-inner-cover-pill"><?php echo esc_html( $proj_badge ); ?></span>
+										</div>
+										<h3 class="dnth-home-inner-cover-title"><?php echo esc_html( $cover_title ); ?></h3>
+										<div class="dnth-home-inner-cover-foot">
+											<span><?php esc_html_e( 'Case Study', 'devnahian' ); ?></span>
+											<span><?php echo esc_html( get_the_date( 'Y', $proj_id ) ); ?></span>
+										</div>
+									</div>
 								<?php endif; ?>
-								<div>
-									<span class="dnth-project-badge"><?php echo esc_html( $proj_badge ); ?></span>
-									<span class="dnth-project-cover-title"><?php echo esc_html( $cover_title ); ?></span>
-								</div>
 							</a>
 							<div class="dnth-project-body">
 								<h3>
@@ -647,56 +854,64 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 					<?php endwhile; ?>
 					<?php wp_reset_postdata(); ?>
 				<?php else : ?>
-					<article class="dnth-project-card">
-						<div class="dnth-project-thumb" style="background:linear-gradient(135deg,#0f172a,#0284c7);">
-							<div>
-								<span class="dnth-project-badge">Elementor + ACF Pro</span>
-								<span class="dnth-project-cover-title"><?php esc_html_e( 'Vehicle & Car Booking Platform', 'devnahian' ); ?></span>
+					<?php
+					$fallback_projects = array(
+						array(
+							'badge' => 'Elementor + ACF Pro',
+							'title' => __( 'Vehicle & Car Booking Platform', 'devnahian' ),
+							'desc'  => __( 'Custom fields, dynamic archive filters, and clean booking inquiry flows tailored for rental businesses.', 'devnahian' ),
+							'tag'   => 'WordPress & ACF',
+						),
+						array(
+							'badge' => 'WooCommerce',
+							'title' => __( 'Custom Storefront & Loop Grids', 'devnahian' ),
+							'desc'  => __( 'Streamlined product cards, custom cart/checkout styling, and mobile-first shopping layouts.', 'devnahian' ),
+							'tag'   => 'WooCommerce',
+						),
+						array(
+							'badge' => 'Custom Plugin & Theme',
+							'title' => __( 'Agency & Service Business Sites', 'devnahian' ),
+							'desc'  => __( 'Fast-loading business sites and lightweight WordPress plugins built for easy day-to-day content management.', 'devnahian' ),
+							'tag'   => 'PHP & WordPress',
+						),
+					);
+					foreach ( $fallback_projects as $fb_proj ) :
+						$palette     = devnahian_get_home_inner_palette( $fb_proj['badge'] . ' ' . $fb_proj['title'] );
+						$cover_style = sprintf(
+							'--dnth-hc-bg:%1$s;--dnth-hc-accent:%2$s;--dnth-hc-pill-bg:%3$s;--dnth-hc-pill-border:%4$s;--dnth-hc-pill-text:%5$s;',
+							$palette['bg'],
+							$palette['accent'],
+							$palette['pill_bg'],
+							$palette['pill_border'],
+							$palette['pill_text']
+						);
+						?>
+						<article class="dnth-project-card">
+							<div class="dnth-project-thumb has-inner-cover">
+								<div class="dnth-home-inner-cover" style="<?php echo esc_attr( $cover_style ); ?>">
+									<div class="dnth-home-inner-cover-top">
+										<span class="dnth-home-inner-cover-dots" aria-hidden="true">
+											<span></span><span></span><span></span>
+										</span>
+										<span class="dnth-home-inner-cover-pill"><?php echo esc_html( $fb_proj['badge'] ); ?></span>
+									</div>
+									<h3 class="dnth-home-inner-cover-title"><?php echo esc_html( $fb_proj['title'] ); ?></h3>
+									<div class="dnth-home-inner-cover-foot">
+										<span><?php esc_html_e( 'Case Study', 'devnahian' ); ?></span>
+										<span><?php echo esc_html( gmdate( 'Y' ) ); ?></span>
+									</div>
+								</div>
 							</div>
-						</div>
-						<div class="dnth-project-body">
-							<h3><?php esc_html_e( 'Vehicle & Car Booking Platform', 'devnahian' ); ?></h3>
-							<p><?php esc_html_e( 'Custom fields, dynamic archive filters, and clean booking inquiry flows tailored for rental businesses.', 'devnahian' ); ?></p>
-							<div class="dnth-project-foot">
-								<span class="dnth-tech-tag">WordPress &amp; ACF</span>
-								<a href="#dnth-hire-cta" class="dnth-project-link"><?php esc_html_e( 'Request Similar', 'devnahian' ); ?> &rarr;</a>
+							<div class="dnth-project-body">
+								<h3><?php echo esc_html( $fb_proj['title'] ); ?></h3>
+								<p><?php echo esc_html( $fb_proj['desc'] ); ?></p>
+								<div class="dnth-project-foot">
+									<span class="dnth-tech-tag"><?php echo esc_html( $fb_proj['tag'] ); ?></span>
+									<a href="#dnth-hire-cta" class="dnth-project-link"><?php esc_html_e( 'Request Similar', 'devnahian' ); ?> &rarr;</a>
+								</div>
 							</div>
-						</div>
-					</article>
-
-					<article class="dnth-project-card">
-						<div class="dnth-project-thumb" style="background:linear-gradient(135deg,#064e3b,#059669);">
-							<div>
-								<span class="dnth-project-badge">WooCommerce</span>
-								<span class="dnth-project-cover-title"><?php esc_html_e( 'Custom Storefront & Loop Grids', 'devnahian' ); ?></span>
-							</div>
-						</div>
-						<div class="dnth-project-body">
-							<h3><?php esc_html_e( 'Custom Storefront & Loop Grids', 'devnahian' ); ?></h3>
-							<p><?php esc_html_e( 'Streamlined product cards, custom cart/checkout styling, and mobile-first shopping layouts.', 'devnahian' ); ?></p>
-							<div class="dnth-project-foot">
-								<span class="dnth-tech-tag">WooCommerce</span>
-								<a href="#dnth-hire-cta" class="dnth-project-link"><?php esc_html_e( 'Request Similar', 'devnahian' ); ?> &rarr;</a>
-							</div>
-						</div>
-					</article>
-
-					<article class="dnth-project-card">
-						<div class="dnth-project-thumb" style="background:linear-gradient(135deg,#312e81,#6366f1);">
-							<div>
-								<span class="dnth-project-badge">Custom Plugin &amp; Theme</span>
-								<span class="dnth-project-cover-title"><?php esc_html_e( 'Agency & Service Business Sites', 'devnahian' ); ?></span>
-							</div>
-						</div>
-						<div class="dnth-project-body">
-							<h3><?php esc_html_e( 'Agency & Service Business Sites', 'devnahian' ); ?></h3>
-							<p><?php esc_html_e( 'Fast-loading business sites and lightweight WordPress plugins built for easy day-to-day content management.', 'devnahian' ); ?></p>
-							<div class="dnth-project-foot">
-								<span class="dnth-tech-tag">PHP &amp; WordPress</span>
-								<a href="#dnth-hire-cta" class="dnth-project-link"><?php esc_html_e( 'Request Similar', 'devnahian' ); ?> &rarr;</a>
-							</div>
-						</div>
-					</article>
+						</article>
+					<?php endforeach; ?>
 				<?php endif; ?>
 			</div>
 		</div>
@@ -940,18 +1155,43 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 				if ( $latest_posts_query->have_posts() ) :
 					while ( $latest_posts_query->have_posts() ) :
 						$latest_posts_query->the_post();
+						$post_id     = get_the_ID();
 						$author_id   = get_the_author_meta( 'ID' );
-						$categories  = get_the_category();
+						$categories  = get_the_category( $post_id );
 						$primary_cat = ! empty( $categories ) ? $categories[0]->name : __( 'Article', 'devnahian' );
-						$cover_bg    = devnahian_get_home_card_gradient( $primary_cat . get_the_ID() );
+						$cat_slug    = ! empty( $categories ) ? $categories[0]->slug : 'article';
+						$has_thumb   = has_post_thumbnail( $post_id );
+						$palette     = devnahian_get_home_inner_palette( $cat_slug . ' ' . $primary_cat );
+						$cover_style = sprintf(
+							'--dnth-hc-bg:%1$s;--dnth-hc-accent:%2$s;--dnth-hc-pill-bg:%3$s;--dnth-hc-pill-border:%4$s;--dnth-hc-pill-text:%5$s;',
+							$palette['bg'],
+							$palette['accent'],
+							$palette['pill_bg'],
+							$palette['pill_border'],
+							$palette['pill_text']
+						);
 						?>
-						<article id="post-<?php the_ID(); ?>" <?php post_class( 'dnth-blog-card' ); ?>>
-							<a href="<?php the_permalink(); ?>" class="dnth-blog-cover" style="background:<?php echo esc_attr( $cover_bg ); ?>;">
-								<?php if ( has_post_thumbnail() ) : ?>
-									<?php echo wp_kses_post( get_the_post_thumbnail( get_the_ID(), 'medium_large', array( 'loading' => 'lazy' ) ) ); ?>
+						<article id="post-<?php echo (int) $post_id; ?>" <?php post_class( 'dnth-blog-card' ); ?>>
+							<a href="<?php the_permalink(); ?>" class="dnth-blog-cover <?php echo ! $has_thumb ? 'has-inner-cover' : ''; ?>" style="<?php echo esc_attr( $palette['bg'] ); ?>">
+								<?php if ( $has_thumb ) : ?>
+									<?php echo wp_kses_post( get_the_post_thumbnail( $post_id, 'medium_large', array( 'loading' => 'lazy' ) ) ); ?>
+									<span class="dnth-blog-cat"><?php echo esc_html( $primary_cat ); ?></span>
+									<div class="dnth-blog-cover-title"><?php the_title(); ?></div>
+								<?php else : ?>
+									<div class="dnth-home-inner-cover" style="<?php echo esc_attr( $cover_style ); ?>">
+										<div class="dnth-home-inner-cover-top">
+											<span class="dnth-home-inner-cover-dots" aria-hidden="true">
+												<span></span><span></span><span></span>
+											</span>
+											<span class="dnth-home-inner-cover-pill"><?php echo esc_html( $primary_cat ); ?></span>
+										</div>
+										<h3 class="dnth-home-inner-cover-title"><?php the_title(); ?></h3>
+										<div class="dnth-home-inner-cover-foot">
+											<span><?php echo esc_html( get_the_author() ); ?></span>
+											<span><?php echo esc_html( get_the_date( 'M j, Y', $post_id ) ); ?></span>
+										</div>
+									</div>
 								<?php endif; ?>
-								<span class="dnth-blog-cat"><?php echo esc_html( $primary_cat ); ?></span>
-								<div class="dnth-blog-cover-title"><?php the_title(); ?></div>
 							</a>
 							<div class="dnth-blog-body">
 								<div class="dnth-blog-meta">
