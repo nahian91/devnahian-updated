@@ -1,7 +1,7 @@
 <?php
 /**
  * Today's Total Views (Top), Post Milestones, Period Cards,
- * and Leaderboard (Pagination, 6M+ Red Badge, Clickable Column Headers) under Posts -> Analytics.
+ * and Leaderboard (Pagination, 6M+ Red Badge, Promotion/Demotion Arrows, Clickable Column Headers) under Posts -> Analytics.
  *
  * @package devnahian
  */
@@ -113,7 +113,7 @@ function devnahian_track_daily_post_views() {
 	}
 
 	update_option( 'dnth_daily_post_view_log', $history, false );
-	delete_transient( 'dnth_admin_post_analytics_v4' );
+	delete_transient( 'dnth_admin_post_analytics_v5' );
 }
 add_action( 'template_redirect', 'devnahian_track_daily_post_views', 25 );
 
@@ -381,14 +381,15 @@ function devnahian_is_updated_six_months_ago_or_more( $modified_raw ) {
 }
 
 /**
- * Fetch all published posts with milestone counts and leaderboard rows.
+ * Fetch all published posts with milestone counts, leaderboard rows,
+ * and views movement (promoted up vs demoted down).
  *
  * @return array{total_posts:int,counts:array<int,int>,leaderboard:array<int,array<string,mixed>>,stale_count:int}
  */
 function devnahian_get_posts_analytics_bundle() {
 	global $wpdb;
 
-	$cache_key = 'dnth_admin_post_analytics_v4';
+	$cache_key = 'dnth_admin_post_analytics_v5';
 	$cached    = get_transient( $cache_key );
 	if ( is_array( $cached ) && isset( $cached['counts'], $cached['leaderboard'] ) ) {
 		return $cached;
@@ -429,9 +430,15 @@ function devnahian_get_posts_analytics_bundle() {
 		ORDER BY view_total DESC, reaction_total DESC, p.post_modified DESC"
 	);
 
-	$total_posts = 0;
-	$stale_count = 0;
-	$leaderboard = array();
+	$prev_snapshot = get_option( 'dnth_leaderboard_prev_views', array() );
+	if ( ! is_array( $prev_snapshot ) ) {
+		$prev_snapshot = array();
+	}
+
+	$next_snapshot = array();
+	$total_posts   = 0;
+	$stale_count   = 0;
+	$leaderboard   = array();
 
 	if ( is_array( $rows ) ) {
 		$total_posts = count( $rows );
@@ -441,6 +448,20 @@ function devnahian_get_posts_analytics_bundle() {
 			$reactions = absint( $row->reaction_total );
 			$views     = absint( $row->view_total );
 			$score     = $views + $reactions;
+
+			$next_snapshot[ $pid ] = $views;
+
+			$view_move = 'same';
+			$view_diff = 0;
+			if ( array_key_exists( $pid, $prev_snapshot ) ) {
+				$prev_v    = absint( $prev_snapshot[ $pid ] );
+				$view_diff = $views - $prev_v;
+				if ( $view_diff > 0 ) {
+					$view_move = 'up';
+				} elseif ( $view_diff < 0 ) {
+					$view_move = 'down';
+				}
+			}
 
 			foreach ( $milestones as $ms ) {
 				if ( $score >= $ms ) {
@@ -456,8 +477,8 @@ function devnahian_get_posts_analytics_bundle() {
 				has_post_thumbnail( $pid )
 			);
 
-			$mod_raw = (string) $row->post_modified;
-			$mod_ts  = strtotime( $mod_raw );
+			$mod_raw  = (string) $row->post_modified;
+			$mod_ts   = strtotime( $mod_raw );
 			$is_stale = devnahian_is_updated_six_months_ago_or_more( $mod_raw );
 			if ( $is_stale ) {
 				++$stale_count;
@@ -470,6 +491,8 @@ function devnahian_get_posts_analytics_bundle() {
 				'title'            => $title_clean,
 				'title_sort'       => strtolower( $title_clean ),
 				'views'            => $views,
+				'view_move'        => $view_move,
+				'view_diff'        => $view_diff,
 				'quality_score'    => $quality['score'],
 				'quality_label'    => $quality['label'],
 				'quality_tone'     => $quality['tone'],
@@ -481,6 +504,8 @@ function devnahian_get_posts_analytics_bundle() {
 			);
 		}
 	}
+
+	update_option( 'dnth_leaderboard_prev_views', $next_snapshot, false );
 
 	usort(
 		$leaderboard,
@@ -504,7 +529,7 @@ function devnahian_get_posts_analytics_bundle() {
  * Flush analytics cache when post or reaction updates.
  */
 function devnahian_flush_post_analytics_cache() {
-	delete_transient( 'dnth_admin_post_analytics_v4' );
+	delete_transient( 'dnth_admin_post_analytics_v5' );
 }
 add_action( 'save_post_post', 'devnahian_flush_post_analytics_cache' );
 add_action( 'wp_ajax_dnth_rate_post', 'devnahian_flush_post_analytics_cache', 1 );
@@ -513,8 +538,8 @@ add_action( 'wp_ajax_nopriv_dnth_rate_post', 'devnahian_flush_post_analytics_cac
 /**
  * Build clickable column header link for Leaderboard sorting/filtering.
  *
- * @param string $col_key     Column key ('title', 'views', 'rating', 'updated').
- * @param string $label       Visible column header label.
+ * @param string $col_key      Column key ('title', 'views', 'rating', 'updated').
+ * @param string $label        Visible column header label.
  * @param string $curr_orderby Active orderby key.
  * @param string $curr_order   Active order direction ('asc' or 'desc').
  * @param string $base_url     Base admin URL with period & filter preserved.
@@ -581,7 +606,7 @@ function devnahian_render_post_analytics_page() {
 		),
 		'leaderboard' => array(
 			'label'   => __( 'Leaderboard', 'devnahian' ),
-			'compare' => __( 'Click any column heading to sort/filter • Red badge = Updated 6+ months ago', 'devnahian' ),
+			'compare' => __( 'Click any column heading to sort/filter • Green ▲ = Improved • Red ▼ = Dropped', 'devnahian' ),
 			'empty'   => __( 'No published posts match the current view.', 'devnahian' ),
 		),
 	);
@@ -1094,7 +1119,7 @@ function devnahian_render_post_analytics_page() {
 				color: #0284c7;
 			}
 
-			/* Leaderboard Toolbar, Sortable Headings, 6M Red Badge & Pagination */
+			/* Leaderboard Toolbar, Sortable Headings, Views Promotion/Demotion, 6M Red Badge & Pagination */
 			.dnth-lb-toolbar {
 				display: flex;
 				align-items: center;
@@ -1147,6 +1172,37 @@ function devnahian_render_post_analytics_page() {
 			.dnth-sort-arrow {
 				font-size: 12px;
 				opacity: 0.85;
+			}
+			.dnth-lb-views-cell {
+				display: inline-flex;
+				align-items: center;
+				gap: 7px;
+				flex-wrap: wrap;
+			}
+			.dnth-lb-views-num {
+				font-size: 14px;
+				font-weight: 800;
+				color: #0f172a;
+			}
+			.dnth-move-badge {
+				display: inline-flex;
+				align-items: center;
+				gap: 3px;
+				padding: 2px 8px;
+				border-radius: 999px;
+				font-size: 11px;
+				font-weight: 800;
+				line-height: 1.25;
+			}
+			.dnth-move-badge.is-promo {
+				background: #dcfce7;
+				color: #15803d;
+				border: 1px solid #86efac;
+			}
+			.dnth-move-badge.is-demo {
+				background: #fee2e2;
+				color: #b91c1c;
+				border: 1px solid #fca5a5;
 			}
 			.dnth-lb-rating-wrap {
 				display: flex;
@@ -1351,7 +1407,7 @@ function devnahian_render_post_analytics_page() {
 							<tr>
 								<th style="width:65px;"><?php esc_html_e( 'Rank', 'devnahian' ); ?></th>
 								<th><?php echo wp_kses_post( devnahian_render_leaderboard_sort_header( 'title', __( 'Post Title', 'devnahian' ), $orderby, $order, $lb_filter_base ) ); ?></th>
-								<th style="width:120px;"><?php echo wp_kses_post( devnahian_render_leaderboard_sort_header( 'views', __( 'Views', 'devnahian' ), $orderby, $order, $lb_filter_base ) ); ?></th>
+								<th style="width:185px;"><?php echo wp_kses_post( devnahian_render_leaderboard_sort_header( 'views', __( 'Views', 'devnahian' ), $orderby, $order, $lb_filter_base ) ); ?></th>
 								<th style="width:245px;"><?php echo wp_kses_post( devnahian_render_leaderboard_sort_header( 'rating', __( 'Content & UX Rating (/10)', 'devnahian' ), $orderby, $order, $lb_filter_base ) ); ?></th>
 								<th style="width:210px;"><?php echo wp_kses_post( devnahian_render_leaderboard_sort_header( 'updated', __( 'Last Updated', 'devnahian' ), $orderby, $order, $lb_filter_base ) ); ?></th>
 							</tr>
@@ -1371,6 +1427,8 @@ function devnahian_render_post_analytics_page() {
 									? mysql2date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (string) $lb_row['last_updated_raw'] )
 									: __( 'N/A', 'devnahian' );
 								$is_stale_6m     = ! empty( $lb_row['is_stale_6m'] );
+								$view_move       = (string) ( $lb_row['view_move'] ?? 'same' );
+								$view_diff       = (int) ( $lb_row['view_diff'] ?? 0 );
 								?>
 								<tr>
 									<td><strong>#<?php echo esc_html( number_format_i18n( $display_rank ) ); ?></strong></td>
@@ -1390,7 +1448,22 @@ function devnahian_render_post_analytics_page() {
 											</div>
 										<?php endif; ?>
 									</td>
-									<td><strong><?php echo esc_html( number_format_i18n( (int) $lb_row['views'] ) ); ?></strong></td>
+									<td>
+										<div class="dnth-lb-views-cell">
+											<span class="dnth-lb-views-num"><?php echo esc_html( number_format_i18n( (int) $lb_row['views'] ) ); ?></span>
+											<?php if ( 'up' === $view_move ) : ?>
+												<span class="dnth-move-badge is-promo" title="<?php esc_attr_e( 'Improved views', 'devnahian' ); ?>">
+													<span aria-hidden="true">&#9650;</span>
+													<span>+<?php echo esc_html( number_format_i18n( abs( $view_diff ) ) ); ?></span>
+												</span>
+											<?php elseif ( 'down' === $view_move ) : ?>
+												<span class="dnth-move-badge is-demo" title="<?php esc_attr_e( 'Decreased views', 'devnahian' ); ?>">
+													<span aria-hidden="true">&#9660;</span>
+													<span>-<?php echo esc_html( number_format_i18n( abs( $view_diff ) ) ); ?></span>
+												</span>
+											<?php endif; ?>
+										</div>
+									</td>
 									<td>
 										<div class="dnth-lb-rating-wrap">
 											<span class="dnth-lb-score-badge <?php echo esc_attr( $badge_cls ); ?>">
