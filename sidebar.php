@@ -28,7 +28,7 @@ $host_name        = get_theme_mod( 'dnth_host_partner_name', 'ExonHost' );
 $host_tagline     = get_theme_mod( 'dnth_host_partner_tagline', 'Reliable high-speed hosting for WordPress & web apps.' );
 $host_coupon_code = get_theme_mod( 'dnth_host_coupon_code', 'NAHIAN' );
 $host_discount    = get_theme_mod( 'dnth_host_discount_label', '30% OFF' );
-$host_aff_url     = get_theme_mod( 'dnth_host_affiliate_url', 'https://exonhost.com/' );
+$host_aff_url     = get_theme_mod( 'dnth_host_affiliate_url', 'https://my.exonhost.com/affiliate?aff=4066' );
 ?>
 
 <aside id="secondary" class="sidebar widget-area">
