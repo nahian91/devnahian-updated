@@ -3,8 +3,9 @@
  * The template for displaying all single posts.
  *
  * Optimized for:
- * - Unique post views tracking
+ * - Unique / daily post views tracking
  * - Reading time
+ * - Pro links and tables styling
  * - Related posts
  * - Emoji post ratings (percentage) & social share card
  *
@@ -15,12 +16,168 @@
 
 defined( 'ABSPATH' ) || exit;
 
+if ( ! function_exists( 'devnahian_enqueue_single_post_pro_styles_inline' ) ) {
+	/**
+	 * Enqueue pro styles for links and tables inside single posts.
+	 */
+	function devnahian_enqueue_single_post_pro_styles_inline() {
+		if ( is_admin() || ! is_singular( 'post' ) ) {
+			return;
+		}
+
+		$handle = wp_style_is( 'devnahian-theme-style', 'enqueued' )
+			? 'devnahian-theme-style'
+			: ( wp_style_is( 'devnahian-style', 'enqueued' ) ? 'devnahian-style' : 'devnahian-single-pro' );
+
+		if ( 'devnahian-single-pro' === $handle ) {
+			wp_register_style( $handle, false, array(), defined( 'DEVNAHIAN_VERSION' ) ? DEVNAHIAN_VERSION : '1.0.0' );
+			wp_enqueue_style( $handle );
+		}
+
+		$css = '
+			/* Links inside single post content */
+			:is(.single-post .entry-content, .single-post .post-content, .single-post .dnth-article-body, .single-post .dnth-single-article) a:not([class*="btn"]):not([class*="button"]):not(.dnth-toc-link):not(.dnth-share-btn):not(.dnth-related-cat) {
+				position: relative;
+				color: #0284c7;
+				font-weight: 600;
+				text-decoration: none;
+				background-image: linear-gradient(currentColor, currentColor);
+				background-position: 0 100%;
+				background-repeat: no-repeat;
+				background-size: 0% 1.5px;
+				padding-bottom: 1px;
+				border-radius: 3px;
+				transition: color 0.18s ease, background-size 0.24s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease;
+			}
+
+			:is(.single-post .entry-content, .single-post .post-content, .single-post .dnth-article-body, .single-post .dnth-single-article) a:not([class*="btn"]):not([class*="button"]):not(.dnth-toc-link):not(.dnth-share-btn):not(.dnth-related-cat):hover {
+				color: #0369a1;
+				background-size: 100% 1.5px;
+				background-color: rgba(2, 132, 199, 0.06);
+			}
+
+			:is(.single-post .entry-content, .single-post .post-content, .single-post .dnth-article-body, .single-post .dnth-single-article) a:not([class*="btn"]):not([class*="button"]):not(.dnth-toc-link):not(.dnth-share-btn):not(.dnth-related-cat):focus-visible {
+				outline: 2px solid #0ea5e9;
+				outline-offset: 2px;
+				background-color: rgba(14, 165, 233, 0.12);
+			}
+
+			:is(.single-post .entry-content, .single-post .post-content, .single-post .dnth-article-body, .single-post .dnth-single-article) a[target="_blank"]:not([class*="btn"]):not([class*="button"]):not(.dnth-share-btn)::after {
+				content: " ↗";
+				font-size: 0.82em;
+				font-weight: 700;
+				opacity: 0.72;
+				vertical-align: super;
+				line-height: 0;
+			}
+
+			:is(.single-post .entry-content, .single-post .post-content, .single-post .dnth-article-body, .single-post .dnth-single-article) a code {
+				color: inherit;
+				background: rgba(15, 23, 42, 0.06);
+				padding: 2px 5px;
+				border-radius: 5px;
+			}
+
+			/* Tables inside single post content */
+			:is(.single-post .entry-content, .single-post .post-content, .single-post .dnth-article-body, .single-post .dnth-single-article) table {
+				width: 100%;
+				max-width: 100%;
+				border-collapse: separate;
+				border-spacing: 0;
+				margin: 24px 0;
+				background: #ffffff;
+				border: 1px solid #e2e8f0;
+				border-radius: 14px;
+				overflow: hidden;
+				box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+				font-size: 14px;
+				line-height: 1.55;
+			}
+
+			@media (max-width: 768px) {
+				:is(.single-post .entry-content, .single-post .post-content, .single-post .dnth-article-body, .single-post .dnth-single-article) table {
+					display: block;
+					overflow-x: auto;
+					-webkit-overflow-scrolling: touch;
+					white-space: nowrap;
+				}
+			}
+
+			:is(.single-post .entry-content, .single-post .post-content, .single-post .dnth-article-body, .single-post .dnth-single-article) thead {
+				background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+			}
+
+			:is(.single-post .entry-content, .single-post .post-content, .single-post .dnth-article-body, .single-post .dnth-single-article) th {
+				color: #f8fafc;
+				font-weight: 700;
+				font-size: 12.5px;
+				letter-spacing: 0.35px;
+				text-transform: uppercase;
+				text-align: left;
+				padding: 13px 16px;
+				border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+				border-right: 1px solid rgba(255, 255, 255, 0.06);
+			}
+
+			:is(.single-post .entry-content, .single-post .post-content, .single-post .dnth-article-body, .single-post .dnth-single-article) th:last-child {
+				border-right: 0;
+			}
+
+			:is(.single-post .entry-content, .single-post .post-content, .single-post .dnth-article-body, .single-post .dnth-single-article) td {
+				padding: 12px 16px;
+				color: #1e293b;
+				border-bottom: 1px solid #e2e8f0;
+				border-right: 1px solid #f1f5f9;
+				vertical-align: top;
+			}
+
+			:is(.single-post .entry-content, .single-post .post-content, .single-post .dnth-article-body, .single-post .dnth-single-article) td:last-child {
+				border-right: 0;
+			}
+
+			:is(.single-post .entry-content, .single-post .post-content, .single-post .dnth-article-body, .single-post .dnth-single-article) tbody tr:nth-child(even) {
+				background-color: #f8fafc;
+			}
+
+			:is(.single-post .entry-content, .single-post .post-content, .single-post .dnth-article-body, .single-post .dnth-single-article) tbody tr {
+				transition: background-color 0.15s ease;
+			}
+
+			:is(.single-post .entry-content, .single-post .post-content, .single-post .dnth-article-body, .single-post .dnth-single-article) tbody tr:hover {
+				background-color: #eff6ff;
+			}
+
+			:is(.single-post .entry-content, .single-post .post-content, .single-post .dnth-single-article) tbody tr:last-child td {
+				border-bottom: 0;
+			}
+
+			:is(.single-post .entry-content, .single-post .post-content, .single-post .dnth-article-body, .single-post .dnth-single-article) caption {
+				caption-side: bottom;
+				padding-top: 10px;
+				font-size: 12px;
+				font-weight: 600;
+				color: #64748b;
+				text-align: center;
+			}
+
+			@media (prefers-reduced-motion: reduce) {
+				:is(.single-post .entry-content, .single-post .post-content, .single-post .dnth-article-body, .single-post .dnth-single-article) a,
+				:is(.single-post .entry-content, .single-post .post-content, .single-post .dnth-article-body, .single-post .dnth-single-article) tbody tr {
+					transition: none;
+				}
+			}
+		';
+
+		wp_add_inline_style( $handle, $css );
+	}
+}
+add_action( 'wp_enqueue_scripts', 'devnahian_enqueue_single_post_pro_styles_inline', 50 );
+
 get_header();
 
 while ( have_posts() ) :
 	the_post();
 
-	// Track unique post views.
 	if ( function_exists( 'infinity_track_unique_post_views' ) ) {
 		infinity_track_unique_post_views();
 	}
@@ -256,7 +413,6 @@ while ( have_posts() ) :
 						</article><!-- #post-<?php the_ID(); ?> -->
 
 						<?php
-						// Related Posts via standard WP_Query without post__not_in overhead.
 						$current_post_id = get_the_ID();
 						$category_ids    = wp_get_post_categories( $current_post_id );
 
