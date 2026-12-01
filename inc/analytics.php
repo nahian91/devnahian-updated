@@ -1,7 +1,7 @@
 <?php
 /**
  * Today's Total Views (Top), Post Milestones, Period Cards,
- * and Leaderboard (Views DESC, /10 Content Quality Rating, Last Updated) under Posts -> Analytics.
+ * and Leaderboard (Pagination, 6M+ Red Badge, Clickable Column Headers) under Posts -> Analytics.
  *
  * @package devnahian
  */
@@ -113,7 +113,7 @@ function devnahian_track_daily_post_views() {
 	}
 
 	update_option( 'dnth_daily_post_view_log', $history, false );
-	delete_transient( 'dnth_admin_post_analytics_v3' );
+	delete_transient( 'dnth_admin_post_analytics_v4' );
 }
 add_action( 'template_redirect', 'devnahian_track_daily_post_views', 25 );
 
@@ -308,14 +308,12 @@ function devnahian_evaluate_post_content_quality( $title, $content, $excerpt, $r
 
 	$points = 4.0;
 
-	// Title readability check.
 	if ( $title_len >= 20 && $title_len <= 85 ) {
 		$points += 1.0;
 	} elseif ( $title_len > 0 ) {
 		$points += 0.5;
 	}
 
-	// Content depth & readability check.
 	if ( $word_count >= 500 ) {
 		$points += 2.2;
 	} elseif ( $word_count >= 220 ) {
@@ -326,7 +324,6 @@ function devnahian_evaluate_post_content_quality( $title, $content, $excerpt, $r
 		$points += 0.4;
 	}
 
-	// Excerpt / summary clarity & visual media.
 	if ( '' !== trim( (string) $excerpt ) ) {
 		$points += 0.8;
 	}
@@ -334,7 +331,6 @@ function devnahian_evaluate_post_content_quality( $title, $content, $excerpt, $r
 		$points += 0.7;
 	}
 
-	// Reader reaction signal.
 	if ( $reactions >= 20 ) {
 		$points += 1.3;
 	} elseif ( $reactions >= 5 ) {
@@ -364,14 +360,35 @@ function devnahian_evaluate_post_content_quality( $title, $content, $excerpt, $r
 }
 
 /**
- * Fetch all published posts ordered by views DESC, along with milestone counts.
+ * Determine whether a post was last updated 6 or more months ago.
  *
- * @return array{total_posts:int,counts:array<int,int>,leaderboard:array<int,array<string,mixed>>}
+ * @param string $modified_raw MySQL datetime string (post_modified).
+ * @return bool
+ */
+function devnahian_is_updated_six_months_ago_or_more( $modified_raw ) {
+	$modified_raw = trim( (string) $modified_raw );
+	if ( '' === $modified_raw || '0000-00-00 00:00:00' === $modified_raw ) {
+		return true;
+	}
+
+	$mod_ts = strtotime( $modified_raw );
+	if ( false === $mod_ts ) {
+		return true;
+	}
+
+	$six_months_ago_ts = strtotime( '-6 months', current_time( 'timestamp' ) );
+	return $mod_ts <= $six_months_ago_ts;
+}
+
+/**
+ * Fetch all published posts with milestone counts and leaderboard rows.
+ *
+ * @return array{total_posts:int,counts:array<int,int>,leaderboard:array<int,array<string,mixed>>,stale_count:int}
  */
 function devnahian_get_posts_analytics_bundle() {
 	global $wpdb;
 
-	$cache_key = 'dnth_admin_post_analytics_v3';
+	$cache_key = 'dnth_admin_post_analytics_v4';
 	$cached    = get_transient( $cache_key );
 	if ( is_array( $cached ) && isset( $cached['counts'], $cached['leaderboard'] ) ) {
 		return $cached;
@@ -413,6 +430,7 @@ function devnahian_get_posts_analytics_bundle() {
 	);
 
 	$total_posts = 0;
+	$stale_count = 0;
 	$leaderboard = array();
 
 	if ( is_array( $rows ) ) {
@@ -438,14 +456,26 @@ function devnahian_get_posts_analytics_bundle() {
 				has_post_thumbnail( $pid )
 			);
 
+			$mod_raw = (string) $row->post_modified;
+			$mod_ts  = strtotime( $mod_raw );
+			$is_stale = devnahian_is_updated_six_months_ago_or_more( $mod_raw );
+			if ( $is_stale ) {
+				++$stale_count;
+			}
+
+			$title_clean = '' !== trim( (string) $row->post_title ) ? (string) $row->post_title : __( '(No Title)', 'devnahian' );
+
 			$leaderboard[] = array(
 				'id'               => $pid,
-				'title'            => '' !== trim( (string) $row->post_title ) ? (string) $row->post_title : __( '(No Title)', 'devnahian' ),
+				'title'            => $title_clean,
+				'title_sort'       => strtolower( $title_clean ),
 				'views'            => $views,
 				'quality_score'    => $quality['score'],
 				'quality_label'    => $quality['label'],
 				'quality_tone'     => $quality['tone'],
-				'last_updated_raw' => (string) $row->post_modified,
+				'last_updated_raw' => $mod_raw,
+				'last_updated_ts'  => false !== $mod_ts ? (int) $mod_ts : 0,
+				'is_stale_6m'      => $is_stale,
 				'edit_url'         => (string) get_edit_post_link( $pid ),
 				'view_url'         => (string) get_permalink( $pid ),
 			);
@@ -463,6 +493,7 @@ function devnahian_get_posts_analytics_bundle() {
 		'total_posts' => $total_posts,
 		'counts'      => $counts,
 		'leaderboard' => $leaderboard,
+		'stale_count' => $stale_count,
 	);
 
 	set_transient( $cache_key, $bundle, 5 * MINUTE_IN_SECONDS );
@@ -473,11 +504,49 @@ function devnahian_get_posts_analytics_bundle() {
  * Flush analytics cache when post or reaction updates.
  */
 function devnahian_flush_post_analytics_cache() {
-	delete_transient( 'dnth_admin_post_analytics_v3' );
+	delete_transient( 'dnth_admin_post_analytics_v4' );
 }
 add_action( 'save_post_post', 'devnahian_flush_post_analytics_cache' );
 add_action( 'wp_ajax_dnth_rate_post', 'devnahian_flush_post_analytics_cache', 1 );
 add_action( 'wp_ajax_nopriv_dnth_rate_post', 'devnahian_flush_post_analytics_cache', 1 );
+
+/**
+ * Build clickable column header link for Leaderboard sorting/filtering.
+ *
+ * @param string $col_key     Column key ('title', 'views', 'rating', 'updated').
+ * @param string $label       Visible column header label.
+ * @param string $curr_orderby Active orderby key.
+ * @param string $curr_order   Active order direction ('asc' or 'desc').
+ * @param string $base_url     Base admin URL with period & filter preserved.
+ * @return string HTML markup for header button/link.
+ */
+function devnahian_render_leaderboard_sort_header( $col_key, $label, $curr_orderby, $curr_order, $base_url ) {
+	$is_current = ( $curr_orderby === $col_key );
+	$next_order = ( $is_current && 'desc' === $curr_order ) ? 'asc' : 'desc';
+
+	$url = add_query_arg(
+		array(
+			'orderby' => $col_key,
+			'order'   => $next_order,
+			'paged'   => 1,
+		),
+		$base_url
+	);
+
+	$arrow = '↕';
+	if ( $is_current ) {
+		$arrow = 'desc' === $curr_order ? '↓' : '↑';
+	}
+
+	return sprintf(
+		'<a href="%1$s" class="dnth-sort-link %2$s" title="%3$s"><span>%4$s</span><span class="dnth-sort-arrow" aria-hidden="true">%5$s</span></a>',
+		esc_url( $url ),
+		$is_current ? 'is-sorted' : '',
+		esc_attr__( 'Click heading to sort/filter', 'devnahian' ),
+		esc_html( $label ),
+		esc_html( $arrow )
+	);
+}
 
 /**
  * Render Posts -> Analytics admin page.
@@ -512,8 +581,8 @@ function devnahian_render_post_analytics_page() {
 		),
 		'leaderboard' => array(
 			'label'   => __( 'Leaderboard', 'devnahian' ),
-			'compare' => __( 'All published posts ordered by highest views first', 'devnahian' ),
-			'empty'   => __( 'No published posts found.', 'devnahian' ),
+			'compare' => __( 'Click any column heading to sort/filter • Red badge = Updated 6+ months ago', 'devnahian' ),
+			'empty'   => __( 'No published posts match the current view.', 'devnahian' ),
 		),
 	);
 
@@ -521,12 +590,75 @@ function devnahian_render_post_analytics_page() {
 		$active_period = 'overview';
 	}
 
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only sorting & pagination params.
+	$orderby = isset( $_GET['orderby'] ) ? sanitize_key( wp_unslash( $_GET['orderby'] ) ) : 'views';
+	if ( ! in_array( $orderby, array( 'title', 'views', 'rating', 'updated' ), true ) ) {
+		$orderby = 'views';
+	}
+
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	$order = isset( $_GET['order'] ) ? strtolower( sanitize_key( wp_unslash( $_GET['order'] ) ) ) : 'desc';
+	if ( ! in_array( $order, array( 'asc', 'desc' ), true ) ) {
+		$order = 'desc';
+	}
+
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	$stale_filter = ( isset( $_GET['stale_6m'] ) && 1 === absint( wp_unslash( $_GET['stale_6m'] ) ) ) ? 1 : 0;
+
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	$current_page = isset( $_GET['paged'] ) ? max( 1, absint( wp_unslash( $_GET['paged'] ) ) ) : 1;
+	$per_page     = 20;
+
 	$milestones    = devnahian_get_analytics_milestones();
 	$bundle        = devnahian_get_posts_analytics_bundle();
 	$counts        = $bundle['counts'];
 	$total_posts   = (int) $bundle['total_posts'];
+	$stale_count   = (int) ( $bundle['stale_count'] ?? 0 );
 	$leaderboard   = $bundle['leaderboard'];
 	$today_summary = devnahian_get_today_post_views_summary();
+
+	if ( 'leaderboard' === $active_period ) {
+		if ( 1 === $stale_filter ) {
+			$leaderboard = array_values(
+				array_filter(
+					$leaderboard,
+					function ( $row ) {
+						return ! empty( $row['is_stale_6m'] );
+					}
+				)
+			);
+		}
+
+		usort(
+			$leaderboard,
+			function ( $a, $b ) use ( $orderby, $order ) {
+				$cmp = 0;
+				if ( 'title' === $orderby ) {
+					$cmp = strcmp( (string) ( $a['title_sort'] ?? '' ), (string) ( $b['title_sort'] ?? '' ) );
+				} elseif ( 'rating' === $orderby ) {
+					$cmp = ( (float) ( $a['quality_score'] ?? 0 ) ) <=> ( (float) ( $b['quality_score'] ?? 0 ) );
+				} elseif ( 'updated' === $orderby ) {
+					$cmp = ( (int) ( $a['last_updated_ts'] ?? 0 ) ) <=> ( (int) ( $b['last_updated_ts'] ?? 0 ) );
+				} else {
+					$cmp = ( (int) ( $a['views'] ?? 0 ) ) <=> ( (int) ( $b['views'] ?? 0 ) );
+				}
+
+				if ( 0 === $cmp ) {
+					$cmp = ( (int) ( $a['id'] ?? 0 ) ) <=> ( (int) ( $b['id'] ?? 0 ) );
+				}
+
+				return 'asc' === $order ? $cmp : -$cmp;
+			}
+		);
+	}
+
+	$total_lb_items = count( $leaderboard );
+	$total_pages    = max( 1, (int) ceil( $total_lb_items / $per_page ) );
+	if ( $current_page > $total_pages ) {
+		$current_page = $total_pages;
+	}
+	$offset       = ( $current_page - 1 ) * $per_page;
+	$paged_leader = array_slice( $leaderboard, $offset, $per_page );
 
 	$period_cards = array();
 	if ( 'overview' === $active_period ) {
@@ -541,7 +673,21 @@ function devnahian_render_post_analytics_page() {
 	$refresh_url = add_query_arg(
 		array(
 			'period'       => $active_period,
+			'orderby'      => $orderby,
+			'order'        => $order,
+			'stale_6m'     => $stale_filter,
+			'paged'        => $current_page,
 			'dnth_refresh' => 1,
+		),
+		$base_url
+	);
+
+	$lb_filter_base = add_query_arg(
+		array(
+			'period'   => 'leaderboard',
+			'orderby'  => $orderby,
+			'order'    => $order,
+			'stale_6m' => $stale_filter,
 		),
 		$base_url
 	);
@@ -791,7 +937,7 @@ function devnahian_render_post_analytics_page() {
 				font-weight: 500;
 			}
 
-			/* Bottom Tabs, Period Cards & Leaderboard Table */
+			/* Bottom Tabs, Period Cards & Leaderboard */
 			.dnth-top-section {
 				background: #ffffff;
 				border: 1px solid #e2e8f0;
@@ -947,6 +1093,61 @@ function devnahian_render_post_analytics_page() {
 			.dnth-top20-links a:hover {
 				color: #0284c7;
 			}
+
+			/* Leaderboard Toolbar, Sortable Headings, 6M Red Badge & Pagination */
+			.dnth-lb-toolbar {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 12px;
+				flex-wrap: wrap;
+				margin-bottom: 14px;
+			}
+			.dnth-lb-quick-filters {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				flex-wrap: wrap;
+			}
+			.dnth-lb-filter-chip {
+				display: inline-flex;
+				align-items: center;
+				gap: 6px;
+				padding: 6px 13px;
+				border-radius: 999px;
+				font-size: 12.5px;
+				font-weight: 700;
+				text-decoration: none;
+				border: 1px solid #cbd5e1;
+				background: #f8fafc;
+				color: #334155;
+			}
+			.dnth-lb-filter-chip.is-active {
+				background: #0284c7;
+				border-color: #0284c7;
+				color: #ffffff;
+			}
+			.dnth-lb-filter-chip.is-stale.is-active {
+				background: #dc2626;
+				border-color: #dc2626;
+				color: #ffffff;
+			}
+			.dnth-sort-link {
+				display: inline-flex;
+				align-items: center;
+				gap: 6px;
+				color: #0f172a;
+				text-decoration: none;
+				font-weight: 700;
+			}
+			.dnth-sort-link:hover,
+			.dnth-sort-link.is-sorted {
+				color: #0284c7;
+			}
+			.dnth-sort-arrow {
+				font-size: 12px;
+				opacity: 0.85;
+			}
 			.dnth-lb-rating-wrap {
 				display: flex;
 				flex-direction: column;
@@ -977,6 +1178,63 @@ function devnahian_render_post_analytics_page() {
 				font-size: 12px;
 				color: #475569;
 				font-weight: 500;
+			}
+			.dnth-lb-updated-cell {
+				display: flex;
+				flex-direction: column;
+				align-items: flex-start;
+				gap: 6px;
+			}
+			.dnth-red-stale-badge {
+				display: inline-flex;
+				align-items: center;
+				padding: 3px 9px;
+				border-radius: 999px;
+				font-size: 11px;
+				font-weight: 800;
+				background: #dc2626;
+				color: #ffffff;
+				letter-spacing: 0.2px;
+			}
+			.dnth-lb-pagination {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 12px;
+				flex-wrap: wrap;
+				margin-top: 18px;
+				padding-top: 16px;
+				border-top: 1px solid #e2e8f0;
+			}
+			.dnth-lb-page-links {
+				display: flex;
+				align-items: center;
+				gap: 6px;
+				flex-wrap: wrap;
+			}
+			.dnth-lb-page-btn {
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				min-width: 34px;
+				height: 34px;
+				padding: 0 10px;
+				border-radius: 8px;
+				border: 1px solid #cbd5e1;
+				background: #ffffff;
+				color: #0f172a;
+				font-weight: 700;
+				font-size: 12.5px;
+				text-decoration: none;
+			}
+			.dnth-lb-page-btn:hover {
+				border-color: #0284c7;
+				color: #0284c7;
+			}
+			.dnth-lb-page-btn.is-current {
+				background: #0f172a;
+				border-color: #0f172a;
+				color: #ffffff;
 			}
 		</style>
 
@@ -1025,7 +1283,13 @@ function devnahian_render_post_analytics_page() {
 				<div class="dnth-top-tabs" role="tablist" aria-label="<?php esc_attr_e( 'Post Performance Tabs', 'devnahian' ); ?>">
 					<?php foreach ( $allowed_tabs as $tab_key => $tab_info ) : ?>
 						<?php
-						$tab_url    = add_query_arg( 'period', $tab_key, $base_url );
+						$tab_url    = add_query_arg(
+							array(
+								'period' => $tab_key,
+								'paged'  => 1,
+							),
+							$base_url
+						);
 						$is_current = ( $active_period === $tab_key );
 						?>
 						<a href="<?php echo esc_url( $tab_url ); ?>" class="dnth-top-tab-btn <?php echo $is_current ? 'is-active' : ''; ?>">
@@ -1040,22 +1304,64 @@ function devnahian_render_post_analytics_page() {
 			</div>
 
 			<?php if ( 'leaderboard' === $active_period ) : ?>
-				<?php if ( ! empty( $leaderboard ) ) : ?>
+				<div class="dnth-lb-toolbar">
+					<div class="dnth-lb-quick-filters">
+						<a
+							href="<?php echo esc_url( add_query_arg( array( 'period' => 'leaderboard', 'orderby' => $orderby, 'order' => $order, 'stale_6m' => 0, 'paged' => 1 ), $base_url ) ); ?>"
+							class="dnth-lb-filter-chip <?php echo 0 === $stale_filter ? 'is-active' : ''; ?>"
+						>
+							<?php
+							printf(
+								/* translators: %s: Total published posts count. */
+								esc_html__( 'All Posts (%s)', 'devnahian' ),
+								esc_html( number_format_i18n( $total_posts ) )
+							);
+							?>
+						</a>
+						<a
+							href="<?php echo esc_url( add_query_arg( array( 'period' => 'leaderboard', 'orderby' => $orderby, 'order' => $order, 'stale_6m' => 1, 'paged' => 1 ), $base_url ) ); ?>"
+							class="dnth-lb-filter-chip is-stale <?php echo 1 === $stale_filter ? 'is-active' : ''; ?>"
+						>
+							<?php
+							printf(
+								/* translators: %s: Count of posts last updated 6 or more months ago. */
+								esc_html__( '6M+ Old Updates (%s)', 'devnahian' ),
+								esc_html( number_format_i18n( $stale_count ) )
+							);
+							?>
+						</a>
+					</div>
+
+					<span class="description">
+						<?php
+						printf(
+							/* translators: 1: Current page number, 2: Total pages, 3: Total matching posts. */
+							esc_html__( 'Page %1$s of %2$s (%3$s posts)', 'devnahian' ),
+							esc_html( number_format_i18n( $current_page ) ),
+							esc_html( number_format_i18n( $total_pages ) ),
+							esc_html( number_format_i18n( $total_lb_items ) )
+						);
+						?>
+					</span>
+				</div>
+
+				<?php if ( ! empty( $paged_leader ) ) : ?>
 					<table class="wp-list-table widefat fixed striped">
 						<thead>
 							<tr>
 								<th style="width:65px;"><?php esc_html_e( 'Rank', 'devnahian' ); ?></th>
-								<th><?php esc_html_e( 'Post Title', 'devnahian' ); ?></th>
-								<th style="width:120px;"><?php esc_html_e( 'Views', 'devnahian' ); ?></th>
-								<th style="width:240px;"><?php esc_html_e( 'Content & UX Rating (/10)', 'devnahian' ); ?></th>
-								<th style="width:180px;"><?php esc_html_e( 'Last Updated', 'devnahian' ); ?></th>
+								<th><?php echo wp_kses_post( devnahian_render_leaderboard_sort_header( 'title', __( 'Post Title', 'devnahian' ), $orderby, $order, $lb_filter_base ) ); ?></th>
+								<th style="width:120px;"><?php echo wp_kses_post( devnahian_render_leaderboard_sort_header( 'views', __( 'Views', 'devnahian' ), $orderby, $order, $lb_filter_base ) ); ?></th>
+								<th style="width:245px;"><?php echo wp_kses_post( devnahian_render_leaderboard_sort_header( 'rating', __( 'Content & UX Rating (/10)', 'devnahian' ), $orderby, $order, $lb_filter_base ) ); ?></th>
+								<th style="width:210px;"><?php echo wp_kses_post( devnahian_render_leaderboard_sort_header( 'updated', __( 'Last Updated', 'devnahian' ), $orderby, $order, $lb_filter_base ) ); ?></th>
 							</tr>
 						</thead>
 						<tbody>
-							<?php foreach ( $leaderboard as $idx => $lb_row ) : ?>
+							<?php foreach ( $paged_leader as $idx => $lb_row ) : ?>
 								<?php
-								$tone = (string) $lb_row['quality_tone'];
-								$badge_cls = 'is-mid';
+								$display_rank = $offset + $idx + 1;
+								$tone         = (string) $lb_row['quality_tone'];
+								$badge_cls    = 'is-mid';
 								if ( 'good' === $tone ) {
 									$badge_cls = 'is-good';
 								} elseif ( 'low' === $tone ) {
@@ -1064,9 +1370,10 @@ function devnahian_render_post_analytics_page() {
 								$updated_display = '' !== (string) $lb_row['last_updated_raw']
 									? mysql2date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (string) $lb_row['last_updated_raw'] )
 									: __( 'N/A', 'devnahian' );
+								$is_stale_6m     = ! empty( $lb_row['is_stale_6m'] );
 								?>
 								<tr>
-									<td><strong>#<?php echo esc_html( number_format_i18n( $idx + 1 ) ); ?></strong></td>
+									<td><strong>#<?php echo esc_html( number_format_i18n( $display_rank ) ); ?></strong></td>
 									<td>
 										<strong>
 											<?php if ( '' !== (string) $lb_row['edit_url'] ) : ?>
@@ -1092,11 +1399,57 @@ function devnahian_render_post_analytics_page() {
 											<span class="dnth-lb-feedback"><?php echo esc_html( (string) $lb_row['quality_label'] ); ?></span>
 										</div>
 									</td>
-									<td><?php echo esc_html( $updated_display ); ?></td>
+									<td>
+										<div class="dnth-lb-updated-cell">
+											<span><?php echo esc_html( $updated_display ); ?></span>
+											<?php if ( $is_stale_6m ) : ?>
+												<span class="dnth-red-stale-badge"><?php esc_html_e( '6M+ Old Update', 'devnahian' ); ?></span>
+											<?php endif; ?>
+										</div>
+									</td>
 								</tr>
 							<?php endforeach; ?>
 						</tbody>
 					</table>
+
+					<?php if ( $total_pages > 1 ) : ?>
+						<div class="dnth-lb-pagination" aria-label="<?php esc_attr_e( 'Leaderboard Pagination', 'devnahian' ); ?>">
+							<span class="description">
+								<?php
+								$from_item = $offset + 1;
+								$to_item   = min( $total_lb_items, $offset + $per_page );
+								printf(
+									/* translators: 1: Start item index, 2: End item index, 3: Total items. */
+									esc_html__( 'Showing %1$s–%2$s of %3$s', 'devnahian' ),
+									esc_html( number_format_i18n( $from_item ) ),
+									esc_html( number_format_i18n( $to_item ) ),
+									esc_html( number_format_i18n( $total_lb_items ) )
+								);
+								?>
+							</span>
+
+							<div class="dnth-lb-page-links">
+								<?php if ( $current_page > 1 ) : ?>
+									<a href="<?php echo esc_url( add_query_arg( 'paged', 1, $lb_filter_base ) ); ?>" class="dnth-lb-page-btn">&laquo;</a>
+									<a href="<?php echo esc_url( add_query_arg( 'paged', $current_page - 1, $lb_filter_base ) ); ?>" class="dnth-lb-page-btn">&lsaquo;</a>
+								<?php endif; ?>
+
+								<?php for ( $p = 1; $p <= $total_pages; $p++ ) : ?>
+									<a
+										href="<?php echo esc_url( add_query_arg( 'paged', $p, $lb_filter_base ) ); ?>"
+										class="dnth-lb-page-btn <?php echo $p === $current_page ? 'is-current' : ''; ?>"
+									>
+										<?php echo esc_html( number_format_i18n( $p ) ); ?>
+									</a>
+								<?php endfor; ?>
+
+								<?php if ( $current_page < $total_pages ) : ?>
+									<a href="<?php echo esc_url( add_query_arg( 'paged', $current_page + 1, $lb_filter_base ) ); ?>" class="dnth-lb-page-btn">&rsaquo;</a>
+									<a href="<?php echo esc_url( add_query_arg( 'paged', $total_pages, $lb_filter_base ) ); ?>" class="dnth-lb-page-btn">&raquo;</a>
+								<?php endif; ?>
+							</div>
+						</div>
+					<?php endif; ?>
 				<?php else : ?>
 					<p><?php echo esc_html( $allowed_tabs['leaderboard']['empty'] ); ?></p>
 				<?php endif; ?>
