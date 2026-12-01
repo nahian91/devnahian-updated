@@ -1,6 +1,6 @@
 <?php
 /**
- * Today's Total Views (Top), Post Milestones, Period Cards,
+ * Today's Total Views (Top), Post Milestones (0, 5+, 10+...), Period Cards,
  * and Leaderboard (Pagination, 6M+ Red Badge, Promotion/Demotion Arrows, Clickable Column Headers) under Posts -> Analytics.
  *
  * @package devnahian
@@ -29,6 +29,8 @@ add_action( 'admin_menu', 'devnahian_register_post_analytics_submenu' );
  */
 function devnahian_get_analytics_milestones() {
 	return array(
+		0,
+		5,
 		10,
 		20,
 		30,
@@ -113,7 +115,7 @@ function devnahian_track_daily_post_views() {
 	}
 
 	update_option( 'dnth_daily_post_view_log', $history, false );
-	delete_transient( 'dnth_admin_post_analytics_v5' );
+	delete_transient( 'dnth_admin_post_analytics_v6' );
 }
 add_action( 'template_redirect', 'devnahian_track_daily_post_views', 25 );
 
@@ -389,7 +391,7 @@ function devnahian_is_updated_six_months_ago_or_more( $modified_raw ) {
 function devnahian_get_posts_analytics_bundle() {
 	global $wpdb;
 
-	$cache_key = 'dnth_admin_post_analytics_v5';
+	$cache_key = 'dnth_admin_post_analytics_v6';
 	$cached    = get_transient( $cache_key );
 	if ( is_array( $cached ) && isset( $cached['counts'], $cached['leaderboard'] ) ) {
 		return $cached;
@@ -529,7 +531,7 @@ function devnahian_get_posts_analytics_bundle() {
  * Flush analytics cache when post or reaction updates.
  */
 function devnahian_flush_post_analytics_cache() {
-	delete_transient( 'dnth_admin_post_analytics_v5' );
+	delete_transient( 'dnth_admin_post_analytics_v6' );
 }
 add_action( 'save_post_post', 'devnahian_flush_post_analytics_cache' );
 add_action( 'wp_ajax_dnth_rate_post', 'devnahian_flush_post_analytics_cache', 1 );
