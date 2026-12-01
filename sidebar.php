@@ -397,6 +397,92 @@ $host_aff_url     = get_theme_mod( 'dnth_host_affiliate_url', 'https://exonhost.
 				</ul>
 			</div>
 
+			<!-- Newsletter Subscription Widget (Bottom) -->
+			<div class="dnth-widget-card">
+				<h5 class="dnth-widget-heading"><?php esc_html_e( 'Newsletter', 'devnahian' ); ?></h5>
+				<div style="background:linear-gradient(145deg,#0f172a 0%,#1e293b 100%);color:#f8fafc;border-radius:12px;padding:16px;border:1px solid #334155;">
+					<p style="margin:0 0 12px;font-size:13px;line-height:1.55;color:#cbd5e1;">
+						<?php esc_html_e( 'Get weekly WordPress tutorials, free plugins, and code snippets straight to your inbox.', 'devnahian' ); ?>
+					</p>
+					<form id="dnth-sidebar-newsletter-form" novalidate style="display:flex;flex-direction:column;gap:9px;">
+						<input
+							type="hidden"
+							name="nonce"
+							value="<?php echo esc_attr( wp_create_nonce( 'dnth_newsletter_sub' ) ); ?>"
+						>
+						<label for="dnth-newsletter-email" class="screen-reader-text">
+							<?php esc_html_e( 'Email address', 'devnahian' ); ?>
+						</label>
+						<input
+							type="email"
+							id="dnth-newsletter-email"
+							name="subscriber_email"
+							required
+							placeholder="<?php esc_attr_e( 'you@example.com', 'devnahian' ); ?>"
+							style="width:100%;padding:9px 12px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:13px;"
+						>
+						<button
+							type="submit"
+							id="dnth-newsletter-submit"
+							style="width:100%;padding:9px 12px;border:0;border-radius:8px;background:#0ea5e9;color:#ffffff;font-size:13px;font-weight:700;cursor:pointer;"
+						>
+							<?php esc_html_e( 'Subscribe Free', 'devnahian' ); ?> &rarr;
+						</button>
+						<div id="dnth-newsletter-status" aria-live="polite" style="font-size:12px;font-weight:600;min-height:16px;"></div>
+					</form>
+				</div>
+			</div>
+			<script>
+				( function () {
+					var form = document.getElementById( 'dnth-sidebar-newsletter-form' );
+					if ( ! form ) {
+						return;
+					}
+					var ajaxUrl = <?php echo wp_json_encode( admin_url( 'admin-ajax.php' ) ); ?>;
+					form.addEventListener( 'submit', function ( e ) {
+						e.preventDefault();
+						var btn    = document.getElementById( 'dnth-newsletter-submit' );
+						var status = document.getElementById( 'dnth-newsletter-status' );
+						var data   = new FormData( form );
+						data.append( 'action', 'dnth_subscribe_newsletter' );
+
+						if ( status ) {
+							status.textContent = '';
+						}
+						if ( btn ) {
+							btn.disabled = true;
+						}
+
+						fetch( ajaxUrl, {
+							method: 'POST',
+							credentials: 'same-origin',
+							body: data
+						} )
+							.then( function ( r ) { return r.json(); } )
+							.then( function ( res ) {
+								if ( status ) {
+									status.textContent = ( res && res.data && res.data.message ) ? res.data.message : '';
+									status.style.color = ( res && res.success ) ? '#4ade80' : '#f87171';
+								}
+								if ( res && res.success ) {
+									form.reset();
+								}
+							} )
+							.catch( function () {
+								if ( status ) {
+									status.textContent = '<?php echo esc_js( __( 'Network error. Please try again.', 'devnahian' ) ); ?>';
+									status.style.color = '#f87171';
+								}
+							} )
+							.finally( function () {
+								if ( btn ) {
+									btn.disabled = false;
+								}
+							} );
+					} );
+				} )();
+			</script>
+
 		<?php endif; ?>
 
 	</div>
