@@ -1,22 +1,27 @@
 <?php
 /**
- * Devnahian custom post types, taxonomies, metaboxes, and tutorial download flow.
+ * Devnahian custom post types, taxonomies, metaboxes, tutorial download flow,
+ * and Free/Premium WordPress.org plugin sync.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
+if ( ! function_exists( 'plugins_api' ) ) {
+	require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
+}
+
 /**
- * Enable post thumbnails for Projects and Tutorials.
+ * Enable post thumbnails for Projects, Tutorials, Themes, and Plugins.
  */
 function devnahian_enable_thumbnails() {
-	add_theme_support( 'post-thumbnails', array( 'projects', 'tutorial' ) );
+	add_theme_support( 'post-thumbnails', array( 'projects', 'tutorial', 'themes', 'plugins' ) );
 }
 add_action( 'after_setup_theme', 'devnahian_enable_thumbnails' );
 
 /**
- * Register custom post types for Projects and Tutorials.
+ * Register custom post types for Projects, Tutorials, Themes, and Plugins.
  */
 function devnahian_register_cpts() {
 	register_post_type(
@@ -68,51 +73,175 @@ function devnahian_register_cpts() {
 			'rewrite'      => array( 'slug' => 'tutorial' ),
 		)
 	);
+
+	register_post_type(
+		'themes',
+		array(
+			'labels'       => array(
+				'name'               => esc_html__( 'Themes', 'devnahian' ),
+				'singular_name'      => esc_html__( 'Theme', 'devnahian' ),
+				'add_new'            => esc_html__( 'Add New', 'devnahian' ),
+				'add_new_item'       => esc_html__( 'Add New Theme', 'devnahian' ),
+				'edit_item'          => esc_html__( 'Edit Theme', 'devnahian' ),
+				'new_item'           => esc_html__( 'New Theme', 'devnahian' ),
+				'view_item'          => esc_html__( 'View Theme', 'devnahian' ),
+				'search_items'       => esc_html__( 'Search Themes', 'devnahian' ),
+				'not_found'          => esc_html__( 'No themes found.', 'devnahian' ),
+				'not_found_in_trash' => esc_html__( 'No themes found in Trash.', 'devnahian' ),
+				'menu_name'          => esc_html__( 'Themes', 'devnahian' ),
+			),
+			'public'       => true,
+			'has_archive'  => false,
+			'show_in_rest' => false,
+			'menu_icon'    => 'dashicons-admin-appearance',
+			'supports'     => array( 'title', 'thumbnail', 'custom-fields' ),
+			'rewrite'      => array( 'slug' => 'themes' ),
+		)
+	);
+
+	register_post_type(
+		'plugins',
+		array(
+			'labels'       => array(
+				'name'               => esc_html__( 'Plugins', 'devnahian' ),
+				'singular_name'      => esc_html__( 'Plugin', 'devnahian' ),
+				'add_new'            => esc_html__( 'Add New', 'devnahian' ),
+				'add_new_item'       => esc_html__( 'Add New Plugin', 'devnahian' ),
+				'edit_item'          => esc_html__( 'Edit Plugin', 'devnahian' ),
+				'new_item'           => esc_html__( 'New Plugin', 'devnahian' ),
+				'view_item'          => esc_html__( 'View Plugin', 'devnahian' ),
+				'search_items'       => esc_html__( 'Search Plugins', 'devnahian' ),
+				'not_found'          => esc_html__( 'No plugins found.', 'devnahian' ),
+				'not_found_in_trash' => esc_html__( 'No plugins found in Trash.', 'devnahian' ),
+				'menu_name'          => esc_html__( 'Plugins', 'devnahian' ),
+			),
+			'public'       => true,
+			'has_archive'  => false,
+			'show_in_rest' => false,
+			'menu_icon'    => 'dashicons-plugins-checked',
+			'supports'     => array( 'title', 'thumbnail', 'custom-fields' ),
+			'rewrite'      => array( 'slug' => 'plugins' ),
+		)
+	);
 }
 add_action( 'init', 'devnahian_register_cpts' );
 
 /**
- * Register hierarchical Category taxonomy for Tutorials.
+ * Helper to build consistent taxonomy labels.
+ *
+ * @param string $singular Singular label.
+ * @param string $plural   Plural label.
+ * @return array<string,string>
  */
-function devnahian_register_tutorial_taxonomy() {
-	register_taxonomy(
-		'tutorial_category',
-		array( 'tutorial' ),
-		array(
-			'labels'            => array(
-				'name'              => esc_html__( 'Tutorial Categories', 'devnahian' ),
-				'singular_name'     => esc_html__( 'Tutorial Category', 'devnahian' ),
-				'search_items'      => esc_html__( 'Search Categories', 'devnahian' ),
-				'all_items'         => esc_html__( 'All Categories', 'devnahian' ),
-				'parent_item'       => esc_html__( 'Parent Category', 'devnahian' ),
-				'parent_item_colon' => esc_html__( 'Parent Category:', 'devnahian' ),
-				'edit_item'         => esc_html__( 'Edit Category', 'devnahian' ),
-				'update_item'       => esc_html__( 'Update Category', 'devnahian' ),
-				'add_new_item'      => esc_html__( 'Add New Category', 'devnahian' ),
-				'new_item_name'     => esc_html__( 'New Category Name', 'devnahian' ),
-				'menu_name'         => esc_html__( 'Categories', 'devnahian' ),
-			),
-			'hierarchical'      => true,
-			'public'            => true,
-			'show_ui'           => true,
-			'show_admin_column' => true,
-			'show_in_nav_menus' => true,
-			'show_in_rest'      => false,
-			'rewrite'           => array( 'slug' => 'tutorial-category' ),
-		)
+function devnahian_get_category_taxonomy_labels( $singular, $plural ) {
+	return array(
+		'name'              => sprintf(
+			/* translators: %s: singular post type name */
+			esc_html__( '%s Categories', 'devnahian' ),
+			$singular
+		),
+		'singular_name'     => sprintf(
+			/* translators: %s: singular post type name */
+			esc_html__( '%s Category', 'devnahian' ),
+			$singular
+		),
+		'search_items'      => esc_html__( 'Search Categories', 'devnahian' ),
+		'all_items'         => esc_html__( 'All Categories', 'devnahian' ),
+		'parent_item'       => esc_html__( 'Parent Category', 'devnahian' ),
+		'parent_item_colon' => esc_html__( 'Parent Category:', 'devnahian' ),
+		'edit_item'         => esc_html__( 'Edit Category', 'devnahian' ),
+		'update_item'       => esc_html__( 'Update Category', 'devnahian' ),
+		'add_new_item'      => esc_html__( 'Add New Category', 'devnahian' ),
+		'new_item_name'     => esc_html__( 'New Category Name', 'devnahian' ),
+		'menu_name'         => esc_html__( 'Categories', 'devnahian' ),
+		'not_found'         => sprintf(
+			/* translators: %s: plural post type name */
+			esc_html__( 'No %s categories found.', 'devnahian' ),
+			strtolower( $plural )
+		),
 	);
 }
-add_action( 'init', 'devnahian_register_tutorial_taxonomy' );
 
 /**
- * Disable Gutenberg block editor for Projects and Tutorials.
+ * Register hierarchical Categories taxonomies for Projects, Tutorials, Themes, and Plugins.
+ */
+function devnahian_register_cpt_taxonomies() {
+	$taxonomies = array(
+		'project_category'  => array(
+			'post_type' => 'projects',
+			'singular'  => esc_html__( 'Project', 'devnahian' ),
+			'plural'    => esc_html__( 'Projects', 'devnahian' ),
+			'slug'      => 'project-category',
+		),
+		'tutorial_category' => array(
+			'post_type' => 'tutorial',
+			'singular'  => esc_html__( 'Tutorial', 'devnahian' ),
+			'plural'    => esc_html__( 'Tutorials', 'devnahian' ),
+			'slug'      => 'tutorial-category',
+		),
+		'theme_category'    => array(
+			'post_type' => 'themes',
+			'singular'  => esc_html__( 'Theme', 'devnahian' ),
+			'plural'    => esc_html__( 'Themes', 'devnahian' ),
+			'slug'      => 'theme-category',
+		),
+		'plugin_category'   => array(
+			'post_type' => 'plugins',
+			'singular'  => esc_html__( 'Plugin', 'devnahian' ),
+			'plural'    => esc_html__( 'Plugins', 'devnahian' ),
+			'slug'      => 'plugin-category',
+		),
+	);
+
+	foreach ( $taxonomies as $taxonomy => $config ) {
+		register_taxonomy(
+			$taxonomy,
+			array( $config['post_type'] ),
+			array(
+				'labels'            => devnahian_get_category_taxonomy_labels( $config['singular'], $config['plural'] ),
+				'hierarchical'      => true,
+				'public'            => true,
+				'show_ui'           => true,
+				'show_admin_column' => true,
+				'show_in_nav_menus' => true,
+				'show_in_rest'      => false,
+				'rewrite'           => array( 'slug' => $config['slug'] ),
+			)
+		);
+	}
+}
+add_action( 'init', 'devnahian_register_cpt_taxonomies' );
+
+/**
+ * Seed default 'free' and 'premium' terms under plugin_category.
+ */
+function devnahian_seed_plugin_free_premium_terms() {
+	if ( ! taxonomy_exists( 'plugin_category' ) ) {
+		return;
+	}
+
+	$defaults = array(
+		'free'    => __( 'Free', 'devnahian' ),
+		'premium' => __( 'Premium', 'devnahian' ),
+	);
+
+	foreach ( $defaults as $slug => $label ) {
+		if ( ! term_exists( $slug, 'plugin_category' ) ) {
+			wp_insert_term( $label, 'plugin_category', array( 'slug' => $slug ) );
+		}
+	}
+}
+add_action( 'init', 'devnahian_seed_plugin_free_premium_terms', 20 );
+
+/**
+ * Disable Gutenberg block editor for custom post types.
  *
  * @param bool   $use_block_editor Whether to use the block editor.
  * @param string $post_type        Post type slug.
  * @return bool
  */
 function devnahian_disable_gutenberg_for_cpts( $use_block_editor, $post_type ) {
-	if ( in_array( $post_type, array( 'projects', 'tutorial' ), true ) ) {
+	if ( in_array( $post_type, array( 'projects', 'tutorial', 'themes', 'plugins' ), true ) ) {
 		return false;
 	}
 	return $use_block_editor;
@@ -120,7 +249,7 @@ function devnahian_disable_gutenberg_for_cpts( $use_block_editor, $post_type ) {
 add_filter( 'use_block_editor_for_post_type', 'devnahian_disable_gutenberg_for_cpts', 10, 2 );
 
 /**
- * Add metaboxes for Projects and Tutorials.
+ * Add metaboxes for Projects, Tutorials, Themes, and Plugins.
  */
 function devnahian_add_cpt_metaboxes() {
 	add_meta_box(
@@ -140,11 +269,29 @@ function devnahian_add_cpt_metaboxes() {
 		'normal',
 		'high'
 	);
+
+	add_meta_box(
+		'devnahian_theme_details_box',
+		esc_html__( 'Theme Details', 'devnahian' ),
+		'devnahian_render_theme_details_metabox',
+		'themes',
+		'normal',
+		'high'
+	);
+
+	add_meta_box(
+		'devnahian_plugin_details_box',
+		esc_html__( 'Plugin Details', 'devnahian' ),
+		'devnahian_render_plugin_details_metabox',
+		'plugins',
+		'normal',
+		'high'
+	);
 }
 add_action( 'add_meta_boxes', 'devnahian_add_cpt_metaboxes' );
 
 /**
- * Enqueue inline script for Project repeater fields only on the Projects edit screen.
+ * Enqueue inline script for repeater fields on Projects, Themes, and Plugins edit screens.
  *
  * @param string $hook_suffix Current admin page hook suffix.
  */
@@ -154,7 +301,7 @@ function devnahian_enqueue_project_repeater_script( $hook_suffix ) {
 	}
 
 	$screen = get_current_screen();
-	if ( ! $screen || 'projects' !== $screen->post_type ) {
+	if ( ! $screen || ! in_array( $screen->post_type, array( 'projects', 'themes', 'plugins' ), true ) ) {
 		return;
 	}
 
@@ -222,29 +369,9 @@ JS;
 add_action( 'admin_enqueue_scripts', 'devnahian_enqueue_project_repeater_script' );
 
 /**
- * Render Project Details metabox UI.
- *
- * @param WP_Post $post Current post object.
+ * Shared styles for custom CPT metaboxes.
  */
-function devnahian_render_project_details_metabox( $post ) {
-	wp_nonce_field( 'devnahian_save_project_meta', 'devnahian_project_meta_nonce' );
-
-	$cover_title  = (string) get_post_meta( $post->ID, '_project_cover_title', true );
-	$description  = (string) get_post_meta( $post->ID, '_project_description', true );
-	$live_url     = (string) get_post_meta( $post->ID, '_project_live_url', true );
-	$download_url = (string) get_post_meta( $post->ID, '_project_download_url', true );
-	$video_url    = (string) get_post_meta( $post->ID, '_project_video_url', true );
-	$version      = (string) get_post_meta( $post->ID, '_project_version', true );
-
-	$tech_stack = get_post_meta( $post->ID, '_project_tech_stack', true );
-	if ( ! is_array( $tech_stack ) || empty( $tech_stack ) ) {
-		$tech_stack = array( '' );
-	}
-
-	$features = get_post_meta( $post->ID, '_project_features', true );
-	if ( ! is_array( $features ) || empty( $features ) ) {
-		$features = array( '' );
-	}
+function devnahian_render_cpt_metabox_styles() {
 	?>
 	<style>
 		.dnth-meta-wrap {
@@ -307,7 +434,36 @@ function devnahian_render_project_details_metabox( $post ) {
 			}
 		}
 	</style>
+	<?php
+}
 
+/**
+ * Render Project Details metabox UI.
+ *
+ * @param WP_Post $post Current post object.
+ */
+function devnahian_render_project_details_metabox( $post ) {
+	wp_nonce_field( 'devnahian_save_project_meta', 'devnahian_project_meta_nonce' );
+
+	$cover_title  = (string) get_post_meta( $post->ID, '_project_cover_title', true );
+	$description  = (string) get_post_meta( $post->ID, '_project_description', true );
+	$live_url     = (string) get_post_meta( $post->ID, '_project_live_url', true );
+	$download_url = (string) get_post_meta( $post->ID, '_project_download_url', true );
+	$video_url    = (string) get_post_meta( $post->ID, '_project_video_url', true );
+	$version      = (string) get_post_meta( $post->ID, '_project_version', true );
+
+	$tech_stack = get_post_meta( $post->ID, '_project_tech_stack', true );
+	if ( ! is_array( $tech_stack ) || empty( $tech_stack ) ) {
+		$tech_stack = array( '' );
+	}
+
+	$features = get_post_meta( $post->ID, '_project_features', true );
+	if ( ! is_array( $features ) || empty( $features ) ) {
+		$features = array( '' );
+	}
+
+	devnahian_render_cpt_metabox_styles();
+	?>
 	<div class="dnth-meta-wrap">
 		<div class="dnth-meta-field">
 			<label for="devnahian_project_cover_title"><?php esc_html_e( 'Cover Title', 'devnahian' ); ?></label>
@@ -450,6 +606,355 @@ function devnahian_render_project_details_metabox( $post ) {
 }
 
 /**
+ * Render Theme Details metabox UI.
+ *
+ * @param WP_Post $post Current post object.
+ */
+function devnahian_render_theme_details_metabox( $post ) {
+	wp_nonce_field( 'devnahian_save_theme_meta', 'devnahian_theme_meta_nonce' );
+
+	$cover_title  = (string) get_post_meta( $post->ID, '_theme_cover_title', true );
+	$description  = (string) get_post_meta( $post->ID, '_theme_description', true );
+	$demo_url     = (string) get_post_meta( $post->ID, '_theme_demo_url', true );
+	$download_url = (string) get_post_meta( $post->ID, '_theme_download_url', true );
+	$version      = (string) get_post_meta( $post->ID, '_theme_version', true );
+	$wp_version   = (string) get_post_meta( $post->ID, '_theme_wp_version', true );
+
+	$tech_stack = get_post_meta( $post->ID, '_theme_tech_stack', true );
+	if ( ! is_array( $tech_stack ) || empty( $tech_stack ) ) {
+		$tech_stack = array( '' );
+	}
+
+	$features = get_post_meta( $post->ID, '_theme_features', true );
+	if ( ! is_array( $features ) || empty( $features ) ) {
+		$features = array( '' );
+	}
+
+	devnahian_render_cpt_metabox_styles();
+	?>
+	<div class="dnth-meta-wrap">
+		<div class="dnth-meta-field">
+			<label for="devnahian_theme_cover_title"><?php esc_html_e( 'Cover Title', 'devnahian' ); ?></label>
+			<input
+				type="text"
+				id="devnahian_theme_cover_title"
+				name="devnahian_theme_cover_title"
+				value="<?php echo esc_attr( $cover_title ); ?>"
+				placeholder="<?php esc_attr_e( 'Optional cover title (defaults to post title)', 'devnahian' ); ?>"
+			/>
+			<p class="dnth-meta-hint"><?php esc_html_e( 'Shown on the theme cover when displayed; falls back to the post title if left blank.', 'devnahian' ); ?></p>
+		</div>
+
+		<div class="dnth-meta-field">
+			<label for="devnahian_theme_description"><?php esc_html_e( 'Description', 'devnahian' ); ?></label>
+			<textarea
+				id="devnahian_theme_description"
+				name="devnahian_theme_description"
+				rows="4"
+				placeholder="<?php esc_attr_e( 'Write a short plain-text description for this theme…', 'devnahian' ); ?>"
+			><?php echo esc_textarea( $description ); ?></textarea>
+			<p class="dnth-meta-hint"><?php esc_html_e( 'Plain text description without WYSIWYG editor.', 'devnahian' ); ?></p>
+		</div>
+
+		<div class="dnth-meta-grid">
+			<div class="dnth-meta-field">
+				<label for="devnahian_theme_demo_url"><?php esc_html_e( 'Live Demo URL', 'devnahian' ); ?></label>
+				<input
+					type="url"
+					id="devnahian_theme_demo_url"
+					name="devnahian_theme_demo_url"
+					value="<?php echo esc_url( $demo_url ); ?>"
+					placeholder="https://demo.example.com"
+				/>
+				<p class="dnth-meta-hint"><?php esc_html_e( 'Live preview site URL for this theme.', 'devnahian' ); ?></p>
+			</div>
+
+			<div class="dnth-meta-field">
+				<label for="devnahian_theme_download_url"><?php esc_html_e( 'Download / Repo URL', 'devnahian' ); ?></label>
+				<input
+					type="url"
+					id="devnahian_theme_download_url"
+					name="devnahian_theme_download_url"
+					value="<?php echo esc_url( $download_url ); ?>"
+					placeholder="https://github.com/username/theme-repo"
+				/>
+				<p class="dnth-meta-hint"><?php esc_html_e( 'Theme ZIP download link or repository URL.', 'devnahian' ); ?></p>
+			</div>
+
+			<div class="dnth-meta-field">
+				<label for="devnahian_theme_version"><?php esc_html_e( 'Version / Status', 'devnahian' ); ?></label>
+				<input
+					type="text"
+					id="devnahian_theme_version"
+					name="devnahian_theme_version"
+					value="<?php echo esc_attr( $version ); ?>"
+					placeholder="v1.0.0 — Stable"
+				/>
+				<p class="dnth-meta-hint"><?php esc_html_e( 'Theme release version or current status.', 'devnahian' ); ?></p>
+			</div>
+
+			<div class="dnth-meta-field">
+				<label for="devnahian_theme_wp_version"><?php esc_html_e( 'WordPress Compatibility', 'devnahian' ); ?></label>
+				<input
+					type="text"
+					id="devnahian_theme_wp_version"
+					name="devnahian_theme_wp_version"
+					value="<?php echo esc_attr( $wp_version ); ?>"
+					placeholder="WP 6.5+ / PHP 8.1+"
+				/>
+				<p class="dnth-meta-hint"><?php esc_html_e( 'Supported WordPress or PHP versions.', 'devnahian' ); ?></p>
+			</div>
+		</div>
+
+		<div class="dnth-meta-grid">
+			<div class="dnth-meta-field">
+				<label><?php esc_html_e( 'Tech Stack (Repeater)', 'devnahian' ); ?></label>
+				<div id="dnth-theme-tech-list" class="dnth-repeater-list">
+					<?php foreach ( $tech_stack as $tech ) : ?>
+						<div class="dnth-repeater-row">
+							<input
+								type="text"
+								name="devnahian_theme_tech_stack[]"
+								value="<?php echo esc_attr( (string) $tech ); ?>"
+								placeholder="<?php esc_attr_e( 'e.g. WordPress, Tailwind, WooCommerce…', 'devnahian' ); ?>"
+							/>
+							<button type="button" class="button dnth-remove-row">
+								<?php esc_html_e( 'Remove', 'devnahian' ); ?>
+							</button>
+						</div>
+					<?php endforeach; ?>
+				</div>
+				<div>
+					<button
+						type="button"
+						class="button button-secondary dnth-add-row"
+						data-target="dnth-theme-tech-list"
+						data-name="devnahian_theme_tech_stack[]"
+						data-placeholder="<?php esc_attr_e( 'e.g. WordPress, Tailwind, WooCommerce…', 'devnahian' ); ?>"
+					>
+						<?php esc_html_e( '+ Add Tech', 'devnahian' ); ?>
+					</button>
+				</div>
+				<p class="dnth-meta-hint"><?php esc_html_e( 'Empty rows are ignored automatically when saving.', 'devnahian' ); ?></p>
+			</div>
+
+			<div class="dnth-meta-field">
+				<label><?php esc_html_e( 'Features (Repeater)', 'devnahian' ); ?></label>
+				<div id="dnth-theme-features-list" class="dnth-repeater-list">
+					<?php foreach ( $features as $feature ) : ?>
+						<div class="dnth-repeater-row">
+							<input
+								type="text"
+								name="devnahian_theme_features[]"
+								value="<?php echo esc_attr( (string) $feature ); ?>"
+								placeholder="<?php esc_attr_e( 'Enter a key theme feature…', 'devnahian' ); ?>"
+							/>
+							<button type="button" class="button dnth-remove-row">
+								<?php esc_html_e( 'Remove', 'devnahian' ); ?>
+							</button>
+						</div>
+					<?php endforeach; ?>
+				</div>
+				<div>
+					<button
+						type="button"
+						class="button button-secondary dnth-add-row"
+						data-target="dnth-theme-features-list"
+						data-name="devnahian_theme_features[]"
+						data-placeholder="<?php esc_attr_e( 'Enter a key theme feature…', 'devnahian' ); ?>"
+					>
+						<?php esc_html_e( '+ Add Feature', 'devnahian' ); ?>
+					</button>
+				</div>
+				<p class="dnth-meta-hint"><?php esc_html_e( 'Empty rows are ignored automatically when saving.', 'devnahian' ); ?></p>
+			</div>
+		</div>
+	</div>
+	<?php
+}
+
+/**
+ * Render Plugin Details metabox UI (supports Free WP.org slug auto-sync and Premium manual fields).
+ *
+ * @param WP_Post $post Current post object.
+ */
+function devnahian_render_plugin_details_metabox( $post ) {
+	wp_nonce_field( 'devnahian_save_plugin_meta', 'devnahian_plugin_meta_nonce' );
+
+	$wporg_slug   = (string) get_post_meta( $post->ID, '_plugin_wporg_slug', true );
+	$cover_title  = (string) get_post_meta( $post->ID, '_plugin_cover_title', true );
+	$description  = (string) get_post_meta( $post->ID, '_plugin_description', true );
+	$demo_url     = (string) get_post_meta( $post->ID, '_plugin_demo_url', true );
+	$download_url = (string) get_post_meta( $post->ID, '_plugin_download_url', true );
+	$version      = (string) get_post_meta( $post->ID, '_plugin_version', true );
+	$wp_version   = (string) get_post_meta( $post->ID, '_plugin_wp_version', true );
+
+	$tech_stack = get_post_meta( $post->ID, '_plugin_tech_stack', true );
+	if ( ! is_array( $tech_stack ) || empty( $tech_stack ) ) {
+		$tech_stack = array( '' );
+	}
+
+	$features = get_post_meta( $post->ID, '_plugin_features', true );
+	if ( ! is_array( $features ) || empty( $features ) ) {
+		$features = array( '' );
+	}
+
+	devnahian_render_cpt_metabox_styles();
+	?>
+	<div class="dnth-meta-wrap">
+		<div class="dnth-meta-field">
+			<label for="devnahian_plugin_wporg_slug"><?php esc_html_e( 'WordPress.org Slug (For "Free" Category)', 'devnahian' ); ?></label>
+			<input
+				type="text"
+				id="devnahian_plugin_wporg_slug"
+				name="devnahian_plugin_wporg_slug"
+				value="<?php echo esc_attr( $wporg_slug ); ?>"
+				placeholder="e.g. your-wporg-plugin-slug"
+			/>
+			<p class="dnth-meta-hint"><?php esc_html_e( 'If assigned to "Free", entering a WordPress.org slug fetches plugin details automatically. For "Premium", fill manual fields below.', 'devnahian' ); ?></p>
+		</div>
+
+		<div class="dnth-meta-field">
+			<label for="devnahian_plugin_cover_title"><?php esc_html_e( 'Cover Title', 'devnahian' ); ?></label>
+			<input
+				type="text"
+				id="devnahian_plugin_cover_title"
+				name="devnahian_plugin_cover_title"
+				value="<?php echo esc_attr( $cover_title ); ?>"
+				placeholder="<?php esc_attr_e( 'Optional cover title (defaults to post title)', 'devnahian' ); ?>"
+			/>
+			<p class="dnth-meta-hint"><?php esc_html_e( 'Shown on the plugin cover when displayed; falls back to the post title if left blank.', 'devnahian' ); ?></p>
+		</div>
+
+		<div class="dnth-meta-field">
+			<label for="devnahian_plugin_description"><?php esc_html_e( 'Description', 'devnahian' ); ?></label>
+			<textarea
+				id="devnahian_plugin_description"
+				name="devnahian_plugin_description"
+				rows="4"
+				placeholder="<?php esc_attr_e( 'Write a short plain-text description for this plugin…', 'devnahian' ); ?>"
+			><?php echo esc_textarea( $description ); ?></textarea>
+			<p class="dnth-meta-hint"><?php esc_html_e( 'Manual description (used automatically for Premium plugins, or overrides Free WP.org short description if entered).', 'devnahian' ); ?></p>
+		</div>
+
+		<div class="dnth-meta-grid">
+			<div class="dnth-meta-field">
+				<label for="devnahian_plugin_demo_url"><?php esc_html_e( 'Live Demo / WP.org URL', 'devnahian' ); ?></label>
+				<input
+					type="url"
+					id="devnahian_plugin_demo_url"
+					name="devnahian_plugin_demo_url"
+					value="<?php echo esc_url( $demo_url ); ?>"
+					placeholder="https://example.com/plugin-demo"
+				/>
+				<p class="dnth-meta-hint"><?php esc_html_e( 'Sales/demo URL for Premium plugins, or override for Free plugins.', 'devnahian' ); ?></p>
+			</div>
+
+			<div class="dnth-meta-field">
+				<label for="devnahian_plugin_download_url"><?php esc_html_e( 'Download / Purchase URL', 'devnahian' ); ?></label>
+				<input
+					type="url"
+					id="devnahian_plugin_download_url"
+					name="devnahian_plugin_download_url"
+					value="<?php echo esc_url( $download_url ); ?>"
+					placeholder="https://example.com/checkout"
+				/>
+				<p class="dnth-meta-hint"><?php esc_html_e( 'Purchase/download link for Premium plugins, or override for Free plugins.', 'devnahian' ); ?></p>
+			</div>
+
+			<div class="dnth-meta-field">
+				<label for="devnahian_plugin_version"><?php esc_html_e( 'Version / Status', 'devnahian' ); ?></label>
+				<input
+					type="text"
+					id="devnahian_plugin_version"
+					name="devnahian_plugin_version"
+					value="<?php echo esc_attr( $version ); ?>"
+					placeholder="v1.0.0 — Pro"
+				/>
+				<p class="dnth-meta-hint"><?php esc_html_e( 'Release version or current plugin status.', 'devnahian' ); ?></p>
+			</div>
+
+			<div class="dnth-meta-field">
+				<label for="devnahian_plugin_wp_version"><?php esc_html_e( 'WordPress & PHP Compatibility', 'devnahian' ); ?></label>
+				<input
+					type="text"
+					id="devnahian_plugin_wp_version"
+					name="devnahian_plugin_wp_version"
+					value="<?php echo esc_attr( $wp_version ); ?>"
+					placeholder="WP 6.5+ / PHP 8.1+"
+				/>
+				<p class="dnth-meta-hint"><?php esc_html_e( 'Supported WordPress and PHP versions.', 'devnahian' ); ?></p>
+			</div>
+		</div>
+
+		<div class="dnth-meta-grid">
+			<div class="dnth-meta-field">
+				<label><?php esc_html_e( 'Tech Stack (Repeater)', 'devnahian' ); ?></label>
+				<div id="dnth-plugin-tech-list" class="dnth-repeater-list">
+					<?php foreach ( $tech_stack as $tech ) : ?>
+						<div class="dnth-repeater-row">
+							<input
+								type="text"
+								name="devnahian_plugin_tech_stack[]"
+								value="<?php echo esc_attr( (string) $tech ); ?>"
+								placeholder="<?php esc_attr_e( 'e.g. PHP, REST API, WooCommerce…', 'devnahian' ); ?>"
+							/>
+							<button type="button" class="button dnth-remove-row">
+								<?php esc_html_e( 'Remove', 'devnahian' ); ?>
+							</button>
+						</div>
+					<?php endforeach; ?>
+				</div>
+				<div>
+					<button
+						type="button"
+						class="button button-secondary dnth-add-row"
+						data-target="dnth-plugin-tech-list"
+						data-name="devnahian_plugin_tech_stack[]"
+						data-placeholder="<?php esc_attr_e( 'e.g. PHP, REST API, WooCommerce…', 'devnahian' ); ?>"
+					>
+						<?php esc_html_e( '+ Add Tech', 'devnahian' ); ?>
+					</button>
+				</div>
+				<p class="dnth-meta-hint"><?php esc_html_e( 'Empty rows are ignored automatically when saving.', 'devnahian' ); ?></p>
+			</div>
+
+			<div class="dnth-meta-field">
+				<label><?php esc_html_e( 'Features (Repeater)', 'devnahian' ); ?></label>
+				<div id="dnth-plugin-features-list" class="dnth-repeater-list">
+					<?php foreach ( $features as $feature ) : ?>
+						<div class="dnth-repeater-row">
+							<input
+								type="text"
+								name="devnahian_plugin_features[]"
+								value="<?php echo esc_attr( (string) $feature ); ?>"
+								placeholder="<?php esc_attr_e( 'Enter a key plugin feature…', 'devnahian' ); ?>"
+							/>
+							<button type="button" class="button dnth-remove-row">
+								<?php esc_html_e( 'Remove', 'devnahian' ); ?>
+							</button>
+						</div>
+					<?php endforeach; ?>
+				</div>
+				<div>
+					<button
+						type="button"
+						class="button button-secondary dnth-add-row"
+						data-target="dnth-plugin-features-list"
+						data-name="devnahian_plugin_features[]"
+						data-placeholder="<?php esc_attr_e( 'Enter a key plugin feature…', 'devnahian' ); ?>"
+					>
+						<?php esc_html_e( '+ Add Feature', 'devnahian' ); ?>
+					</button>
+				</div>
+				<p class="dnth-meta-hint"><?php esc_html_e( 'Empty rows are ignored automatically when saving.', 'devnahian' ); ?></p>
+			</div>
+		</div>
+	</div>
+	<?php
+}
+
+/**
  * Render Tutorial Details metabox UI (Cover Title + YouTube Video URL + Resource Download URL).
  *
  * @param WP_Post $post Current post object.
@@ -505,7 +1010,7 @@ function devnahian_render_tutorial_details_metabox( $post ) {
 }
 
 /**
- * Save Project Details, Cover Title, Video Preview, Tech Stack, and Features metabox data.
+ * Save Project Details metabox data.
  *
  * @param int $post_id Post ID.
  */
@@ -599,7 +1104,217 @@ function devnahian_save_project_metaboxes( $post_id ) {
 add_action( 'save_post_projects', 'devnahian_save_project_metaboxes' );
 
 /**
- * Save Tutorial Details metabox data (Cover Title, YouTube URL, Resource URL).
+ * Save Theme Details metabox data.
+ *
+ * @param int $post_id Post ID.
+ */
+function devnahian_save_theme_metaboxes( $post_id ) {
+	if ( ! isset( $_POST['devnahian_theme_meta_nonce'] ) ) {
+		return;
+	}
+
+	if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['devnahian_theme_meta_nonce'] ) ), 'devnahian_save_theme_meta' ) ) {
+		return;
+	}
+
+	if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
+		return;
+	}
+
+	if ( ! current_user_can( 'edit_post', $post_id ) ) {
+		return;
+	}
+
+	if ( isset( $_POST['devnahian_theme_cover_title'] ) ) {
+		$clean_cover_title = sanitize_text_field( trim( wp_unslash( $_POST['devnahian_theme_cover_title'] ) ) );
+		if ( '' !== $clean_cover_title ) {
+			update_post_meta( $post_id, '_theme_cover_title', $clean_cover_title );
+		} else {
+			delete_post_meta( $post_id, '_theme_cover_title' );
+		}
+	}
+
+	if ( isset( $_POST['devnahian_theme_description'] ) ) {
+		$clean_desc = sanitize_textarea_field( trim( wp_unslash( $_POST['devnahian_theme_description'] ) ) );
+		if ( '' !== $clean_desc ) {
+			update_post_meta( $post_id, '_theme_description', $clean_desc );
+		} else {
+			delete_post_meta( $post_id, '_theme_description' );
+		}
+	}
+
+	$url_fields = array(
+		'devnahian_theme_demo_url'     => '_theme_demo_url',
+		'devnahian_theme_download_url' => '_theme_download_url',
+	);
+
+	foreach ( $url_fields as $input_key => $meta_key ) {
+		if ( isset( $_POST[ $input_key ] ) ) {
+			$clean_url = esc_url_raw( trim( wp_unslash( $_POST[ $input_key ] ) ) );
+			if ( '' !== $clean_url ) {
+				update_post_meta( $post_id, $meta_key, $clean_url );
+			} else {
+				delete_post_meta( $post_id, $meta_key );
+			}
+		}
+	}
+
+	$text_fields = array(
+		'devnahian_theme_version'    => '_theme_version',
+		'devnahian_theme_wp_version' => '_theme_wp_version',
+	);
+
+	foreach ( $text_fields as $input_key => $meta_key ) {
+		if ( isset( $_POST[ $input_key ] ) ) {
+			$clean_val = sanitize_text_field( trim( wp_unslash( $_POST[ $input_key ] ) ) );
+			if ( '' !== $clean_val ) {
+				update_post_meta( $post_id, $meta_key, $clean_val );
+			} else {
+				delete_post_meta( $post_id, $meta_key );
+			}
+		}
+	}
+
+	$repeater_fields = array(
+		'devnahian_theme_tech_stack' => '_theme_tech_stack',
+		'devnahian_theme_features'   => '_theme_features',
+	);
+
+	foreach ( $repeater_fields as $input_key => $meta_key ) {
+		if ( ! isset( $_POST[ $input_key ] ) || ! is_array( $_POST[ $input_key ] ) ) {
+			delete_post_meta( $post_id, $meta_key );
+			continue;
+		}
+
+		$cleaned = array();
+		foreach ( wp_unslash( $_POST[ $input_key ] ) as $raw_item ) {
+			$item = sanitize_text_field( trim( (string) $raw_item ) );
+			if ( '' !== $item ) {
+				$cleaned[] = $item;
+			}
+		}
+
+		if ( ! empty( $cleaned ) ) {
+			update_post_meta( $post_id, $meta_key, $cleaned );
+		} else {
+			delete_post_meta( $post_id, $meta_key );
+		}
+	}
+}
+add_action( 'save_post_themes', 'devnahian_save_theme_metaboxes' );
+
+/**
+ * Save Plugin Details metabox data and clear WP.org transient when slug updates.
+ *
+ * @param int $post_id Post ID.
+ */
+function devnahian_save_plugin_metaboxes( $post_id ) {
+	if ( ! isset( $_POST['devnahian_plugin_meta_nonce'] ) ) {
+		return;
+	}
+
+	if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['devnahian_plugin_meta_nonce'] ) ), 'devnahian_save_plugin_meta' ) ) {
+		return;
+	}
+
+	if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
+		return;
+	}
+
+	if ( ! current_user_can( 'edit_post', $post_id ) ) {
+		return;
+	}
+
+	if ( isset( $_POST['devnahian_plugin_wporg_slug'] ) ) {
+		$clean_slug = sanitize_title( wp_unslash( $_POST['devnahian_plugin_wporg_slug'] ) );
+		if ( '' !== $clean_slug ) {
+			update_post_meta( $post_id, '_plugin_wporg_slug', $clean_slug );
+			delete_transient( 'dnth_wporg_plug_' . md5( $clean_slug ) );
+		} else {
+			delete_post_meta( $post_id, '_plugin_wporg_slug' );
+		}
+	}
+
+	if ( isset( $_POST['devnahian_plugin_cover_title'] ) ) {
+		$clean_cover_title = sanitize_text_field( trim( wp_unslash( $_POST['devnahian_plugin_cover_title'] ) ) );
+		if ( '' !== $clean_cover_title ) {
+			update_post_meta( $post_id, '_plugin_cover_title', $clean_cover_title );
+		} else {
+			delete_post_meta( $post_id, '_plugin_cover_title' );
+		}
+	}
+
+	if ( isset( $_POST['devnahian_plugin_description'] ) ) {
+		$clean_desc = sanitize_textarea_field( trim( wp_unslash( $_POST['devnahian_plugin_description'] ) ) );
+		if ( '' !== $clean_desc ) {
+			update_post_meta( $post_id, '_plugin_description', $clean_desc );
+		} else {
+			delete_post_meta( $post_id, '_plugin_description' );
+		}
+	}
+
+	$url_fields = array(
+		'devnahian_plugin_demo_url'     => '_plugin_demo_url',
+		'devnahian_plugin_download_url' => '_plugin_download_url',
+	);
+
+	foreach ( $url_fields as $input_key => $meta_key ) {
+		if ( isset( $_POST[ $input_key ] ) ) {
+			$clean_url = esc_url_raw( trim( wp_unslash( $_POST[ $input_key ] ) ) );
+			if ( '' !== $clean_url ) {
+				update_post_meta( $post_id, $meta_key, $clean_url );
+			} else {
+				delete_post_meta( $post_id, $meta_key );
+			}
+		}
+	}
+
+	$text_fields = array(
+		'devnahian_plugin_version'    => '_plugin_version',
+		'devnahian_plugin_wp_version' => '_plugin_wp_version',
+	);
+
+	foreach ( $text_fields as $input_key => $meta_key ) {
+		if ( isset( $_POST[ $input_key ] ) ) {
+			$clean_val = sanitize_text_field( trim( wp_unslash( $_POST[ $input_key ] ) ) );
+			if ( '' !== $clean_val ) {
+				update_post_meta( $post_id, $meta_key, $clean_val );
+			} else {
+				delete_post_meta( $post_id, $meta_key );
+			}
+		}
+	}
+
+	$repeater_fields = array(
+		'devnahian_plugin_tech_stack' => '_plugin_tech_stack',
+		'devnahian_plugin_features'   => '_plugin_features',
+	);
+
+	foreach ( $repeater_fields as $input_key => $meta_key ) {
+		if ( ! isset( $_POST[ $input_key ] ) || ! is_array( $_POST[ $input_key ] ) ) {
+			delete_post_meta( $post_id, $meta_key );
+			continue;
+		}
+
+		$cleaned = array();
+		foreach ( wp_unslash( $_POST[ $input_key ] ) as $raw_item ) {
+			$item = sanitize_text_field( trim( (string) $raw_item ) );
+			if ( '' !== $item ) {
+				$cleaned[] = $item;
+			}
+		}
+
+		if ( ! empty( $cleaned ) ) {
+			update_post_meta( $post_id, $meta_key, $cleaned );
+		} else {
+			delete_post_meta( $post_id, $meta_key );
+		}
+	}
+}
+add_action( 'save_post_plugins', 'devnahian_save_plugin_metaboxes' );
+
+/**
+ * Save Tutorial Details metabox data.
  *
  * @param int $post_id Post ID.
  */
@@ -660,6 +1375,182 @@ function devnahian_get_cover_title( $post_id, $meta_key ) {
 		return $custom;
 	}
 	return get_the_title( $post_id );
+}
+
+/**
+ * Fetch cached WordPress.org plugin metadata by slug.
+ *
+ * @param string $slug WordPress.org plugin slug.
+ * @return array<string,mixed>
+ */
+function devnahian_fetch_wporg_plugin_by_slug( $slug ) {
+	$slug = sanitize_title( (string) $slug );
+	if ( '' === $slug ) {
+		return array();
+	}
+
+	$cache_key = 'dnth_wporg_plug_' . md5( $slug );
+	$cached    = get_transient( $cache_key );
+	if ( is_array( $cached ) ) {
+		return $cached;
+	}
+
+	$api = plugins_api(
+		'plugin_information',
+		array(
+			'slug'   => $slug,
+			'fields' => array(
+				'short_description' => true,
+				'tested'            => true,
+				'requires'          => true,
+				'requires_php'      => true,
+				'rating'            => true,
+				'downloaded'        => true,
+				'downloadlink'      => true,
+				'last_updated'      => true,
+				'tags'              => true,
+				'homepage'          => true,
+				'icons'             => true,
+				'active_installs'   => true,
+			),
+		)
+	);
+
+	if ( is_wp_error( $api ) || ! is_object( $api ) || empty( $api->name ) ) {
+		set_transient( $cache_key, array(), HOUR_IN_SECONDS );
+		return array();
+	}
+
+	$icons = isset( $api->icons ) ? (array) $api->icons : array();
+	$icon  = ! empty( $icons['2x'] ) ? (string) $icons['2x'] : ( ! empty( $icons['1x'] ) ? (string) $icons['1x'] : '' );
+
+	$tags = array();
+	if ( ! empty( $api->tags ) && is_array( $api->tags ) ) {
+		foreach ( array_slice( array_values( $api->tags ), 0, 5 ) as $tag_val ) {
+			$clean_tag = sanitize_text_field( (string) $tag_val );
+			if ( '' !== $clean_tag ) {
+				$tags[] = $clean_tag;
+			}
+		}
+	}
+
+	$data = array(
+		'matched'           => true,
+		'slug'              => isset( $api->slug ) ? (string) $api->slug : $slug,
+		'name'              => html_entity_decode( wp_strip_all_tags( (string) $api->name ), ENT_QUOTES, 'UTF-8' ),
+		'version'           => ! empty( $api->version ) ? 'v' . ltrim( (string) $api->version, 'vV' ) : '',
+		'short_description' => ! empty( $api->short_description ) ? wp_strip_all_tags( (string) $api->short_description ) : '',
+		'tested'            => ! empty( $api->tested ) ? (string) $api->tested : '',
+		'requires'          => ! empty( $api->requires ) ? (string) $api->requires : '',
+		'requires_php'      => ! empty( $api->requires_php ) ? (string) $api->requires_php : '',
+		'active_installs'   => isset( $api->active_installs ) ? absint( $api->active_installs ) : 0,
+		'downloaded'        => isset( $api->downloaded ) ? absint( $api->downloaded ) : 0,
+		'rating'            => isset( $api->rating ) ? (float) $api->rating : 0,
+		'last_updated'      => ! empty( $api->last_updated ) ? (string) $api->last_updated : '',
+		'homepage'          => ! empty( $api->homepage ) ? esc_url_raw( (string) $api->homepage ) : 'https://wordpress.org/plugins/' . rawurlencode( $slug ) . '/',
+		'download_link'     => ! empty( $api->download_link ) ? esc_url_raw( (string) $api->download_link ) : '',
+		'icon'              => esc_url_raw( $icon ),
+		'tags'              => $tags,
+	);
+
+	set_transient( $cache_key, $data, 6 * HOUR_IN_SECONDS );
+	return $data;
+}
+
+/**
+ * Resolve plugin data: Free plugins auto-sync from WordPress.org by slug; Premium uses manual meta.
+ *
+ * @param int $post_id Plugin post ID.
+ * @return array<string,mixed>
+ */
+function devnahian_get_plugin_view_data( $post_id ) {
+	$post_id = (int) $post_id;
+	$terms   = get_the_terms( $post_id, 'plugin_category' );
+	$slugs   = array();
+	$cat_str = '';
+
+	if ( ! empty( $terms ) && ! is_wp_error( $terms ) ) {
+		foreach ( $terms as $term ) {
+			$slugs[] = strtolower( (string) $term->slug );
+		}
+		$cat_str = strtolower( implode( ' ', wp_list_pluck( $terms, 'name' ) ) . ' ' . implode( ' ', $slugs ) );
+	}
+
+	$is_premium = in_array( 'premium', $slugs, true ) || false !== strpos( $cat_str, 'premium' ) || false !== strpos( $cat_str, 'pro' );
+	$is_free    = ! $is_premium && ( in_array( 'free', $slugs, true ) || false !== strpos( $cat_str, 'free' ) );
+
+	$wporg_slug = sanitize_title( (string) get_post_meta( $post_id, '_plugin_wporg_slug', true ) );
+	$wporg_info = ( $is_free && '' !== $wporg_slug ) ? devnahian_fetch_wporg_plugin_by_slug( $wporg_slug ) : array();
+	$is_matched = $is_free && ! empty( $wporg_info['matched'] );
+
+	$manual_desc  = (string) get_post_meta( $post_id, '_plugin_description', true );
+	$manual_demo  = (string) get_post_meta( $post_id, '_plugin_demo_url', true );
+	$manual_dl    = (string) get_post_meta( $post_id, '_plugin_download_url', true );
+	$manual_ver   = (string) get_post_meta( $post_id, '_plugin_version', true );
+	$manual_wpver = (string) get_post_meta( $post_id, '_plugin_wp_version', true );
+	$manual_stack = get_post_meta( $post_id, '_plugin_tech_stack', true );
+	$manual_feats = get_post_meta( $post_id, '_plugin_features', true );
+
+	$auto_compat = '';
+	if ( $is_matched ) {
+		$compat_parts = array();
+		if ( ! empty( $wporg_info['requires'] ) ) {
+			$compat_parts[] = 'WP ' . $wporg_info['requires'] . '+';
+		}
+		if ( ! empty( $wporg_info['tested'] ) ) {
+			$compat_parts[] = 'Tested ' . $wporg_info['tested'];
+		}
+		if ( ! empty( $wporg_info['requires_php'] ) ) {
+			$compat_parts[] = 'PHP ' . $wporg_info['requires_php'] . '+';
+		}
+		$auto_compat = implode( ' / ', $compat_parts );
+	}
+
+	$stack_items = array();
+	if ( is_array( $manual_stack ) && ! empty( $manual_stack ) ) {
+		foreach ( $manual_stack as $item ) {
+			if ( '' !== trim( (string) $item ) ) {
+				$stack_items[] = trim( (string) $item );
+			}
+		}
+	} elseif ( $is_matched && ! empty( $wporg_info['tags'] ) ) {
+		$stack_items = $wporg_info['tags'];
+	}
+
+	$feature_items = array();
+	if ( is_array( $manual_feats ) ) {
+		foreach ( $manual_feats as $feat ) {
+			if ( '' !== trim( (string) $feat ) ) {
+				$feature_items[] = trim( (string) $feat );
+			}
+		}
+	}
+
+	$stars = $is_matched && ! empty( $wporg_info['rating'] )
+		? number_format_i18n( min( 5, round( ( (float) $wporg_info['rating'] / 100 ) * 5, 1 ) ), 1 )
+		: '';
+
+	$badge_label = $is_premium ? __( 'Premium', 'devnahian' ) : ( $is_free ? __( 'Free', 'devnahian' ) : __( 'WP Plugin', 'devnahian' ) );
+
+	return array(
+		'is_free'         => $is_free,
+		'is_premium'      => $is_premium,
+		'badge_label'     => $badge_label,
+		'wporg_matched'   => $is_matched,
+		'wporg_slug'      => $wporg_slug,
+		'description'     => '' !== trim( $manual_desc ) ? $manual_desc : ( $is_matched ? (string) $wporg_info['short_description'] : '' ),
+		'demo_url'        => '' !== trim( $manual_demo ) ? $manual_demo : ( $is_matched ? (string) $wporg_info['homepage'] : '' ),
+		'download_url'    => '' !== trim( $manual_dl ) ? $manual_dl : ( $is_matched ? (string) $wporg_info['download_link'] : '' ),
+		'version'         => '' !== trim( $manual_ver ) ? $manual_ver : ( $is_matched ? (string) $wporg_info['version'] : '' ),
+		'wp_version'      => '' !== trim( $manual_wpver ) ? $manual_wpver : $auto_compat,
+		'tech_stack'      => $stack_items,
+		'features'        => $feature_items,
+		'active_installs' => $is_matched ? (int) $wporg_info['active_installs'] : 0,
+		'downloaded'      => $is_matched ? (int) $wporg_info['downloaded'] : 0,
+		'rating_stars'    => $stars,
+		'last_updated'    => $is_matched ? (string) $wporg_info['last_updated'] : '',
+		'icon'            => $is_matched ? (string) $wporg_info['icon'] : '',
+	);
 }
 
 /**
@@ -828,9 +1719,9 @@ function devnahian_process_tutorial_email_request() {
 		exit;
 	}
 
-	$ip        = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
-	$ip_hash   = '' !== $ip ? md5( $ip . '|' . wp_salt( 'auth' ) ) : 'unknown';
-	$rate_key  = 'dnth_tut_rl_' . $post_id . '_' . $ip_hash;
+	$ip         = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+	$ip_hash    = '' !== $ip ? md5( $ip . '|' . wp_salt( 'auth' ) ) : 'unknown';
+	$rate_key   = 'dnth_tut_rl_' . $post_id . '_' . $ip_hash;
 	$is_limited = wp_using_ext_object_cache()
 		? ( false !== wp_cache_get( $rate_key, 'devnahian_tut_dl' ) )
 		: ( false !== get_transient( $rate_key ) );
