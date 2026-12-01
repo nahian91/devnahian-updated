@@ -1,12 +1,15 @@
 <?php
 /**
  * Today's Total Views (Top), Post Milestones (0 Views, 5+, 10+...), Period Cards,
- * and Leaderboard (Pagination, 6M+ Red Badge, Promotion/Demotion Arrows, Clickable Column Headers) under Posts -> Analytics.
+ * and Leaderboard (Pagination, 6M+ Red Badge, Promotion/Demotion Arrows, Clickable Column Headers)
+ * under Posts -> Analytics — optimized for 5,000+ published posts.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
+
+define( 'DNTH_ANALYTICS_CACHE_KEY', 'dnth_admin_post_analytics_v8' );
 
 /**
  * Register "Analytics" submenu page under Posts.
@@ -54,6 +57,7 @@ function devnahian_get_analytics_milestones() {
 
 /**
  * Track total post views, today's total views, and 35-day per-post daily view history.
+ * Lightweight on frontend even at 5,000+ posts.
  */
 function devnahian_track_daily_post_views() {
 	if ( is_admin() || wp_doing_ajax() || wp_doing_cron() || is_preview() || ! is_singular( 'post' ) ) {
@@ -106,16 +110,18 @@ function devnahian_track_daily_post_views() {
 	}
 	$history[ $today_date ][ $post_id ] = absint( $history[ $today_date ][ $post_id ] ?? 0 ) + 1;
 
-	$cutoff_ts = strtotime( '-35 days', current_time( 'timestamp' ) );
-	foreach ( array_keys( $history ) as $log_date ) {
-		$log_ts = strtotime( (string) $log_date );
-		if ( false !== $log_ts && $log_ts < $cutoff_ts ) {
-			unset( $history[ $log_date ] );
+	// Prune logs older than 35 days only when more than 35 date buckets exist.
+	if ( count( $history ) > 35 ) {
+		$cutoff_ts = strtotime( '-35 days', current_time( 'timestamp' ) );
+		foreach ( array_keys( $history ) as $log_date ) {
+			$log_ts = strtotime( (string) $log_date );
+			if ( false !== $log_ts && $log_ts < $cutoff_ts ) {
+				unset( $history[ $log_date ] );
+			}
 		}
 	}
 
 	update_option( 'dnth_daily_post_view_log', $history, false );
-	delete_transient( 'dnth_admin_post_analytics_v7' );
 }
 add_action( 'template_redirect', 'devnahian_track_daily_post_views', 25 );
 
@@ -293,20 +299,19 @@ function devnahian_get_top_posts_for_period( $days ) {
 }
 
 /**
- * Compute a 0.0 - 10.0 content quality & user-friendliness rating and feedback label.
+ * Fast 0.0 - 10.0 content quality & user-friendliness rating without heavy DOM/post queries.
  *
- * @param string $title      Post title.
- * @param string $content    Post content.
- * @param string $excerpt    Post excerpt.
- * @param int    $reactions  Total emoji reactions.
- * @param bool   $has_thumb  Whether featured image is present.
+ * @param string $title       Post title.
+ * @param int    $content_len Approximate content length in chars/bytes.
+ * @param bool   $has_excerpt Whether excerpt is non-empty.
+ * @param int    $reactions   Total emoji reactions.
+ * @param bool   $has_thumb   Whether featured image meta exists.
  * @return array{score:float,label:string,tone:string}
  */
-function devnahian_evaluate_post_content_quality( $title, $content, $excerpt, $reactions, $has_thumb ) {
-	$plain_text = trim( wp_strip_all_tags( strip_shortcodes( (string) $content ) ) );
-	$words      = '' !== $plain_text ? preg_split( '/\s+/u', $plain_text ) : array();
-	$word_count = is_array( $words ) ? count( $words ) : 0;
-	$title_len  = mb_strlen( trim( wp_strip_all_tags( (string) $title ) ) );
+function devnahian_evaluate_post_content_quality_fast( $title, $content_len, $has_excerpt, $reactions, $has_thumb ) {
+	$title_len = function_exists( 'mb_strlen' )
+		? mb_strlen( trim( (string) $title ) )
+		: strlen( trim( (string) $title ) );
 
 	$points = 4.0;
 
@@ -316,17 +321,17 @@ function devnahian_evaluate_post_content_quality( $title, $content, $excerpt, $r
 		$points += 0.5;
 	}
 
-	if ( $word_count >= 500 ) {
+	if ( $content_len >= 2800 ) {
 		$points += 2.2;
-	} elseif ( $word_count >= 220 ) {
+	} elseif ( $content_len >= 1200 ) {
 		$points += 1.6;
-	} elseif ( $word_count >= 80 ) {
+	} elseif ( $content_len >= 450 ) {
 		$points += 1.0;
-	} elseif ( $word_count > 0 ) {
+	} elseif ( $content_len > 0 ) {
 		$points += 0.4;
 	}
 
-	if ( '' !== trim( (string) $excerpt ) ) {
+	if ( $has_excerpt ) {
 		$points += 0.8;
 	}
 	if ( $has_thumb ) {
@@ -365,9 +370,10 @@ function devnahian_evaluate_post_content_quality( $title, $content, $excerpt, $r
  * Determine whether a post was last updated 6 or more months ago.
  *
  * @param string $modified_raw MySQL datetime string (post_modified).
+ * @param int    $six_months_ago_ts Cached timestamp threshold (-6 months).
  * @return bool
  */
-function devnahian_is_updated_six_months_ago_or_more( $modified_raw ) {
+function devnahian_is_updated_six_months_ago_or_more( $modified_raw, $six_months_ago_ts ) {
 	$modified_raw = trim( (string) $modified_raw );
 	if ( '' === $modified_raw || '0000-00-00 00:00:00' === $modified_raw ) {
 		return true;
@@ -378,21 +384,19 @@ function devnahian_is_updated_six_months_ago_or_more( $modified_raw ) {
 		return true;
 	}
 
-	$six_months_ago_ts = strtotime( '-6 months', current_time( 'timestamp' ) );
 	return $mod_ts <= $six_months_ago_ts;
 }
 
 /**
- * Fetch all published posts with milestone counts, leaderboard rows,
- * and views movement (promoted up vs demoted down).
+ * Fetch published posts analytics in a single lean SQL query with thumbnail meta joined
+ * (no N+1 has_post_thumbnail calls at 5,000+ posts).
  *
  * @return array{total_posts:int,counts:array<int,int>,leaderboard:array<int,array<string,mixed>>,stale_count:int}
  */
 function devnahian_get_posts_analytics_bundle() {
 	global $wpdb;
 
-	$cache_key = 'dnth_admin_post_analytics_v7';
-	$cached    = get_transient( $cache_key );
+	$cached = get_transient( DNTH_ANALYTICS_CACHE_KEY );
 	if ( is_array( $cached ) && isset( $cached['counts'], $cached['leaderboard'] ) ) {
 		return $cached;
 	}
@@ -403,16 +407,18 @@ function devnahian_get_posts_analytics_bundle() {
 		$counts[ $ms ] = 0;
 	}
 
+	// Single aggregated query avoiding per-post meta/thumbnail queries.
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 	$rows = $wpdb->get_results(
 		"SELECT
 			p.ID,
 			p.post_title,
-			p.post_content,
-			p.post_excerpt,
+			CHAR_LENGTH(p.post_content) AS content_len,
+			(CASE WHEN p.post_excerpt <> '' THEN 1 ELSE 0 END) AS has_excerpt,
 			p.post_modified,
 			COALESCE( SUM( CASE WHEN pm.meta_key IN ( '_dnth_emoji_love', '_dnth_emoji_fire', '_dnth_emoji_clap', '_dnth_emoji_bulb', '_dnth_emoji_meh' ) THEN CAST( pm.meta_value AS UNSIGNED ) ELSE 0 END ), 0 ) AS reaction_total,
-			COALESCE( MAX( CASE WHEN pm.meta_key IN ( '_dnth_post_views', 'post_views_count', 'views' ) THEN CAST( pm.meta_value AS UNSIGNED ) ELSE 0 END ), 0 ) AS view_total
+			COALESCE( MAX( CASE WHEN pm.meta_key IN ( '_dnth_post_views', 'post_views_count', 'views' ) THEN CAST( pm.meta_value AS UNSIGNED ) ELSE 0 END ), 0 ) AS view_total,
+			MAX( CASE WHEN pm.meta_key = '_thumbnail_id' AND pm.meta_value <> '' AND pm.meta_value <> '0' THEN 1 ELSE 0 END ) AS has_thumb
 		FROM {$wpdb->posts} p
 		LEFT JOIN {$wpdb->postmeta} pm
 			ON p.ID = pm.post_id
@@ -424,12 +430,13 @@ function devnahian_get_posts_analytics_bundle() {
 				'_dnth_emoji_meh',
 				'_dnth_post_views',
 				'post_views_count',
-				'views'
+				'views',
+				'_thumbnail_id'
 			)
 		WHERE p.post_type = 'post'
 			AND p.post_status = 'publish'
 		GROUP BY p.ID, p.post_title, p.post_content, p.post_excerpt, p.post_modified
-		ORDER BY view_total DESC, reaction_total DESC, p.post_modified DESC"
+		ORDER BY view_total DESC, reaction_total DESC, p.ID DESC"
 	);
 
 	$prev_snapshot = get_option( 'dnth_leaderboard_prev_views', array() );
@@ -437,19 +444,23 @@ function devnahian_get_posts_analytics_bundle() {
 		$prev_snapshot = array();
 	}
 
-	$next_snapshot = array();
-	$total_posts   = 0;
-	$stale_count   = 0;
-	$leaderboard   = array();
+	$six_months_ago_ts = (int) strtotime( '-6 months', current_time( 'timestamp' ) );
+	$next_snapshot     = array();
+	$total_posts       = 0;
+	$stale_count       = 0;
+	$leaderboard       = array();
 
 	if ( is_array( $rows ) ) {
 		$total_posts = count( $rows );
 
 		foreach ( $rows as $row ) {
-			$pid       = absint( $row->ID );
-			$reactions = absint( $row->reaction_total );
-			$views     = absint( $row->view_total );
-			$score     = $views + $reactions;
+			$pid         = absint( $row->ID );
+			$reactions   = absint( $row->reaction_total );
+			$views       = absint( $row->view_total );
+			$score       = $views + $reactions;
+			$content_len = absint( $row->content_len );
+			$has_excerpt = ! empty( $row->has_excerpt );
+			$has_thumb   = ! empty( $row->has_thumb );
 
 			$next_snapshot[ $pid ] = $views;
 
@@ -475,17 +486,17 @@ function devnahian_get_posts_analytics_bundle() {
 				}
 			}
 
-			$quality = devnahian_evaluate_post_content_quality(
+			$quality = devnahian_evaluate_post_content_quality_fast(
 				(string) $row->post_title,
-				(string) $row->post_content,
-				(string) $row->post_excerpt,
+				$content_len,
+				$has_excerpt,
 				$reactions,
-				has_post_thumbnail( $pid )
+				$has_thumb
 			);
 
 			$mod_raw  = (string) $row->post_modified;
 			$mod_ts   = strtotime( $mod_raw );
-			$is_stale = devnahian_is_updated_six_months_ago_or_more( $mod_raw );
+			$is_stale = devnahian_is_updated_six_months_ago_or_more( $mod_raw, $six_months_ago_ts );
 			if ( $is_stale ) {
 				++$stale_count;
 			}
@@ -505,20 +516,11 @@ function devnahian_get_posts_analytics_bundle() {
 				'last_updated_raw' => $mod_raw,
 				'last_updated_ts'  => false !== $mod_ts ? (int) $mod_ts : 0,
 				'is_stale_6m'      => $is_stale,
-				'edit_url'         => (string) get_edit_post_link( $pid ),
-				'view_url'         => (string) get_permalink( $pid ),
 			);
 		}
 	}
 
 	update_option( 'dnth_leaderboard_prev_views', $next_snapshot, false );
-
-	usort(
-		$leaderboard,
-		function ( $a, $b ) {
-			return ( (int) $b['views'] ) <=> ( (int) $a['views'] );
-		}
-	);
 
 	$bundle = array(
 		'total_posts' => $total_posts,
@@ -527,17 +529,16 @@ function devnahian_get_posts_analytics_bundle() {
 		'stale_count' => $stale_count,
 	);
 
-	set_transient( $cache_key, $bundle, 5 * MINUTE_IN_SECONDS );
+	set_transient( DNTH_ANALYTICS_CACHE_KEY, $bundle, 15 * MINUTE_IN_SECONDS );
 	return $bundle;
 }
 
 /**
- * Flush analytics cache when post or reaction updates.
+ * Flush analytics cache manually (via Refresh button) or on reaction update.
  */
 function devnahian_flush_post_analytics_cache() {
-	delete_transient( 'dnth_admin_post_analytics_v7' );
+	delete_transient( DNTH_ANALYTICS_CACHE_KEY );
 }
-add_action( 'save_post_post', 'devnahian_flush_post_analytics_cache' );
 add_action( 'wp_ajax_dnth_rate_post', 'devnahian_flush_post_analytics_cache', 1 );
 add_action( 'wp_ajax_nopriv_dnth_rate_post', 'devnahian_flush_post_analytics_cache', 1 );
 
@@ -660,27 +661,30 @@ function devnahian_render_post_analytics_page() {
 			);
 		}
 
-		usort(
-			$leaderboard,
-			function ( $a, $b ) use ( $orderby, $order ) {
-				$cmp = 0;
-				if ( 'title' === $orderby ) {
-					$cmp = strcmp( (string) ( $a['title_sort'] ?? '' ), (string) ( $b['title_sort'] ?? '' ) );
-				} elseif ( 'rating' === $orderby ) {
-					$cmp = ( (float) ( $a['quality_score'] ?? 0 ) ) <=> ( (float) ( $b['quality_score'] ?? 0 ) );
-				} elseif ( 'updated' === $orderby ) {
-					$cmp = ( (int) ( $a['last_updated_ts'] ?? 0 ) ) <=> ( (int) ( $b['last_updated_ts'] ?? 0 ) );
-				} else {
-					$cmp = ( (int) ( $a['views'] ?? 0 ) ) <=> ( (int) ( $b['views'] ?? 0 ) );
-				}
+		// Skip re-sorting when already in default views DESC order.
+		if ( ! ( 'views' === $orderby && 'desc' === $order ) ) {
+			usort(
+				$leaderboard,
+				function ( $a, $b ) use ( $orderby, $order ) {
+					$cmp = 0;
+					if ( 'title' === $orderby ) {
+						$cmp = strcmp( (string) ( $a['title_sort'] ?? '' ), (string) ( $b['title_sort'] ?? '' ) );
+					} elseif ( 'rating' === $orderby ) {
+						$cmp = ( (float) ( $a['quality_score'] ?? 0 ) ) <=> ( (float) ( $b['quality_score'] ?? 0 ) );
+					} elseif ( 'updated' === $orderby ) {
+						$cmp = ( (int) ( $a['last_updated_ts'] ?? 0 ) ) <=> ( (int) ( $b['last_updated_ts'] ?? 0 ) );
+					} else {
+						$cmp = ( (int) ( $a['views'] ?? 0 ) ) <=> ( (int) ( $b['views'] ?? 0 ) );
+					}
 
-				if ( 0 === $cmp ) {
-					$cmp = ( (int) ( $a['id'] ?? 0 ) ) <=> ( (int) ( $b['id'] ?? 0 ) );
-				}
+					if ( 0 === $cmp ) {
+						$cmp = ( (int) ( $a['id'] ?? 0 ) ) <=> ( (int) ( $b['id'] ?? 0 ) );
+					}
 
-				return 'asc' === $order ? $cmp : -$cmp;
-			}
-		);
+					return 'asc' === $order ? $cmp : -$cmp;
+				}
+			);
+		}
 	}
 
 	$total_lb_items = count( $leaderboard );
@@ -1442,6 +1446,9 @@ function devnahian_render_post_analytics_page() {
 						<tbody>
 							<?php foreach ( $paged_leader as $idx => $lb_row ) : ?>
 								<?php
+								$row_pid      = (int) $lb_row['id'];
+								$edit_url     = (string) get_edit_post_link( $row_pid );
+								$view_url     = (string) get_permalink( $row_pid );
 								$display_rank = $offset + $idx + 1;
 								$tone         = (string) $lb_row['quality_tone'];
 								$badge_cls    = 'is-mid';
@@ -1461,16 +1468,16 @@ function devnahian_render_post_analytics_page() {
 									<td><strong>#<?php echo esc_html( number_format_i18n( $display_rank ) ); ?></strong></td>
 									<td>
 										<strong>
-											<?php if ( '' !== (string) $lb_row['edit_url'] ) : ?>
-												<a href="<?php echo esc_url( (string) $lb_row['edit_url'] ); ?>"><?php echo esc_html( (string) $lb_row['title'] ); ?></a>
+											<?php if ( '' !== $edit_url ) : ?>
+												<a href="<?php echo esc_url( $edit_url ); ?>"><?php echo esc_html( (string) $lb_row['title'] ); ?></a>
 											<?php else : ?>
 												<?php echo esc_html( (string) $lb_row['title'] ); ?>
 											<?php endif; ?>
 										</strong>
-										<?php if ( '' !== (string) $lb_row['view_url'] ) : ?>
+										<?php if ( '' !== $view_url ) : ?>
 											<div class="row-actions">
 												<span class="view">
-													<a href="<?php echo esc_url( (string) $lb_row['view_url'] ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'View Post', 'devnahian' ); ?></a>
+													<a href="<?php echo esc_url( $view_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'View Post', 'devnahian' ); ?></a>
 												</span>
 											</div>
 										<?php endif; ?>
@@ -1513,6 +1520,11 @@ function devnahian_render_post_analytics_page() {
 					</table>
 
 					<?php if ( $total_pages > 1 ) : ?>
+						<?php
+						$window_radius = 2;
+						$start_page    = max( 1, $current_page - $window_radius );
+						$end_page      = min( $total_pages, $current_page + $window_radius );
+						?>
 						<div class="dnth-lb-pagination" aria-label="<?php esc_attr_e( 'Leaderboard Pagination', 'devnahian' ); ?>">
 							<span class="description">
 								<?php
@@ -1534,7 +1546,14 @@ function devnahian_render_post_analytics_page() {
 									<a href="<?php echo esc_url( add_query_arg( 'paged', $current_page - 1, $lb_filter_base ) ); ?>" class="dnth-lb-page-btn">&lsaquo;</a>
 								<?php endif; ?>
 
-								<?php for ( $p = 1; $p <= $total_pages; $p++ ) : ?>
+								<?php if ( $start_page > 1 ) : ?>
+									<a href="<?php echo esc_url( add_query_arg( 'paged', 1, $lb_filter_base ) ); ?>" class="dnth-lb-page-btn">1</a>
+									<?php if ( $start_page > 2 ) : ?>
+										<span class="description">&hellip;</span>
+									<?php endif; ?>
+								<?php endif; ?>
+
+								<?php for ( $p = $start_page; $p <= $end_page; $p++ ) : ?>
 									<a
 										href="<?php echo esc_url( add_query_arg( 'paged', $p, $lb_filter_base ) ); ?>"
 										class="dnth-lb-page-btn <?php echo $p === $current_page ? 'is-current' : ''; ?>"
@@ -1542,6 +1561,13 @@ function devnahian_render_post_analytics_page() {
 										<?php echo esc_html( number_format_i18n( $p ) ); ?>
 									</a>
 								<?php endfor; ?>
+
+								<?php if ( $end_page < $total_pages ) : ?>
+									<?php if ( $end_page < $total_pages - 1 ) : ?>
+										<span class="description">&hellip;</span>
+									<?php endif; ?>
+									<a href="<?php echo esc_url( add_query_arg( 'paged', $total_pages, $lb_filter_base ) ); ?>" class="dnth-lb-page-btn"><?php echo esc_html( number_format_i18n( $total_pages ) ); ?></a>
+								<?php endif; ?>
 
 								<?php if ( $current_page < $total_pages ) : ?>
 									<a href="<?php echo esc_url( add_query_arg( 'paged', $current_page + 1, $lb_filter_base ) ); ?>" class="dnth-lb-page-btn">&rsaquo;</a>
