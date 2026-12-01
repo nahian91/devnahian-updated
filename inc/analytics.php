@@ -1,7 +1,7 @@
 <?php
 /**
- * Post Milestones (with percentage share), Today's Total Views, Overview (20+ views today),
- * and Last 7/15 Days Top 20 Cards under Posts -> Analytics.
+ * Today's Total Views (Top), Post Milestones, Period Cards,
+ * and Leaderboard (Views DESC, /10 Content Quality Rating, Last Updated) under Posts -> Analytics.
  *
  * @package devnahian
  */
@@ -72,11 +72,9 @@ function devnahian_track_daily_post_views() {
 		return;
 	}
 
-	// Increment lifetime view count on post meta.
 	$total_views = absint( get_post_meta( $post_id, '_dnth_post_views', true ) ) + 1;
 	update_post_meta( $post_id, '_dnth_post_views', $total_views );
 
-	// Update today's summary option.
 	$today_date = wp_date( 'Y-m-d' );
 	$daily_data = get_option( 'dnth_today_post_views', array() );
 
@@ -96,7 +94,6 @@ function devnahian_track_daily_post_views() {
 
 	update_option( 'dnth_today_post_views', $daily_data, false );
 
-	// Update rolling 35-day per-post view log for Overview, 7-day, and 15-day comparisons.
 	$history = get_option( 'dnth_daily_post_view_log', array() );
 	if ( ! is_array( $history ) ) {
 		$history = array();
@@ -116,14 +113,14 @@ function devnahian_track_daily_post_views() {
 	}
 
 	update_option( 'dnth_daily_post_view_log', $history, false );
-	delete_transient( 'dnth_admin_post_analytics_v2' );
+	delete_transient( 'dnth_admin_post_analytics_v3' );
 }
 add_action( 'template_redirect', 'devnahian_track_daily_post_views', 25 );
 
 /**
- * Retrieve today's total post views and distinct viewed posts count.
+ * Retrieve today's total post views count.
  *
- * @return array{date:string,views:int,unique_posts:int}
+ * @return array{date:string,views:int}
  */
 function devnahian_get_today_post_views_summary() {
 	$today_date = wp_date( 'Y-m-d' );
@@ -131,20 +128,14 @@ function devnahian_get_today_post_views_summary() {
 
 	if ( ! is_array( $daily_data ) || ( $daily_data['date'] ?? '' ) !== $today_date ) {
 		return array(
-			'date'         => $today_date,
-			'views'        => 0,
-			'unique_posts' => 0,
+			'date'  => $today_date,
+			'views' => 0,
 		);
 	}
 
-	$unique_posts = ( isset( $daily_data['post_ids'] ) && is_array( $daily_data['post_ids'] ) )
-		? count( $daily_data['post_ids'] )
-		: 0;
-
 	return array(
-		'date'         => $today_date,
-		'views'        => absint( $daily_data['views'] ?? 0 ),
-		'unique_posts' => $unique_posts,
+		'date'  => $today_date,
+		'views' => absint( $daily_data['views'] ?? 0 ),
 	);
 }
 
@@ -152,7 +143,7 @@ function devnahian_get_today_post_views_summary() {
  * Aggregate per-post views for a date window (offset 0 = ending today, length N days).
  *
  * @param int $days        Number of days in window (1, 7, or 15).
- * @param int $offset_days Days back to shift window end (0 = current window, $days = previous window).
+ * @param int $offset_days Days back to shift window end.
  * @return array<int,int> Map of post_id => view_count.
  */
 function devnahian_get_window_post_views( $days, $offset_days = 0 ) {
@@ -300,16 +291,89 @@ function devnahian_get_top_posts_for_period( $days ) {
 }
 
 /**
- * Calculate milestone counts across all published posts in one query.
+ * Compute a 0.0 - 10.0 content quality & user-friendliness rating and feedback label.
  *
- * @return array{total_posts:int,counts:array<int,int>}
+ * @param string $title      Post title.
+ * @param string $content    Post content.
+ * @param string $excerpt    Post excerpt.
+ * @param int    $reactions  Total emoji reactions.
+ * @param bool   $has_thumb  Whether featured image is present.
+ * @return array{score:float,label:string,tone:string}
  */
-function devnahian_get_milestone_counts_summary() {
+function devnahian_evaluate_post_content_quality( $title, $content, $excerpt, $reactions, $has_thumb ) {
+	$plain_text = trim( wp_strip_all_tags( strip_shortcodes( (string) $content ) ) );
+	$words      = '' !== $plain_text ? preg_split( '/\s+/u', $plain_text ) : array();
+	$word_count = is_array( $words ) ? count( $words ) : 0;
+	$title_len  = mb_strlen( trim( wp_strip_all_tags( (string) $title ) ) );
+
+	$points = 4.0;
+
+	// Title readability check.
+	if ( $title_len >= 20 && $title_len <= 85 ) {
+		$points += 1.0;
+	} elseif ( $title_len > 0 ) {
+		$points += 0.5;
+	}
+
+	// Content depth & readability check.
+	if ( $word_count >= 500 ) {
+		$points += 2.2;
+	} elseif ( $word_count >= 220 ) {
+		$points += 1.6;
+	} elseif ( $word_count >= 80 ) {
+		$points += 1.0;
+	} elseif ( $word_count > 0 ) {
+		$points += 0.4;
+	}
+
+	// Excerpt / summary clarity & visual media.
+	if ( '' !== trim( (string) $excerpt ) ) {
+		$points += 0.8;
+	}
+	if ( $has_thumb ) {
+		$points += 0.7;
+	}
+
+	// Reader reaction signal.
+	if ( $reactions >= 20 ) {
+		$points += 1.3;
+	} elseif ( $reactions >= 5 ) {
+		$points += 0.8;
+	} elseif ( $reactions > 0 ) {
+		$points += 0.4;
+	}
+
+	$score = max( 1.0, min( 10.0, round( $points, 1 ) ) );
+
+	if ( $score >= 8.0 ) {
+		$label = __( 'Great & User-Friendly', 'devnahian' );
+		$tone  = 'good';
+	} elseif ( $score >= 6.0 ) {
+		$label = __( 'Good, Clear Structure', 'devnahian' );
+		$tone  = 'mid';
+	} else {
+		$label = __( 'Needs Depth / UX Polish', 'devnahian' );
+		$tone  = 'low';
+	}
+
+	return array(
+		'score' => $score,
+		'label' => $label,
+		'tone'  => $tone,
+	);
+}
+
+/**
+ * Fetch all published posts ordered by views DESC, along with milestone counts.
+ *
+ * @return array{total_posts:int,counts:array<int,int>,leaderboard:array<int,array<string,mixed>>}
+ */
+function devnahian_get_posts_analytics_bundle() {
 	global $wpdb;
 
-	$cache_key = 'dnth_admin_post_analytics_v2';
+	$cache_key = 'dnth_admin_post_analytics_v3';
 	$cached    = get_transient( $cache_key );
-	if ( is_array( $cached ) && isset( $cached['counts'] ) ) {
+	if ( is_array( $cached ) && isset( $cached['counts'], $cached['leaderboard'] ) ) {
 		return $cached;
 	}
 
@@ -323,6 +387,10 @@ function devnahian_get_milestone_counts_summary() {
 	$rows = $wpdb->get_results(
 		"SELECT
 			p.ID,
+			p.post_title,
+			p.post_content,
+			p.post_excerpt,
+			p.post_modified,
 			COALESCE( SUM( CASE WHEN pm.meta_key IN ( '_dnth_emoji_love', '_dnth_emoji_fire', '_dnth_emoji_clap', '_dnth_emoji_bulb', '_dnth_emoji_meh' ) THEN CAST( pm.meta_value AS UNSIGNED ) ELSE 0 END ), 0 ) AS reaction_total,
 			COALESCE( MAX( CASE WHEN pm.meta_key IN ( '_dnth_post_views', 'post_views_count', 'views' ) THEN CAST( pm.meta_value AS UNSIGNED ) ELSE 0 END ), 0 ) AS view_total
 		FROM {$wpdb->posts} p
@@ -340,13 +408,18 @@ function devnahian_get_milestone_counts_summary() {
 			)
 		WHERE p.post_type = 'post'
 			AND p.post_status = 'publish'
-		GROUP BY p.ID"
+		GROUP BY p.ID, p.post_title, p.post_content, p.post_excerpt, p.post_modified
+		ORDER BY view_total DESC, reaction_total DESC, p.post_modified DESC"
 	);
 
 	$total_posts = 0;
+	$leaderboard = array();
+
 	if ( is_array( $rows ) ) {
 		$total_posts = count( $rows );
+
 		foreach ( $rows as $row ) {
+			$pid       = absint( $row->ID );
 			$reactions = absint( $row->reaction_total );
 			$views     = absint( $row->view_total );
 			$score     = $views + $reactions;
@@ -356,23 +429,51 @@ function devnahian_get_milestone_counts_summary() {
 					++$counts[ $ms ];
 				}
 			}
+
+			$quality = devnahian_evaluate_post_content_quality(
+				(string) $row->post_title,
+				(string) $row->post_content,
+				(string) $row->post_excerpt,
+				$reactions,
+				has_post_thumbnail( $pid )
+			);
+
+			$leaderboard[] = array(
+				'id'               => $pid,
+				'title'            => '' !== trim( (string) $row->post_title ) ? (string) $row->post_title : __( '(No Title)', 'devnahian' ),
+				'views'            => $views,
+				'quality_score'    => $quality['score'],
+				'quality_label'    => $quality['label'],
+				'quality_tone'     => $quality['tone'],
+				'last_updated_raw' => (string) $row->post_modified,
+				'edit_url'         => (string) get_edit_post_link( $pid ),
+				'view_url'         => (string) get_permalink( $pid ),
+			);
 		}
 	}
 
-	$summary = array(
-		'total_posts' => $total_posts,
-		'counts'      => $counts,
+	usort(
+		$leaderboard,
+		function ( $a, $b ) {
+			return ( (int) $b['views'] ) <=> ( (int) $a['views'] );
+		}
 	);
 
-	set_transient( $cache_key, $summary, 5 * MINUTE_IN_SECONDS );
-	return $summary;
+	$bundle = array(
+		'total_posts' => $total_posts,
+		'counts'      => $counts,
+		'leaderboard' => $leaderboard,
+	);
+
+	set_transient( $cache_key, $bundle, 5 * MINUTE_IN_SECONDS );
+	return $bundle;
 }
 
 /**
  * Flush analytics cache when post or reaction updates.
  */
 function devnahian_flush_post_analytics_cache() {
-	delete_transient( 'dnth_admin_post_analytics_v2' );
+	delete_transient( 'dnth_admin_post_analytics_v3' );
 }
 add_action( 'save_post_post', 'devnahian_flush_post_analytics_cache' );
 add_action( 'wp_ajax_dnth_rate_post', 'devnahian_flush_post_analytics_cache', 1 );
@@ -391,23 +492,28 @@ function devnahian_render_post_analytics_page() {
 		devnahian_flush_post_analytics_cache();
 	}
 
-	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only period tab parameter.
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only tab parameter.
 	$active_period = isset( $_GET['period'] ) ? sanitize_key( wp_unslash( $_GET['period'] ) ) : 'overview';
 	$allowed_tabs  = array(
-		'overview' => array(
+		'overview'    => array(
 			'label'   => __( 'Overview (20+ Views Today)', 'devnahian' ),
 			'compare' => __( 'Posts with 20+ views today • vs. Yesterday', 'devnahian' ),
 			'empty'   => __( 'No posts have crossed 20 views today yet.', 'devnahian' ),
 		),
-		'7days'    => array(
+		'7days'       => array(
 			'label'   => __( 'Last 7 Days Top 20', 'devnahian' ),
 			'compare' => __( 'Top 20 posts • vs. Previous 7 Days', 'devnahian' ),
 			'empty'   => __( 'No post view data recorded for the last 7 days yet.', 'devnahian' ),
 		),
-		'15days'   => array(
+		'15days'      => array(
 			'label'   => __( 'Last 15 Days Top 20', 'devnahian' ),
 			'compare' => __( 'Top 20 posts • vs. Previous 15 Days', 'devnahian' ),
 			'empty'   => __( 'No post view data recorded for the last 15 days yet.', 'devnahian' ),
+		),
+		'leaderboard' => array(
+			'label'   => __( 'Leaderboard', 'devnahian' ),
+			'compare' => __( 'All published posts ordered by highest views first', 'devnahian' ),
+			'empty'   => __( 'No published posts found.', 'devnahian' ),
 		),
 	);
 
@@ -416,16 +522,18 @@ function devnahian_render_post_analytics_page() {
 	}
 
 	$milestones    = devnahian_get_analytics_milestones();
-	$summary       = devnahian_get_milestone_counts_summary();
-	$counts        = $summary['counts'];
-	$total_posts   = (int) $summary['total_posts'];
+	$bundle        = devnahian_get_posts_analytics_bundle();
+	$counts        = $bundle['counts'];
+	$total_posts   = (int) $bundle['total_posts'];
+	$leaderboard   = $bundle['leaderboard'];
 	$today_summary = devnahian_get_today_post_views_summary();
 
+	$period_cards = array();
 	if ( 'overview' === $active_period ) {
 		$period_cards = devnahian_get_today_crossing_posts( 20 );
 	} elseif ( '7days' === $active_period ) {
 		$period_cards = devnahian_get_top_posts_for_period( 7 );
-	} else {
+	} elseif ( '15days' === $active_period ) {
 		$period_cards = devnahian_get_top_posts_for_period( 15 );
 	}
 
@@ -439,14 +547,31 @@ function devnahian_render_post_analytics_page() {
 	);
 	?>
 	<div class="wrap dnth-analytics-wrap">
+		<!-- 1. Today's Total Post Views at the Very Top (Only Total Views Today) -->
+		<div class="dnth-today-card">
+			<div class="dnth-today-copy">
+				<span class="dnth-today-eyebrow">
+					<span class="dnth-today-eyebrow-dot" aria-hidden="true"></span>
+					<span><?php echo esc_html( wp_date( get_option( 'date_format' ) ) ); ?></span>
+				</span>
+				<h2><?php esc_html_e( "Today's Total Post Views", 'devnahian' ); ?></h2>
+				<p><?php esc_html_e( 'Total blog post views recorded today.', 'devnahian' ); ?></p>
+			</div>
+
+			<div class="dnth-today-stat">
+				<strong><?php echo esc_html( number_format_i18n( (int) $today_summary['views'] ) ); ?></strong>
+				<span><?php esc_html_e( 'Total Views Today', 'devnahian' ); ?></span>
+			</div>
+		</div>
+
 		<div class="dnth-analytics-topbar">
 			<div>
-				<h1><?php esc_html_e( 'Post Analytics & Milestones', 'devnahian' ); ?></h1>
+				<h1><?php esc_html_e( 'Post Milestones', 'devnahian' ); ?></h1>
 				<p class="description">
 					<?php
 					printf(
 						/* translators: %s: Total published posts count. */
-						esc_html__( 'Performance milestone breakdown across %s published posts.', 'devnahian' ),
+						esc_html__( 'Milestone share across %s published posts.', 'devnahian' ),
 						'<strong>' . esc_html( number_format_i18n( $total_posts ) ) . '</strong>'
 					);
 					?>
@@ -461,17 +586,85 @@ function devnahian_render_post_analytics_page() {
 			.dnth-analytics-wrap {
 				max-width: 1280px;
 			}
+			.dnth-today-card {
+				position: relative;
+				background: radial-gradient(ellipse 80% 90% at 92% 15%, rgba(56, 189, 248, 0.24), transparent 60%), linear-gradient(135deg, #0f172a 0%, #1e293b 58%, #0c4a6e 100%);
+				color: #f8fafc;
+				border-radius: 18px;
+				padding: 26px 32px;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 24px;
+				flex-wrap: wrap;
+				box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+				overflow: hidden;
+				margin: 14px 0 26px;
+			}
+			.dnth-today-eyebrow {
+				display: inline-flex;
+				align-items: center;
+				gap: 7px;
+				padding: 4px 12px;
+				border-radius: 999px;
+				background: rgba(56, 189, 248, 0.18);
+				border: 1px solid rgba(56, 189, 248, 0.4);
+				color: #7dd3fc;
+				font-size: 12px;
+				font-weight: 700;
+				margin-bottom: 10px;
+			}
+			.dnth-today-eyebrow-dot {
+				width: 7px;
+				height: 7px;
+				border-radius: 999px;
+				background: #38bdf8;
+			}
+			.dnth-today-copy h2 {
+				margin: 0 0 6px;
+				font-size: 21px;
+				font-weight: 800;
+				color: #ffffff;
+			}
+			.dnth-today-copy p {
+				margin: 0;
+				font-size: 13.5px;
+				color: #cbd5e1;
+			}
+			.dnth-today-stat {
+				background: rgba(255, 255, 255, 0.08);
+				border: 1px solid rgba(255, 255, 255, 0.15);
+				border-radius: 14px;
+				padding: 18px 26px;
+				min-width: 190px;
+				text-align: right;
+			}
+			.dnth-today-stat strong {
+				display: block;
+				font-size: 38px;
+				font-weight: 800;
+				line-height: 1.05;
+				color: #38bdf8;
+				letter-spacing: -0.6px;
+			}
+			.dnth-today-stat span {
+				display: block;
+				margin-top: 6px;
+				font-size: 12.5px;
+				color: #e2e8f0;
+				font-weight: 600;
+			}
 			.dnth-analytics-topbar {
 				display: flex;
 				align-items: center;
 				justify-content: space-between;
 				gap: 16px;
 				flex-wrap: wrap;
-				margin: 14px 0 24px;
+				margin: 0 0 18px;
 			}
 			.dnth-analytics-topbar h1 {
 				margin: 0 0 4px;
-				font-size: 24px;
+				font-size: 22px;
 				font-weight: 800;
 				color: #0f172a;
 				letter-spacing: -0.3px;
@@ -597,81 +790,8 @@ function devnahian_render_post_analytics_page() {
 				color: #64748b;
 				font-weight: 500;
 			}
-			.dnth-today-card {
-				position: relative;
-				background: radial-gradient(ellipse 80% 90% at 92% 15%, rgba(56, 189, 248, 0.24), transparent 60%), linear-gradient(135deg, #0f172a 0%, #1e293b 58%, #0c4a6e 100%);
-				color: #f8fafc;
-				border-radius: 18px;
-				padding: 28px 32px;
-				display: flex;
-				align-items: center;
-				justify-content: space-between;
-				gap: 24px;
-				flex-wrap: wrap;
-				box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
-				overflow: hidden;
-				margin-bottom: 32px;
-			}
-			.dnth-today-eyebrow {
-				display: inline-flex;
-				align-items: center;
-				gap: 7px;
-				padding: 4px 12px;
-				border-radius: 999px;
-				background: rgba(56, 189, 248, 0.18);
-				border: 1px solid rgba(56, 189, 248, 0.4);
-				color: #7dd3fc;
-				font-size: 12px;
-				font-weight: 700;
-				margin-bottom: 10px;
-			}
-			.dnth-today-eyebrow-dot {
-				width: 7px;
-				height: 7px;
-				border-radius: 999px;
-				background: #38bdf8;
-			}
-			.dnth-today-copy h2 {
-				margin: 0 0 6px;
-				font-size: 21px;
-				font-weight: 800;
-				color: #ffffff;
-			}
-			.dnth-today-copy p {
-				margin: 0;
-				font-size: 13.5px;
-				color: #cbd5e1;
-			}
-			.dnth-today-metrics {
-				display: flex;
-				align-items: center;
-				gap: 16px;
-				flex-wrap: wrap;
-			}
-			.dnth-today-stat {
-				background: rgba(255, 255, 255, 0.08);
-				border: 1px solid rgba(255, 255, 255, 0.15);
-				border-radius: 14px;
-				padding: 18px 24px;
-				min-width: 170px;
-			}
-			.dnth-today-stat strong {
-				display: block;
-				font-size: 36px;
-				font-weight: 800;
-				line-height: 1.05;
-				color: #38bdf8;
-				letter-spacing: -0.6px;
-			}
-			.dnth-today-stat span {
-				display: block;
-				margin-top: 6px;
-				font-size: 12.5px;
-				color: #e2e8f0;
-				font-weight: 600;
-			}
 
-			/* Bottom Tabs & Cards */
+			/* Bottom Tabs, Period Cards & Leaderboard Table */
 			.dnth-top-section {
 				background: #ffffff;
 				border: 1px solid #e2e8f0;
@@ -827,6 +947,37 @@ function devnahian_render_post_analytics_page() {
 			.dnth-top20-links a:hover {
 				color: #0284c7;
 			}
+			.dnth-lb-rating-wrap {
+				display: flex;
+				flex-direction: column;
+				gap: 4px;
+			}
+			.dnth-lb-score-badge {
+				display: inline-flex;
+				align-items: center;
+				align-self: flex-start;
+				padding: 3px 9px;
+				border-radius: 999px;
+				font-size: 12px;
+				font-weight: 800;
+			}
+			.dnth-lb-score-badge.is-good {
+				background: #dcfce7;
+				color: #15803d;
+			}
+			.dnth-lb-score-badge.is-mid {
+				background: #e0f2fe;
+				color: #0369a1;
+			}
+			.dnth-lb-score-badge.is-low {
+				background: #fef3c7;
+				color: #92400e;
+			}
+			.dnth-lb-feedback {
+				font-size: 12px;
+				color: #475569;
+				font-weight: 500;
+			}
 		</style>
 
 		<!-- Milestone Cards -->
@@ -868,30 +1019,7 @@ function devnahian_render_post_analytics_page() {
 			<?php endforeach; ?>
 		</div>
 
-		<!-- Today's Total Post Views Summary Card -->
-		<div class="dnth-today-card">
-			<div class="dnth-today-copy">
-				<span class="dnth-today-eyebrow">
-					<span class="dnth-today-eyebrow-dot" aria-hidden="true"></span>
-					<span><?php echo esc_html( wp_date( get_option( 'date_format' ) ) ); ?></span>
-				</span>
-				<h2><?php esc_html_e( "Today's Total Post Views", 'devnahian' ); ?></h2>
-				<p><?php esc_html_e( 'Live count of total blog post views recorded today across your site.', 'devnahian' ); ?></p>
-			</div>
-
-			<div class="dnth-today-metrics">
-				<div class="dnth-today-stat">
-					<strong><?php echo esc_html( number_format_i18n( (int) $today_summary['views'] ) ); ?></strong>
-					<span><?php esc_html_e( 'Total Views Today', 'devnahian' ); ?></span>
-				</div>
-				<div class="dnth-today-stat">
-					<strong><?php echo esc_html( number_format_i18n( (int) $today_summary['unique_posts'] ) ); ?></strong>
-					<span><?php esc_html_e( 'Posts Viewed Today', 'devnahian' ); ?></span>
-				</div>
-			</div>
-		</div>
-
-		<!-- Bottom Tabs: Overview (20+ Views Today), Last 7 Days Top 20, Last 15 Days Top 20 -->
+		<!-- Bottom Tabs: Overview (20+ Views Today), Last 7 Days Top 20, Last 15 Days Top 20, Leaderboard -->
 		<div class="dnth-top-section">
 			<div class="dnth-top-tabs-row">
 				<div class="dnth-top-tabs" role="tablist" aria-label="<?php esc_attr_e( 'Post Performance Tabs', 'devnahian' ); ?>">
@@ -911,7 +1039,68 @@ function devnahian_render_post_analytics_page() {
 				</span>
 			</div>
 
-			<?php if ( ! empty( $period_cards ) ) : ?>
+			<?php if ( 'leaderboard' === $active_period ) : ?>
+				<?php if ( ! empty( $leaderboard ) ) : ?>
+					<table class="wp-list-table widefat fixed striped">
+						<thead>
+							<tr>
+								<th style="width:65px;"><?php esc_html_e( 'Rank', 'devnahian' ); ?></th>
+								<th><?php esc_html_e( 'Post Title', 'devnahian' ); ?></th>
+								<th style="width:120px;"><?php esc_html_e( 'Views', 'devnahian' ); ?></th>
+								<th style="width:240px;"><?php esc_html_e( 'Content & UX Rating (/10)', 'devnahian' ); ?></th>
+								<th style="width:180px;"><?php esc_html_e( 'Last Updated', 'devnahian' ); ?></th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php foreach ( $leaderboard as $idx => $lb_row ) : ?>
+								<?php
+								$tone = (string) $lb_row['quality_tone'];
+								$badge_cls = 'is-mid';
+								if ( 'good' === $tone ) {
+									$badge_cls = 'is-good';
+								} elseif ( 'low' === $tone ) {
+									$badge_cls = 'is-low';
+								}
+								$updated_display = '' !== (string) $lb_row['last_updated_raw']
+									? mysql2date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (string) $lb_row['last_updated_raw'] )
+									: __( 'N/A', 'devnahian' );
+								?>
+								<tr>
+									<td><strong>#<?php echo esc_html( number_format_i18n( $idx + 1 ) ); ?></strong></td>
+									<td>
+										<strong>
+											<?php if ( '' !== (string) $lb_row['edit_url'] ) : ?>
+												<a href="<?php echo esc_url( (string) $lb_row['edit_url'] ); ?>"><?php echo esc_html( (string) $lb_row['title'] ); ?></a>
+											<?php else : ?>
+												<?php echo esc_html( (string) $lb_row['title'] ); ?>
+											<?php endif; ?>
+										</strong>
+										<?php if ( '' !== (string) $lb_row['view_url'] ) : ?>
+											<div class="row-actions">
+												<span class="view">
+													<a href="<?php echo esc_url( (string) $lb_row['view_url'] ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'View Post', 'devnahian' ); ?></a>
+												</span>
+											</div>
+										<?php endif; ?>
+									</td>
+									<td><strong><?php echo esc_html( number_format_i18n( (int) $lb_row['views'] ) ); ?></strong></td>
+									<td>
+										<div class="dnth-lb-rating-wrap">
+											<span class="dnth-lb-score-badge <?php echo esc_attr( $badge_cls ); ?>">
+												<?php echo esc_html( number_format_i18n( (float) $lb_row['quality_score'], 1 ) . ' / 10' ); ?>
+											</span>
+											<span class="dnth-lb-feedback"><?php echo esc_html( (string) $lb_row['quality_label'] ); ?></span>
+										</div>
+									</td>
+									<td><?php echo esc_html( $updated_display ); ?></td>
+								</tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
+				<?php else : ?>
+					<p><?php echo esc_html( $allowed_tabs['leaderboard']['empty'] ); ?></p>
+				<?php endif; ?>
+			<?php elseif ( ! empty( $period_cards ) ) : ?>
 				<div class="dnth-top20-grid">
 					<?php foreach ( $period_cards as $idx => $p_card ) : ?>
 						<?php
