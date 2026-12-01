@@ -22,12 +22,96 @@ $about_email       = get_theme_mod( 'dnth_contact_email', 'nahiansylhet@gmail.co
 $about_phone       = get_theme_mod( 'dnth_contact_phone', '+880 1686-195607' );
 $about_wp_org      = 'https://profiles.wordpress.org/nahian91/';
 $about_wp_user     = 'profiles.wordpress.org/nahian91';
+
+// ExonHost affiliate & 30% coupon settings.
+$host_name        = get_theme_mod( 'dnth_host_partner_name', 'ExonHost' );
+$host_tagline     = get_theme_mod( 'dnth_host_partner_tagline', 'Reliable high-speed hosting for WordPress & web apps.' );
+$host_coupon_code = get_theme_mod( 'dnth_host_coupon_code', 'NAHIAN' );
+$host_discount    = get_theme_mod( 'dnth_host_discount_label', '30% OFF' );
+$host_aff_url     = get_theme_mod( 'dnth_host_affiliate_url', 'https://exonhost.com/' );
 ?>
 
 <aside id="secondary" class="sidebar widget-area">
 	<div class="dnth-sidebar-inner">
 
 		<?php if ( is_single() || is_home() ) : ?>
+
+			<?php if ( is_single() ) : ?>
+				<!-- Table of Contents Widget (Single Post Only, before About Me) -->
+				<div id="dnth-toc-widget" class="dnth-widget-card" style="display:none;">
+					<h5 class="dnth-widget-heading"><?php esc_html_e( 'Table of Contents', 'devnahian' ); ?></h5>
+					<nav id="dnth-toc-nav" aria-label="<?php esc_attr_e( 'Table of Contents', 'devnahian' ); ?>">
+						<ul id="dnth-toc-list" style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;"></ul>
+					</nav>
+				</div>
+				<script>
+					( function () {
+						var widget = document.getElementById( 'dnth-toc-widget' );
+						var list   = document.getElementById( 'dnth-toc-list' );
+						var entry  = document.querySelector( '.entry-content, .post-content, article .dnth-single-article, main article' );
+
+						if ( ! widget || ! list || ! entry ) {
+							return;
+						}
+
+						var headings = entry.querySelectorAll( 'h2, h3' );
+						if ( ! headings || headings.length < 1 ) {
+							return;
+						}
+
+						var added = 0;
+						headings.forEach( function ( heading, index ) {
+							if ( heading.closest( '#secondary, #dnth-toc-widget' ) ) {
+								return;
+							}
+							var text = ( heading.textContent || '' ).trim();
+							if ( ! text ) {
+								return;
+							}
+
+							if ( ! heading.id ) {
+								var slug = text.toLowerCase()
+									.replace( /[^\w\u0980-\u09FF\s-]/g, '' )
+									.trim()
+									.replace( /\s+/g, '-' )
+									.replace( /-+/g, '-' );
+								heading.id = ( slug || 'section' ) + '-' + ( index + 1 );
+							}
+
+							var li = document.createElement( 'li' );
+							if ( 'H3' === heading.tagName ) {
+								li.style.paddingLeft = '14px';
+							}
+
+							var a = document.createElement( 'a' );
+							a.href = '#' + heading.id;
+							a.textContent = text;
+							a.style.display = 'block';
+							a.style.fontSize = 'H3' === heading.tagName ? '12.5px' : '13px';
+							a.style.fontWeight = 'H3' === heading.tagName ? '500' : '600';
+							a.style.lineHeight = '1.4';
+							a.style.color = '#334155';
+							a.style.textDecoration = 'none';
+
+							a.addEventListener( 'click', function ( e ) {
+								e.preventDefault();
+								var target = document.getElementById( heading.id );
+								if ( target ) {
+									target.scrollIntoView( { behavior: 'smooth', block: 'start' } );
+								}
+							} );
+
+							li.appendChild( a );
+							list.appendChild( li );
+							added++;
+						} );
+
+						if ( added > 0 ) {
+							widget.style.display = '';
+						}
+					} )();
+				</script>
+			<?php endif; ?>
 
 			<!-- About Me Widget -->
 			<div class="dnth-widget-card">
@@ -84,6 +168,70 @@ $about_wp_user     = 'profiles.wordpress.org/nahian91';
 					</ul>
 				</div>
 			</div>
+
+			<!-- ExonHost Affiliate (30% Coupon) Widget -->
+			<?php if ( '' !== trim( (string) $host_aff_url ) ) : ?>
+				<div class="dnth-widget-card">
+					<h5 class="dnth-widget-heading"><?php esc_html_e( 'Hosting Deal', 'devnahian' ); ?></h5>
+					<div class="dnth-host-promo-card" style="background:linear-gradient(145deg,#071324 0%,#0f2942 100%);color:#f8fafc;border-radius:12px;padding:16px;border:1px solid rgba(56,189,248,0.28);">
+						<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+							<strong style="font-size:15px;color:#ffffff;"><?php echo esc_html( $host_name ); ?></strong>
+							<span style="background:#10b981;color:#052e16;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;"><?php echo esc_html( $host_discount ); ?></span>
+						</div>
+						<p style="margin:0 0 12px;font-size:12.5px;line-height:1.5;color:#cbd5e1;"><?php echo esc_html( $host_tagline ); ?></p>
+
+						<?php if ( '' !== trim( (string) $host_coupon_code ) ) : ?>
+							<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:rgba(255,255,255,0.08);border:1px dashed rgba(125,211,252,0.55);border-radius:8px;padding:8px 10px;margin-bottom:12px;">
+								<div>
+									<span style="display:block;font-size:10px;text-transform:uppercase;letter-spacing:0.5px;color:#94a3b8;"><?php esc_html_e( 'Coupon Code', 'devnahian' ); ?></span>
+									<code id="dnth-host-coupon-code" style="font-size:13px;font-weight:700;color:#7dd3fc;background:transparent;padding:0;"><?php echo esc_html( $host_coupon_code ); ?></code>
+								</div>
+								<button
+									type="button"
+									id="dnth-copy-host-coupon"
+									data-coupon="<?php echo esc_attr( $host_coupon_code ); ?>"
+									style="background:#38bdf8;color:#071324;border:0;border-radius:6px;padding:6px 10px;font-size:11.5px;font-weight:700;cursor:pointer;"
+								>
+									<?php esc_html_e( 'Copy', 'devnahian' ); ?>
+								</button>
+							</div>
+						<?php endif; ?>
+
+						<a
+							href="<?php echo esc_url( $host_aff_url ); ?>"
+							target="_blank"
+							rel="nofollow sponsored noopener noreferrer"
+							style="display:block;text-align:center;background:#0ea5e9;color:#ffffff;text-decoration:none;font-weight:700;font-size:13px;padding:9px 12px;border-radius:8px;"
+						>
+							<?php esc_html_e( 'Claim 30% Discount', 'devnahian' ); ?> &rarr;
+						</a>
+					</div>
+				</div>
+				<script>
+					( function () {
+						var btn = document.getElementById( 'dnth-copy-host-coupon' );
+						if ( ! btn ) {
+							return;
+						}
+						btn.addEventListener( 'click', function () {
+							var code = btn.getAttribute( 'data-coupon' ) || '';
+							if ( ! code ) {
+								return;
+							}
+							var done = function () {
+								var orig = btn.textContent;
+								btn.textContent = '<?php echo esc_js( __( 'Copied!', 'devnahian' ) ); ?>';
+								window.setTimeout( function () {
+									btn.textContent = orig;
+								}, 1600 );
+							};
+							if ( navigator.clipboard && navigator.clipboard.writeText ) {
+								navigator.clipboard.writeText( code ).then( done ).catch( function () {} );
+							}
+						} );
+					} )();
+				</script>
+			<?php endif; ?>
 
 			<!-- Support Me Widget -->
 			<div class="dnth-widget-card">
@@ -250,12 +398,6 @@ $about_wp_user     = 'profiles.wordpress.org/nahian91';
 			</div>
 
 		<?php endif; ?>
-
-		<?php
-		if ( is_active_sidebar( 'sidebar-1' ) ) {
-			dynamic_sidebar( 'sidebar-1' );
-		}
-		?>
 
 	</div>
 </aside><!-- #secondary -->
