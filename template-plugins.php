@@ -28,174 +28,113 @@ if ( ! function_exists( 'devnahian_get_cover_title' ) ) {
 	}
 }
 
-if ( ! function_exists( 'devnahian_get_wporg_plugin_thumb_url' ) ) {
+if ( ! function_exists( 'dnth_format_active_installs' ) ) {
 	/**
-	 * Pick the best thumbnail image URL from WordPress.org icons or banners.
+	 * Format active installs count to match WordPress.org display (e.g., 1,000+, 100+).
 	 *
-	 * @param object $plugin_obj WordPress.org plugin object.
+	 * @param int $installs Raw active installs number from API.
 	 * @return string
 	 */
-	function devnahian_get_wporg_plugin_thumb_url( $plugin_obj ) {
-		$icons = isset( $plugin_obj->icons ) ? (array) $plugin_obj->icons : array();
-		foreach ( array( '2x', '1x', 'default', 'svg' ) as $key ) {
-			if ( ! empty( $icons[ $key ] ) ) {
-				return esc_url_raw( (string) $icons[ $key ] );
-			}
+	function dnth_format_active_installs( $installs ) {
+		$installs = absint( $installs );
+		if ( $installs >= 1000000 ) {
+			return number_format_i18n( floor( $installs / 1000000 ) ) . 'M+';
 		}
-
-		$banners = isset( $plugin_obj->banners ) ? (array) $plugin_obj->banners : array();
-		foreach ( array( 'high', 'low' ) as $b_key ) {
-			if ( ! empty( $banners[ $b_key ] ) ) {
-				return esc_url_raw( (string) $banners[ $b_key ] );
-			}
+		if ( $installs >= 10 ) {
+			return number_format_i18n( $installs ) . '+';
 		}
-
-		return '';
+		return __( 'Less than 10', 'devnahian' );
 	}
 }
 
-if ( ! function_exists( 'devnahian_get_wporg_author_plugins_auto' ) ) {
+if ( ! function_exists( 'devnahian_get_wporg_plugins_sorted' ) ) {
 	/**
-	 * Fetch and cache all plugins from the configured WordPress.org author profile.
+	 * Fetch and cache all plugins by author from WordPress.org ordered by active installs.
 	 *
-	 * @param string $author_slug WordPress.org username/author slug.
-	 * @return array<int,array<string,mixed>>
+	 * @param string $author_slug WordPress.org author slug.
+	 * @return array<int,object|array<string,mixed>>
 	 */
-	function devnahian_get_wporg_author_plugins_auto( $author_slug ) {
+	function devnahian_get_wporg_plugins_sorted( $author_slug ) {
 		$author_slug = sanitize_key( (string) $author_slug );
 		if ( '' === $author_slug ) {
 			$author_slug = 'nahian91';
 		}
 
-		$cache_key = 'dnth_wporg_author_list_v2_' . md5( $author_slug );
-		$cached    = get_transient( $cache_key );
-		if ( is_array( $cached ) ) {
-			return $cached;
+		$transient_key = 'dnth_wporg_plugins_sorted_' . $author_slug;
+		$wporg_plugins = get_transient( $transient_key );
+
+		if ( false !== $wporg_plugins && is_array( $wporg_plugins ) ) {
+			return $wporg_plugins;
 		}
 
-		$api = plugins_api(
+		$api_response = plugins_api(
 			'query_plugins',
 			array(
 				'author'   => $author_slug,
 				'per_page' => 50,
 				'fields'   => array(
 					'short_description' => true,
+					'description'       => false,
+					'sections'          => false,
 					'tested'            => true,
 					'requires'          => true,
 					'requires_php'      => true,
 					'rating'            => true,
+					'ratings'           => false,
 					'downloaded'        => true,
 					'downloadlink'      => true,
 					'last_updated'      => true,
-					'tags'              => true,
+					'added'             => false,
+					'tags'              => false,
+					'compatibility'     => false,
 					'homepage'          => true,
-					'icons'             => true,
+					'versions'          => false,
+					'donate_link'       => false,
+					'reviews'           => false,
 					'banners'           => true,
+					'icons'             => true,
 					'active_installs'   => true,
 				),
 			)
 		);
 
-		if ( is_wp_error( $api ) || empty( $api->plugins ) || ! is_array( $api->plugins ) ) {
-			set_transient( $cache_key, array(), HOUR_IN_SECONDS );
-			return array();
-		}
+		if ( ! is_wp_error( $api_response ) && ! empty( $api_response->plugins ) ) {
+			$wporg_plugins = $api_response->plugins;
 
-		$raw_list = $api->plugins;
-		usort(
-			$raw_list,
-			function ( $a, $b ) {
-				$a_obj = (object) $a;
-				$b_obj = (object) $b;
-				return ( (int) ( $b_obj->active_installs ?? 0 ) ) <=> ( (int) ( $a_obj->active_installs ?? 0 ) );
-			}
-		);
+			usort(
+				$wporg_plugins,
+				function ( $a, $b ) {
+					$a = (object) $a;
+					$b = (object) $b;
 
-		$normalized = array();
-		foreach ( $raw_list as $p_raw ) {
-			$p_obj  = (object) $p_raw;
-			$p_slug = isset( $p_obj->slug ) ? sanitize_title( (string) $p_obj->slug ) : '';
-			if ( '' === $p_slug ) {
-				continue;
-			}
+					$installs_a = isset( $a->active_installs ) ? (int) $a->active_installs : 0;
+					$installs_b = isset( $b->active_installs ) ? (int) $b->active_installs : 0;
 
-			$p_name = isset( $p_obj->name )
-				? html_entity_decode( wp_strip_all_tags( (string) $p_obj->name ), ENT_QUOTES, 'UTF-8' )
-				: $p_slug;
-
-			$p_desc = isset( $p_obj->short_description )
-				? wp_strip_all_tags( (string) $p_obj->short_description )
-				: '';
-
-			$p_ver = ! empty( $p_obj->version )
-				? 'v' . ltrim( (string) $p_obj->version, 'vV' )
-				: 'v1.0';
-
-			$installs_num  = isset( $p_obj->active_installs ) ? absint( $p_obj->active_installs ) : 0;
-			$installs_text = $installs_num >= 10
-				? number_format_i18n( $installs_num ) . '+ ' . __( 'Active', 'devnahian' )
-				: __( 'Fewer than 10 Active', 'devnahian' );
-
-			$rating_text = '';
-			if ( ! empty( $p_obj->rating ) ) {
-				$rating_text = '★ ' . number_format_i18n( min( 5, round( ( (float) $p_obj->rating / 100 ) * 5, 1 ) ), 1 );
-			}
-
-			$compat_parts = array();
-			if ( ! empty( $p_obj->requires ) ) {
-				$compat_parts[] = 'WP ' . sanitize_text_field( (string) $p_obj->requires ) . '+';
-			}
-			if ( ! empty( $p_obj->tested ) ) {
-				$compat_parts[] = 'Tested ' . sanitize_text_field( (string) $p_obj->tested );
-			}
-			$compat_text = implode( ' • ', $compat_parts );
-
-			$stack_items = array();
-			if ( ! empty( $p_obj->tags ) && is_array( $p_obj->tags ) ) {
-				foreach ( array_slice( array_values( $p_obj->tags ), 0, 3 ) as $tag_val ) {
-					$clean_t = sanitize_text_field( (string) $tag_val );
-					if ( '' !== $clean_t ) {
-						$stack_items[] = $clean_t;
+					if ( $installs_a === $installs_b ) {
+						$downloads_a = isset( $a->downloaded ) ? (int) $a->downloaded : 0;
+						$downloads_b = isset( $b->downloaded ) ? (int) $b->downloaded : 0;
+						return $downloads_b <=> $downloads_a;
 					}
+
+					return $installs_b <=> $installs_a;
 				}
-			}
-
-			$thumb_url   = devnahian_get_wporg_plugin_thumb_url( $p_obj );
-			$details_url = home_url( '/plugins/' . rawurlencode( $p_slug ) . '/' );
-
-			$normalized[] = array(
-				'id'            => 'wporg-' . $p_slug,
-				'is_free'       => true,
-				'is_premium'    => false,
-				'badge_label'   => __( 'Free', 'devnahian' ),
-				'title'         => $p_name,
-				'cover_title'   => $p_name,
-				'description'   => $p_desc,
-				'version'       => $p_ver,
-				'wp_version'    => $compat_text,
-				'installs_text' => $installs_text,
-				'rating_text'   => $rating_text,
-				'tech_stack'    => $stack_items,
-				'features'      => array(),
-				'details_url'   => $details_url,
-				'thumb_url'     => $thumb_url,
-				'thumb_html'    => '',
-				'year'          => gmdate( 'Y' ),
 			);
+
+			set_transient( $transient_key, $wporg_plugins, 6 * HOUR_IN_SECONDS );
+			return $wporg_plugins;
 		}
 
-		set_transient( $cache_key, $normalized, 6 * HOUR_IN_SECONDS );
-		return $normalized;
+		return array();
 	}
 }
 
-if ( ! function_exists( 'devnahian_get_manual_premium_plugins_auto' ) ) {
+if ( ! function_exists( 'devnahian_get_premium_cpt_plugins' ) ) {
 	/**
-	 * Fetch manual/CPT plugins (primarily Premium plugins) as normalized card items.
+	 * Fetch all published items from the 'plugins' CPT for the Premium tab.
 	 *
 	 * @return array<int,array<string,mixed>>
 	 */
-	function devnahian_get_manual_premium_plugins_auto() {
+	function devnahian_get_premium_cpt_plugins() {
 		if ( ! post_type_exists( 'plugins' ) ) {
 			return array();
 		}
@@ -216,20 +155,10 @@ if ( ! function_exists( 'devnahian_get_manual_premium_plugins_auto' ) ) {
 		if ( $query->have_posts() ) {
 			while ( $query->have_posts() ) {
 				$query->the_post();
-				$pid   = get_the_ID();
-				$terms = get_the_terms( $pid, 'plugin_category' );
-				$slugs = array();
-				if ( ! empty( $terms ) && ! is_wp_error( $terms ) ) {
-					foreach ( $terms as $t ) {
-						$slugs[] = strtolower( (string) $t->slug );
-					}
-				}
-
-				if ( in_array( 'free', $slugs, true ) ) {
-					continue;
-				}
-
+				$pid        = get_the_ID();
 				$desc       = (string) get_post_meta( $pid, '_plugin_description', true );
+				$demo_url   = (string) get_post_meta( $pid, '_plugin_demo_url', true );
+				$dl_url     = (string) get_post_meta( $pid, '_plugin_download_url', true );
 				$ver        = (string) get_post_meta( $pid, '_plugin_version', true );
 				$wp_ver     = (string) get_post_meta( $pid, '_plugin_wp_version', true );
 				$raw_stack  = get_post_meta( $pid, '_plugin_tech_stack', true );
@@ -265,23 +194,18 @@ if ( ! function_exists( 'devnahian_get_manual_premium_plugins_auto' ) ) {
 				}
 
 				$items[] = array(
-					'id'            => 'cpt-' . $pid,
-					'is_free'       => false,
-					'is_premium'    => true,
-					'badge_label'   => __( 'Premium', 'devnahian' ),
-					'title'         => get_the_title( $pid ),
-					'cover_title'   => $cover_tit,
-					'description'   => '' !== trim( $desc ) ? $desc : get_the_excerpt( $pid ),
-					'version'       => $ver,
-					'wp_version'    => $wp_ver,
-					'installs_text' => '',
-					'rating_text'   => '',
-					'tech_stack'    => $stack_items,
-					'features'      => $feat_items,
-					'details_url'   => get_permalink( $pid ),
-					'thumb_url'     => '',
-					'thumb_html'    => $thumb_html,
-					'year'          => get_the_date( 'Y', $pid ),
+					'id'           => $pid,
+					'title'        => get_the_title( $pid ),
+					'cover_title'  => $cover_tit,
+					'description'  => '' !== trim( $desc ) ? $desc : get_the_excerpt( $pid ),
+					'demo_url'     => $demo_url,
+					'download_url' => $dl_url,
+					'version'      => $ver,
+					'wp_version'   => $wp_ver,
+					'tech_stack'   => $stack_items,
+					'features'     => $feat_items,
+					'details_url'  => get_permalink( $pid ),
+					'thumb_html'   => $thumb_html,
 				);
 			}
 			wp_reset_postdata();
@@ -291,238 +215,44 @@ if ( ! function_exists( 'devnahian_get_manual_premium_plugins_auto' ) ) {
 	}
 }
 
-if ( ! function_exists( 'devnahian_get_plugin_card_palette' ) ) {
+if ( ! function_exists( 'devnahian_enqueue_plugins_tab_styles' ) ) {
 	/**
-	 * Resolve a deterministic visual palette matching the Home inner cover design.
-	 *
-	 * @param string $seed_text Seed string.
-	 * @return array{bg:string,accent:string,pill_bg:string,pill_border:string,pill_text:string}
+	 * Enqueue tab styles and keep premium card button alignment clean.
 	 */
-	function devnahian_get_plugin_card_palette( $seed_text ) {
-		$palettes = array(
-			'wordpress' => array(
-				'bg'          => 'radial-gradient(ellipse 75% 75% at 88% 12%, rgba(56, 189, 248, 0.30), transparent 60%), radial-gradient(ellipse 65% 65% at 12% 92%, rgba(14, 165, 233, 0.24), transparent 65%), linear-gradient(145deg, #071324 0%, #0c2d48 55%, #0f172a 100%)',
-				'accent'      => 'linear-gradient(90deg, #38bdf8 0%, #0ea5e9 55%, #7dd3fc 100%)',
-				'pill_bg'     => 'rgba(56, 189, 248, 0.18)',
-				'pill_border' => 'rgba(56, 189, 248, 0.45)',
-				'pill_text'   => '#7dd3fc',
-			),
-			'emerald'   => array(
-				'bg'          => 'radial-gradient(ellipse 75% 75% at 88% 12%, rgba(52, 211, 153, 0.28), transparent 60%), radial-gradient(ellipse 65% 65% at 12% 92%, rgba(16, 185, 129, 0.22), transparent 65%), linear-gradient(145deg, #06221c 0%, #064e3b 55%, #0f172a 100%)',
-				'accent'      => 'linear-gradient(90deg, #34d399 0%, #2dd4bf 55%, #38bdf8 100%)',
-				'pill_bg'     => 'rgba(52, 211, 153, 0.18)',
-				'pill_border' => 'rgba(52, 211, 153, 0.45)',
-				'pill_text'   => '#6ee7b7',
-			),
-			'amber'     => array(
-				'bg'          => 'radial-gradient(ellipse 75% 75% at 88% 12%, rgba(251, 191, 36, 0.28), transparent 60%), radial-gradient(ellipse 65% 65% at 12% 92%, rgba(245, 158, 11, 0.22), transparent 65%), linear-gradient(145deg, #1c1917 0%, #422006 55%, #0f172a 100%)',
-				'accent'      => 'linear-gradient(90deg, #fbbf24 0%, #fb923c 55%, #fde047 100%)',
-				'pill_bg'     => 'rgba(251, 191, 36, 0.18)',
-				'pill_border' => 'rgba(251, 191, 36, 0.45)',
-				'pill_text'   => '#fde047',
-			),
-			'indigo'    => array(
-				'bg'          => 'radial-gradient(ellipse 75% 75% at 88% 12%, rgba(129, 140, 248, 0.30), transparent 60%), radial-gradient(ellipse 65% 65% at 12% 92%, rgba(99, 102, 241, 0.25), transparent 65%), linear-gradient(145deg, #111633 0%, #1e1b4b 55%, #0f172a 100%)',
-				'accent'      => 'linear-gradient(90deg, #818cf8 0%, #a78bfa 55%, #38bdf8 100%)',
-				'pill_bg'     => 'rgba(129, 140, 248, 0.18)',
-				'pill_border' => 'rgba(129, 140, 248, 0.45)',
-				'pill_text'   => '#a5b4fc',
-			),
-		);
-
-		$lower = strtolower( trim( (string) $seed_text ) );
-		if ( false !== strpos( $lower, 'premium' ) || false !== strpos( $lower, 'pro' ) ) {
-			return $palettes['amber'];
-		}
-		if ( false !== strpos( $lower, 'free' ) || false !== strpos( $lower, 'woo' ) || false !== strpos( $lower, 'shop' ) ) {
-			return $palettes['emerald'];
-		}
-		if ( false !== strpos( $lower, 'elementor' ) || false !== strpos( $lower, 'api' ) || false !== strpos( $lower, 'php' ) ) {
-			return $palettes['indigo'];
-		}
-
-		$list = array_values( $palettes );
-		$idx  = abs( (int) crc32( '' !== $lower ? $lower : 'devnahian-plugins-auto' ) ) % count( $list );
-		return $list[ $idx ];
-	}
-}
-
-if ( ! function_exists( 'devnahian_enqueue_plugins_auto_styles' ) ) {
-	/**
-	 * Enqueue filter bar, WP.org thumb / CSS fallback cover, and View Details button styles.
-	 */
-	function devnahian_enqueue_plugins_auto_styles() {
+	function devnahian_enqueue_plugins_tab_styles() {
 		if ( is_admin() ) {
 			return;
 		}
 
-		$handle = wp_style_is( 'devnahian-style', 'enqueued' ) ? 'devnahian-style' : 'devnahian-plugins-auto';
-		if ( 'devnahian-plugins-auto' === $handle ) {
+		$handle = wp_style_is( 'devnahian-style', 'enqueued' ) ? 'devnahian-style' : 'devnahian-plugins-tabs';
+		if ( 'devnahian-plugins-tabs' === $handle ) {
 			wp_register_style( $handle, false, array(), defined( 'DEVNAHIAN_VERSION' ) ? DEVNAHIAN_VERSION : '1.0.0' );
 			wp_enqueue_style( $handle );
 		}
 
 		$css = '
-			.dnth-plugin-filter-bar {
+			.dnth-plugin-tab-bar {
 				display: flex;
 				flex-wrap: wrap;
 				gap: 10px;
 				margin-bottom: 24px;
 			}
-			.dnth-plugin-filter-link {
+			.dnth-plugin-tab-link {
 				display: inline-flex;
 				align-items: center;
-				padding: 7px 14px;
+				padding: 8px 18px;
 				border-radius: 999px;
-				font-size: 13px;
-				font-weight: 600;
+				font-size: 13.5px;
+				font-weight: 700;
 				text-decoration: none;
 				border: 1px solid #cbd5e1;
 				color: #334155;
 				background: #ffffff;
 			}
-			.dnth-plugin-filter-link.is-active {
+			.dnth-plugin-tab-link.is-active {
 				background: #0f172a;
 				color: #ffffff;
 				border-color: #0f172a;
-			}
-			.dnth-projects-section .dnth-project-cover {
-				position: relative;
-				aspect-ratio: 16 / 10;
-				min-height: 215px;
-				overflow: hidden;
-				background: #0f172a;
-			}
-			.dnth-projects-section .dnth-project-cover > a {
-				display: flex;
-				align-items: center;
-				justify-content: center;
-				width: 100%;
-				height: 100%;
-			}
-			.dnth-plugin-wporg-thumb-box {
-				width: 100%;
-				height: 100%;
-				display: flex;
-				align-items: center;
-				justify-content: center;
-				padding: 20px;
-				background: linear-gradient(145deg, #071324 0%, #0c2d48 56%, #0f172a 100%);
-			}
-			.dnth-plugin-wporg-thumb-box img {
-				max-width: 100%;
-				max-height: 100%;
-				width: auto;
-				height: auto;
-				object-fit: contain;
-				border-radius: 12px;
-			}
-			.dnth-plugin-home-cover {
-				position: relative;
-				width: 100%;
-				height: 100%;
-				min-height: 215px;
-				padding: 18px 20px;
-				display: flex;
-				flex-direction: column;
-				justify-content: space-between;
-				gap: 12px;
-				background: var(--dnth-pc-bg, linear-gradient(145deg, #071324 0%, #0c2d48 55%, #0f172a 100%));
-				color: #f8fafc;
-				overflow: hidden;
-			}
-			.dnth-plugin-home-cover::before {
-				content: "";
-				position: absolute;
-				inset: 0;
-				background-image:
-					linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-					linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-				background-size: 22px 22px;
-				mask-image: linear-gradient(to bottom, #000 25%, transparent 100%);
-				-webkit-mask-image: linear-gradient(to bottom, #000 25%, transparent 100%);
-				pointer-events: none;
-			}
-			.dnth-plugin-home-cover::after {
-				content: "";
-				position: absolute;
-				left: 0;
-				right: 0;
-				bottom: 0;
-				height: 3.5px;
-				background: var(--dnth-pc-accent, linear-gradient(90deg, #38bdf8 0%, #0ea5e9 55%, #7dd3fc 100%));
-				pointer-events: none;
-			}
-			.dnth-plugin-home-cover-top {
-				position: relative;
-				z-index: 2;
-				display: flex;
-				align-items: center;
-				justify-content: space-between;
-				gap: 8px;
-			}
-			.dnth-plugin-home-cover-dots {
-				display: inline-flex;
-				align-items: center;
-				gap: 5px;
-			}
-			.dnth-plugin-home-cover-dots span {
-				width: 7px;
-				height: 7px;
-				border-radius: 999px;
-			}
-			.dnth-plugin-home-cover-dots span:nth-child(1) { background: rgba(248, 113, 113, 0.88); }
-			.dnth-plugin-home-cover-dots span:nth-child(2) { background: rgba(251, 191, 36, 0.88); }
-			.dnth-plugin-home-cover-dots span:nth-child(3) { background: rgba(52, 211, 153, 0.88); }
-			.dnth-plugin-home-cover-pill {
-				font-family: "JetBrains Mono", monospace;
-				font-size: 10.5px;
-				font-weight: 700;
-				letter-spacing: 0.4px;
-				padding: 3px 9px;
-				border-radius: 999px;
-				background: var(--dnth-pc-pill-bg, rgba(56, 189, 248, 0.18));
-				border: 1px solid var(--dnth-pc-pill-border, rgba(56, 189, 248, 0.45));
-				color: var(--dnth-pc-pill-text, #7dd3fc);
-				white-space: nowrap;
-				max-width: 175px;
-				overflow: hidden;
-				text-overflow: ellipsis;
-			}
-			.dnth-plugin-home-cover-heading {
-				position: relative;
-				z-index: 2;
-				margin: 0;
-				font-size: 19px;
-				font-weight: 800;
-				line-height: 1.3;
-				letter-spacing: -0.35px;
-				color: #f8fafc;
-				display: -webkit-box;
-				-webkit-line-clamp: 3;
-				-webkit-box-orient: vertical;
-				overflow: hidden;
-			}
-			.dnth-plugin-home-cover-foot {
-				position: relative;
-				z-index: 2;
-				display: flex;
-				align-items: center;
-				justify-content: space-between;
-				gap: 10px;
-				padding-top: 9px;
-				border-top: 1px solid rgba(255, 255, 255, 0.14);
-				font-family: "JetBrains Mono", monospace;
-				font-size: 10.5px;
-				color: #cbd5e1;
-			}
-			.dnth-plugin-submeta {
-				display: flex;
-				flex-wrap: wrap;
-				gap: 10px;
-				font-size: 12px;
-				color: #475569;
-				margin-bottom: 10px;
 			}
 			.dnth-projects-section .dnth-project-foot {
 				display: flex;
@@ -544,175 +274,263 @@ if ( ! function_exists( 'devnahian_enqueue_plugins_auto_styles' ) ) {
 		wp_add_inline_style( $handle, $css );
 	}
 }
-add_action( 'wp_enqueue_scripts', 'devnahian_enqueue_plugins_auto_styles', 42 );
+add_action( 'wp_enqueue_scripts', 'devnahian_enqueue_plugins_tab_styles', 42 );
 
 get_header();
 
-// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public category filter query parameter.
-$active_tab   = isset( $_GET['plugin_cat'] ) ? sanitize_title( wp_unslash( $_GET['plugin_cat'] ) ) : '';
-$page_url     = get_permalink();
-$wporg_author = get_theme_mod( 'dnth_wporg_author', 'nahian91' );
+// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public tab query parameter.
+$raw_tab    = isset( $_GET['plugin_tab'] ) ? sanitize_key( wp_unslash( $_GET['plugin_tab'] ) ) : 'free';
+$active_tab = in_array( $raw_tab, array( 'free', 'premium' ), true ) ? $raw_tab : 'free';
+$page_url   = get_permalink();
 
-$free_items    = devnahian_get_wporg_author_plugins_auto( $wporg_author );
-$premium_items = devnahian_get_manual_premium_plugins_auto();
+$wp_author_slug = get_theme_mod( 'dnth_wporg_author', 'nahian91' );
+$wporg_plugins  = devnahian_get_wporg_plugins_sorted( $wp_author_slug );
+$premium_items  = devnahian_get_premium_cpt_plugins();
 
-if ( 'free' === $active_tab ) {
-	$display_items = $free_items;
-} elseif ( 'premium' === $active_tab ) {
-	$display_items = $premium_items;
-} else {
-	$display_items = array_merge( $free_items, $premium_items );
+$total_plugins   = count( $wporg_plugins );
+$total_installs  = 0;
+$total_downloads = 0;
+
+foreach ( $wporg_plugins as $p_item ) {
+	$p_obj            = (object) $p_item;
+	$total_installs  += isset( $p_obj->active_installs ) ? absint( $p_obj->active_installs ) : 0;
+	$total_downloads += isset( $p_obj->downloaded ) ? absint( $p_obj->downloaded ) : 0;
 }
 ?>
 
 <main id="primary" class="site-main">
 
-	<section class="dnth-projects-hero" aria-label="<?php esc_attr_e( 'Plugins page header and breadcrumb', 'devnahian' ); ?>">
-		<div class="dnth-container dnth-projects-hero-inner">
+	<section class="dnth-products-hero" aria-label="<?php esc_attr_e( 'WordPress Plugins Header and Breadcrumb', 'devnahian' ); ?>">
+		<div class="dnth-container dnth-products-hero-inner">
 			<nav class="dnth-breadcrumb" aria-label="<?php esc_attr_e( 'Breadcrumb', 'devnahian' ); ?>">
 				<a href="<?php echo esc_url( home_url( '/' ) ); ?>">
 					<svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
 					<span><?php esc_html_e( 'Home', 'devnahian' ); ?></span>
 				</a>
-				<span class="dnth-breadcrumb-sep" aria-hidden="true">/</span>
-				<span class="dnth-breadcrumb-current"><?php the_title(); ?></span>
+				<span aria-hidden="true">/</span>
+				<span><?php the_title(); ?></span>
 			</nav>
 			<h1><?php the_title(); ?></h1>
-			<p><?php esc_html_e( 'Free plugins automatically loaded from your WordPress.org profile and custom Premium plugins with manual details.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Official free WordPress plugins from WordPress.org and custom Premium plugins from the Plugins post type.', 'devnahian' ); ?></p>
+
+			<?php if ( 'free' === $active_tab && $total_plugins > 0 ) : ?>
+				<div class="dnth-wp-summary-strip">
+					<span><strong><?php echo absint( $total_plugins ); ?></strong> <?php esc_html_e( 'Plugins', 'devnahian' ); ?></span>
+					<span aria-hidden="true">&bull;</span>
+					<span class="dnth-wp-summary-highlight"><strong><?php echo esc_html( number_format_i18n( $total_installs ) ); ?>+</strong> <?php esc_html_e( 'Active Installations', 'devnahian' ); ?></span>
+					<span aria-hidden="true">&bull;</span>
+					<span><strong><?php echo esc_html( number_format_i18n( $total_downloads ) ); ?></strong> <?php esc_html_e( 'Total Downloads', 'devnahian' ); ?></span>
+				</div>
+			<?php endif; ?>
 		</div>
 	</section>
 
-	<section class="dnth-projects-section">
+	<section class="dnth-products-section">
 		<div class="dnth-container">
-			<div class="dnth-plugin-filter-bar" aria-label="<?php esc_attr_e( 'Filter plugins by category', 'devnahian' ); ?>">
-				<a href="<?php echo esc_url( $page_url ); ?>" class="dnth-plugin-filter-link <?php echo '' === $active_tab ? 'is-active' : ''; ?>">
-					<?php esc_html_e( 'All Plugins', 'devnahian' ); ?>
-				</a>
-				<a href="<?php echo esc_url( add_query_arg( 'plugin_cat', 'free', $page_url ) ); ?>" class="dnth-plugin-filter-link <?php echo 'free' === $active_tab ? 'is-active' : ''; ?>">
+			<div class="dnth-plugin-tab-bar" role="tablist" aria-label="<?php esc_attr_e( 'Plugin category tabs', 'devnahian' ); ?>">
+				<a href="<?php echo esc_url( add_query_arg( 'plugin_tab', 'free', $page_url ) ); ?>" class="dnth-plugin-tab-link <?php echo 'free' === $active_tab ? 'is-active' : ''; ?>">
 					<?php esc_html_e( 'Free', 'devnahian' ); ?>
 				</a>
-				<a href="<?php echo esc_url( add_query_arg( 'plugin_cat', 'premium', $page_url ) ); ?>" class="dnth-plugin-filter-link <?php echo 'premium' === $active_tab ? 'is-active' : ''; ?>">
+				<a href="<?php echo esc_url( add_query_arg( 'plugin_tab', 'premium', $page_url ) ); ?>" class="dnth-plugin-tab-link <?php echo 'premium' === $active_tab ? 'is-active' : ''; ?>">
 					<?php esc_html_e( 'Premium', 'devnahian' ); ?>
 				</a>
 			</div>
 
-			<?php if ( ! empty( $display_items ) ) : ?>
-				<div class="dnth-projects-grid">
-					<?php foreach ( $display_items as $item ) : ?>
+			<?php if ( 'free' === $active_tab ) : ?>
+				<?php if ( ! empty( $wporg_plugins ) ) : ?>
+					<div class="dnth-products-grid">
 						<?php
-						$badge_label   = (string) $item['badge_label'];
-						$title         = (string) $item['title'];
-						$cover_title   = (string) $item['cover_title'];
-						$description   = (string) $item['description'];
-						$version       = (string) $item['version'];
-						$wp_version    = (string) $item['wp_version'];
-						$installs_text = (string) $item['installs_text'];
-						$rating_text   = (string) $item['rating_text'];
-						$tech_stack    = is_array( $item['tech_stack'] ) ? $item['tech_stack'] : array();
-						$features      = is_array( $item['features'] ) ? $item['features'] : array();
-						$details_url   = (string) $item['details_url'];
-						$thumb_url     = ! empty( $item['thumb_url'] ) ? (string) $item['thumb_url'] : '';
-						$thumb_html    = ! empty( $item['thumb_html'] ) ? (string) $item['thumb_html'] : '';
-						$primary_tech  = ! empty( $tech_stack ) ? (string) $tech_stack[0] : '';
+						foreach ( $wporg_plugins as $plugin ) :
+							$plugin = (object) $plugin;
 
-						$pill_text   = '' !== $primary_tech ? $primary_tech : $badge_label;
-						$palette     = devnahian_get_plugin_card_palette( $badge_label . ' ' . $pill_text . ' ' . $cover_title );
-						$cover_style = sprintf(
-							'--dnth-pc-bg:%1$s;--dnth-pc-accent:%2$s;--dnth-pc-pill-bg:%3$s;--dnth-pc-pill-border:%4$s;--dnth-pc-pill-text:%5$s;',
-							$palette['bg'],
-							$palette['accent'],
-							$palette['pill_bg'],
-							$palette['pill_border'],
-							$palette['pill_text']
-						);
-						?>
-						<article class="dnth-project-card">
-							<div class="dnth-project-cover">
-								<a href="<?php echo esc_url( $details_url ); ?>">
-									<?php if ( '' !== $thumb_html ) : ?>
-										<?php echo wp_kses_post( $thumb_html ); ?>
-									<?php elseif ( '' !== $thumb_url ) : ?>
-										<div class="dnth-plugin-wporg-thumb-box">
-											<img src="<?php echo esc_url( $thumb_url ); ?>" alt="<?php echo esc_attr( $cover_title ); ?>" loading="lazy">
-										</div>
-									<?php else : ?>
-										<div class="dnth-plugin-home-cover" style="<?php echo esc_attr( $cover_style ); ?>">
-											<div class="dnth-plugin-home-cover-top">
-												<span class="dnth-plugin-home-cover-dots" aria-hidden="true">
-													<span></span><span></span><span></span>
-												</span>
-												<span class="dnth-plugin-home-cover-pill"><?php echo esc_html( $pill_text ); ?></span>
-											</div>
-											<h3 class="dnth-plugin-home-cover-heading"><?php echo esc_html( $cover_title ); ?></h3>
-											<div class="dnth-plugin-home-cover-foot">
-												<span><?php echo esc_html( $badge_label ); ?></span>
-												<span><?php echo esc_html( '' !== trim( $version ) ? $version : ( '' !== trim( $wp_version ) ? $wp_version : (string) $item['year'] ) ); ?></span>
-											</div>
-										</div>
-									<?php endif; ?>
-								</a>
-							</div>
+							$slug          = isset( $plugin->slug ) ? sanitize_key( $plugin->slug ) : '';
+							$name          = isset( $plugin->name ) ? html_entity_decode( wp_strip_all_tags( $plugin->name ), ENT_QUOTES, 'UTF-8' ) : '';
+							$short_desc    = isset( $plugin->short_description ) ? wp_strip_all_tags( $plugin->short_description ) : '';
+							$author_clean  = isset( $plugin->author ) ? wp_strip_all_tags( $plugin->author ) : __( 'Abdullah Nahian', 'devnahian' );
+							$version       = ! empty( $plugin->version ) ? $plugin->version : '1.0.0';
+							$requires_wp   = ! empty( $plugin->requires ) ? $plugin->requires : '5.6';
+							$tested_up_to  = ! empty( $plugin->tested ) ? $plugin->tested : '6.7';
+							$downloaded    = isset( $plugin->downloaded ) ? number_format_i18n( absint( $plugin->downloaded ) ) : '0';
+							$installs_text = dnth_format_active_installs( isset( $plugin->active_installs ) ? $plugin->active_installs : 0 );
+							$download_link = ! empty( $plugin->download_link ) ? $plugin->download_link : 'https://downloads.wordpress.org/plugin/' . rawurlencode( $slug ) . '.zip';
+							$wporg_url     = 'https://wordpress.org/plugins/' . rawurlencode( $slug ) . '/';
 
-							<div class="dnth-project-body">
-								<div class="dnth-project-meta-top">
-									<span class="dnth-project-tag"><?php echo esc_html( $badge_label ); ?></span>
-									<?php if ( '' !== trim( $version ) ) : ?>
-										<span class="dnth-project-version"><?php echo esc_html( $version ); ?></span>
-									<?php endif; ?>
+							$last_updated_raw = ! empty( $plugin->last_updated ) ? $plugin->last_updated : '';
+							$last_updated_ts  = $last_updated_raw ? strtotime( $last_updated_raw ) : false;
+							$last_updated     = $last_updated_ts ? date_i18n( 'F j, Y', $last_updated_ts ) : $last_updated_raw;
+
+							$banners    = isset( $plugin->banners ) ? (array) $plugin->banners : array();
+							$banner_url = '';
+							if ( ! empty( $banners['high'] ) ) {
+								$banner_url = $banners['high'];
+							} elseif ( ! empty( $banners['low'] ) ) {
+								$banner_url = $banners['low'];
+							}
+
+							$icons    = isset( $plugin->icons ) ? (array) $plugin->icons : array();
+							$icon_url = '';
+							if ( ! empty( $icons['2x'] ) ) {
+								$icon_url = $icons['2x'];
+							} elseif ( ! empty( $icons['1x'] ) ) {
+								$icon_url = $icons['1x'];
+							} elseif ( ! empty( $icons['default'] ) ) {
+								$icon_url = $icons['default'];
+							}
+							?>
+							<article class="dnth-wp-plugin-card">
+								<div class="dnth-wp-banner">
+									<span class="dnth-wp-banner-installs">
+										<span class="dnth-wp-banner-dot" aria-hidden="true"></span>
+										<span>
+											<?php
+											printf(
+												/* translators: %s: Active installs count (e.g., 1,000+). */
+												esc_html__( '%s Active Installs', 'devnahian' ),
+												esc_html( $installs_text )
+											);
+											?>
+										</span>
+									</span>
+									<a href="<?php echo esc_url( $wporg_url ); ?>" target="_blank" rel="noopener noreferrer" aria-label="<?php echo esc_attr( $name ); ?>">
+										<?php if ( ! empty( $banner_url ) ) : ?>
+											<img src="<?php echo esc_url( $banner_url ); ?>" alt="<?php echo esc_attr( $name ); ?>" loading="lazy">
+										<?php else : ?>
+											<div class="dnth-wp-banner-fallback">
+												<?php if ( ! empty( $icon_url ) ) : ?>
+													<img src="<?php echo esc_url( $icon_url ); ?>" alt="" loading="lazy">
+												<?php endif; ?>
+												<span><?php echo esc_html( $name ); ?></span>
+											</div>
+										<?php endif; ?>
+									</a>
 								</div>
 
-								<h2 class="dnth-project-title">
-									<a href="<?php echo esc_url( $details_url ); ?>">
-										<?php echo esc_html( $title ); ?>
-									</a>
-								</h2>
+								<div class="dnth-wp-body">
+									<h2 class="dnth-wp-title">
+										<a href="<?php echo esc_url( $wporg_url ); ?>" target="_blank" rel="noopener noreferrer">
+											<?php echo esc_html( $name ); ?>
+										</a>
+									</h2>
 
-								<?php if ( '' !== $installs_text || '' !== $rating_text || '' !== trim( $wp_version ) ) : ?>
-									<div class="dnth-plugin-submeta">
-										<?php if ( '' !== $installs_text ) : ?>
-											<span><?php echo esc_html( $installs_text ); ?></span>
-										<?php endif; ?>
-										<?php if ( '' !== $rating_text ) : ?>
-											<span><?php echo esc_html( $rating_text ); ?></span>
-										<?php endif; ?>
-										<?php if ( '' !== trim( $wp_version ) ) : ?>
-											<span><?php echo esc_html( $wp_version ); ?></span>
-										<?php endif; ?>
+									<?php if ( ! empty( $short_desc ) ) : ?>
+										<p class="dnth-wp-desc"><?php echo esc_html( $short_desc ); ?></p>
+									<?php endif; ?>
+
+									<ul class="dnth-wp-specs">
+										<li>
+											<span class="dnth-wp-spec-label"><?php esc_html_e( 'Author:', 'devnahian' ); ?></span>
+											<span class="dnth-wp-spec-val"><?php echo esc_html( $author_clean ); ?></span>
+										</li>
+										<li>
+											<span class="dnth-wp-spec-label"><?php esc_html_e( 'Version:', 'devnahian' ); ?></span>
+											<span class="dnth-wp-spec-val dnth-wp-spec-mono"><?php echo esc_html( $version ); ?></span>
+										</li>
+										<li>
+											<span class="dnth-wp-spec-label"><?php esc_html_e( 'Requires WP:', 'devnahian' ); ?></span>
+											<span class="dnth-wp-spec-val dnth-wp-spec-mono"><?php echo esc_html( $requires_wp ); ?></span>
+										</li>
+										<li>
+											<span class="dnth-wp-spec-label"><?php esc_html_e( 'Tested Up To:', 'devnahian' ); ?></span>
+											<span class="dnth-wp-spec-val dnth-wp-spec-mono"><?php echo esc_html( $tested_up_to ); ?></span>
+										</li>
+										<li>
+											<span class="dnth-wp-spec-label"><?php esc_html_e( 'Downloads:', 'devnahian' ); ?></span>
+											<span class="dnth-wp-spec-val dnth-wp-spec-mono"><?php echo esc_html( $downloaded ); ?></span>
+										</li>
+										<li class="dnth-wp-spec-highlight">
+											<span class="dnth-wp-spec-label">
+												<svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+												<span><?php esc_html_e( 'Active Installations:', 'devnahian' ); ?></span>
+											</span>
+											<span class="dnth-wp-install-pill"><?php echo esc_html( $installs_text ); ?></span>
+										</li>
+										<li>
+											<span class="dnth-wp-spec-label"><?php esc_html_e( 'Last Updated:', 'devnahian' ); ?></span>
+											<span class="dnth-wp-spec-val"><?php echo esc_html( $last_updated ); ?></span>
+										</li>
+									</ul>
+
+									<div class="dnth-wp-actions">
+										<a href="<?php echo esc_url( $download_link ); ?>" class="dnth-wp-btn-download" rel="noopener noreferrer">
+											<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+											<span><?php esc_html_e( 'Download Now', 'devnahian' ); ?></span>
+										</a>
+										<a href="<?php echo esc_url( $wporg_url ); ?>" class="dnth-wp-btn-org" target="_blank" rel="noopener noreferrer">
+											<span><?php esc_html_e( 'View on WP.org', 'devnahian' ); ?></span>
+											<svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+										</a>
+									</div>
+								</div>
+							</article>
+							<?php
+						endforeach;
+						?>
+					</div>
+				<?php else : ?>
+					<div class="dnth-wp-empty">
+						<p><?php esc_html_e( 'Unable to load plugins from WordPress.org at the moment. Please visit', 'devnahian' ); ?> <a href="https://profiles.wordpress.org/nahian91/" target="_blank" rel="noopener noreferrer">profiles.wordpress.org/nahian91</a>.</p>
+					</div>
+				<?php endif; ?>
+			<?php else : ?>
+				<?php if ( ! empty( $premium_items ) ) : ?>
+					<div class="dnth-projects-grid">
+						<?php foreach ( $premium_items as $p_item ) : ?>
+							<article id="post-<?php echo (int) $p_item['id']; ?>" class="dnth-project-card">
+								<?php if ( '' !== $p_item['thumb_html'] ) : ?>
+									<div class="dnth-project-cover">
+										<a href="<?php echo esc_url( $p_item['details_url'] ); ?>">
+											<?php echo wp_kses_post( $p_item['thumb_html'] ); ?>
+										</a>
 									</div>
 								<?php endif; ?>
 
-								<?php if ( '' !== trim( $description ) ) : ?>
-									<p class="dnth-project-excerpt"><?php echo esc_html( wp_trim_words( $description, 20, '...' ) ); ?></p>
-								<?php endif; ?>
+								<div class="dnth-project-body">
+									<div class="dnth-project-meta-top">
+										<span class="dnth-project-tag"><?php esc_html_e( 'Premium', 'devnahian' ); ?></span>
+										<?php if ( '' !== trim( (string) $p_item['version'] ) ) : ?>
+											<span class="dnth-project-version"><?php echo esc_html( $p_item['version'] ); ?></span>
+										<?php endif; ?>
+									</div>
 
-								<?php if ( ! empty( $tech_stack ) ) : ?>
-									<ul class="dnth-project-tech-list">
-										<?php foreach ( array_slice( $tech_stack, 0, 3 ) as $tech_item ) : ?>
-											<li class="dnth-project-tech-item"><?php echo esc_html( $tech_item ); ?></li>
-										<?php endforeach; ?>
-									</ul>
-								<?php endif; ?>
+									<h2 class="dnth-project-title">
+										<a href="<?php echo esc_url( $p_item['details_url'] ); ?>">
+											<?php echo esc_html( $p_item['title'] ); ?>
+										</a>
+									</h2>
 
-								<?php if ( ! empty( $features ) ) : ?>
-									<ul class="dnth-project-features-preview">
-										<?php foreach ( array_slice( $features, 0, 2 ) as $feature_item ) : ?>
-											<li><?php echo esc_html( $feature_item ); ?></li>
-										<?php endforeach; ?>
-									</ul>
-								<?php endif; ?>
+									<?php if ( '' !== trim( (string) $p_item['description'] ) ) : ?>
+										<p class="dnth-project-excerpt"><?php echo esc_html( wp_trim_words( (string) $p_item['description'], 20, '...' ) ); ?></p>
+									<?php endif; ?>
 
-								<div class="dnth-project-foot">
-									<a href="<?php echo esc_url( $details_url ); ?>" class="dnth-project-details-btn">
-										<span><?php esc_html_e( 'View Details', 'devnahian' ); ?></span>
-										<span aria-hidden="true">&rarr;</span>
-									</a>
+									<?php if ( ! empty( $p_item['tech_stack'] ) ) : ?>
+										<ul class="dnth-project-tech-list">
+											<?php foreach ( array_slice( (array) $p_item['tech_stack'], 0, 3 ) as $tech_item ) : ?>
+												<li class="dnth-project-tech-item"><?php echo esc_html( $tech_item ); ?></li>
+											<?php endforeach; ?>
+										</ul>
+									<?php endif; ?>
+
+									<?php if ( ! empty( $p_item['features'] ) ) : ?>
+										<ul class="dnth-project-features-preview">
+											<?php foreach ( array_slice( (array) $p_item['features'], 0, 2 ) as $feature_item ) : ?>
+												<li><?php echo esc_html( $feature_item ); ?></li>
+											<?php endforeach; ?>
+										</ul>
+									<?php endif; ?>
+
+									<div class="dnth-project-foot">
+										<a href="<?php echo esc_url( $p_item['details_url'] ); ?>" class="dnth-project-details-btn">
+											<span><?php esc_html_e( 'View Details', 'devnahian' ); ?></span>
+											<span aria-hidden="true">&rarr;</span>
+										</a>
+									</div>
 								</div>
-							</div>
-						</article>
-					<?php endforeach; ?>
-				</div>
-			<?php else : ?>
-				<?php get_template_part( 'template-parts/content', 'none' ); ?>
+							</article>
+						<?php endforeach; ?>
+					</div>
+				<?php else : ?>
+					<?php get_template_part( 'template-parts/content', 'none' ); ?>
+				<?php endif; ?>
 			<?php endif; ?>
 		</div>
 	</section>

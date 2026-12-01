@@ -422,10 +422,6 @@ add_action( 'manage_posts_custom_column', 'devnahian_render_post_admin_columns',
  * Output inline CSS for custom admin column on the Posts list screen.
  */
 function devnahian_admin_column_css() {
-	$screen = get_current_screen();
-	if ( ! $screen || 'edit-post' !== $screen->id ) {
-		return;
-	}
 	?>
 	<style>
 		.column-devnahian_post_thumb img {
@@ -440,7 +436,7 @@ function devnahian_admin_column_css() {
 	</style>
 	<?php
 }
-add_action( 'admin_head', 'devnahian_admin_column_css' );
+add_action( 'admin_print_styles-edit.php', 'devnahian_admin_column_css' );
 
 /**
  * Localize AJAX settings for single post emoji ratings.
@@ -564,16 +560,19 @@ add_filter( 'query_vars', 'devnahian_add_wporg_plugin_query_var' );
 function devnahian_serve_wporg_plugin_single_template( $template ) {
 	global $wp_query;
 
-	$slug = get_query_var( 'dnth_wporg_plugin_slug' );
-	if ( ! $slug && isset( $_SERVER['REQUEST_URI'] ) ) {
+	$slug = (string) get_query_var( 'dnth_wporg_plugin_slug' );
+	if ( '' === $slug && isset( $_SERVER['REQUEST_URI'] ) ) {
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-		$path = trim( (string) wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ), PHP_URL_PATH ), '/' );
-		if ( preg_match( '#^plugins/([a-z0-9-]+)/?$#i', $path, $matches ) ) {
+		$req_path  = (string) wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ), PHP_URL_PATH );
+		$home_path = (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH );
+		$rel_path  = trim( substr( $req_path, strlen( rtrim( $home_path, '/' ) ) ), '/' );
+
+		if ( preg_match( '#^plugins/([a-z0-9-]+)/?$#i', $rel_path, $matches ) ) {
 			$slug = $matches[1];
 		}
 	}
 
-	$slug = sanitize_title( (string) $slug );
+	$slug = sanitize_title( $slug );
 	if ( '' === $slug ) {
 		return $template;
 	}

@@ -1,6 +1,6 @@
 <?php
 /**
- * The template for displaying single plugin items (CPT or auto-synced WordPress.org slug).
+ * The template for displaying single plugin items (CPT or WordPress.org slug).
  *
  * @package devnahian
  */
@@ -24,7 +24,7 @@ if ( ! function_exists( 'devnahian_get_wporg_single_plugin_info' ) ) {
 			return array();
 		}
 
-		$cache_key = 'dnth_single_wporg_' . md5( $slug );
+		$cache_key = 'dnth_single_wporg_v2_' . md5( $slug );
 		$cached    = get_transient( $cache_key );
 		if ( is_array( $cached ) ) {
 			return $cached;
@@ -175,9 +175,11 @@ if ( '' === $slug_from_url && preg_match( '#/plugins/([a-z0-9-]+)/?$#i', '/' . $
 }
 $slug_from_url = sanitize_title( $slug_from_url );
 
-$has_wp_post = have_posts();
-$view        = array(
-	'badge_label'     => __( 'WP Plugin', 'devnahian' ),
+$queried_obj = get_queried_object();
+$has_wp_post = ( $queried_obj instanceof WP_Post && 'plugins' === $queried_obj->post_type ) || have_posts();
+
+$view = array(
+	'badge_label'     => __( 'Plugin', 'devnahian' ),
 	'title'           => '',
 	'cover_title'     => '',
 	'description'     => '',
@@ -199,21 +201,19 @@ $view        = array(
 );
 
 if ( $has_wp_post ) {
-	the_post();
-	$post_id = get_the_ID();
-	$terms   = get_the_terms( $post_id, 'plugin_category' );
-	$slugs   = array();
-	if ( ! empty( $terms ) && ! is_wp_error( $terms ) ) {
-		foreach ( $terms as $t ) {
-			$slugs[] = strtolower( (string) $t->slug );
-		}
+	if ( have_posts() ) {
+		the_post();
+		$post_id = (int) get_the_ID();
+	} else {
+		$post_id = (int) $queried_obj->ID;
+		setup_postdata( $queried_obj );
 	}
-	$is_premium = in_array( 'premium', $slugs, true );
-	$is_free    = in_array( 'free', $slugs, true );
 
 	$meta_slug  = sanitize_title( (string) get_post_meta( $post_id, '_plugin_wporg_slug', true ) );
-	$wporg_slug = '' !== $meta_slug ? $meta_slug : ( $is_free ? sanitize_title( (string) get_post_field( 'post_name', $post_id ) ) : '' );
-	$wporg_info = ( '' !== $wporg_slug && ! $is_premium ) ? devnahian_get_wporg_single_plugin_info( $wporg_slug ) : array();
+	$post_slug  = sanitize_title( (string) get_post_field( 'post_name', $post_id ) );
+	$lookup_slg = '' !== $meta_slug ? $meta_slug : $post_slug;
+	$wporg_info = '' !== $lookup_slg ? devnahian_get_wporg_single_plugin_info( $lookup_slg ) : array();
+	$is_wporg   = ! empty( $wporg_info['matched'] );
 
 	$m_desc  = (string) get_post_meta( $post_id, '_plugin_description', true );
 	$m_demo  = (string) get_post_meta( $post_id, '_plugin_demo_url', true );
@@ -231,7 +231,7 @@ if ( $has_wp_post ) {
 				$stack_items[] = trim( (string) $st );
 			}
 		}
-	} elseif ( ! empty( $wporg_info['tech_stack'] ) ) {
+	} elseif ( $is_wporg && ! empty( $wporg_info['tech_stack'] ) ) {
 		$stack_items = $wporg_info['tech_stack'];
 	}
 
@@ -244,23 +244,24 @@ if ( $has_wp_post ) {
 		}
 	}
 
-	$view['badge_label']     = $is_premium ? __( 'Premium', 'devnahian' ) : ( ( $is_free || ! empty( $wporg_info['matched'] ) ) ? __( 'Free', 'devnahian' ) : __( 'WP Plugin', 'devnahian' ) );
-	$view['title']           = get_the_title( $post_id );
+	$raw_title = (string) get_the_title( $post_id );
+	$view['badge_label']     = $is_wporg ? __( 'Free', 'devnahian' ) : __( 'Premium', 'devnahian' );
+	$view['title']           = '' !== trim( $raw_title ) ? $raw_title : ( $is_wporg ? (string) $wporg_info['title'] : '' );
 	$view['cover_title']     = '' !== trim( $m_cover ) ? trim( $m_cover ) : $view['title'];
-	$view['description']     = '' !== trim( $m_desc ) ? $m_desc : ( ! empty( $wporg_info['description'] ) ? (string) $wporg_info['description'] : '' );
-	$view['demo_url']        = '' !== trim( $m_demo ) ? $m_demo : ( ! empty( $wporg_info['demo_url'] ) ? (string) $wporg_info['demo_url'] : '' );
-	$view['download_url']    = '' !== trim( $m_dl ) ? $m_dl : ( ! empty( $wporg_info['download_url'] ) ? (string) $wporg_info['download_url'] : '' );
-	$view['version']         = '' !== trim( $m_ver ) ? $m_ver : ( ! empty( $wporg_info['version'] ) ? (string) $wporg_info['version'] : '' );
-	$view['wp_version']      = '' !== trim( $m_wpver ) ? $m_wpver : ( ! empty( $wporg_info['wp_version'] ) ? (string) $wporg_info['wp_version'] : '' );
-	$view['active_installs'] = ! empty( $wporg_info['active_installs'] ) ? (int) $wporg_info['active_installs'] : 0;
-	$view['downloaded']      = ! empty( $wporg_info['downloaded'] ) ? (int) $wporg_info['downloaded'] : 0;
-	$view['rating_stars']    = ! empty( $wporg_info['rating_stars'] ) ? (string) $wporg_info['rating_stars'] : '';
-	$view['last_updated']    = ! empty( $wporg_info['last_updated'] ) ? (string) $wporg_info['last_updated'] : '';
+	$view['description']     = '' !== trim( $m_desc ) ? $m_desc : ( $is_wporg ? (string) $wporg_info['description'] : '' );
+	$view['demo_url']        = '' !== trim( $m_demo ) ? $m_demo : ( $is_wporg ? (string) $wporg_info['demo_url'] : '' );
+	$view['download_url']    = '' !== trim( $m_dl ) ? $m_dl : ( $is_wporg ? (string) $wporg_info['download_url'] : '' );
+	$view['version']         = '' !== trim( $m_ver ) ? $m_ver : ( $is_wporg ? (string) $wporg_info['version'] : '' );
+	$view['wp_version']      = '' !== trim( $m_wpver ) ? $m_wpver : ( $is_wporg ? (string) $wporg_info['wp_version'] : '' );
+	$view['active_installs'] = $is_wporg ? (int) $wporg_info['active_installs'] : 0;
+	$view['downloaded']      = $is_wporg ? (int) $wporg_info['downloaded'] : 0;
+	$view['rating_stars']    = $is_wporg ? (string) $wporg_info['rating_stars'] : '';
+	$view['last_updated']    = $is_wporg ? (string) $wporg_info['last_updated'] : '';
 	$view['published']       = get_the_date();
 	$view['tech_stack']      = $stack_items;
 	$view['features']        = $feat_items;
 	$view['thumb_html']      = has_post_thumbnail( $post_id ) ? get_the_post_thumbnail( $post_id, 'large', array( 'loading' => 'eager' ) ) : '';
-	$view['thumb_url']       = ! empty( $wporg_info['thumb_url'] ) ? (string) $wporg_info['thumb_url'] : '';
+	$view['thumb_url']       = $is_wporg ? (string) $wporg_info['thumb_url'] : '';
 	$view['prev_post']       = get_previous_post();
 	$view['next_post']       = get_next_post();
 } elseif ( '' !== $slug_from_url ) {
