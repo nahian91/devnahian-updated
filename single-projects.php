@@ -68,6 +68,76 @@ if ( ! function_exists( 'devnahian_resolve_project_video' ) ) {
 	}
 }
 
+if ( ! function_exists( 'devnahian_get_tech_svg_icon' ) ) {
+	/**
+	 * Return a crisp inline SVG icon matched to the technology name.
+	 *
+	 * @param string $tech_name Technology label (e.g. WordPress, PHP, React, Tailwind CSS).
+	 * @return string Safe inline SVG markup.
+	 */
+	function devnahian_get_tech_svg_icon( $tech_name ) {
+		$lower = strtolower( trim( (string) $tech_name ) );
+
+		// WordPress
+		if ( false !== strpos( $lower, 'wordpress' ) || 'wp' === $lower ) {
+			return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2.5 12h3.2l3.6 9.2L12.6 11l3.1 10.2 3.8-9.2h2"/><path d="M12 2a10 10 0 0 1 7.4 3.3"/></svg>';
+		}
+
+		// WooCommerce / E-commerce / Shop
+		if ( false !== strpos( $lower, 'woo' ) || false !== strpos( $lower, 'commerce' ) || false !== strpos( $lower, 'shop' ) ) {
+			return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>';
+		}
+
+		// Elementor / Page Builder / UI / Figma
+		if ( false !== strpos( $lower, 'elementor' ) || false !== strpos( $lower, 'figma' ) || false !== strpos( $lower, 'ui' ) || false !== strpos( $lower, 'ux' ) ) {
+			return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#db2777" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>';
+		}
+
+		// PHP / Laravel / Backend
+		if ( false !== strpos( $lower, 'php' ) || false !== strpos( $lower, 'laravel' ) ) {
+			return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M7 15V9h2.5a2 2 0 0 1 0 4H7"/><path d="M15 9v6"/><path d="M15 12h3"/></svg>';
+		}
+
+		// React / Next.js / Vue
+		if ( false !== strpos( $lower, 'react' ) || false !== strpos( $lower, 'next' ) || false !== strpos( $lower, 'vue' ) ) {
+			return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#06b6d4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/></svg>';
+		}
+
+		// JavaScript / TypeScript / jQuery / Node
+		if ( false !== strpos( $lower, 'js' ) || false !== strpos( $lower, 'javascript' ) || false !== strpos( $lower, 'typescript' ) || false !== strpos( $lower, 'jquery' ) || false !== strpos( $lower, 'node' ) ) {
+			return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>';
+		}
+
+		// CSS / Tailwind / Bootstrap / Sass / HTML
+		if ( false !== strpos( $lower, 'css' ) || false !== strpos( $lower, 'tailwind' ) || false !== strpos( $lower, 'bootstrap' ) || false !== strpos( $lower, 'sass' ) || false !== strpos( $lower, 'html' ) ) {
+			return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0ea5e9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>';
+		}
+
+		// MySQL / Database / SQL
+		if ( false !== strpos( $lower, 'sql' ) || false !== strpos( $lower, 'database' ) || false !== strpos( $lower, 'db' ) || false !== strpos( $lower, 'mongo' ) ) {
+			return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>';
+		}
+
+		// REST API / AJAX / JSON
+		if ( false !== strpos( $lower, 'api' ) || false !== strpos( $lower, 'ajax' ) || false !== strpos( $lower, 'rest' ) || false !== strpos( $lower, 'json' ) ) {
+			return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
+		}
+
+		// SEO / Speed / Performance / Cache
+		if ( false !== strpos( $lower, 'seo' ) || false !== strpos( $lower, 'speed' ) || false !== strpos( $lower, 'cache' ) || false !== strpos( $lower, 'performance' ) ) {
+			return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>';
+		}
+
+		// Git / GitHub
+		if ( false !== strpos( $lower, 'git' ) ) {
+			return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ea580c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>';
+		}
+
+		// Default Code Bracket Icon
+		return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>';
+	}
+}
+
 if ( ! function_exists( 'devnahian_sanitize_project_svg' ) ) {
 	/**
 	 * Fallback inline SVG sanitizer if CPT helper is not already loaded.
@@ -462,7 +532,7 @@ if ( ! function_exists( 'devnahian_enqueue_single_project_cover_styles' ) ) {
 				color: #cbd5e1;
 			}
 
-			/* Article & Key Features Grid */
+			/* Article & Key Features Grid (Single Clean Icon Fix) */
 			.dnth-single-article {
 				background: #ffffff;
 				border: 1px solid #e2e8f0;
@@ -495,7 +565,7 @@ if ( ! function_exists( 'devnahian_enqueue_single_project_cover_styles' ) ) {
 				color: #0f172a;
 			}
 			.dnth-single-features-list {
-				list-style: none;
+				list-style: none !important;
 				margin: 0;
 				padding: 0;
 				display: grid;
@@ -503,10 +573,11 @@ if ( ! function_exists( 'devnahian_enqueue_single_project_cover_styles' ) ) {
 				gap: 12px;
 			}
 			.dnth-single-features-list li {
+				position: relative;
 				display: flex;
 				align-items: flex-start;
 				gap: 10px;
-				padding: 12px 14px;
+				padding: 12px 14px !important;
 				background: #f8fafc;
 				border: 1px solid #e2e8f0;
 				border-radius: 12px;
@@ -515,19 +586,78 @@ if ( ! function_exists( 'devnahian_enqueue_single_project_cover_styles' ) ) {
 				color: #1e293b;
 				line-height: 1.45;
 			}
+			.dnth-single-features-list li::before,
+			.dnth-single-features-list li::after {
+				content: none !important;
+				display: none !important;
+			}
 			.dnth-feat-check {
 				display: inline-flex;
 				align-items: center;
 				justify-content: center;
-				width: 20px;
-				height: 20px;
+				width: 21px;
+				height: 21px;
 				border-radius: 999px;
 				background: #dcfce7;
 				color: #15803d;
-				font-size: 12px;
-				font-weight: 800;
 				flex-shrink: 0;
 				margin-top: 1px;
+			}
+
+			/* Sidebar Technologies List with Related SVG Icons */
+			.dnth-sidebar-tech-wrap {
+				margin-top: 18px;
+				padding-top: 16px;
+				border-top: 1px solid #f1f5f9;
+			}
+			.dnth-sidebar-tech-heading {
+				margin: 0 0 12px;
+				font-size: 13px;
+				font-weight: 700;
+				text-transform: uppercase;
+				letter-spacing: 0.5px;
+				color: #64748b;
+			}
+			.dnth-sidebar-tech-list {
+				list-style: none !important;
+				margin: 0;
+				padding: 0;
+				display: flex;
+				flex-direction: column;
+				gap: 8px;
+			}
+			.dnth-sidebar-tech-item {
+				display: flex;
+				align-items: center;
+				gap: 10px;
+				padding: 9px 12px;
+				border-radius: 10px;
+				background: #f8fafc;
+				border: 1px solid #e2e8f0;
+				font-size: 13.5px;
+				font-weight: 700;
+				color: #0f172a;
+				transition: border-color 0.16s ease, background 0.16s ease;
+			}
+			.dnth-sidebar-tech-item:hover {
+				background: #ffffff;
+				border-color: #93c5fd;
+			}
+			.dnth-sidebar-tech-item::before,
+			.dnth-sidebar-tech-item::after {
+				content: none !important;
+				display: none !important;
+			}
+			.dnth-sidebar-tech-icon {
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				width: 28px;
+				height: 28px;
+				border-radius: 8px;
+				background: #ffffff;
+				border: 1px solid #e2e8f0;
+				flex-shrink: 0;
 			}
 
 			/* Project Screenshots Gallery Grid */
@@ -988,7 +1118,9 @@ $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/88016861
 										<ul class="dnth-single-features-list">
 											<?php foreach ( $clean_features as $feature_item ) : ?>
 												<li>
-													<span class="dnth-feat-check" aria-hidden="true">&#10003;</span>
+													<span class="dnth-feat-check" aria-hidden="true">
+														<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+													</span>
 													<span><?php echo esc_html( $feature_item ); ?></span>
 												</li>
 											<?php endforeach; ?>
@@ -1058,7 +1190,7 @@ $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/88016861
 						<?php endif; ?>
 					</div>
 
-					<!-- Sidebar (No Publish Date) -->
+					<!-- Sidebar (No Publish Date + Technologies List with Related SVG Icons) -->
 					<aside class="dnth-single-sidebar" aria-label="<?php esc_attr_e( 'Project Details', 'devnahian' ); ?>">
 						<div class="dnth-single-card">
 							<h2 class="dnth-single-card-title"><?php esc_html_e( 'Project Overview', 'devnahian' ); ?></h2>
@@ -1084,10 +1216,18 @@ $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/88016861
 							</ul>
 
 							<?php if ( ! empty( $stack_tags ) ) : ?>
-								<div class="dnth-single-tags">
-									<?php foreach ( $stack_tags as $tag_item ) : ?>
-										<span class="dnth-single-tag"><?php echo esc_html( $tag_item ); ?></span>
-									<?php endforeach; ?>
+								<div class="dnth-sidebar-tech-wrap">
+									<h3 class="dnth-sidebar-tech-heading"><?php esc_html_e( 'Technologies Used', 'devnahian' ); ?></h3>
+									<ul class="dnth-sidebar-tech-list">
+										<?php foreach ( $stack_tags as $tag_item ) : ?>
+											<li class="dnth-sidebar-tech-item">
+												<span class="dnth-sidebar-tech-icon">
+													<?php echo devnahian_get_tech_svg_icon( $tag_item ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+												</span>
+												<span><?php echo esc_html( $tag_item ); ?></span>
+											</li>
+										<?php endforeach; ?>
+									</ul>
 								</div>
 							<?php endif; ?>
 						</div>
