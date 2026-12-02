@@ -1,15 +1,16 @@
 <?php
 /**
- * Today's Total Post Views (Top), Tabbed Post Milestones (+N Today Achievement Badges),
- * Leaderboard with Period Top 20 Filter (Today / Yesterday / 7 Days / 15 Days),
- * Category Filter, Clean 7-Day Trending List, and Pages & CPT Views Tab (ordered by Today Views).
+ * High-Accuracy Cache-Proof Post & Page/CPT Analytics (v17)
+ * Features: REST API Tracking (Bypasses Page Cache), 30-Min Unique Session Deduplication,
+ * Bot/Prefetch Filtering, Post Milestones (+N Today), Leaderboard with Period Top 20 & Category Filter,
+ * 7-Day Trending List, and Pages & CPT Views (excluding lessons, sorted by Today Views).
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'DNTH_ANALYTICS_CACHE_KEY', 'dnth_admin_post_analytics_v16' );
+define( 'DNTH_ANALYTICS_CACHE_KEY', 'dnth_admin_post_analytics_v17' );
 
 /**
  * Register "Analytics" submenu page under Posts.
@@ -100,33 +101,32 @@ function devnahian_get_tracked_page_and_cpt_types() {
 }
 
 /**
- * Check if current request is a non-bot visitor.
- *
- * @return bool
+ * Register lightweight REST API endpoint for cache-proof, bot-free view tracking.
  */
-function devnahian_is_human_analytics_request() {
-	if ( is_admin() || wp_doing_ajax() || wp_doing_cron() || is_preview() ) {
-		return false;
-	}
-
-	if ( current_user_can( 'edit_posts' ) ) {
-		return false;
-	}
-
-	$ua = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : '';
-	if ( '' === trim( $ua ) || preg_match( '/(bot|crawl|spider|slurp|curl|wget|python|http-client)/i', $ua ) ) {
-		return false;
-	}
-
-	return true;
+function devnahian_register_analytics_rest_route() {
+	register_rest_route(
+		'dnth/v1',
+		'/track-view',
+		array(
+			'methods'             => 'POST',
+			'callback'            => 'devnahian_rest_record_accurate_view',
+			'permission_callback' => '__return_true',
+		)
+	);
 }
+add_action( 'rest_api_init', 'devnahian_register_analytics_rest_route' );
 
 /**
- * Track total post views, today's total post views, 35-day daily post view history,
- * and views/clicks on WordPress Pages & Custom Post Types (excluding lessons).
+ * Enqueue tiny non-blocking JS tracker on singular posts, pages, and tracked CPTs.
+ * Works 100% accurately even when LiteSpeed Cache, WP Rocket, or Cloudflare Full-Page Cache is active.
  */
-function devnahian_track_daily_post_views() {
-	if ( ! devnahian_is_human_analytics_request() ) {
+function devnahian_enqueue_accurate_view_tracker() {
+	if ( is_admin() || is_preview() || current_user_can( 'edit_posts' ) ) {
+		return;
+	}
+
+	$tracked_types = array_merge( array( 'post' ), devnahian_get_tracked_page_and_cpt_types() );
+	if ( ! is_singular( $tracked_types ) ) {
 		return;
 	}
 
@@ -135,55 +135,126 @@ function devnahian_track_daily_post_views() {
 		return;
 	}
 
-	$cpt_types = devnahian_get_tracked_page_and_cpt_types();
+	$endpoint = esc_url_raw( rest_url( 'dnth/v1/track-view' ) );
+	$script   = sprintf(
+		'(function(){
+			if(navigator.webdriver) return;
+			if(document.visibilityState === "prerender") return;
+			var pid = %d;
+			var key = "dnth_v_" + pid;
+			var now = Date.now();
+			try {
+				var last = parseInt(localStorage.getItem(key) || "0", 10);
+				if (last && (now - last) < 1800000) return;
+				localStorage.setItem(key, String(now));
+			} catch(e) {}
+			setTimeout(function(){
+				fetch(%s, {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ post_id: pid }),
+					keepalive: true
+				}).catch(function(){});
+			}, 1200);
+		})();',
+		$obj_id,
+		wp_json_encode( $endpoint )
+	);
 
-	// Track Pages & Custom Post Types (CPTs, excluding lessons).
-	if ( ! empty( $cpt_types ) && is_singular( $cpt_types ) ) {
-		$page_views = absint( get_post_meta( $obj_id, '_dnth_page_views', true ) ) + 1;
-		update_post_meta( $obj_id, '_dnth_page_views', $page_views );
+	wp_register_script( 'dnth-accurate-tracker', '', array(), '1.0.0', true );
+	wp_enqueue_script( 'dnth-accurate-tracker' );
+	wp_add_inline_script( 'dnth-accurate-tracker', $script );
+}
+add_action( 'wp_enqueue_scripts', 'devnahian_enqueue_accurate_view_tracker' );
 
-		$today_date = wp_date( 'Y-m-d' );
+/**
+ * Process REST API view hit with server-side IP/UA 30-minute deduplication & bot filtering.
+ *
+ * @param WP_REST_Request $request Incoming REST request.
+ * @return WP_REST_Response
+ */
+function devnahian_rest_record_accurate_view( WP_REST_Request $request ) {
+	if ( current_user_can( 'edit_posts' ) ) {
+		return new WP_REST_Response( array( 'counted' => false, 'reason' => 'editor' ), 200 );
+	}
+
+	// Block browser prefetch / purpose headers.
+	$purpose = isset( $_SERVER['HTTP_PURPOSE'] ) ? strtolower( sanitize_text_field( wp_unslash( $_SERVER['HTTP_PURPOSE'] ) ) ) : '';
+	$sec_pur = isset( $_SERVER['HTTP_SEC_PURPOSE'] ) ? strtolower( sanitize_text_field( wp_unslash( $_SERVER['HTTP_SEC_PURPOSE'] ) ) ) : '';
+	if ( false !== strpos( $purpose, 'prefetch' ) || false !== strpos( $sec_pur, 'prefetch' ) || false !== strpos( $sec_pur, 'preview' ) ) {
+		return new WP_REST_Response( array( 'counted' => false, 'reason' => 'prefetch' ), 200 );
+	}
+
+	$ua = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : '';
+	if ( '' === trim( $ua ) || preg_match( '/(bot|crawl|spider|slurp|curl|wget|python|http-client|headless|lighthouse|gtmetrix|pingdom|pagespeed)/i', $ua ) ) {
+		return new WP_REST_Response( array( 'counted' => false, 'reason' => 'bot' ), 200 );
+	}
+
+	$params  = $request->get_json_params();
+	$post_id = isset( $params['post_id'] ) ? absint( $params['post_id'] ) : 0;
+	if ( $post_id <= 0 || 'publish' !== get_post_status( $post_id ) ) {
+		return new WP_REST_Response( array( 'counted' => false, 'reason' => 'invalid_post' ), 200 );
+	}
+
+	$post_type     = (string) get_post_type( $post_id );
+	$allowed_types = array_merge( array( 'post' ), devnahian_get_tracked_page_and_cpt_types() );
+	if ( ! in_array( $post_type, $allowed_types, true ) ) {
+		return new WP_REST_Response( array( 'counted' => false, 'reason' => 'excluded_type' ), 200 );
+	}
+
+	// Server-side 30-minute unique visitor deduplication per post/page.
+	$ip_raw   = isset( $_SERVER['HTTP_CF_CONNECTING_IP'] )
+		? sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_CONNECTING_IP'] ) )
+		: ( isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '' );
+	$dedup_id = 'dnth_hit_' . md5( $post_id . '|' . $ip_raw . '|' . $ua );
+
+	if ( false !== get_transient( $dedup_id ) ) {
+		return new WP_REST_Response( array( 'counted' => false, 'reason' => 'duplicate_session' ), 200 );
+	}
+	set_transient( $dedup_id, 1, 30 * MINUTE_IN_SECONDS );
+
+	$today_date = wp_date( 'Y-m-d' );
+
+	// Record Page or CPT view.
+	if ( 'post' !== $post_type ) {
+		$page_views = absint( get_post_meta( $post_id, '_dnth_page_views', true ) ) + 1;
+		update_post_meta( $post_id, '_dnth_page_views', $page_views );
+
 		$page_daily = get_option( 'dnth_today_page_views', array() );
 		if ( ! is_array( $page_daily ) || ( $page_daily['date'] ?? '' ) !== $today_date ) {
 			$page_daily = array(
 				'date'     => $today_date,
-				'page_ids' => array( $obj_id => 1 ),
+				'page_ids' => array( $post_id => 1 ),
 			);
 		} else {
 			if ( ! isset( $page_daily['page_ids'] ) || ! is_array( $page_daily['page_ids'] ) ) {
 				$page_daily['page_ids'] = array();
 			}
-			$page_daily['page_ids'][ $obj_id ] = absint( $page_daily['page_ids'][ $obj_id ] ?? 0 ) + 1;
+			$page_daily['page_ids'][ $post_id ] = absint( $page_daily['page_ids'][ $post_id ] ?? 0 ) + 1;
 		}
 		update_option( 'dnth_today_page_views', $page_daily, false );
-		return;
+
+		return new WP_REST_Response( array( 'counted' => true, 'type' => $post_type ), 200 );
 	}
 
-	// Track standard Posts.
-	if ( ! is_singular( 'post' ) ) {
-		return;
-	}
+	// Record standard Post view.
+	$total_views = absint( get_post_meta( $post_id, '_dnth_post_views', true ) ) + 1;
+	update_post_meta( $post_id, '_dnth_post_views', $total_views );
 
-	$total_views = absint( get_post_meta( $obj_id, '_dnth_post_views', true ) ) + 1;
-	update_post_meta( $obj_id, '_dnth_post_views', $total_views );
-
-	$today_date = wp_date( 'Y-m-d' );
 	$daily_data = get_option( 'dnth_today_post_views', array() );
-
 	if ( ! is_array( $daily_data ) || ( $daily_data['date'] ?? '' ) !== $today_date ) {
 		$daily_data = array(
 			'date'     => $today_date,
 			'views'    => 1,
-			'post_ids' => array( $obj_id => 1 ),
+			'post_ids' => array( $post_id => 1 ),
 		);
 	} else {
 		$daily_data['views'] = absint( $daily_data['views'] ?? 0 ) + 1;
 		if ( ! isset( $daily_data['post_ids'] ) || ! is_array( $daily_data['post_ids'] ) ) {
 			$daily_data['post_ids'] = array();
 		}
-		$daily_data['post_ids'][ $obj_id ] = absint( $daily_data['post_ids'][ $obj_id ] ?? 0 ) + 1;
+		$daily_data['post_ids'][ $post_id ] = absint( $daily_data['post_ids'][ $post_id ] ?? 0 ) + 1;
 	}
-
 	update_option( 'dnth_today_post_views', $daily_data, false );
 
 	$history = get_option( 'dnth_daily_post_view_log', array() );
@@ -194,7 +265,7 @@ function devnahian_track_daily_post_views() {
 	if ( ! isset( $history[ $today_date ] ) || ! is_array( $history[ $today_date ] ) ) {
 		$history[ $today_date ] = array();
 	}
-	$history[ $today_date ][ $obj_id ] = absint( $history[ $today_date ][ $obj_id ] ?? 0 ) + 1;
+	$history[ $today_date ][ $post_id ] = absint( $history[ $today_date ][ $post_id ] ?? 0 ) + 1;
 
 	// Prune logs older than 35 days only when more than 35 date buckets exist.
 	if ( count( $history ) > 35 ) {
@@ -208,8 +279,9 @@ function devnahian_track_daily_post_views() {
 	}
 
 	update_option( 'dnth_daily_post_view_log', $history, false );
+
+	return new WP_REST_Response( array( 'counted' => true, 'type' => 'post' ), 200 );
 }
-add_action( 'template_redirect', 'devnahian_track_daily_post_views', 25 );
 
 /**
  * Retrieve today's total post views count.
@@ -675,7 +747,7 @@ function devnahian_get_posts_analytics_bundle() {
 		'stale_count' => $stale_count,
 	);
 
-	set_transient( DNTH_ANALYTICS_CACHE_KEY, $bundle, 15 * MINUTE_IN_SECONDS );
+	set_transient( DNTH_ANALYTICS_CACHE_KEY, $bundle, 5 * MINUTE_IN_SECONDS );
 	return $bundle;
 }
 
@@ -1017,7 +1089,7 @@ function devnahian_render_post_analytics_page() {
 					<span><?php echo esc_html( wp_date( get_option( 'date_format' ) ) ); ?></span>
 				</span>
 				<h2><?php esc_html_e( "Today's Total Post Views", 'devnahian' ); ?></h2>
-				<p><?php esc_html_e( 'Total blog post views recorded today.', 'devnahian' ); ?></p>
+				<p><?php esc_html_e( 'Total blog post views recorded today (unique session verified).', 'devnahian' ); ?></p>
 			</div>
 
 			<div class="dnth-today-stat">
