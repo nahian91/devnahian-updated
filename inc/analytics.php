@@ -2,14 +2,14 @@
 /**
  * Today's Total Post Views (Top), Tabbed Post Milestones (+N Today Achievement Badges),
  * Leaderboard with Period Top 20 Filter (Today / Yesterday / 7 Days / 15 Days),
- * Category Filter & 7-Day Trending Chart, and Page Views Tab.
+ * Category Filter, 7-Day Trending Chart, Improvement Suggestions Popup, and Pages & CPT Views Tab.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'DNTH_ANALYTICS_CACHE_KEY', 'dnth_admin_post_analytics_v12' );
+define( 'DNTH_ANALYTICS_CACHE_KEY', 'dnth_admin_post_analytics_v14' );
 
 /**
  * Register "Analytics" submenu page under Posts.
@@ -56,6 +56,27 @@ function devnahian_get_analytics_milestones() {
 }
 
 /**
+ * Get all public non-post post types (Pages + Custom Post Types, excluding attachment).
+ *
+ * @return array<int,string>
+ */
+function devnahian_get_tracked_page_and_cpt_types() {
+	$types = get_post_types(
+		array(
+			'public' => true,
+		),
+		'names'
+	);
+
+	if ( ! is_array( $types ) ) {
+		return array( 'page' );
+	}
+
+	unset( $types['post'], $types['attachment'] );
+	return array_values( $types );
+}
+
+/**
  * Check if current request is a non-bot visitor.
  *
  * @return bool
@@ -79,7 +100,7 @@ function devnahian_is_human_analytics_request() {
 
 /**
  * Track total post views, today's total post views, 35-day daily post view history,
- * and individual WordPress page views.
+ * and views/clicks on WordPress Pages & Custom Post Types (CPTs).
  */
 function devnahian_track_daily_post_views() {
 	if ( ! devnahian_is_human_analytics_request() ) {
@@ -87,12 +108,14 @@ function devnahian_track_daily_post_views() {
 	}
 
 	$obj_id = (int) get_queried_object_id();
-	if ( $obj_id <= 0 ) {
+	if ( $obj_id <= 0 || 'publish' !== get_post_status( $obj_id ) ) {
 		return;
 	}
 
-	// Track published Pages separately.
-	if ( is_singular( 'page' ) && 'publish' === get_post_status( $obj_id ) ) {
+	$cpt_types = devnahian_get_tracked_page_and_cpt_types();
+
+	// Track Pages & Custom Post Types (CPTs).
+	if ( ! empty( $cpt_types ) && is_singular( $cpt_types ) ) {
 		$page_views = absint( get_post_meta( $obj_id, '_dnth_page_views', true ) ) + 1;
 		update_post_meta( $obj_id, '_dnth_page_views', $page_views );
 
@@ -113,8 +136,8 @@ function devnahian_track_daily_post_views() {
 		return;
 	}
 
-	// Track published Posts.
-	if ( ! is_singular( 'post' ) || 'publish' !== get_post_status( $obj_id ) ) {
+	// Track standard Posts.
+	if ( ! is_singular( 'post' ) ) {
 		return;
 	}
 
@@ -254,12 +277,17 @@ function devnahian_get_leaderboard_period_map( $range_key ) {
 }
 
 /**
- * Fetch all published WordPress Pages with total views and today's views.
+ * Fetch all published WordPress Pages & Custom Post Types (CPTs) with total views and today's views.
  *
  * @return array<int,array<string,mixed>>
  */
 function devnahian_get_page_views_rows() {
 	global $wpdb;
+
+	$cpt_types = devnahian_get_tracked_page_and_cpt_types();
+	if ( empty( $cpt_types ) ) {
+		return array();
+	}
 
 	$today_date = wp_date( 'Y-m-d' );
 	$page_daily = get_option( 'dnth_today_page_views', array() );
@@ -267,31 +295,44 @@ function devnahian_get_page_views_rows() {
 		? $page_daily['page_ids']
 		: array();
 
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-	$rows = $wpdb->get_results(
+	$placeholders = implode( ',', array_fill( 0, count( $cpt_types ), '%s' ) );
+	$sql          = $wpdb->prepare(
 		"SELECT
 			p.ID,
 			p.post_title,
+			p.post_type,
 			p.post_modified,
 			COALESCE( MAX( CASE WHEN pm.meta_key = '_dnth_page_views' THEN CAST( pm.meta_value AS UNSIGNED ) ELSE 0 END ), 0 ) AS total_views
 		FROM {$wpdb->posts} p
 		LEFT JOIN {$wpdb->postmeta} pm
 			ON p.ID = pm.post_id
 			AND pm.meta_key = '_dnth_page_views'
-		WHERE p.post_type = 'page'
+		WHERE p.post_type IN ({$placeholders})
 			AND p.post_status = 'publish'
-		GROUP BY p.ID, p.post_title, p.post_modified
-		ORDER BY total_views DESC, p.post_title ASC"
+		GROUP BY p.ID, p.post_title, p.post_type, p.post_modified
+		ORDER BY total_views DESC, p.post_title ASC",
+		...$cpt_types
 	);
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared
+	$rows = $wpdb->get_results( $sql );
 
 	$list = array();
 	if ( is_array( $rows ) ) {
 		foreach ( $rows as $r ) {
-			$pid    = absint( $r->ID );
-			$title  = '' !== trim( (string) $r->post_title ) ? (string) $r->post_title : __( '(No Title)', 'devnahian' );
+			$pid       = absint( $r->ID );
+			$ptype_key = sanitize_key( (string) $r->post_type );
+			$pt_obj    = get_post_type_object( $ptype_key );
+			$pt_label  = ( $pt_obj && ! empty( $pt_obj->labels->singular_name ) )
+				? (string) $pt_obj->labels->singular_name
+				: strtoupper( $ptype_key );
+			$title     = '' !== trim( (string) $r->post_title ) ? (string) $r->post_title : __( '(No Title)', 'devnahian' );
+
 			$list[] = array(
 				'id'          => $pid,
 				'title'       => $title,
+				'post_type'   => $ptype_key,
+				'type_label'  => $pt_label,
 				'views'       => absint( $r->total_views ),
 				'today_views' => absint( $today_map[ $pid ] ?? 0 ),
 				'updated_raw' => (string) $r->post_modified,
@@ -369,6 +410,81 @@ function devnahian_evaluate_post_content_quality_fast( $title, $content_len, $ha
 		'score' => $score,
 		'label' => $label,
 		'tone'  => $tone,
+	);
+}
+
+/**
+ * Generate actionable content & UX improvement suggestions for a post.
+ *
+ * @param string $title       Post title.
+ * @param int    $content_len Content length in characters/bytes.
+ * @param bool   $has_excerpt Whether excerpt exists.
+ * @param bool   $has_thumb   Whether featured image exists.
+ * @param bool   $is_stale_6m Whether updated >= 6 months ago.
+ * @param int    $views       Total post views.
+ * @return array{approx_words:int,summary:string,items:array<int,string>,badge_tone:string}
+ */
+function devnahian_generate_post_improvement_suggestions( $title, $content_len, $has_excerpt, $has_thumb, $is_stale_6m, $views ) {
+	$approx_words = max( 0, (int) round( $content_len / 6 ) );
+	$title_len    = function_exists( 'mb_strlen' ) ? mb_strlen( trim( (string) $title ) ) : strlen( trim( (string) $title ) );
+	$items        = array();
+
+	if ( $approx_words < 450 ) {
+		$items[] = sprintf(
+			/* translators: %s: Approximate current word count. */
+			__( 'কন্টেন্ট/ওয়ার্ড খুব কম (আনুমানিক ~%s শব্দ)। বিস্তারিত ব্যাখ্যা, ধাপভিত্তিক গাইড, উদাহরণ বা FAQ যোগ করে অন্তত ৮০০–১২০০+ শব্দের পূর্ণাঙ্গ পোস্ট তৈরি করলে ভালো হবে।', 'devnahian' ),
+			number_format_i18n( $approx_words )
+		);
+	} elseif ( $approx_words < 900 ) {
+		$items[] = sprintf(
+			/* translators: %s: Approximate current word count. */
+			__( 'ওয়ার্ড সংখ্যা মোটামুটি (আনুমানিক ~%s শব্দ)। আরও গভীর টিপস, ব্যবহারিক কেস বা তুলনামূলক পয়েন্ট যোগ করলে পোস্টটি আরও সমৃদ্ধ হবে।', 'devnahian' ),
+			number_format_i18n( $approx_words )
+		);
+	}
+
+	if ( $title_len < 20 ) {
+		$items[] = __( 'টাইটেল খুব ছোট মনে হচ্ছে; সার্চ ও পাঠকের আগ্রহের জন্য আরও স্পষ্ট ও কিওয়ার্ডসমৃদ্ধ টাইটেল ব্যবহার করলে ভালো হবে।', 'devnahian' );
+	} elseif ( $title_len > 90 ) {
+		$items[] = __( 'টাইটেল কিছুটা বড়; সার্চ রেজাল্টে যেন কেটে না যায়, সেজন্য সংক্ষিপ্ত ও স্পষ্ট রাখার চেষ্টা করুন।', 'devnahian' );
+	}
+
+	if ( ! $has_excerpt ) {
+		$items[] = __( 'Excerpt ফাঁকা রয়েছে; সার্চ প্রিভিউ ও সামারির জন্য ১২০–১৬০ অক্ষরের একটি পরিষ্কার Excerpt যুক্ত করুন।', 'devnahian' );
+	}
+
+	if ( ! $has_thumb ) {
+		$items[] = __( 'Featured Image সেট করা নেই; ভিজ্যুয়াল আকর্ষণ ও CTR বাড়াতে প্রাসঙ্গিক একটি Featured Image যুক্ত করা উচিত।', 'devnahian' );
+	}
+
+	if ( $is_stale_6m ) {
+		$items[] = __( 'পোস্টটি ৬ মাস বা তার বেশি সময় ধরে আপডেট হয়নি; নতুন তথ্য, স্ক্রিনশট, কোড বা আপডেট যুক্ত করে রিফ্রেশ করুন।', 'devnahian' );
+	}
+
+	if ( 0 === $views ) {
+		$items[] = __( 'এই পোস্টে এখনো ০ ভিউ দেখাচ্ছে; সম্পর্কিত পুরাতন/নতুন পোস্ট থেকে ইন্টারনাল লিংক দিন এবং শেয়ারিং বাড়ান।', 'devnahian' );
+	} elseif ( $views < 15 ) {
+		$items[] = __( 'ভিউ এখনো কম; শক্তিশালী ইন্টারনাল লিংক, আকর্ষণীয় হেডিং এবং প্রাসঙ্গিক উদাহরণ যোগ করলে ভিউ বাড়তে পারে।', 'devnahian' );
+	}
+
+	if ( empty( $items ) ) {
+		$items[]    = __( 'এই পোস্টের ওয়ার্ড, স্ট্রাকচার ও আপডেট স্ট্যাটাস ভালো অবস্থায় আছে। চাইলে নতুন FAQ বা আরও বিস্তারিত উদাহরণ যোগ করে আরও শক্তিশালী করতে পারেন।', 'devnahian' );
+		$summary    = __( 'ভালো অবস্থায় আছে (আরও সমৃদ্ধ করা যায়)', 'devnahian' );
+		$badge_tone = 'good';
+	} else {
+		$summary    = sprintf(
+			/* translators: %s: Number of suggestions. */
+			__( '%sটি ইমপ্রুভমেন্ট সাজেশন', 'devnahian' ),
+			number_format_i18n( count( $items ) )
+		);
+		$badge_tone = count( $items ) >= 3 ? 'warn' : 'info';
+	}
+
+	return array(
+		'approx_words' => $approx_words,
+		'summary'      => $summary,
+		'items'        => $items,
+		'badge_tone'   => $badge_tone,
 	);
 }
 
@@ -564,6 +680,14 @@ function devnahian_get_posts_analytics_bundle() {
 			}
 
 			$title_clean = '' !== trim( (string) $row->post_title ) ? (string) $row->post_title : __( '(No Title)', 'devnahian' );
+			$suggestions = devnahian_generate_post_improvement_suggestions(
+				$title_clean,
+				$content_len,
+				$has_excerpt,
+				$has_thumb,
+				$is_stale,
+				$views
+			);
 
 			$leaderboard[] = array(
 				'id'               => $pid,
@@ -581,6 +705,7 @@ function devnahian_get_posts_analytics_bundle() {
 				'last_updated_raw' => $mod_raw,
 				'last_updated_ts'  => false !== $mod_ts ? (int) $mod_ts : 0,
 				'is_stale_6m'      => $is_stale,
+				'suggestions'      => $suggestions,
 			);
 		}
 	}
@@ -763,13 +888,13 @@ function devnahian_render_post_analytics_page() {
 		),
 		'leaderboard' => array(
 			'label'   => __( 'Leaderboard', 'devnahian' ),
-			'compare' => __( 'Top 20 period filter + Category filter + 7-Day Trending Chart', 'devnahian' ),
+			'compare' => __( 'Top 20 period filter + Category filter + 7-Day Trending Chart + Improvement Popup', 'devnahian' ),
 			'empty'   => __( 'No published posts match the current view.', 'devnahian' ),
 		),
 		'pages'       => array(
-			'label'   => __( 'Page Views', 'devnahian' ),
-			'compare' => __( 'Total & today view counts across all published WordPress Pages', 'devnahian' ),
-			'empty'   => __( 'No published pages found.', 'devnahian' ),
+			'label'   => __( 'Page & CPT Views', 'devnahian' ),
+			'compare' => __( 'Total & today view/click counts across Pages and Custom Post Types (CPTs)', 'devnahian' ),
+			'empty'   => __( 'No published pages or custom post types found.', 'devnahian' ),
 		),
 	);
 
@@ -966,7 +1091,7 @@ function devnahian_render_post_analytics_page() {
 
 		<style>
 			.dnth-analytics-wrap {
-				max-width: 1280px;
+				max-width: 1360px;
 			}
 			.dnth-today-card {
 				position: relative;
@@ -1479,6 +1604,65 @@ function devnahian_render_post_analytics_page() {
 				color: #ffffff;
 				letter-spacing: 0.2px;
 			}
+			.dnth-suggest-cell {
+				display: flex;
+				flex-direction: column;
+				align-items: flex-start;
+				gap: 6px;
+			}
+			.dnth-suggest-btn {
+				display: inline-flex;
+				align-items: center;
+				gap: 5px;
+				padding: 5px 11px;
+				border-radius: 8px;
+				border: 1px solid #0284c7;
+				background: #e0f2fe;
+				color: #0369a1;
+				font-size: 12px;
+				font-weight: 700;
+				cursor: pointer;
+				transition: all 0.15s ease;
+			}
+			.dnth-suggest-btn:hover {
+				background: #0284c7;
+				color: #ffffff;
+			}
+			.dnth-suggest-btn.is-good {
+				border-color: #16a34a;
+				background: #dcfce7;
+				color: #15803d;
+			}
+			.dnth-suggest-btn.is-good:hover {
+				background: #16a34a;
+				color: #ffffff;
+			}
+			.dnth-suggest-btn.is-warn {
+				border-color: #d97706;
+				background: #fef3c7;
+				color: #92400e;
+			}
+			.dnth-suggest-btn.is-warn:hover {
+				background: #d97706;
+				color: #ffffff;
+			}
+			.dnth-suggest-sub {
+				font-size: 11.5px;
+				color: #64748b;
+			}
+			.dnth-type-pill {
+				display: inline-flex;
+				align-items: center;
+				padding: 2px 8px;
+				border-radius: 999px;
+				font-size: 10.5px;
+				font-weight: 800;
+				background: #f1f5f9;
+				color: #334155;
+				border: 1px solid #cbd5e1;
+				margin-left: 6px;
+				vertical-align: middle;
+			}
 			.dnth-today-pill {
 				display: inline-flex;
 				align-items: center;
@@ -1528,6 +1712,91 @@ function devnahian_render_post_analytics_page() {
 				background: #0f172a;
 				border-color: #0f172a;
 				color: #ffffff;
+			}
+
+			/* Improvement Suggestion Popup Modal */
+			.dnth-modal-backdrop {
+				position: fixed;
+				inset: 0;
+				background: rgba(15, 23, 42, 0.65);
+				z-index: 99999;
+				display: none;
+				align-items: center;
+				justify-content: center;
+				padding: 20px;
+			}
+			.dnth-modal-backdrop.is-open {
+				display: flex;
+			}
+			.dnth-modal-card {
+				width: 100%;
+				max-width: 600px;
+				background: #ffffff;
+				border-radius: 18px;
+				box-shadow: 0 24px 50px rgba(15, 23, 42, 0.35);
+				overflow: hidden;
+				border: 1px solid #e2e8f0;
+			}
+			.dnth-modal-head {
+				background: #0f172a;
+				color: #ffffff;
+				padding: 18px 22px;
+				display: flex;
+				align-items: flex-start;
+				justify-content: space-between;
+				gap: 14px;
+			}
+			.dnth-modal-head h3 {
+				margin: 0 0 4px;
+				font-size: 17px;
+				font-weight: 800;
+				color: #ffffff;
+			}
+			.dnth-modal-meta {
+				font-size: 12px;
+				color: #94a3b8;
+			}
+			.dnth-modal-close {
+				background: rgba(255, 255, 255, 0.12);
+				color: #ffffff;
+				border: 0;
+				width: 32px;
+				height: 32px;
+				border-radius: 8px;
+				font-size: 18px;
+				line-height: 1;
+				cursor: pointer;
+				flex-shrink: 0;
+			}
+			.dnth-modal-close:hover {
+				background: #dc2626;
+			}
+			.dnth-modal-body {
+				padding: 20px 22px;
+			}
+			.dnth-modal-list {
+				margin: 0;
+				padding-left: 18px;
+				display: flex;
+				flex-direction: column;
+				gap: 10px;
+			}
+			.dnth-modal-list li {
+				font-size: 13.5px;
+				line-height: 1.55;
+				color: #1e293b;
+				background: #f8fafc;
+				border: 1px solid #e2e8f0;
+				border-radius: 10px;
+				padding: 10px 14px;
+			}
+			.dnth-modal-foot {
+				padding: 14px 22px 18px;
+				border-top: 1px solid #e2e8f0;
+				display: flex;
+				align-items: center;
+				justify-content: flex-end;
+				gap: 10px;
 			}
 		</style>
 
@@ -1728,9 +1997,10 @@ function devnahian_render_post_analytics_page() {
 							<tr>
 								<th style="width:65px;"><?php esc_html_e( 'Rank', 'devnahian' ); ?></th>
 								<th><?php echo wp_kses_post( devnahian_render_leaderboard_sort_header( 'title', __( 'Post Title', 'devnahian' ), $orderby, $order, $lb_filter_base ) ); ?></th>
-								<th style="width:185px;"><?php echo wp_kses_post( devnahian_render_leaderboard_sort_header( 'views', 'all' === $lb_range ? __( 'Views', 'devnahian' ) : __( 'Period Views', 'devnahian' ), $orderby, $order, $lb_filter_base ) ); ?></th>
-								<th style="width:245px;"><?php echo wp_kses_post( devnahian_render_leaderboard_sort_header( 'rating', __( 'Content & UX Rating (/10)', 'devnahian' ), $orderby, $order, $lb_filter_base ) ); ?></th>
-								<th style="width:210px;"><?php echo wp_kses_post( devnahian_render_leaderboard_sort_header( 'updated', __( 'Last Updated', 'devnahian' ), $orderby, $order, $lb_filter_base ) ); ?></th>
+								<th style="width:165px;"><?php echo wp_kses_post( devnahian_render_leaderboard_sort_header( 'views', 'all' === $lb_range ? __( 'Views', 'devnahian' ) : __( 'Period Views', 'devnahian' ), $orderby, $order, $lb_filter_base ) ); ?></th>
+								<th style="width:225px;"><?php echo wp_kses_post( devnahian_render_leaderboard_sort_header( 'rating', __( 'Content & UX Rating (/10)', 'devnahian' ), $orderby, $order, $lb_filter_base ) ); ?></th>
+								<th style="width:190px;"><?php echo wp_kses_post( devnahian_render_leaderboard_sort_header( 'updated', __( 'Last Updated', 'devnahian' ), $orderby, $order, $lb_filter_base ) ); ?></th>
+								<th style="width:210px;"><?php esc_html_e( 'Improvement Suggestions', 'devnahian' ); ?></th>
 							</tr>
 						</thead>
 						<tbody>
@@ -1754,6 +2024,21 @@ function devnahian_render_post_analytics_page() {
 								$view_move       = (string) ( $lb_row['view_move'] ?? 'same' );
 								$view_diff       = (int) ( $lb_row['view_diff'] ?? 0 );
 								$shown_views     = (int) ( $lb_row['display_views'] ?? $lb_row['views'] ?? 0 );
+								$sugg            = $lb_row['suggestions'] ?? array();
+								$sugg_summary    = (string) ( $sugg['summary'] ?? __( 'View Suggestions', 'devnahian' ) );
+								$sugg_words      = (int) ( $sugg['approx_words'] ?? 0 );
+								$sugg_tone       = (string) ( $sugg['badge_tone'] ?? 'info' );
+								$sugg_btn_cls    = 'good' === $sugg_tone ? 'is-good' : ( 'warn' === $sugg_tone ? 'is-warn' : '' );
+								$sugg_payload    = wp_json_encode(
+									array(
+										'title'        => (string) $lb_row['title'],
+										'views'        => (int) $lb_row['views'],
+										'approx_words' => $sugg_words,
+										'score'        => (float) $lb_row['quality_score'],
+										'edit_url'     => $edit_url,
+										'items'        => (array) ( $sugg['items'] ?? array() ),
+									)
+								);
 								?>
 								<tr>
 									<td><strong>#<?php echo esc_html( number_format_i18n( $display_rank ) ); ?></strong></td>
@@ -1805,10 +2090,113 @@ function devnahian_render_post_analytics_page() {
 											<?php endif; ?>
 										</div>
 									</td>
+									<td>
+										<div class="dnth-suggest-cell">
+											<button
+												type="button"
+												class="dnth-suggest-btn <?php echo esc_attr( $sugg_btn_cls ); ?> dnth-open-suggestion"
+												data-suggestion="<?php echo esc_attr( (string) $sugg_payload ); ?>"
+											>
+												<span><?php echo esc_html( $sugg_summary ); ?></span>
+											</button>
+											<span class="dnth-suggest-sub">
+												<?php
+												printf(
+													/* translators: %s: Approximate word count. */
+													esc_html__( '~%s words • Click for details', 'devnahian' ),
+													esc_html( number_format_i18n( $sugg_words ) )
+												);
+												?>
+											</span>
+										</div>
+									</td>
 								</tr>
 							<?php endforeach; ?>
 						</tbody>
 					</table>
+
+					<!-- Improvement Suggestion Modal Popup -->
+					<div id="dnth-suggestion-modal" class="dnth-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="dnth-modal-title">
+						<div class="dnth-modal-card">
+							<div class="dnth-modal-head">
+								<div>
+									<h3 id="dnth-modal-title"><?php esc_html_e( 'Post Improvement Suggestions', 'devnahian' ); ?></h3>
+									<div id="dnth-modal-meta" class="dnth-modal-meta"></div>
+								</div>
+								<button type="button" id="dnth-modal-close" class="dnth-modal-close" aria-label="<?php esc_attr_e( 'Close modal', 'devnahian' ); ?>">&times;</button>
+							</div>
+							<div class="dnth-modal-body">
+								<ul id="dnth-modal-list" class="dnth-modal-list"></ul>
+							</div>
+							<div class="dnth-modal-foot">
+								<a id="dnth-modal-edit-link" href="#" class="button button-primary"><?php esc_html_e( 'Edit Post', 'devnahian' ); ?></a>
+								<button type="button" id="dnth-modal-done" class="button button-secondary"><?php esc_html_e( 'Close', 'devnahian' ); ?></button>
+							</div>
+						</div>
+					</div>
+
+					<script>
+						(function () {
+							var backdrop = document.getElementById('dnth-suggestion-modal');
+							var titleEl = document.getElementById('dnth-modal-title');
+							var metaEl = document.getElementById('dnth-modal-meta');
+							var listEl = document.getElementById('dnth-modal-list');
+							var editLinkEl = document.getElementById('dnth-modal-edit-link');
+							var closeBtn = document.getElementById('dnth-modal-close');
+							var doneBtn = document.getElementById('dnth-modal-done');
+
+							if (!backdrop) return;
+
+							function closeModal() {
+								backdrop.classList.remove('is-open');
+							}
+
+							document.querySelectorAll('.dnth-open-suggestion').forEach(function (btn) {
+								btn.addEventListener('click', function () {
+									var raw = btn.getAttribute('data-suggestion') || '{}';
+									var data;
+									try {
+										data = JSON.parse(raw);
+									} catch (err) {
+										return;
+									}
+
+									titleEl.textContent = data.title || 'Post Suggestions';
+									metaEl.textContent = 'Approx. ' + (data.approx_words || 0) + ' words • Total Views: ' + (data.views || 0) + ' • Rating: ' + (data.score || 0) + '/10';
+
+									listEl.innerHTML = '';
+									var items = Array.isArray(data.items) ? data.items : [];
+									items.forEach(function (txt) {
+										var li = document.createElement('li');
+										li.textContent = txt;
+										listEl.appendChild(li);
+									});
+
+									if (data.edit_url) {
+										editLinkEl.href = data.edit_url;
+										editLinkEl.style.display = 'inline-block';
+									} else {
+										editLinkEl.style.display = 'none';
+									}
+
+									backdrop.classList.add('is-open');
+								});
+							});
+
+							closeBtn.addEventListener('click', closeModal);
+							doneBtn.addEventListener('click', closeModal);
+							backdrop.addEventListener('click', function (e) {
+								if (e.target === backdrop) {
+									closeModal();
+								}
+							});
+							document.addEventListener('keydown', function (e) {
+								if (e.key === 'Escape' && backdrop.classList.contains('is-open')) {
+									closeModal();
+								}
+							});
+						})();
+					</script>
 
 					<?php if ( $total_pages > 1 ) : ?>
 						<?php
@@ -1877,7 +2265,7 @@ function devnahian_render_post_analytics_page() {
 						<thead>
 							<tr>
 								<th style="width:70px;"><?php esc_html_e( '#', 'devnahian' ); ?></th>
-								<th><?php esc_html_e( 'Page Title', 'devnahian' ); ?></th>
+								<th><?php esc_html_e( 'Page / CPT Title', 'devnahian' ); ?></th>
 								<th style="width:160px;"><?php esc_html_e( 'Total Views', 'devnahian' ); ?></th>
 								<th style="width:150px;"><?php esc_html_e( 'Today Views', 'devnahian' ); ?></th>
 								<th style="width:210px;"><?php esc_html_e( 'Last Updated', 'devnahian' ); ?></th>
@@ -1900,10 +2288,11 @@ function devnahian_render_post_analytics_page() {
 												<?php echo esc_html( (string) $pg['title'] ); ?>
 											<?php endif; ?>
 										</strong>
+										<span class="dnth-type-pill"><?php echo esc_html( (string) $pg['type_label'] ); ?></span>
 										<?php if ( '' !== (string) $pg['view_url'] ) : ?>
 											<div class="row-actions">
 												<span class="view">
-													<a href="<?php echo esc_url( (string) $pg['view_url'] ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'View Page', 'devnahian' ); ?></a>
+													<a href="<?php echo esc_url( (string) $pg['view_url'] ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'View', 'devnahian' ); ?></a>
 												</span>
 											</div>
 										<?php endif; ?>
