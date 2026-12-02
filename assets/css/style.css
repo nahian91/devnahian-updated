@@ -5280,3 +5280,33 @@ a.dnth-footer-contact-row:hover {
 	}
 }
 
+/* Tutor LMS Login & Page Wrapper Layout Fix */
+.tutor-login-wrap,
+.tutor-page-wrap {
+    max-width: 480px;
+    margin: 60px auto;
+    padding: 32px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+}
+
+.tutor-login-wrap h2,
+.tutor-login-form-wrapper .tutor-fs-5 {
+    margin-bottom: 18px;
+    font-size: 22px;
+    font-weight: 800;
+    color: #0f172a;
+}
+
+.tutor-login-form-wrapper .tutor-form-control {
+    height: 44px;
+    border-radius: 10px;
+}
+
+.tutor-login-form-wrapper .tutor-btn-primary {
+    height: 46px;
+    border-radius: 10px;
+    font-weight: 700;
+}

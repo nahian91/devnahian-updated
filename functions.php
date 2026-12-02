@@ -599,3 +599,29 @@ function devnahian_serve_wporg_plugin_single_template( $template ) {
 	return $single_tpl;
 }
 add_filter( 'template_include', 'devnahian_serve_wporg_plugin_single_template', 99 );
+
+// ১. WordPress-এর নতুন ইউজার রেজিস্ট্রেশন অপশন নিষ্ক্রিয় রাখা
+add_filter( 'pre_option_users_can_register', '__return_zero' );
+
+// ২. স্টুডেন্ট রেজিস্ট্রেশন পেজে কেউ গেলে হোমপেজে রিডাইরেক্ট করা
+add_action( 'template_redirect', function () {
+	if ( is_admin() ) {
+		return;
+	}
+
+	$req_uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
+	if ( false !== stripos( $req_uri, 'student-registration' ) || ( function_exists( 'tutor_utils' ) && is_page( tutor_utils()->get_option( 'student_register_page' ) ) ) ) {
+		wp_safe_redirect( home_url( '/' ) );
+		exit;
+	}
+}, 1 );
+
+// ৩. নতুন ইউজার তৈরি হওয়ার চেষ্টা আটকে দেওয়া (Tutor LMS / wp-login / REST সহ)
+add_filter( 'registration_errors', function ( $errors ) {
+	$errors->add( 'registration_disabled', __( 'Student registration is disabled on this site.', 'devnahian' ) );
+	return $errors;
+}, 999 );
+
+add_filter( 'tutor_student_register_validation', function ( $validation ) {
+	return new WP_Error( 'registration_disabled', __( 'Student registration is disabled.', 'devnahian' ) );
+}, 999 );
