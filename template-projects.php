@@ -24,6 +24,143 @@ if ( ! function_exists( 'devnahian_get_cover_title' ) ) {
 	}
 }
 
+if ( ! function_exists( 'devnahian_sanitize_project_svg' ) ) {
+	/**
+	 * Fallback inline SVG sanitizer if CPT helper is not already loaded.
+	 *
+	 * @param string $raw_svg Raw SVG string.
+	 * @return string
+	 */
+	function devnahian_sanitize_project_svg( $raw_svg ) {
+		$raw_svg = trim( (string) $raw_svg );
+		if ( '' === $raw_svg ) {
+			return '';
+		}
+
+		$clean = preg_replace( '#<script\b[^>]*>.*?</script>#is', '', $raw_svg );
+		$clean = preg_replace( '/\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', (string) $clean );
+
+		$allowed = array(
+			'svg'            => array(
+				'xmlns'               => true,
+				'viewbox'             => true,
+				'viewBox'             => true,
+				'width'               => true,
+				'height'              => true,
+				'fill'                => true,
+				'stroke'              => true,
+				'stroke-width'        => true,
+				'stroke-linecap'      => true,
+				'stroke-linejoin'     => true,
+				'class'               => true,
+				'role'                => true,
+				'aria-hidden'         => true,
+				'aria-label'          => true,
+				'preserveaspectratio' => true,
+				'preserveAspectRatio' => true,
+			),
+			'g'              => array(
+				'fill'      => true,
+				'stroke'    => true,
+				'transform' => true,
+				'class'     => true,
+				'opacity'   => true,
+			),
+			'path'           => array(
+				'd'               => true,
+				'fill'            => true,
+				'stroke'          => true,
+				'stroke-width'    => true,
+				'stroke-linecap'  => true,
+				'stroke-linejoin' => true,
+				'opacity'         => true,
+				'transform'       => true,
+			),
+			'rect'           => array(
+				'x'            => true,
+				'y'            => true,
+				'width'        => true,
+				'height'       => true,
+				'rx'           => true,
+				'ry'           => true,
+				'fill'         => true,
+				'stroke'       => true,
+				'stroke-width' => true,
+				'opacity'      => true,
+				'transform'    => true,
+			),
+			'circle'         => array(
+				'cx'           => true,
+				'cy'           => true,
+				'r'            => true,
+				'fill'         => true,
+				'stroke'       => true,
+				'stroke-width' => true,
+				'opacity'      => true,
+			),
+			'ellipse'        => array(
+				'cx'      => true,
+				'cy'      => true,
+				'rx'      => true,
+				'ry'      => true,
+				'fill'    => true,
+				'stroke'  => true,
+				'opacity' => true,
+			),
+			'line'           => array(
+				'x1'           => true,
+				'y1'           => true,
+				'x2'           => true,
+				'y2'           => true,
+				'stroke'       => true,
+				'stroke-width' => true,
+			),
+			'polygon'        => array(
+				'points' => true,
+				'fill'   => true,
+				'stroke' => true,
+			),
+			'defs'           => array(),
+			'lineargradient' => array(
+				'id'                => true,
+				'x1'                => true,
+				'y1'                => true,
+				'x2'                => true,
+				'y2'                => true,
+				'gradientunits'     => true,
+				'gradientTransform' => true,
+			),
+			'radialgradient' => array(
+				'id' => true,
+				'cx' => true,
+				'cy' => true,
+				'r'  => true,
+			),
+			'stop'           => array(
+				'offset'       => true,
+				'stop-color'   => true,
+				'stop-opacity' => true,
+			),
+			'text'           => array(
+				'x'           => true,
+				'y'           => true,
+				'fill'        => true,
+				'font-size'   => true,
+				'font-family' => true,
+				'font-weight' => true,
+				'text-anchor' => true,
+			),
+		);
+
+		$sanitized = wp_kses( (string) $clean, $allowed );
+		if ( false === stripos( $sanitized, '<svg' ) ) {
+			return '';
+		}
+
+		return trim( $sanitized );
+	}
+}
+
 if ( ! function_exists( 'devnahian_get_project_cover_palette' ) ) {
 	/**
 	 * Resolve a deterministic visual palette for project fallback CSS thumbnails.
@@ -92,7 +229,7 @@ if ( ! function_exists( 'devnahian_get_project_cover_palette' ) ) {
 
 if ( ! function_exists( 'devnahian_enqueue_projects_cover_styles' ) ) {
 	/**
-	 * Enqueue professional CSS thumbnail styles for projects without a featured image.
+	 * Enqueue professional CSS thumbnail styles for projects (SVG, featured image, or fallback cover).
 	 */
 	function devnahian_enqueue_projects_cover_styles() {
 		if ( is_admin() ) {
@@ -109,6 +246,24 @@ if ( ! function_exists( 'devnahian_enqueue_projects_cover_styles' ) ) {
 			.dnth-projects-section .dnth-project-cover {
 				aspect-ratio: 16 / 10;
 				min-height: 215px;
+				overflow: hidden;
+			}
+			.dnth-projects-section .dnth-project-cover a {
+				display: block;
+				width: 100%;
+				height: 100%;
+			}
+			.dnth-project-svg-wrap {
+				width: 100%;
+				height: 100%;
+				min-height: 215px;
+				display: block;
+				overflow: hidden;
+			}
+			.dnth-project-svg-wrap svg {
+				width: 100%;
+				height: 100%;
+				display: block;
 			}
 			.dnth-project-cover-frame {
 				position: relative;
@@ -261,6 +416,8 @@ get_header();
 						$details_url         = get_permalink( $project_id );
 						$display_cover_title = devnahian_get_cover_title( $project_id, '_project_cover_title' );
 						$description         = (string) get_post_meta( $project_id, '_project_description', true );
+						$raw_svg             = (string) get_post_meta( $project_id, '_project_svg_code', true );
+						$clean_svg           = devnahian_sanitize_project_svg( $raw_svg );
 						$version             = (string) get_post_meta( $project_id, '_project_version', true );
 						$tech_stack          = get_post_meta( $project_id, '_project_tech_stack', true );
 						$features            = get_post_meta( $project_id, '_project_features', true );
@@ -294,7 +451,11 @@ get_header();
 						<article id="post-<?php echo (int) $project_id; ?>" <?php post_class( 'dnth-project-card' ); ?>>
 							<div class="dnth-project-cover">
 								<a href="<?php echo esc_url( $details_url ); ?>">
-									<?php if ( has_post_thumbnail( $project_id ) ) : ?>
+									<?php if ( '' !== $clean_svg ) : ?>
+										<div class="dnth-project-svg-wrap" role="img" aria-label="<?php echo esc_attr( $display_cover_title ); ?>">
+											<?php echo $clean_svg; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+										</div>
+									<?php elseif ( has_post_thumbnail( $project_id ) ) : ?>
 										<?php
 										echo wp_kses_post(
 											get_the_post_thumbnail(

@@ -56,6 +56,144 @@ function devnahian_register_projects_cpt_and_tax() {
 }
 add_action( 'init', 'devnahian_register_projects_cpt_and_tax' );
 
+if ( ! function_exists( 'devnahian_sanitize_project_svg' ) ) {
+	/**
+	 * Sanitize inline SVG markup while stripping scripts and event handlers.
+	 *
+	 * @param string $raw_svg Raw SVG string.
+	 * @return string
+	 */
+	function devnahian_sanitize_project_svg( $raw_svg ) {
+		$raw_svg = trim( (string) $raw_svg );
+		if ( '' === $raw_svg ) {
+			return '';
+		}
+
+		// Strip script tags and inline event handlers (on*).
+		$clean = preg_replace( '#<script\b[^>]*>.*?</script>#is', '', $raw_svg );
+		$clean = preg_replace( '/\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', (string) $clean );
+
+		$allowed = array(
+			'svg'            => array(
+				'xmlns'               => true,
+				'viewbox'             => true,
+				'viewBox'             => true,
+				'width'               => true,
+				'height'              => true,
+				'fill'                => true,
+				'stroke'              => true,
+				'stroke-width'        => true,
+				'stroke-linecap'      => true,
+				'stroke-linejoin'     => true,
+				'class'               => true,
+				'role'                => true,
+				'aria-hidden'         => true,
+				'aria-label'          => true,
+				'preserveaspectratio' => true,
+				'preserveAspectRatio' => true,
+			),
+			'g'              => array(
+				'fill'      => true,
+				'stroke'    => true,
+				'transform' => true,
+				'class'     => true,
+				'opacity'   => true,
+			),
+			'path'           => array(
+				'd'               => true,
+				'fill'            => true,
+				'stroke'          => true,
+				'stroke-width'    => true,
+				'stroke-linecap'  => true,
+				'stroke-linejoin' => true,
+				'opacity'         => true,
+				'transform'       => true,
+			),
+			'rect'           => array(
+				'x'            => true,
+				'y'            => true,
+				'width'        => true,
+				'height'       => true,
+				'rx'           => true,
+				'ry'           => true,
+				'fill'         => true,
+				'stroke'       => true,
+				'stroke-width' => true,
+				'opacity'      => true,
+				'transform'    => true,
+			),
+			'circle'         => array(
+				'cx'           => true,
+				'cy'           => true,
+				'r'            => true,
+				'fill'         => true,
+				'stroke'       => true,
+				'stroke-width' => true,
+				'opacity'      => true,
+			),
+			'ellipse'        => array(
+				'cx'      => true,
+				'cy'      => true,
+				'rx'      => true,
+				'ry'      => true,
+				'fill'    => true,
+				'stroke'  => true,
+				'opacity' => true,
+			),
+			'line'           => array(
+				'x1'           => true,
+				'y1'           => true,
+				'x2'           => true,
+				'y2'           => true,
+				'stroke'       => true,
+				'stroke-width' => true,
+			),
+			'polygon'        => array(
+				'points' => true,
+				'fill'   => true,
+				'stroke' => true,
+			),
+			'defs'           => array(),
+			'lineargradient' => array(
+				'id'                => true,
+				'x1'                => true,
+				'y1'                => true,
+				'x2'                => true,
+				'y2'                => true,
+				'gradientunits'     => true,
+				'gradientTransform' => true,
+			),
+			'radialgradient' => array(
+				'id' => true,
+				'cx' => true,
+				'cy' => true,
+				'r'  => true,
+			),
+			'stop'           => array(
+				'offset'       => true,
+				'stop-color'   => true,
+				'stop-opacity' => true,
+			),
+			'text'           => array(
+				'x'           => true,
+				'y'           => true,
+				'fill'        => true,
+				'font-size'   => true,
+				'font-family' => true,
+				'font-weight' => true,
+				'text-anchor' => true,
+			),
+		);
+
+		$sanitized = wp_kses( (string) $clean, $allowed );
+		if ( false === stripos( $sanitized, '<svg' ) ) {
+			return '';
+		}
+
+		return trim( $sanitized );
+	}
+}
+
 /**
  * Add Project Details metabox.
  */
@@ -81,6 +219,7 @@ function devnahian_render_project_details_metabox( $post ) {
 
 	$cover_title  = (string) get_post_meta( $post->ID, '_project_cover_title', true );
 	$description  = (string) get_post_meta( $post->ID, '_project_description', true );
+	$svg_code     = (string) get_post_meta( $post->ID, '_project_svg_code', true );
 	$live_url     = (string) get_post_meta( $post->ID, '_project_live_url', true );
 	$download_url = (string) get_post_meta( $post->ID, '_project_download_url', true );
 	$video_url    = (string) get_post_meta( $post->ID, '_project_video_url', true );
@@ -120,6 +259,18 @@ function devnahian_render_project_details_metabox( $post ) {
 				placeholder="<?php esc_attr_e( 'Write a short plain-text description for this project…', 'devnahian' ); ?>"
 			><?php echo esc_textarea( $description ); ?></textarea>
 			<p class="dnth-meta-hint"><?php esc_html_e( 'Plain text description without WYSIWYG editor.', 'devnahian' ); ?></p>
+		</div>
+
+		<div class="dnth-meta-field">
+			<label for="devnahian_project_svg_code"><?php esc_html_e( 'Featured SVG Code (Replaces Featured Image)', 'devnahian' ); ?></label>
+			<textarea
+				id="devnahian_project_svg_code"
+				name="devnahian_project_svg_code"
+				rows="6"
+				style="font-family:monospace;font-size:12px;"
+				placeholder='&lt;svg viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg"&gt;...&lt;/svg&gt;'
+			><?php echo esc_textarea( $svg_code ); ?></textarea>
+			<p class="dnth-meta-hint"><?php esc_html_e( 'Paste raw <svg>...</svg> markup here. When present, it renders in place of the featured image.', 'devnahian' ); ?></p>
 		</div>
 
 		<div class="dnth-meta-grid">
@@ -276,6 +427,15 @@ function devnahian_save_project_metaboxes( $post_id ) {
 			update_post_meta( $post_id, '_project_description', $clean_desc );
 		} else {
 			delete_post_meta( $post_id, '_project_description' );
+		}
+	}
+
+	if ( isset( $_POST['devnahian_project_svg_code'] ) ) {
+		$clean_svg = devnahian_sanitize_project_svg( wp_unslash( $_POST['devnahian_project_svg_code'] ) );
+		if ( '' !== $clean_svg ) {
+			update_post_meta( $post_id, '_project_svg_code', $clean_svg );
+		} else {
+			delete_post_meta( $post_id, '_project_svg_code' );
 		}
 	}
 

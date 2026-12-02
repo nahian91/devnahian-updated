@@ -1,15 +1,14 @@
 <?php
 /**
- * Today's Total Views (Top), Post Milestones (0 Views, 5+, 10+...), Period Cards,
- * and Leaderboard (Pagination, 6M+ Red Badge, Promotion/Demotion Arrows, Clickable Column Headers)
- * under Posts -> Analytics — optimized for 5,000+ published posts.
+ * Today's Total Views (Top), Tabbed Post Milestones (+N Today Achievement Badges),
+ * Period Cards, and Leaderboard under Posts -> Analytics — optimized for 5,000+ published posts.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'DNTH_ANALYTICS_CACHE_KEY', 'dnth_admin_post_analytics_v8' );
+define( 'DNTH_ANALYTICS_CACHE_KEY', 'dnth_admin_post_analytics_v9' );
 
 /**
  * Register "Analytics" submenu page under Posts.
@@ -369,7 +368,7 @@ function devnahian_evaluate_post_content_quality_fast( $title, $content_len, $ha
 /**
  * Determine whether a post was last updated 6 or more months ago.
  *
- * @param string $modified_raw MySQL datetime string (post_modified).
+ * @param string $modified_raw      MySQL datetime string (post_modified).
  * @param int    $six_months_ago_ts Cached timestamp threshold (-6 months).
  * @return bool
  */
@@ -389,23 +388,27 @@ function devnahian_is_updated_six_months_ago_or_more( $modified_raw, $six_months
 
 /**
  * Fetch published posts analytics in a single lean SQL query with thumbnail meta joined
- * (no N+1 has_post_thumbnail calls at 5,000+ posts).
+ * (no N+1 has_post_thumbnail calls at 5,000+ posts), including today's milestone gains (+1, +2...).
  *
- * @return array{total_posts:int,counts:array<int,int>,leaderboard:array<int,array<string,mixed>>,stale_count:int}
+ * @return array{total_posts:int,counts:array<int,int>,today_gains:array<int,int>,leaderboard:array<int,array<string,mixed>>,stale_count:int}
  */
 function devnahian_get_posts_analytics_bundle() {
 	global $wpdb;
 
 	$cached = get_transient( DNTH_ANALYTICS_CACHE_KEY );
-	if ( is_array( $cached ) && isset( $cached['counts'], $cached['leaderboard'] ) ) {
+	if ( is_array( $cached ) && isset( $cached['counts'], $cached['today_gains'], $cached['leaderboard'] ) ) {
 		return $cached;
 	}
 
-	$milestones = devnahian_get_analytics_milestones();
-	$counts     = array();
+	$milestones  = devnahian_get_analytics_milestones();
+	$counts      = array();
+	$today_gains = array();
 	foreach ( $milestones as $ms ) {
-		$counts[ $ms ] = 0;
+		$counts[ $ms ]      = 0;
+		$today_gains[ $ms ] = 0;
 	}
+
+	$today_views_map = devnahian_get_window_post_views( 1, 0 );
 
 	// Single aggregated query avoiding per-post meta/thumbnail queries.
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
@@ -458,6 +461,9 @@ function devnahian_get_posts_analytics_bundle() {
 			$reactions   = absint( $row->reaction_total );
 			$views       = absint( $row->view_total );
 			$score       = $views + $reactions;
+			$today_v     = absint( $today_views_map[ $pid ] ?? 0 );
+			$prev_views  = max( 0, $views - $today_v );
+			$prev_score  = max( 0, $score - $today_v );
 			$content_len = absint( $row->content_len );
 			$has_excerpt = ! empty( $row->has_excerpt );
 			$has_thumb   = ! empty( $row->has_thumb );
@@ -480,9 +486,16 @@ function devnahian_get_posts_analytics_bundle() {
 				if ( 0 === $ms ) {
 					if ( 0 === $views ) {
 						++$counts[0];
+					} elseif ( $today_v > 0 && 0 === $prev_views ) {
+						// Left 0-views bucket today.
+						--$today_gains[0];
 					}
 				} elseif ( $score >= $ms ) {
 					++$counts[ $ms ];
+					if ( $today_v > 0 && $prev_score < $ms ) {
+						// Crossed this milestone today!
+						++$today_gains[ $ms ];
+					}
 				}
 			}
 
@@ -525,6 +538,7 @@ function devnahian_get_posts_analytics_bundle() {
 	$bundle = array(
 		'total_posts' => $total_posts,
 		'counts'      => $counts,
+		'today_gains' => $today_gains,
 		'leaderboard' => $leaderboard,
 		'stale_count' => $stale_count,
 	);
@@ -594,8 +608,13 @@ function devnahian_render_post_analytics_page() {
 	}
 
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only tab parameter.
-	$active_period = isset( $_GET['period'] ) ? sanitize_key( wp_unslash( $_GET['period'] ) ) : 'overview';
+	$active_period = isset( $_GET['period'] ) ? sanitize_key( wp_unslash( $_GET['period'] ) ) : 'milestones';
 	$allowed_tabs  = array(
+		'milestones'  => array(
+			'label'   => __( 'Post Milestones', 'devnahian' ),
+			'compare' => __( 'Milestone share across all published posts • +N = newly crossed today', 'devnahian' ),
+			'empty'   => __( 'No published posts found.', 'devnahian' ),
+		),
 		'overview'    => array(
 			'label'   => __( 'Overview (20+ Views Today)', 'devnahian' ),
 			'compare' => __( 'Posts with 20+ views today • vs. Yesterday', 'devnahian' ),
@@ -619,7 +638,7 @@ function devnahian_render_post_analytics_page() {
 	);
 
 	if ( ! isset( $allowed_tabs[ $active_period ] ) ) {
-		$active_period = 'overview';
+		$active_period = 'milestones';
 	}
 
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only sorting & pagination params.
@@ -644,6 +663,7 @@ function devnahian_render_post_analytics_page() {
 	$milestones    = devnahian_get_analytics_milestones();
 	$bundle        = devnahian_get_posts_analytics_bundle();
 	$counts        = $bundle['counts'];
+	$today_gains   = $bundle['today_gains'] ?? array();
 	$total_posts   = (int) $bundle['total_posts'];
 	$stale_count   = (int) ( $bundle['stale_count'] ?? 0 );
 	$leaderboard   = $bundle['leaderboard'];
@@ -728,7 +748,7 @@ function devnahian_render_post_analytics_page() {
 	);
 	?>
 	<div class="wrap dnth-analytics-wrap">
-		<!-- 1. Today's Total Post Views at the Very Top (Only Total Views Today) -->
+		<!-- 1. Today's Total Post Views at the Very Top -->
 		<div class="dnth-today-card">
 			<div class="dnth-today-copy">
 				<span class="dnth-today-eyebrow">
@@ -747,12 +767,12 @@ function devnahian_render_post_analytics_page() {
 
 		<div class="dnth-analytics-topbar">
 			<div>
-				<h1><?php esc_html_e( 'Post Milestones', 'devnahian' ); ?></h1>
+				<h1><?php esc_html_e( 'Post Analytics', 'devnahian' ); ?></h1>
 				<p class="description">
 					<?php
 					printf(
 						/* translators: %s: Total published posts count. */
-						esc_html__( 'Milestone share across %s published posts.', 'devnahian' ),
+						esc_html__( 'Tracking performance across %s published posts.', 'devnahian' ),
 						'<strong>' . esc_html( number_format_i18n( $total_posts ) ) . '</strong>'
 					);
 					?>
@@ -780,7 +800,7 @@ function devnahian_render_post_analytics_page() {
 				flex-wrap: wrap;
 				box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
 				overflow: hidden;
-				margin: 14px 0 26px;
+				margin: 14px 0 22px;
 			}
 			.dnth-today-eyebrow {
 				display: inline-flex;
@@ -852,9 +872,8 @@ function devnahian_render_post_analytics_page() {
 			}
 			.dnth-milestone-grid {
 				display: grid;
-				grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
+				grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
 				gap: 16px;
-				margin-bottom: 30px;
 			}
 			.dnth-milestone-card {
 				position: relative;
@@ -936,6 +955,13 @@ function devnahian_render_post_analytics_page() {
 			.dnth-milestone-body {
 				display: flex;
 				align-items: baseline;
+				justify-content: space-between;
+				gap: 8px;
+				flex-wrap: wrap;
+			}
+			.dnth-milestone-count-group {
+				display: inline-flex;
+				align-items: baseline;
 				gap: 6px;
 			}
 			.dnth-milestone-number {
@@ -949,6 +975,23 @@ function devnahian_render_post_analytics_page() {
 				font-size: 13px;
 				font-weight: 600;
 				color: #64748b;
+			}
+			.dnth-milestone-gain-badge {
+				display: inline-flex;
+				align-items: center;
+				gap: 3px;
+				padding: 3px 9px;
+				border-radius: 999px;
+				font-size: 11.5px;
+				font-weight: 800;
+				background: #dcfce7;
+				color: #15803d;
+				border: 1px solid #86efac;
+			}
+			.dnth-milestone-gain-badge.is-zero-drop {
+				background: #e0f2fe;
+				color: #0369a1;
+				border-color: #7dd3fc;
 			}
 			.dnth-milestone-progress-wrap {
 				display: flex;
@@ -982,7 +1025,7 @@ function devnahian_render_post_analytics_page() {
 				font-weight: 500;
 			}
 
-			/* Bottom Tabs, Period Cards & Leaderboard */
+			/* Main Tabs Section */
 			.dnth-top-section {
 				background: #ffffff;
 				border: 1px solid #e2e8f0;
@@ -1314,57 +1357,7 @@ function devnahian_render_post_analytics_page() {
 			}
 		</style>
 
-		<!-- Milestone Cards -->
-		<div class="dnth-milestone-grid">
-			<?php foreach ( $milestones as $ms ) : ?>
-				<?php
-				$ms_int     = (int) $ms;
-				$is_zero    = ( 0 === $ms_int );
-				$post_count = isset( $counts[ $ms_int ] ) ? (int) $counts[ $ms_int ] : 0;
-				$raw_pct    = $total_posts > 0 ? ( ( $post_count / $total_posts ) * 100 ) : 0;
-				$clamped    = max( 0, min( 100, $raw_pct ) );
-				$pct_label  = number_format_i18n( $clamped, $clamped > 0 && $clamped < 10 ? 1 : 0 ) . '%';
-				$tier_class = $is_zero ? 'is-zero' : ( $ms_int >= 500 ? 'is-high' : ( $ms_int >= 100 ? 'is-mid' : '' ) );
-				$tier_badge = $is_zero ? __( '0 Views', 'devnahian' ) : ( number_format_i18n( $ms_int ) . '+' );
-				?>
-				<div class="dnth-milestone-card <?php echo esc_attr( $tier_class ); ?>">
-					<div class="dnth-milestone-head">
-						<span class="dnth-milestone-tier"><?php echo esc_html( $tier_badge ); ?></span>
-						<span class="dnth-milestone-pct"><?php echo esc_html( $pct_label ); ?></span>
-					</div>
-
-					<div class="dnth-milestone-body">
-						<span class="dnth-milestone-number"><?php echo esc_html( number_format_i18n( $post_count ) ); ?></span>
-						<span class="dnth-milestone-of">/ <?php echo esc_html( number_format_i18n( $total_posts ) ); ?></span>
-					</div>
-
-					<div class="dnth-milestone-progress-wrap">
-						<div class="dnth-milestone-track" role="progressbar" aria-valuenow="<?php echo (int) round( $clamped ); ?>" aria-valuemin="0" aria-valuemax="100">
-							<div class="dnth-milestone-fill" style="width:<?php echo esc_attr( number_format( $clamped, 2, '.', '' ) ); ?>%;"></div>
-						</div>
-						<span class="dnth-milestone-caption">
-							<?php
-							if ( $is_zero ) {
-								printf(
-									/* translators: %s: Percentage of total published posts with 0 views. */
-									esc_html__( '%s have 0 views', 'devnahian' ),
-									esc_html( $pct_label )
-								);
-							} else {
-								printf(
-									/* translators: %s: Percentage of total published posts. */
-									esc_html__( '%s of total published posts', 'devnahian' ),
-									esc_html( $pct_label )
-								);
-							}
-							?>
-						</span>
-					</div>
-				</div>
-			<?php endforeach; ?>
-		</div>
-
-		<!-- Bottom Tabs: Overview (20+ Views Today), Last 7 Days Top 20, Last 15 Days Top 20, Leaderboard -->
+		<!-- Main Tabs: Post Milestones (Default), Overview (20+ Views Today), Last 7 Days Top 20, Last 15 Days Top 20, Leaderboard -->
 		<div class="dnth-top-section">
 			<div class="dnth-top-tabs-row">
 				<div class="dnth-top-tabs" role="tablist" aria-label="<?php esc_attr_e( 'Post Performance Tabs', 'devnahian' ); ?>">
@@ -1390,7 +1383,71 @@ function devnahian_render_post_analytics_page() {
 				</span>
 			</div>
 
-			<?php if ( 'leaderboard' === $active_period ) : ?>
+			<?php if ( 'milestones' === $active_period ) : ?>
+				<!-- Milestone Cards (Only shown on initial/default Milestones tab) -->
+				<div class="dnth-milestone-grid">
+					<?php foreach ( $milestones as $ms ) : ?>
+						<?php
+						$ms_int      = (int) $ms;
+						$is_zero     = ( 0 === $ms_int );
+						$post_count  = isset( $counts[ $ms_int ] ) ? (int) $counts[ $ms_int ] : 0;
+						$gain_today  = isset( $today_gains[ $ms_int ] ) ? (int) $today_gains[ $ms_int ] : 0;
+						$raw_pct     = $total_posts > 0 ? ( ( $post_count / $total_posts ) * 100 ) : 0;
+						$clamped     = max( 0, min( 100, $raw_pct ) );
+						$pct_label   = number_format_i18n( $clamped, $clamped > 0 && $clamped < 10 ? 1 : 0 ) . '%';
+						$tier_class  = $is_zero ? 'is-zero' : ( $ms_int >= 500 ? 'is-high' : ( $ms_int >= 100 ? 'is-mid' : '' ) );
+						$tier_badge  = $is_zero ? __( '0 Views', 'devnahian' ) : ( number_format_i18n( $ms_int ) . '+' );
+						?>
+						<div class="dnth-milestone-card <?php echo esc_attr( $tier_class ); ?>">
+							<div class="dnth-milestone-head">
+								<span class="dnth-milestone-tier"><?php echo esc_html( $tier_badge ); ?></span>
+								<span class="dnth-milestone-pct"><?php echo esc_html( $pct_label ); ?></span>
+							</div>
+
+							<div class="dnth-milestone-body">
+								<div class="dnth-milestone-count-group">
+									<span class="dnth-milestone-number"><?php echo esc_html( number_format_i18n( $post_count ) ); ?></span>
+									<span class="dnth-milestone-of">/ <?php echo esc_html( number_format_i18n( $total_posts ) ); ?></span>
+								</div>
+
+								<?php if ( ! $is_zero && $gain_today > 0 ) : ?>
+									<span class="dnth-milestone-gain-badge" title="<?php esc_attr_e( 'Posts that newly crossed this milestone today', 'devnahian' ); ?>">
+										+<?php echo esc_html( number_format_i18n( $gain_today ) ); ?> <?php esc_html_e( 'today', 'devnahian' ); ?>
+									</span>
+								<?php elseif ( $is_zero && $gain_today < 0 ) : ?>
+									<span class="dnth-milestone-gain-badge is-zero-drop" title="<?php esc_attr_e( 'Zero-view posts that received their first view today', 'devnahian' ); ?>">
+										<?php echo esc_html( number_format_i18n( $gain_today ) ); ?> <?php esc_html_e( 'today', 'devnahian' ); ?>
+									</span>
+								<?php endif; ?>
+							</div>
+
+							<div class="dnth-milestone-progress-wrap">
+								<div class="dnth-milestone-track" role="progressbar" aria-valuenow="<?php echo (int) round( $clamped ); ?>" aria-valuemin="0" aria-valuemax="100">
+									<div class="dnth-milestone-fill" style="width:<?php echo esc_attr( number_format( $clamped, 2, '.', '' ) ); ?>%;"></div>
+								</div>
+								<span class="dnth-milestone-caption">
+									<?php
+									if ( $is_zero ) {
+										printf(
+											/* translators: %s: Percentage of total published posts with 0 views. */
+											esc_html__( '%s have 0 views', 'devnahian' ),
+											esc_html( $pct_label )
+										);
+									} else {
+										printf(
+											/* translators: %s: Percentage of total published posts. */
+											esc_html__( '%s of total published posts', 'devnahian' ),
+											esc_html( $pct_label )
+										);
+									}
+									?>
+								</span>
+							</div>
+						</div>
+					<?php endforeach; ?>
+				</div>
+
+			<?php elseif ( 'leaderboard' === $active_period ) : ?>
 				<div class="dnth-lb-toolbar">
 					<div class="dnth-lb-quick-filters">
 						<a

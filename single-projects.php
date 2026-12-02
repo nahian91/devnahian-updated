@@ -68,6 +68,143 @@ if ( ! function_exists( 'devnahian_resolve_project_video' ) ) {
 	}
 }
 
+if ( ! function_exists( 'devnahian_sanitize_project_svg' ) ) {
+	/**
+	 * Fallback inline SVG sanitizer if CPT helper is not already loaded.
+	 *
+	 * @param string $raw_svg Raw SVG string.
+	 * @return string
+	 */
+	function devnahian_sanitize_project_svg( $raw_svg ) {
+		$raw_svg = trim( (string) $raw_svg );
+		if ( '' === $raw_svg ) {
+			return '';
+		}
+
+		$clean = preg_replace( '#<script\b[^>]*>.*?</script>#is', '', $raw_svg );
+		$clean = preg_replace( '/\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', (string) $clean );
+
+		$allowed = array(
+			'svg'            => array(
+				'xmlns'               => true,
+				'viewbox'             => true,
+				'viewBox'             => true,
+				'width'               => true,
+				'height'              => true,
+				'fill'                => true,
+				'stroke'              => true,
+				'stroke-width'        => true,
+				'stroke-linecap'      => true,
+				'stroke-linejoin'     => true,
+				'class'               => true,
+				'role'                => true,
+				'aria-hidden'         => true,
+				'aria-label'          => true,
+				'preserveaspectratio' => true,
+				'preserveAspectRatio' => true,
+			),
+			'g'              => array(
+				'fill'      => true,
+				'stroke'    => true,
+				'transform' => true,
+				'class'     => true,
+				'opacity'   => true,
+			),
+			'path'           => array(
+				'd'               => true,
+				'fill'            => true,
+				'stroke'          => true,
+				'stroke-width'    => true,
+				'stroke-linecap'  => true,
+				'stroke-linejoin' => true,
+				'opacity'         => true,
+				'transform'       => true,
+			),
+			'rect'           => array(
+				'x'            => true,
+				'y'            => true,
+				'width'        => true,
+				'height'       => true,
+				'rx'           => true,
+				'ry'           => true,
+				'fill'         => true,
+				'stroke'       => true,
+				'stroke-width' => true,
+				'opacity'      => true,
+				'transform'    => true,
+			),
+			'circle'         => array(
+				'cx'           => true,
+				'cy'           => true,
+				'r'            => true,
+				'fill'         => true,
+				'stroke'       => true,
+				'stroke-width' => true,
+				'opacity'      => true,
+			),
+			'ellipse'        => array(
+				'cx'      => true,
+				'cy'      => true,
+				'rx'      => true,
+				'ry'      => true,
+				'fill'    => true,
+				'stroke'  => true,
+				'opacity' => true,
+			),
+			'line'           => array(
+				'x1'           => true,
+				'y1'           => true,
+				'x2'           => true,
+				'y2'           => true,
+				'stroke'       => true,
+				'stroke-width' => true,
+			),
+			'polygon'        => array(
+				'points' => true,
+				'fill'   => true,
+				'stroke' => true,
+			),
+			'defs'           => array(),
+			'lineargradient' => array(
+				'id'                => true,
+				'x1'                => true,
+				'y1'                => true,
+				'x2'                => true,
+				'y2'                => true,
+				'gradientunits'     => true,
+				'gradientTransform' => true,
+			),
+			'radialgradient' => array(
+				'id' => true,
+				'cx' => true,
+				'cy' => true,
+				'r'  => true,
+			),
+			'stop'           => array(
+				'offset'       => true,
+				'stop-color'   => true,
+				'stop-opacity' => true,
+			),
+			'text'           => array(
+				'x'           => true,
+				'y'           => true,
+				'fill'        => true,
+				'font-size'   => true,
+				'font-family' => true,
+				'font-weight' => true,
+				'text-anchor' => true,
+			),
+		);
+
+		$sanitized = wp_kses( (string) $clean, $allowed );
+		if ( false === stripos( $sanitized, '<svg' ) ) {
+			return '';
+		}
+
+		return trim( $sanitized );
+	}
+}
+
 if ( ! function_exists( 'devnahian_get_project_cover_palette' ) ) {
 	/**
 	 * Resolve a deterministic visual palette for project fallback CSS thumbnails.
@@ -136,7 +273,7 @@ if ( ! function_exists( 'devnahian_get_project_cover_palette' ) ) {
 
 if ( ! function_exists( 'devnahian_enqueue_single_project_cover_styles' ) ) {
 	/**
-	 * Ensure single project CSS fallback thumbnail styles are always present.
+	 * Ensure single project SVG cover and CSS fallback thumbnail styles are always present.
 	 */
 	function devnahian_enqueue_single_project_cover_styles() {
 		if ( is_admin() || ! is_singular( 'projects' ) ) {
@@ -150,6 +287,17 @@ if ( ! function_exists( 'devnahian_enqueue_single_project_cover_styles' ) ) {
 		}
 
 		$css = '
+			.dnth-single-svg-wrap {
+				width: 100%;
+				display: block;
+				overflow: hidden;
+				border-radius: inherit;
+			}
+			.dnth-single-svg-wrap svg {
+				width: 100%;
+				height: auto;
+				display: block;
+			}
 			.dnth-single-cover-frame {
 				position: relative;
 				width: 100%;
@@ -262,6 +410,8 @@ $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/88016861
 		$cover_meta   = (string) get_post_meta( $post_id, '_project_cover_title', true );
 		$cover_title  = '' !== trim( $cover_meta ) ? trim( $cover_meta ) : get_the_title( $post_id );
 		$proj_desc    = (string) get_post_meta( $post_id, '_project_description', true );
+		$raw_svg      = (string) get_post_meta( $post_id, '_project_svg_code', true );
+		$clean_svg    = devnahian_sanitize_project_svg( $raw_svg );
 		$proj_live    = (string) get_post_meta( $post_id, '_project_live_url', true );
 		$proj_dl      = (string) get_post_meta( $post_id, '_project_download_url', true );
 		$proj_video   = (string) get_post_meta( $post_id, '_project_video_url', true );
@@ -303,6 +453,8 @@ $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/88016861
 		);
 
 		$video_embed = devnahian_resolve_project_video( $proj_video );
+		$has_svg     = ( '' !== $clean_svg );
+		$has_thumb   = has_post_thumbnail( $post_id );
 		$archive_url = get_post_type_archive_link( get_post_type() );
 		$archive_url = $archive_url ? $archive_url : home_url( '/projects/' );
 		$prev_post   = get_previous_post();
@@ -351,9 +503,15 @@ $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/88016861
 			<div class="dnth-container">
 				<div class="dnth-single-grid">
 					<div class="dnth-single-main">
-						<?php if ( has_post_thumbnail() ) : ?>
+						<?php if ( $has_svg || $has_thumb ) : ?>
 							<div class="dnth-single-cover">
-								<?php echo wp_kses_post( get_the_post_thumbnail( $post_id, 'large', array( 'loading' => 'eager' ) ) ); ?>
+								<?php if ( $has_svg ) : ?>
+									<div class="dnth-single-svg-wrap" role="img" aria-label="<?php echo esc_attr( $cover_title ); ?>">
+										<?php echo $clean_svg; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+									</div>
+								<?php else : ?>
+									<?php echo wp_kses_post( get_the_post_thumbnail( $post_id, 'large', array( 'loading' => 'eager' ) ) ); ?>
+								<?php endif; ?>
 							</div>
 						<?php endif; ?>
 
@@ -374,7 +532,7 @@ $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/88016861
 							</div>
 						<?php endif; ?>
 
-						<?php if ( ! has_post_thumbnail() && '' === $video_embed['src'] ) : ?>
+						<?php if ( ! $has_svg && ! $has_thumb && '' === $video_embed['src'] ) : ?>
 							<div class="dnth-single-cover">
 								<div
 									class="dnth-single-cover-frame"
