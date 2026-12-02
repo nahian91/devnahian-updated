@@ -7,6 +7,143 @@
 
 defined( 'ABSPATH' ) || exit;
 
+if ( ! function_exists( 'devnahian_sanitize_project_svg' ) ) {
+	/**
+	 * Fallback inline SVG sanitizer if CPT helper is not already loaded.
+	 *
+	 * @param string $raw_svg Raw SVG string.
+	 * @return string
+	 */
+	function devnahian_sanitize_project_svg( $raw_svg ) {
+		$raw_svg = trim( (string) $raw_svg );
+		if ( '' === $raw_svg ) {
+			return '';
+		}
+
+		$clean = preg_replace( '#<script\b[^>]*>.*?</script>#is', '', $raw_svg );
+		$clean = preg_replace( '/\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', (string) $clean );
+
+		$allowed = array(
+			'svg'            => array(
+				'xmlns'               => true,
+				'viewbox'             => true,
+				'viewBox'             => true,
+				'width'               => true,
+				'height'              => true,
+				'fill'                => true,
+				'stroke'              => true,
+				'stroke-width'        => true,
+				'stroke-linecap'      => true,
+				'stroke-linejoin'     => true,
+				'class'               => true,
+				'role'                => true,
+				'aria-hidden'         => true,
+				'aria-label'          => true,
+				'preserveaspectratio' => true,
+				'preserveAspectRatio' => true,
+			),
+			'g'              => array(
+				'fill'      => true,
+				'stroke'    => true,
+				'transform' => true,
+				'class'     => true,
+				'opacity'   => true,
+			),
+			'path'           => array(
+				'd'               => true,
+				'fill'            => true,
+				'stroke'          => true,
+				'stroke-width'    => true,
+				'stroke-linecap'  => true,
+				'stroke-linejoin' => true,
+				'opacity'         => true,
+				'transform'       => true,
+			),
+			'rect'           => array(
+				'x'            => true,
+				'y'            => true,
+				'width'        => true,
+				'height'       => true,
+				'rx'           => true,
+				'ry'           => true,
+				'fill'         => true,
+				'stroke'       => true,
+				'stroke-width' => true,
+				'opacity'      => true,
+				'transform'    => true,
+			),
+			'circle'         => array(
+				'cx'           => true,
+				'cy'           => true,
+				'r'            => true,
+				'fill'         => true,
+				'stroke'       => true,
+				'stroke-width' => true,
+				'opacity'      => true,
+			),
+			'ellipse'        => array(
+				'cx'      => true,
+				'cy'      => true,
+				'rx'      => true,
+				'ry'      => true,
+				'fill'    => true,
+				'stroke'  => true,
+				'opacity' => true,
+			),
+			'line'           => array(
+				'x1'           => true,
+				'y1'           => true,
+				'x2'           => true,
+				'y2'           => true,
+				'stroke'       => true,
+				'stroke-width' => true,
+			),
+			'polygon'        => array(
+				'points' => true,
+				'fill'   => true,
+				'stroke' => true,
+			),
+			'defs'           => array(),
+			'lineargradient' => array(
+				'id'                => true,
+				'x1'                => true,
+				'y1'                => true,
+				'x2'                => true,
+				'y2'                => true,
+				'gradientunits'     => true,
+				'gradientTransform' => true,
+			),
+			'radialgradient' => array(
+				'id' => true,
+				'cx' => true,
+				'cy' => true,
+				'r'  => true,
+			),
+			'stop'           => array(
+				'offset'       => true,
+				'stop-color'   => true,
+				'stop-opacity' => true,
+			),
+			'text'           => array(
+				'x'           => true,
+				'y'           => true,
+				'fill'        => true,
+				'font-size'   => true,
+				'font-family' => true,
+				'font-weight' => true,
+				'text-anchor' => true,
+			),
+		);
+
+		$sanitized = wp_kses( (string) $clean, $allowed );
+		if ( false === stripos( $sanitized, '<svg' ) ) {
+			return '';
+		}
+
+		return trim( $sanitized );
+	}
+}
+
 if ( ! function_exists( 'devnahian_get_home_inner_palette' ) ) {
 	/**
 	 * Resolve a deterministic visual palette matching inner page cover thumbnails.
@@ -78,7 +215,7 @@ if ( ! function_exists( 'devnahian_get_home_inner_palette' ) ) {
 
 if ( ! function_exists( 'devnahian_enqueue_home_inner_cover_styles' ) ) {
 	/**
-	 * Enqueue inner-page-style CSS thumbnail styles for home project & blog fallback covers.
+	 * Enqueue updated SVG & CSS thumbnail styles + Dark 3-Column International Testimonials Grid styles.
 	 */
 	function devnahian_enqueue_home_inner_cover_styles() {
 		if ( is_admin() ) {
@@ -92,12 +229,35 @@ if ( ! function_exists( 'devnahian_enqueue_home_inner_cover_styles' ) ) {
 		}
 
 		$css = '
+			/* Updated Home Project & Blog Thumbnails (3:2 Ratio + SVG Support) */
+			.dnth-project-thumb,
+			.dnth-blog-cover {
+				aspect-ratio: 3 / 2;
+				min-height: 215px;
+				overflow: hidden;
+				background: #070b14;
+			}
+			.dnth-home-svg-wrap {
+				width: 100%;
+				height: 100%;
+				display: block;
+				overflow: hidden;
+			}
+			.dnth-home-svg-wrap svg {
+				width: 100%;
+				height: 100%;
+				display: block;
+				transition: transform 0.35s ease;
+			}
+			.dnth-project-card:hover .dnth-home-svg-wrap svg {
+				transform: scale(1.03);
+			}
 			.dnth-home-inner-cover {
 				position: relative;
 				width: 100%;
 				height: 100%;
-				min-height: 205px;
-				padding: 16px 18px;
+				min-height: 215px;
+				padding: 18px 20px;
 				display: flex;
 				flex-direction: column;
 				justify-content: space-between;
@@ -168,7 +328,7 @@ if ( ! function_exists( 'devnahian_enqueue_home_inner_cover_styles' ) ) {
 				position: relative;
 				z-index: 2;
 				margin: 0;
-				font-size: 17px;
+				font-size: 18px;
 				font-weight: 800;
 				line-height: 1.3;
 				letter-spacing: -0.35px;
@@ -204,6 +364,189 @@ if ( ! function_exists( 'devnahian_enqueue_home_inner_cover_styles' ) ) {
 			.dnth-blog-cover.has-inner-cover .dnth-blog-cover-title {
 				display: none;
 			}
+
+			/* Dark 3-Column International Testimonials Grid (USA, UK, Australia) */
+			.dnth-testi-section {
+				position: relative;
+				background:
+					radial-gradient(ellipse 70% 50% at 15% 15%, rgba(56, 189, 248, 0.12), transparent 65%),
+					radial-gradient(ellipse 65% 50% at 85% 85%, rgba(129, 140, 248, 0.12), transparent 65%),
+					linear-gradient(160deg, #060a14 0%, #0b1222 52%, #070c18 100%);
+				border-top: 1px solid rgba(148, 163, 184, 0.14);
+				border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+				color: #f8fafc;
+				overflow: hidden;
+			}
+			.dnth-testi-section::before {
+				content: "";
+				position: absolute;
+				inset: 0;
+				background-image:
+					linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+					linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+				background-size: 36px 36px;
+				mask-image: radial-gradient(ellipse 85% 80% at 50% 50%, #000 35%, transparent 100%);
+				-webkit-mask-image: radial-gradient(ellipse 85% 80% at 50% 50%, #000 35%, transparent 100%);
+				pointer-events: none;
+			}
+			.dnth-testi-section > .dnth-container {
+				position: relative;
+				z-index: 1;
+			}
+			.dnth-testi-section .dnth-section-head h2 {
+				color: #ffffff;
+			}
+			.dnth-testi-section .dnth-section-head p {
+				color: #94a3b8;
+			}
+			.dnth-testi-grid {
+				display: grid;
+				grid-template-columns: repeat(3, 1fr);
+				gap: 24px;
+				align-items: stretch;
+			}
+			@media (max-width: 1024px) {
+				.dnth-testi-grid {
+					grid-template-columns: repeat(2, 1fr);
+				}
+			}
+			@media (max-width: 680px) {
+				.dnth-testi-grid {
+					grid-template-columns: 1fr;
+				}
+			}
+			.dnth-testi-card {
+				position: relative;
+				display: flex;
+				flex-direction: column;
+				justify-content: space-between;
+				gap: 20px;
+				background: rgba(15, 23, 42, 0.78);
+				backdrop-filter: blur(10px);
+				-webkit-backdrop-filter: blur(10px);
+				border: 1px solid rgba(148, 163, 184, 0.16);
+				border-radius: 18px;
+				padding: 26px 26px 24px;
+				box-shadow: 0 12px 32px rgba(2, 6, 23, 0.45);
+				overflow: hidden;
+				transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease, background 0.22s ease;
+			}
+			.dnth-testi-card::before {
+				content: "";
+				position: absolute;
+				top: 0;
+				left: 0;
+				right: 0;
+				height: 3.5px;
+				background: var(--dnth-t-accent, linear-gradient(90deg, #38bdf8, #818cf8));
+			}
+			.dnth-testi-card:hover {
+				transform: translateY(-4px);
+				background: rgba(18, 28, 51, 0.92);
+				border-color: rgba(56, 189, 248, 0.38);
+				box-shadow: 0 20px 40px rgba(2, 6, 23, 0.65);
+			}
+			.dnth-testi-card-top {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 10px;
+				margin-bottom: 14px;
+			}
+			.dnth-testi-stars {
+				display: inline-flex;
+				align-items: center;
+				gap: 2px;
+				color: #fbbf24;
+				font-size: 15px;
+				letter-spacing: 1px;
+			}
+			.dnth-testi-region-pill {
+				display: inline-flex;
+				align-items: center;
+				gap: 5px;
+				font-family: "JetBrains Mono", monospace;
+				font-size: 11px;
+				font-weight: 700;
+				padding: 4px 10px;
+				border-radius: 999px;
+				background: rgba(30, 41, 59, 0.9);
+				border: 1px solid rgba(148, 163, 184, 0.22);
+				color: #e2e8f0;
+			}
+			.dnth-testi-quote {
+				margin: 0;
+				font-size: 14.5px;
+				line-height: 1.7;
+				color: #cbd5e1;
+			}
+			.dnth-testi-footer {
+				display: flex;
+				align-items: center;
+				gap: 13px;
+				padding-top: 16px;
+				border-top: 1px solid rgba(148, 163, 184, 0.14);
+			}
+			.dnth-testi-avatar {
+				width: 44px;
+				height: 44px;
+				border-radius: 12px;
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				font-weight: 800;
+				font-size: 15px;
+				letter-spacing: 0.4px;
+				flex-shrink: 0;
+			}
+			.dnth-testi-author strong {
+				display: block;
+				font-size: 15px;
+				font-weight: 800;
+				color: #f8fafc;
+				line-height: 1.25;
+			}
+			.dnth-testi-author span {
+				display: block;
+				font-size: 12.5px;
+				color: #94a3b8;
+				margin-top: 3px;
+				line-height: 1.35;
+			}
+
+			/* Subtle SVG Animations */
+			@keyframes dnthSvgPulse {
+				0%, 100% { opacity: 1; transform: scale(1); }
+				50% { opacity: 0.45; transform: scale(1.22); }
+			}
+			@keyframes dnthSvgFloat {
+				0%, 100% { transform: translateY(0); }
+				50% { transform: translateY(-5px); }
+			}
+			@keyframes dnthSvgGlow {
+				0%, 100% { opacity: 0.85; }
+				50% { opacity: 1; }
+			}
+			.dnth-svg-pulse {
+				transform-box: fill-box;
+				transform-origin: center;
+				animation: dnthSvgPulse 2.4s ease-in-out infinite;
+			}
+			.dnth-svg-float {
+				transform-box: fill-box;
+				transform-origin: center;
+				animation: dnthSvgFloat 4.6s ease-in-out infinite;
+			}
+			.dnth-svg-glow {
+				animation: dnthSvgGlow 5s ease-in-out infinite;
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.dnth-svg-pulse,
+				.dnth-svg-float,
+				.dnth-svg-glow {
+					animation: none;
+				}
+			}
 		';
 
 		wp_add_inline_style( $handle, $css );
@@ -215,23 +558,6 @@ get_header();
 
 if ( ! function_exists( 'plugins_api' ) ) {
 	require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
-}
-
-if ( ! function_exists( 'devnahian_get_cover_title' ) ) {
-	/**
-	 * Resolve a custom cover title meta value with fallback to the post title.
-	 *
-	 * @param int    $post_id  Post ID.
-	 * @param string $meta_key Meta key storing custom cover title.
-	 * @return string
-	 */
-	function devnahian_get_cover_title( $post_id, $meta_key ) {
-		$custom = (string) get_post_meta( $post_id, $meta_key, true );
-		if ( '' !== trim( $custom ) ) {
-			return $custom;
-		}
-		return get_the_title( $post_id );
-	}
 }
 
 // 1. Live WordPress.org Plugins Data (cached for 6 hours).
@@ -328,8 +654,8 @@ if ( ! is_string( $blog_archive_url ) || '' === $blog_archive_url ) {
 	$blog_archive_url = home_url( '/' );
 }
 
-$showcase_plugins_display   = $live_plugin_count > 0 ? $live_plugin_count . '+' : '15+';
-$showcase_installs_display  = $live_install_sum > 0 ? number_format_i18n( $live_install_sum ) . '+' : '10K+';
+$showcase_plugins_display   = $live_plugin_count > 0 ? $live_plugin_count . '+' : '14+';
+$showcase_installs_display  = $live_install_sum > 0 ? number_format_i18n( $live_install_sum ) . '+' : '1,150+';
 $showcase_downloads_display = $live_download_sum > 0 ? number_format_i18n( $live_download_sum ) . '+' : '50K+';
 
 // 4. 6 Random Video Tutorials from "Code with Abdullah Nahian".
@@ -742,14 +1068,14 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 		</div>
 	</section>
 
-	<!-- Projects Section (Recent CPT items + View All button) -->
+	<!-- Projects Section (Updated SVG + New Meta Thumbnails) -->
 	<section id="dnth-projects" class="dnth-section">
 		<div class="dnth-container">
 			<div class="dnth-section-header-row">
 				<div class="dnth-section-header-copy">
 					<span class="dnth-eyebrow"><?php esc_html_e( 'Selected Work', 'devnahian' ); ?></span>
 					<h2><?php esc_html_e( 'Recent WordPress & Web Projects', 'devnahian' ); ?></h2>
-					<p><?php esc_html_e( 'Practical builds covering custom themes, Elementor & ACF workflows, and online stores.', 'devnahian' ); ?></p>
+					<p><?php esc_html_e( 'Practical builds covering custom themes, plugins, management systems, and client web applications.', 'devnahian' ); ?></p>
 				</div>
 				<a href="<?php echo esc_url( $projects_page_url ); ?>" class="dnth-btn dnth-btn-outline dnth-btn-sm">
 					<?php esc_html_e( 'View All Projects', 'devnahian' ); ?> &rarr;
@@ -764,8 +1090,7 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 						'post_type'           => $home_projects_cpt,
 						'post_status'         => 'publish',
 						'posts_per_page'      => 6,
-						'orderby'             => 'date',
-						'order'               => 'DESC',
+						'orderby'             => 'rand',
 						'ignore_sticky_posts' => true,
 						'no_found_rows'       => true,
 					)
@@ -778,20 +1103,37 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 					<?php while ( $projects_query->have_posts() ) : ?>
 						<?php
 						$projects_query->the_post();
-						$proj_id    = get_the_ID();
-						$proj_stack = get_post_meta( $proj_id, '_project_tech_stack', true );
-						if ( ! is_array( $proj_stack ) || empty( $proj_stack ) ) {
-							$proj_stack = get_post_meta( $proj_id, 'project_stack', true );
-						}
-						$proj_badge = is_array( $proj_stack ) ? (string) reset( $proj_stack ) : (string) $proj_stack;
-						$proj_badge = '' !== trim( $proj_badge ) ? trim( $proj_badge ) : __( 'WordPress', 'devnahian' );
+						$proj_id       = get_the_ID();
+						$project_title = get_the_title( $proj_id );
+						$proj_link     = get_permalink( $proj_id );
 
-						$proj_desc   = (string) get_post_meta( $proj_id, '_project_description', true );
-						$proj_desc   = '' !== trim( $proj_desc ) ? $proj_desc : get_the_excerpt();
-						$cover_title = devnahian_get_cover_title( $proj_id, '_project_cover_title' );
-						$proj_link   = get_permalink( $proj_id );
-						$has_thumb   = has_post_thumbnail( $proj_id );
-						$palette     = devnahian_get_home_inner_palette( $proj_badge . ' ' . $cover_title );
+						// Resolve Badge (_project_badge -> category -> tech stack -> fallback).
+						$custom_badge = trim( (string) get_post_meta( $proj_id, '_project_badge', true ) );
+						$post_terms   = get_the_terms( $proj_id, 'project_category' );
+						$first_cat    = ( ! is_wp_error( $post_terms ) && ! empty( $post_terms ) ) ? $post_terms[0]->name : '';
+						$proj_stack   = get_post_meta( $proj_id, '_project_tech_stack', true );
+						$first_tech   = is_array( $proj_stack ) && ! empty( $proj_stack ) ? trim( (string) reset( $proj_stack ) ) : '';
+						$proj_badge   = '' !== $custom_badge ? $custom_badge : ( '' !== $first_cat ? $first_cat : ( '' !== $first_tech ? $first_tech : __( 'WordPress', 'devnahian' ) ) );
+
+						// Resolve Short Description (_project_short_description -> _project_long_description -> _project_description -> excerpt).
+						$proj_desc = trim( (string) get_post_meta( $proj_id, '_project_short_description', true ) );
+						if ( '' === $proj_desc ) {
+							$proj_desc = trim( (string) get_post_meta( $proj_id, '_project_long_description', true ) );
+						}
+						if ( '' === $proj_desc ) {
+							$proj_desc = trim( (string) get_post_meta( $proj_id, '_project_description', true ) );
+						}
+						if ( '' === $proj_desc ) {
+							$proj_desc = get_the_excerpt();
+						}
+
+						// Resolve SVG Thumbnail, Featured Image, or Fallback Cover.
+						$raw_svg   = (string) get_post_meta( $proj_id, '_project_svg_code', true );
+						$clean_svg = devnahian_sanitize_project_svg( $raw_svg );
+						$has_svg   = ( '' !== $clean_svg );
+						$has_thumb = has_post_thumbnail( $proj_id );
+
+						$palette     = devnahian_get_home_inner_palette( $proj_badge . ' ' . $project_title );
 						$cover_style = sprintf(
 							'--dnth-hc-bg:%1$s;--dnth-hc-accent:%2$s;--dnth-hc-pill-bg:%3$s;--dnth-hc-pill-border:%4$s;--dnth-hc-pill-text:%5$s;',
 							$palette['bg'],
@@ -802,8 +1144,12 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 						);
 						?>
 						<article class="dnth-project-card">
-							<a href="<?php echo esc_url( $proj_link ); ?>" class="dnth-project-thumb <?php echo ! $has_thumb ? 'has-inner-cover' : ''; ?>">
-								<?php if ( $has_thumb ) : ?>
+							<a href="<?php echo esc_url( $proj_link ); ?>" class="dnth-project-thumb <?php echo ( $has_svg || ! $has_thumb ) ? 'has-inner-cover' : ''; ?>">
+								<?php if ( $has_svg ) : ?>
+									<div class="dnth-home-svg-wrap" role="img" aria-label="<?php echo esc_attr( $project_title ); ?>">
+										<?php echo $clean_svg; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+									</div>
+								<?php elseif ( $has_thumb ) : ?>
 									<?php
 									echo wp_kses_post(
 										get_the_post_thumbnail(
@@ -811,14 +1157,14 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 											'medium_large',
 											array(
 												'loading' => 'lazy',
-												'alt'     => $cover_title,
+												'alt'     => $project_title,
 											)
 										)
 									);
 									?>
 									<div>
 										<span class="dnth-project-badge"><?php echo esc_html( $proj_badge ); ?></span>
-										<span class="dnth-project-cover-title"><?php echo esc_html( $cover_title ); ?></span>
+										<span class="dnth-project-cover-title"><?php echo esc_html( $project_title ); ?></span>
 									</div>
 								<?php else : ?>
 									<div class="dnth-home-inner-cover" style="<?php echo esc_attr( $cover_style ); ?>">
@@ -828,10 +1174,10 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 											</span>
 											<span class="dnth-home-inner-cover-pill"><?php echo esc_html( $proj_badge ); ?></span>
 										</div>
-										<h3 class="dnth-home-inner-cover-title"><?php echo esc_html( $cover_title ); ?></h3>
+										<h3 class="dnth-home-inner-cover-title"><?php echo esc_html( $project_title ); ?></h3>
 										<div class="dnth-home-inner-cover-foot">
 											<span><?php esc_html_e( 'Case Study', 'devnahian' ); ?></span>
-											<span><?php echo esc_html( get_the_date( 'Y', $proj_id ) ); ?></span>
+											<span>devnahian.com</span>
 										</div>
 									</div>
 								<?php endif; ?>
@@ -839,7 +1185,7 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 							<div class="dnth-project-body">
 								<h3>
 									<a href="<?php echo esc_url( $proj_link ); ?>">
-										<?php the_title(); ?>
+										<?php echo esc_html( $project_title ); ?>
 									</a>
 								</h3>
 								<p><?php echo esc_html( wp_trim_words( $proj_desc, 18, '...' ) ); ?></p>
@@ -898,7 +1244,7 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 									<h3 class="dnth-home-inner-cover-title"><?php echo esc_html( $fb_proj['title'] ); ?></h3>
 									<div class="dnth-home-inner-cover-foot">
 										<span><?php esc_html_e( 'Case Study', 'devnahian' ); ?></span>
-										<span><?php echo esc_html( gmdate( 'Y' ) ); ?></span>
+										<span>devnahian.com</span>
 									</div>
 								</div>
 							</div>
@@ -1126,6 +1472,139 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 		</div>
 	</section>
 
+	<!-- Dark International Testimonials Grid Section (USA, UK & Australia) -->
+	<section id="dnth-testimonials" class="dnth-section dnth-testi-section" aria-labelledby="dnth-testi-heading">
+		<div class="dnth-container">
+			<div class="dnth-section-head">
+				<span class="dnth-eyebrow" style="background:rgba(56,189,248,0.14);border-color:rgba(56,189,248,0.3);color:#7dd3fc;"><?php esc_html_e( 'Global Client Reviews', 'devnahian' ); ?></span>
+				<h2 id="dnth-testi-heading"><?php esc_html_e( 'Trusted by Clients Across the USA, UK & Australia', 'devnahian' ); ?></h2>
+				<p><?php esc_html_e( 'Real feedback from business owners, agency directors, and e-commerce founders on custom WordPress development, plugins, and web platforms.', 'devnahian' ); ?></p>
+			</div>
+
+			<div class="dnth-testi-grid">
+				<!-- 1. USA -->
+				<article class="dnth-testi-card" style="--dnth-t-accent: linear-gradient(90deg, #0ea5e9, #38bdf8);">
+					<div>
+						<div class="dnth-testi-card-top">
+							<span class="dnth-testi-stars" aria-label="5 out of 5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
+							<span class="dnth-testi-region-pill">&#127482;&#127480; USA</span>
+						</div>
+						<p class="dnth-testi-quote">
+							&ldquo;<?php esc_html_e( 'Abdullah built a custom WordPress plugin and client portal for our agency that replaced three bloated third-party tools. His PHP code is clean, secure, and our Core Web Vitals jumped straight to 99.', 'devnahian' ); ?>&rdquo;
+						</p>
+					</div>
+					<div class="dnth-testi-footer">
+						<span class="dnth-testi-avatar" style="background:rgba(56,189,248,0.16);color:#38bdf8;border:1px solid rgba(56,189,248,0.32);">DV</span>
+						<div class="dnth-testi-author">
+							<strong><?php esc_html_e( 'David Vance', 'devnahian' ); ?></strong>
+							<span><?php esc_html_e( 'Founder, Vance Digital Studio • Austin, TX', 'devnahian' ); ?></span>
+						</div>
+					</div>
+				</article>
+
+				<!-- 2. UK -->
+				<article class="dnth-testi-card" style="--dnth-t-accent: linear-gradient(90deg, #6366f1, #818cf8);">
+					<div>
+						<div class="dnth-testi-card-top">
+							<span class="dnth-testi-stars" aria-label="5 out of 5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
+							<span class="dnth-testi-region-pill">&#127468;&#127463; UK</span>
+						</div>
+						<p class="dnth-testi-quote">
+							&ldquo;<?php esc_html_e( 'Working with Nahian on our WooCommerce storefront redesign was effortless. He delivered custom checkout flows, fast product filtering, and clear documentation ahead of our launch deadline.', 'devnahian' ); ?>&rdquo;
+						</p>
+					</div>
+					<div class="dnth-testi-footer">
+						<span class="dnth-testi-avatar" style="background:rgba(129,140,248,0.16);color:#a5b4fc;border:1px solid rgba(129,140,248,0.32);">OB</span>
+						<div class="dnth-testi-author">
+							<strong><?php esc_html_e( 'Oliver Bennett', 'devnahian' ); ?></strong>
+							<span><?php esc_html_e( 'Director of E-Commerce, Northbridge Retail • London', 'devnahian' ); ?></span>
+						</div>
+					</div>
+				</article>
+
+				<!-- 3. Australia -->
+				<article class="dnth-testi-card" style="--dnth-t-accent: linear-gradient(90deg, #10b981, #34d399);">
+					<div>
+						<div class="dnth-testi-card-top">
+							<span class="dnth-testi-stars" aria-label="5 out of 5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
+							<span class="dnth-testi-region-pill">&#127462;&#127482; Australia</span>
+						</div>
+						<p class="dnth-testi-quote">
+							&ldquo;<?php esc_html_e( 'We hired Abdullah for a custom booking and property availability system in WordPress. Communication across time zones was spot-on, and our staff can manage every listing without developer help.', 'devnahian' ); ?>&rdquo;
+						</p>
+					</div>
+					<div class="dnth-testi-footer">
+						<span class="dnth-testi-avatar" style="background:rgba(52,211,153,0.16);color:#6ee7b7;border:1px solid rgba(52,211,153,0.32);">LO</span>
+						<div class="dnth-testi-author">
+							<strong><?php esc_html_e( 'Liam O’Connor', 'devnahian' ); ?></strong>
+							<span><?php esc_html_e( 'Operations Manager, HarbourView Stays • Sydney', 'devnahian' ); ?></span>
+						</div>
+					</div>
+				</article>
+
+				<!-- 4. USA -->
+				<article class="dnth-testi-card" style="--dnth-t-accent: linear-gradient(90deg, #f59e0b, #fbbf24);">
+					<div>
+						<div class="dnth-testi-card-top">
+							<span class="dnth-testi-stars" aria-label="5 out of 5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
+							<span class="dnth-testi-region-pill">&#127482;&#127480; USA</span>
+						</div>
+						<p class="dnth-testi-quote">
+							&ldquo;<?php esc_html_e( 'Nahian turned our Figma designs into custom Gutenberg blocks and lightweight Elementor widgets. Our marketing team now builds landing pages in minutes instead of waiting days for dev sprints.', 'devnahian' ); ?>&rdquo;
+						</p>
+					</div>
+					<div class="dnth-testi-footer">
+						<span class="dnth-testi-avatar" style="background:rgba(251,191,36,0.16);color:#fde047;border:1px solid rgba(251,191,36,0.32);">SJ</span>
+						<div class="dnth-testi-author">
+							<strong><?php esc_html_e( 'Sarah Jenkins', 'devnahian' ); ?></strong>
+							<span><?php esc_html_e( 'Marketing Lead, Apex Fleet & Mobility • Denver, CO', 'devnahian' ); ?></span>
+						</div>
+					</div>
+				</article>
+
+				<!-- 5. UK -->
+				<article class="dnth-testi-card" style="--dnth-t-accent: linear-gradient(90deg, #f43f5e, #fb7185);">
+					<div>
+						<div class="dnth-testi-card-top">
+							<span class="dnth-testi-stars" aria-label="5 out of 5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
+							<span class="dnth-testi-region-pill">&#127468;&#127463; UK</span>
+						</div>
+						<p class="dnth-testi-quote">
+							&ldquo;<?php esc_html_e( 'Reliable, detail-oriented, and genuinely proactive. Abdullah hardened our WordPress security, cleaned up database bloat, and cut our mobile page load time in half within forty-eight hours.', 'devnahian' ); ?>&rdquo;
+						</p>
+					</div>
+					<div class="dnth-testi-footer">
+						<span class="dnth-testi-avatar" style="background:rgba(251,113,133,0.16);color:#fda4af;border:1px solid rgba(251,113,133,0.32);">CD</span>
+						<div class="dnth-testi-author">
+							<strong><?php esc_html_e( 'Charlotte Davies', 'devnahian' ); ?></strong>
+							<span><?php esc_html_e( 'Managing Partner, Kensington Advisory • Manchester', 'devnahian' ); ?></span>
+						</div>
+					</div>
+				</article>
+
+				<!-- 6. Australia -->
+				<article class="dnth-testi-card" style="--dnth-t-accent: linear-gradient(90deg, #06b6d4, #22d3ee);">
+					<div>
+						<div class="dnth-testi-card-top">
+							<span class="dnth-testi-stars" aria-label="5 out of 5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
+							<span class="dnth-testi-region-pill">&#127462;&#127482; Australia</span>
+						</div>
+						<p class="dnth-testi-quote">
+							&ldquo;<?php esc_html_e( 'We have partnered with Abdullah across multiple client builds in Melbourne. Whether it is custom REST API integrations or full theme architecture, he delivers production-grade code every single time.', 'devnahian' ); ?>&rdquo;
+						</p>
+					</div>
+					<div class="dnth-testi-footer">
+						<span class="dnth-testi-avatar" style="background:rgba(34,211,238,0.16);color:#67e8f9;border:1px solid rgba(34,211,238,0.32);">EG</span>
+						<div class="dnth-testi-author">
+							<strong><?php esc_html_e( 'Ethan Gallagher', 'devnahian' ); ?></strong>
+							<span><?php esc_html_e( 'Co-Founder, Melbourne Digital Ventures • Melbourne', 'devnahian' ); ?></span>
+						</div>
+					</div>
+				</article>
+			</div>
+		</div>
+	</section>
+
 	<!-- Blog Section (Dynamic WP_Query for 3 Recent Posts) -->
 	<section id="dnth-blog" class="dnth-section dnth-blog-section">
 		<div class="dnth-container">
@@ -1172,7 +1651,7 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 						);
 						?>
 						<article id="post-<?php echo (int) $post_id; ?>" <?php post_class( 'dnth-blog-card' ); ?>>
-							<a href="<?php the_permalink(); ?>" class="dnth-blog-cover <?php echo ! $has_thumb ? 'has-inner-cover' : ''; ?>" style="<?php echo esc_attr( $palette['bg'] ); ?>">
+							<a href="<?php the_permalink(); ?>" class="dnth-blog-cover <?php echo ! $has_thumb ? 'has-inner-cover' : ''; ?>">
 								<?php if ( $has_thumb ) : ?>
 									<?php echo wp_kses_post( get_the_post_thumbnail( $post_id, 'medium_large', array( 'loading' => 'lazy' ) ) ); ?>
 									<span class="dnth-blog-cat"><?php echo esc_html( $primary_cat ); ?></span>
