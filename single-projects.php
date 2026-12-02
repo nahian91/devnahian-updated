@@ -357,7 +357,7 @@ if ( ! function_exists( 'devnahian_enqueue_single_project_cover_styles' ) ) {
 		}
 
 		$css = '
-			/* Hero Badge & Actions */
+			/* Hero Badge & Actions (Matches Template Projects Hero & Breadcrumb) */
 			.dnth-single-badge-pill {
 				display: inline-flex;
 				align-items: center;
@@ -377,6 +377,13 @@ if ( ! function_exists( 'devnahian_enqueue_single_project_cover_styles' ) ) {
 				height: 7px;
 				border-radius: 999px;
 				background: #38bdf8;
+			}
+			.dnth-single-hero-actions {
+				display: flex;
+				align-items: center;
+				flex-wrap: wrap;
+				gap: 12px;
+				margin-top: 22px;
 			}
 			.dnth-btn-video-trigger {
 				display: inline-flex;
@@ -1012,19 +1019,20 @@ $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/88016861
 		$next_post   = get_next_post();
 		?>
 
-		<section class="dnth-single-hero" aria-label="<?php esc_attr_e( 'Project Header and Breadcrumb', 'devnahian' ); ?>">
-			<div class="dnth-container dnth-single-hero-inner">
-				<nav class="dnth-single-breadcrumb" aria-label="<?php esc_attr_e( 'Breadcrumb', 'devnahian' ); ?>">
+		<!-- Hero & Breadcrumb (Exact Match with Template Projects) -->
+		<section class="dnth-projects-hero" aria-label="<?php esc_attr_e( 'Project Header and Breadcrumb', 'devnahian' ); ?>">
+			<div class="dnth-container dnth-projects-hero-inner">
+				<nav class="dnth-breadcrumb" aria-label="<?php esc_attr_e( 'Breadcrumb', 'devnahian' ); ?>">
 					<a href="<?php echo esc_url( home_url( '/' ) ); ?>">
 						<svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
 						<span><?php esc_html_e( 'Home', 'devnahian' ); ?></span>
 					</a>
-					<span aria-hidden="true">/</span>
+					<span class="dnth-breadcrumb-sep" aria-hidden="true">/</span>
 					<a href="<?php echo esc_url( $archive_url ); ?>">
 						<span><?php esc_html_e( 'Projects', 'devnahian' ); ?></span>
 					</a>
-					<span aria-hidden="true">/</span>
-					<span><?php echo esc_html( $project_title ); ?></span>
+					<span class="dnth-breadcrumb-sep" aria-hidden="true">/</span>
+					<span class="dnth-breadcrumb-current"><?php echo esc_html( $project_title ); ?></span>
 				</nav>
 
 				<div class="dnth-single-badge-pill">
@@ -1035,7 +1043,7 @@ $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/88016861
 				<h1><?php echo esc_html( $project_title ); ?></h1>
 
 				<?php if ( '' !== $short_desc ) : ?>
-					<p class="dnth-single-lead"><?php echo esc_html( $short_desc ); ?></p>
+					<p><?php echo esc_html( $short_desc ); ?></p>
 				<?php endif; ?>
 
 				<?php if ( '' !== $proj_live || '' !== $proj_dl || $has_video ) : ?>
