@@ -2,14 +2,14 @@
 /**
  * Today's Total Post Views (Top), Tabbed Post Milestones (+N Today Achievement Badges),
  * Leaderboard with Period Top 20 Filter (Today / Yesterday / 7 Days / 15 Days),
- * Category Filter, Clean 7-Day Trending List, and Pages & CPT Views Tab (excluding lessons).
+ * Category Filter, Clean 7-Day Trending List, and Pages & CPT Views Tab (ordered by Today Views).
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'DNTH_ANALYTICS_CACHE_KEY', 'dnth_admin_post_analytics_v15' );
+define( 'DNTH_ANALYTICS_CACHE_KEY', 'dnth_admin_post_analytics_v16' );
 
 /**
  * Register "Analytics" submenu page under Posts.
@@ -300,7 +300,8 @@ function devnahian_get_leaderboard_period_map( $range_key ) {
 }
 
 /**
- * Fetch all published WordPress Pages & Custom Post Types (excluding lessons) with total views and today's views.
+ * Fetch all published WordPress Pages & Custom Post Types (excluding lessons),
+ * ordered by Today Views DESC, then Total Views DESC.
  *
  * @return array<int,array<string,mixed>>
  */
@@ -332,8 +333,7 @@ function devnahian_get_page_views_rows() {
 			AND pm.meta_key = '_dnth_page_views'
 		WHERE p.post_type IN ({$placeholders})
 			AND p.post_status = 'publish'
-		GROUP BY p.ID, p.post_title, p.post_type, p.post_modified
-		ORDER BY total_views DESC, p.post_title ASC",
+		GROUP BY p.ID, p.post_title, p.post_type, p.post_modified",
 		...$cpt_types
 	);
 
@@ -354,6 +354,7 @@ function devnahian_get_page_views_rows() {
 			$list[] = array(
 				'id'          => $pid,
 				'title'       => $title,
+				'title_sort'  => strtolower( $title ),
 				'post_type'   => $ptype_key,
 				'type_label'  => $pt_label,
 				'views'       => absint( $r->total_views ),
@@ -364,6 +365,21 @@ function devnahian_get_page_views_rows() {
 			);
 		}
 	}
+
+	usort(
+		$list,
+		function ( $a, $b ) {
+			$cmp = ( (int) ( $b['today_views'] ?? 0 ) ) <=> ( (int) ( $a['today_views'] ?? 0 ) );
+			if ( 0 !== $cmp ) {
+				return $cmp;
+			}
+			$cmp_views = ( (int) ( $b['views'] ?? 0 ) ) <=> ( (int) ( $a['views'] ?? 0 ) );
+			if ( 0 !== $cmp_views ) {
+				return $cmp_views;
+			}
+			return strcmp( (string) ( $a['title_sort'] ?? '' ), (string) ( $b['title_sort'] ?? '' ) );
+		}
+	);
 
 	return $list;
 }
@@ -829,7 +845,7 @@ function devnahian_render_post_analytics_page() {
 		),
 		'pages'       => array(
 			'label'   => __( 'Page & CPT Views', 'devnahian' ),
-			'compare' => __( 'Total & today view/click counts across Pages and Custom Post Types (lessons excluded)', 'devnahian' ),
+			'compare' => __( 'Ordered by Today Views • Pages & Custom Post Types (lessons excluded)', 'devnahian' ),
 			'empty'   => __( 'No published pages or custom post types found.', 'devnahian' ),
 		),
 	);
@@ -1672,15 +1688,26 @@ function devnahian_render_post_analytics_page() {
 				margin-left: 6px;
 				vertical-align: middle;
 			}
-			.dnth-today-pill {
+			.dnth-today-hero-badge {
 				display: inline-flex;
-				align-items: center;
-				padding: 2px 9px;
+				align-items: baseline;
+				gap: 5px;
+				padding: 5px 12px;
 				border-radius: 999px;
-				font-size: 11.5px;
-				font-weight: 700;
-				background: #e0f2fe;
-				color: #0369a1;
+				font-size: 12.5px;
+				font-weight: 800;
+				background: #dcfce7;
+				color: #15803d;
+				border: 1px solid #86efac;
+			}
+			.dnth-today-hero-badge strong {
+				font-size: 15px;
+				font-weight: 800;
+			}
+			.dnth-today-hero-badge.is-zero {
+				background: #f1f5f9;
+				color: #64748b;
+				border-color: #cbd5e1;
 			}
 			.dnth-lb-pagination {
 				display: flex;
@@ -2069,22 +2096,27 @@ function devnahian_render_post_analytics_page() {
 					<table class="wp-list-table widefat fixed striped">
 						<thead>
 							<tr>
-								<th style="width:70px;"><?php esc_html_e( '#', 'devnahian' ); ?></th>
+								<th style="width:165px;"><?php esc_html_e( 'Today Views', 'devnahian' ); ?></th>
 								<th><?php esc_html_e( 'Page / CPT Title', 'devnahian' ); ?></th>
 								<th style="width:160px;"><?php esc_html_e( 'Total Views', 'devnahian' ); ?></th>
-								<th style="width:150px;"><?php esc_html_e( 'Today Views', 'devnahian' ); ?></th>
 								<th style="width:210px;"><?php esc_html_e( 'Last Updated', 'devnahian' ); ?></th>
 							</tr>
 						</thead>
 						<tbody>
-							<?php foreach ( $pages_rows as $p_idx => $pg ) : ?>
+							<?php foreach ( $pages_rows as $pg ) : ?>
 								<?php
+								$pg_today   = (int) ( $pg['today_views'] ?? 0 );
 								$pg_updated = '' !== (string) $pg['updated_raw']
 									? mysql2date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (string) $pg['updated_raw'] )
 									: __( 'N/A', 'devnahian' );
 								?>
 								<tr>
-									<td><strong>#<?php echo esc_html( number_format_i18n( $p_idx + 1 ) ); ?></strong></td>
+									<td>
+										<span class="dnth-today-hero-badge <?php echo $pg_today > 0 ? '' : 'is-zero'; ?>">
+											<strong><?php echo esc_html( number_format_i18n( $pg_today ) ); ?></strong>
+											<span><?php esc_html_e( 'today', 'devnahian' ); ?></span>
+										</span>
+									</td>
 									<td>
 										<strong>
 											<?php if ( '' !== (string) $pg['edit_url'] ) : ?>
@@ -2104,9 +2136,6 @@ function devnahian_render_post_analytics_page() {
 									</td>
 									<td>
 										<strong class="dnth-lb-views-num"><?php echo esc_html( number_format_i18n( (int) $pg['views'] ) ); ?></strong>
-									</td>
-									<td>
-										<span class="dnth-today-pill">+<?php echo esc_html( number_format_i18n( (int) $pg['today_views'] ) ); ?> <?php esc_html_e( 'today', 'devnahian' ); ?></span>
 									</td>
 									<td><?php echo esc_html( $pg_updated ); ?></td>
 								</tr>
