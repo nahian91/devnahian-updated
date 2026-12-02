@@ -7,23 +7,6 @@
 
 defined( 'ABSPATH' ) || exit;
 
-if ( ! function_exists( 'devnahian_get_cover_title' ) ) {
-	/**
-	 * Fallback cover title resolver if helper is not defined.
-	 *
-	 * @param int    $post_id  Post ID.
-	 * @param string $meta_key Meta key storing custom cover title.
-	 * @return string
-	 */
-	function devnahian_get_cover_title( $post_id, $meta_key ) {
-		$custom = (string) get_post_meta( $post_id, $meta_key, true );
-		if ( '' !== trim( $custom ) ) {
-			return $custom;
-		}
-		return get_the_title( $post_id );
-	}
-}
-
 if ( ! function_exists( 'devnahian_sanitize_project_svg' ) ) {
 	/**
 	 * Fallback inline SVG sanitizer if CPT helper is not already loaded.
@@ -165,7 +148,7 @@ if ( ! function_exists( 'devnahian_get_project_cover_palette' ) ) {
 	/**
 	 * Resolve a deterministic visual palette for project fallback CSS thumbnails.
 	 *
-	 * @param string $seed_text Seed string (tech stack or project title/slug).
+	 * @param string $seed_text Seed string (badge or project title/slug).
 	 * @return array{bg:string,accent:string,pill_bg:string,pill_border:string,pill_text:string}
 	 */
 	function devnahian_get_project_cover_palette( $seed_text ) {
@@ -229,7 +212,7 @@ if ( ! function_exists( 'devnahian_get_project_cover_palette' ) ) {
 
 if ( ! function_exists( 'devnahian_enqueue_projects_cover_styles' ) ) {
 	/**
-	 * Enqueue professional CSS thumbnail styles for projects (SVG, featured image, or fallback cover).
+	 * Enqueue styles for category filter tabs, SVG animations, and clean project cards.
 	 */
 	function devnahian_enqueue_projects_cover_styles() {
 		if ( is_admin() ) {
@@ -243,10 +226,77 @@ if ( ! function_exists( 'devnahian_enqueue_projects_cover_styles' ) ) {
 		}
 
 		$css = '
+			/* Category Filter Tabs */
+			.dnth-project-tabs {
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				flex-wrap: wrap;
+				gap: 10px;
+				margin-bottom: 36px;
+			}
+			.dnth-project-tab-btn {
+				display: inline-flex;
+				align-items: center;
+				gap: 7px;
+				padding: 10px 20px;
+				border-radius: 999px;
+				font-size: 14px;
+				font-weight: 700;
+				line-height: 1;
+				color: #334155;
+				background: #ffffff;
+				border: 1.5px solid #e2e8f0;
+				cursor: pointer;
+				transition: all 0.2s ease;
+			}
+			.dnth-project-tab-btn:hover {
+				border-color: #0284c7;
+				color: #0284c7;
+				transform: translateY(-1px);
+			}
+			.dnth-project-tab-btn.is-active {
+				background: #0f172a;
+				border-color: #0f172a;
+				color: #ffffff;
+				box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
+			}
+			.dnth-project-tab-count {
+				font-size: 11.5px;
+				font-weight: 700;
+				padding: 2px 7px;
+				border-radius: 999px;
+				background: #f1f5f9;
+				color: #475569;
+			}
+			.dnth-project-tab-btn.is-active .dnth-project-tab-count {
+				background: rgba(255, 255, 255, 0.16);
+				color: #e2e8f0;
+			}
+
+			/* Project Card Structure: Thumbnail -> Badge -> Heading -> Short Desc -> Button */
+			.dnth-projects-section .dnth-project-card {
+				display: flex;
+				flex-direction: column;
+				background: #ffffff;
+				border: 1px solid #e2e8f0;
+				border-radius: 16px;
+				overflow: hidden;
+				transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+			}
+			.dnth-projects-section .dnth-project-card:hover {
+				transform: translateY(-4px);
+				border-color: #93c5fd;
+				box-shadow: 0 14px 30px rgba(15, 23, 42, 0.08);
+			}
+			.dnth-projects-section .dnth-project-card.is-hidden {
+				display: none;
+			}
 			.dnth-projects-section .dnth-project-cover {
-				aspect-ratio: 16 / 10;
+				aspect-ratio: 3 / 2;
 				min-height: 215px;
 				overflow: hidden;
+				background: #090d16;
 			}
 			.dnth-projects-section .dnth-project-cover a {
 				display: block;
@@ -256,7 +306,6 @@ if ( ! function_exists( 'devnahian_enqueue_projects_cover_styles' ) ) {
 			.dnth-project-svg-wrap {
 				width: 100%;
 				height: 100%;
-				min-height: 215px;
 				display: block;
 				overflow: hidden;
 			}
@@ -364,6 +413,84 @@ if ( ! function_exists( 'devnahian_enqueue_projects_cover_styles' ) ) {
 				font-size: 11px;
 				color: #cbd5e1;
 			}
+			.dnth-projects-section .dnth-project-body {
+				flex: 1;
+				display: flex;
+				flex-direction: column;
+				padding: 22px 24px 24px;
+			}
+			.dnth-project-badge-row {
+				margin-bottom: 12px;
+			}
+			.dnth-project-badge {
+				display: inline-flex;
+				align-items: center;
+				padding: 4px 12px;
+				border-radius: 999px;
+				font-size: 12px;
+				font-weight: 700;
+				letter-spacing: 0.3px;
+				background: #e0f2fe;
+				color: #0369a1;
+				border: 1px solid #bae6fd;
+			}
+			.dnth-projects-section .dnth-project-title {
+				margin: 0 0 10px;
+				font-size: 20px;
+				font-weight: 800;
+				line-height: 1.32;
+				color: #0f172a;
+			}
+			.dnth-projects-section .dnth-project-title a {
+				color: inherit;
+				text-decoration: none;
+			}
+			.dnth-projects-section .dnth-project-title a:hover {
+				color: #0284c7;
+			}
+			.dnth-projects-section .dnth-project-excerpt {
+				margin: 0 0 20px;
+				font-size: 14.5px;
+				line-height: 1.6;
+				color: #475569;
+			}
+			.dnth-projects-section .dnth-project-foot {
+				margin-top: auto;
+			}
+
+			/* Subtle SVG Animations */
+			@keyframes dnthSvgPulse {
+				0%, 100% { opacity: 1; transform: scale(1); }
+				50% { opacity: 0.45; transform: scale(1.22); }
+			}
+			@keyframes dnthSvgFloat {
+				0%, 100% { transform: translateY(0); }
+				50% { transform: translateY(-5px); }
+			}
+			@keyframes dnthSvgGlow {
+				0%, 100% { opacity: 0.85; }
+				50% { opacity: 1; }
+			}
+			.dnth-svg-pulse {
+				transform-box: fill-box;
+				transform-origin: center;
+				animation: dnthSvgPulse 2.4s ease-in-out infinite;
+			}
+			.dnth-svg-float {
+				transform-box: fill-box;
+				transform-origin: center;
+				animation: dnthSvgFloat 4.6s ease-in-out infinite;
+			}
+			.dnth-svg-glow {
+				animation: dnthSvgGlow 5s ease-in-out infinite;
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.dnth-svg-pulse,
+				.dnth-svg-float,
+				.dnth-svg-glow {
+					animation: none;
+				}
+			}
 		';
 
 		wp_add_inline_style( $handle, $css );
@@ -394,51 +521,87 @@ get_header();
 	<section class="dnth-projects-section">
 		<div class="dnth-container">
 			<?php
+			$categories = get_terms(
+				array(
+					'taxonomy'   => 'project_category',
+					'hide_empty' => true,
+				)
+			);
+
 			$args = array(
 				'post_type'           => 'projects',
 				'post_status'         => 'publish',
 				'posts_per_page'      => 24,
 				'ignore_sticky_posts' => true,
 				'no_found_rows'       => true,
-				'orderby'             => 'date',
-				'order'               => 'DESC',
+				'orderby'             => 'rand',
 			);
 
 			$projects_query = new WP_Query( $args );
 
 			if ( $projects_query->have_posts() ) :
+				$total_found = (int) $projects_query->post_count;
 				?>
-				<div class="dnth-projects-grid">
+				<?php if ( ! is_wp_error( $categories ) && ! empty( $categories ) ) : ?>
+					<div class="dnth-project-tabs" role="tablist" aria-label="<?php esc_attr_e( 'Filter projects by category', 'devnahian' ); ?>">
+						<button type="button" class="dnth-project-tab-btn is-active" data-filter="all" aria-selected="true">
+							<span><?php esc_html_e( 'All Projects', 'devnahian' ); ?></span>
+							<span class="dnth-project-tab-count"><?php echo esc_html( number_format_i18n( $total_found ) ); ?></span>
+						</button>
+						<?php foreach ( $categories as $cat_term ) : ?>
+							<button
+								type="button"
+								class="dnth-project-tab-btn"
+								data-filter="<?php echo esc_attr( $cat_term->slug ); ?>"
+								aria-selected="false"
+							>
+								<span><?php echo esc_html( $cat_term->name ); ?></span>
+								<span class="dnth-project-tab-count"><?php echo esc_html( number_format_i18n( (int) $cat_term->count ) ); ?></span>
+							</button>
+						<?php endforeach; ?>
+					</div>
+				<?php endif; ?>
+
+				<div class="dnth-projects-grid" id="dnth-projects-grid">
 					<?php
 					while ( $projects_query->have_posts() ) :
 						$projects_query->the_post();
-						$project_id          = get_the_ID();
-						$details_url         = get_permalink( $project_id );
-						$display_cover_title = devnahian_get_cover_title( $project_id, '_project_cover_title' );
-						$description         = (string) get_post_meta( $project_id, '_project_description', true );
-						$raw_svg             = (string) get_post_meta( $project_id, '_project_svg_code', true );
-						$clean_svg           = devnahian_sanitize_project_svg( $raw_svg );
-						$version             = (string) get_post_meta( $project_id, '_project_version', true );
-						$tech_stack          = get_post_meta( $project_id, '_project_tech_stack', true );
-						$features            = get_post_meta( $project_id, '_project_features', true );
-						$tag_label           = __( 'Web Project', 'devnahian' );
+						$project_id    = get_the_ID();
+						$project_title = get_the_title( $project_id );
+						$details_url   = get_permalink( $project_id );
 
-						$primary_tech = '';
-						if ( is_array( $tech_stack ) && ! empty( $tech_stack ) ) {
-							foreach ( $tech_stack as $t_val ) {
-								if ( '' !== trim( (string) $t_val ) ) {
-									$primary_tech = trim( (string) $t_val );
-									break;
+						// Resolve categories for tab filtering.
+						$post_terms = get_the_terms( $project_id, 'project_category' );
+						$term_slugs = array();
+						$first_cat  = '';
+						if ( ! is_wp_error( $post_terms ) && ! empty( $post_terms ) ) {
+							foreach ( $post_terms as $term_item ) {
+								$term_slugs[] = $term_item->slug;
+								if ( '' === $first_cat ) {
+									$first_cat = $term_item->name;
 								}
 							}
-						} elseif ( is_string( $tech_stack ) && '' !== trim( $tech_stack ) ) {
-							$parts        = explode( ',', $tech_stack );
-							$primary_tech = trim( (string) $parts[0] );
+						}
+						$cats_attr = implode( ' ', $term_slugs );
+
+						// Badge: custom _project_badge -> primary category -> fallback label.
+						$custom_badge = trim( (string) get_post_meta( $project_id, '_project_badge', true ) );
+						$badge_label  = '' !== $custom_badge ? $custom_badge : ( '' !== $first_cat ? $first_cat : __( 'Web Project', 'devnahian' ) );
+
+						// Short Description with fallback to Long / Legacy Description.
+						$short_desc = trim( (string) get_post_meta( $project_id, '_project_short_description', true ) );
+						if ( '' === $short_desc ) {
+							$short_desc = trim( (string) get_post_meta( $project_id, '_project_long_description', true ) );
+						}
+						if ( '' === $short_desc ) {
+							$short_desc = trim( (string) get_post_meta( $project_id, '_project_description', true ) );
 						}
 
-						$badge_text = '' !== $primary_tech ? $primary_tech : $tag_label;
-						$palette    = devnahian_get_project_cover_palette( $badge_text . ' ' . $display_cover_title );
+						$raw_svg   = (string) get_post_meta( $project_id, '_project_svg_code', true );
+						$clean_svg = devnahian_sanitize_project_svg( $raw_svg );
+						$version   = trim( (string) get_post_meta( $project_id, '_project_version', true ) );
 
+						$palette     = devnahian_get_project_cover_palette( $badge_label . ' ' . $project_title );
 						$cover_style = sprintf(
 							'--dnth-proj-bg:%1$s;--dnth-proj-accent:%2$s;--dnth-proj-pill-bg:%3$s;--dnth-proj-pill-border:%4$s;--dnth-proj-pill-text:%5$s;',
 							$palette['bg'],
@@ -448,11 +611,16 @@ get_header();
 							$palette['pill_text']
 						);
 						?>
-						<article id="post-<?php echo (int) $project_id; ?>" <?php post_class( 'dnth-project-card' ); ?>>
+						<article
+							id="post-<?php echo (int) $project_id; ?>"
+							<?php post_class( 'dnth-project-card' ); ?>
+							data-categories="<?php echo esc_attr( $cats_attr ); ?>"
+						>
+							<!-- 1. Thumbnail -->
 							<div class="dnth-project-cover">
 								<a href="<?php echo esc_url( $details_url ); ?>">
 									<?php if ( '' !== $clean_svg ) : ?>
-										<div class="dnth-project-svg-wrap" role="img" aria-label="<?php echo esc_attr( $display_cover_title ); ?>">
+										<div class="dnth-project-svg-wrap" role="img" aria-label="<?php echo esc_attr( $project_title ); ?>">
 											<?php echo $clean_svg; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 										</div>
 									<?php elseif ( has_post_thumbnail( $project_id ) ) : ?>
@@ -463,7 +631,7 @@ get_header();
 												'medium_large',
 												array(
 													'loading' => 'lazy',
-													'alt'     => $display_cover_title,
+													'alt'     => $project_title,
 												)
 											)
 										);
@@ -477,12 +645,12 @@ get_header();
 												<span class="dnth-project-cover-dots" aria-hidden="true">
 													<span></span><span></span><span></span>
 												</span>
-												<span class="dnth-project-cover-pill"><?php echo esc_html( $badge_text ); ?></span>
+												<span class="dnth-project-cover-pill"><?php echo esc_html( $badge_label ); ?></span>
 											</div>
-											<h3 class="dnth-project-cover-heading"><?php echo esc_html( $display_cover_title ); ?></h3>
+											<h3 class="dnth-project-cover-heading"><?php echo esc_html( $project_title ); ?></h3>
 											<div class="dnth-project-cover-foot">
 												<span><?php esc_html_e( 'Case Study', 'devnahian' ); ?></span>
-												<span><?php echo esc_html( '' !== trim( $version ) ? $version : get_the_date( 'Y', $project_id ) ); ?></span>
+												<span><?php echo esc_html( '' !== $version ? $version : get_the_date( 'Y', $project_id ) ); ?></span>
 											</div>
 										</div>
 									<?php endif; ?>
@@ -490,43 +658,24 @@ get_header();
 							</div>
 
 							<div class="dnth-project-body">
-								<div class="dnth-project-meta-top">
-									<span class="dnth-project-tag"><?php echo esc_html( $tag_label ); ?></span>
-									<?php if ( '' !== $version ) : ?>
-										<span class="dnth-project-version"><?php echo esc_html( $version ); ?></span>
-									<?php endif; ?>
+								<!-- 2. Badge -->
+								<div class="dnth-project-badge-row">
+									<span class="dnth-project-badge"><?php echo esc_html( $badge_label ); ?></span>
 								</div>
 
+								<!-- 3. Heading -->
 								<h2 class="dnth-project-title">
 									<a href="<?php echo esc_url( $details_url ); ?>">
-										<?php the_title(); ?>
+										<?php echo esc_html( $project_title ); ?>
 									</a>
 								</h2>
 
-								<?php if ( '' !== $description ) : ?>
-									<p class="dnth-project-excerpt"><?php echo esc_html( wp_trim_words( $description, 20, '...' ) ); ?></p>
+								<!-- 4. Short Description -->
+								<?php if ( '' !== $short_desc ) : ?>
+									<p class="dnth-project-excerpt"><?php echo esc_html( wp_trim_words( $short_desc, 22, '...' ) ); ?></p>
 								<?php endif; ?>
 
-								<?php if ( is_array( $tech_stack ) && ! empty( $tech_stack ) ) : ?>
-									<ul class="dnth-project-tech-list">
-										<?php foreach ( array_slice( $tech_stack, 0, 3 ) as $tech_item ) : ?>
-											<?php if ( '' !== trim( (string) $tech_item ) ) : ?>
-												<li class="dnth-project-tech-item"><?php echo esc_html( $tech_item ); ?></li>
-											<?php endif; ?>
-										<?php endforeach; ?>
-									</ul>
-								<?php endif; ?>
-
-								<?php if ( is_array( $features ) && ! empty( $features ) ) : ?>
-									<ul class="dnth-project-features-preview">
-										<?php foreach ( array_slice( $features, 0, 2 ) as $feature_item ) : ?>
-											<?php if ( '' !== trim( (string) $feature_item ) ) : ?>
-												<li><?php echo esc_html( $feature_item ); ?></li>
-											<?php endif; ?>
-										<?php endforeach; ?>
-									</ul>
-								<?php endif; ?>
-
+								<!-- 5. Button -->
 								<div class="dnth-project-foot">
 									<a href="<?php echo esc_url( $details_url ); ?>" class="dnth-project-details-btn">
 										<span><?php esc_html_e( 'Project Details', 'devnahian' ); ?></span>
@@ -539,6 +688,41 @@ get_header();
 					endwhile;
 					?>
 				</div>
+
+				<script>
+				document.addEventListener('DOMContentLoaded', function() {
+					const tabs = document.querySelectorAll('.dnth-project-tab-btn');
+					const cards = document.querySelectorAll('#dnth-projects-grid .dnth-project-card');
+					if (!tabs.length || !cards.length) return;
+
+					tabs.forEach(function(tab) {
+						tab.addEventListener('click', function() {
+							const filter = tab.getAttribute('data-filter');
+
+							tabs.forEach(function(btn) {
+								btn.classList.remove('is-active');
+								btn.setAttribute('aria-selected', 'false');
+							});
+							tab.classList.add('is-active');
+							tab.setAttribute('aria-selected', 'true');
+
+							cards.forEach(function(card) {
+								if ('all' === filter) {
+									card.classList.remove('is-hidden');
+									return;
+								}
+								const rawCats = card.getAttribute('data-categories') || '';
+								const catList = rawCats.split(/\s+/).filter(Boolean);
+								if (catList.includes(filter)) {
+									card.classList.remove('is-hidden');
+								} else {
+									card.classList.add('is-hidden');
+								}
+							});
+						});
+					});
+				});
+				</script>
 				<?php
 			else :
 				get_template_part( 'template-parts/content', 'none' );

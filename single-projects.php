@@ -1,6 +1,6 @@
 <?php
 /**
- * The template for displaying single project items.
+ * The template for displaying single project items with Gallery & Video Popup Modals.
  *
  * @package devnahian
  */
@@ -29,7 +29,7 @@ if ( ! function_exists( 'devnahian_resolve_project_video' ) ) {
 				$segments = explode( '/', $path );
 				$vid      = preg_replace( '/[^A-Za-z0-9_-]/', '', (string) ( $segments[0] ?? '' ) );
 				if ( '' !== $vid ) {
-					return array( 'type' => 'iframe', 'src' => 'https://www.youtube.com/embed/' . $vid );
+					return array( 'type' => 'iframe', 'src' => 'https://www.youtube.com/embed/' . $vid . '?autoplay=1&rel=0' );
 				}
 			} elseif ( false !== strpos( $host, 'youtube.com' ) ) {
 				$vid = '';
@@ -46,13 +46,13 @@ if ( ! function_exists( 'devnahian_resolve_project_video' ) ) {
 				}
 				$vid = preg_replace( '/[^A-Za-z0-9_-]/', '', $vid );
 				if ( '' !== $vid ) {
-					return array( 'type' => 'iframe', 'src' => 'https://www.youtube.com/embed/' . $vid );
+					return array( 'type' => 'iframe', 'src' => 'https://www.youtube.com/embed/' . $vid . '?autoplay=1&rel=0' );
 				}
 			} elseif ( false !== strpos( $host, 'vimeo.com' ) ) {
 				$segments = explode( '/', $path );
 				$vid      = preg_replace( '/[^0-9]/', '', (string) end( $segments ) );
 				if ( '' !== $vid ) {
-					return array( 'type' => 'iframe', 'src' => 'https://player.vimeo.com/video/' . $vid );
+					return array( 'type' => 'iframe', 'src' => 'https://player.vimeo.com/video/' . $vid . '?autoplay=1' );
 				}
 			}
 		}
@@ -209,7 +209,7 @@ if ( ! function_exists( 'devnahian_get_project_cover_palette' ) ) {
 	/**
 	 * Resolve a deterministic visual palette for project fallback CSS thumbnails.
 	 *
-	 * @param string $seed_text Seed string (tech stack or project title/slug).
+	 * @param string $seed_text Seed string (badge or project title/slug).
 	 * @return array{bg:string,accent:string,pill_bg:string,pill_border:string,pill_text:string}
 	 */
 	function devnahian_get_project_cover_palette( $seed_text ) {
@@ -273,7 +273,7 @@ if ( ! function_exists( 'devnahian_get_project_cover_palette' ) ) {
 
 if ( ! function_exists( 'devnahian_enqueue_single_project_cover_styles' ) ) {
 	/**
-	 * Ensure single project SVG cover and CSS fallback thumbnail styles are always present.
+	 * Enqueue elevated single project UI, SVG animations, Gallery Grid & Lightbox/Video Modals.
 	 */
 	function devnahian_enqueue_single_project_cover_styles() {
 		if ( is_admin() || ! is_singular( 'projects' ) ) {
@@ -287,22 +287,95 @@ if ( ! function_exists( 'devnahian_enqueue_single_project_cover_styles' ) ) {
 		}
 
 		$css = '
+			/* Hero Badge & Actions */
+			.dnth-single-badge-pill {
+				display: inline-flex;
+				align-items: center;
+				gap: 7px;
+				padding: 5px 14px;
+				border-radius: 999px;
+				font-size: 12.5px;
+				font-weight: 700;
+				letter-spacing: 0.4px;
+				background: rgba(56, 189, 248, 0.14);
+				border: 1px solid rgba(56, 189, 248, 0.35);
+				color: #38bdf8;
+				margin-bottom: 14px;
+			}
+			.dnth-single-badge-dot {
+				width: 7px;
+				height: 7px;
+				border-radius: 999px;
+				background: #38bdf8;
+			}
+			.dnth-btn-video-trigger {
+				display: inline-flex;
+				align-items: center;
+				gap: 8px;
+				background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%);
+				color: #ffffff !important;
+				border: none;
+				box-shadow: 0 6px 18px rgba(244, 63, 94, 0.28);
+				cursor: pointer;
+			}
+			.dnth-btn-video-trigger:hover {
+				transform: translateY(-2px);
+				box-shadow: 0 10px 24px rgba(244, 63, 94, 0.36);
+			}
+
+			/* Main Cover & SVG Wrapper */
+			.dnth-single-cover {
+				position: relative;
+				border-radius: 18px;
+				overflow: hidden;
+				border: 1px solid #e2e8f0;
+				box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+				margin-bottom: 28px;
+				background: #07090f;
+			}
 			.dnth-single-svg-wrap {
 				width: 100%;
 				display: block;
 				overflow: hidden;
-				border-radius: inherit;
 			}
 			.dnth-single-svg-wrap svg {
 				width: 100%;
 				height: auto;
 				display: block;
 			}
+			.dnth-cover-video-overlay-btn {
+				position: absolute;
+				bottom: 20px;
+				right: 20px;
+				z-index: 5;
+				display: inline-flex;
+				align-items: center;
+				gap: 9px;
+				padding: 11px 20px;
+				border-radius: 999px;
+				background: rgba(15, 23, 42, 0.88);
+				backdrop-filter: blur(8px);
+				-webkit-backdrop-filter: blur(8px);
+				border: 1px solid rgba(255, 255, 255, 0.22);
+				color: #ffffff;
+				font-size: 13.5px;
+				font-weight: 700;
+				cursor: pointer;
+				box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+				transition: all 0.2s ease;
+			}
+			.dnth-cover-video-overlay-btn:hover {
+				background: #e11d48;
+				border-color: #fb7185;
+				transform: translateY(-2px);
+			}
+
+			/* Fallback Cover Frame */
 			.dnth-single-cover-frame {
 				position: relative;
 				width: 100%;
-				min-height: 300px;
-				padding: 28px 30px;
+				min-height: 310px;
+				padding: 32px 34px;
 				display: flex;
 				flex-direction: column;
 				justify-content: space-between;
@@ -388,6 +461,306 @@ if ( ! function_exists( 'devnahian_enqueue_single_project_cover_styles' ) ) {
 				font-size: 11.5px;
 				color: #cbd5e1;
 			}
+
+			/* Article & Key Features Grid */
+			.dnth-single-article {
+				background: #ffffff;
+				border: 1px solid #e2e8f0;
+				border-radius: 18px;
+				padding: 30px 32px;
+				margin-bottom: 28px;
+				box-shadow: 0 4px 16px rgba(15, 23, 42, 0.03);
+			}
+			.dnth-single-article h2 {
+				margin-top: 0;
+				font-size: 22px;
+				font-weight: 800;
+				color: #0f172a;
+			}
+			.dnth-single-desc-text {
+				font-size: 15.5px;
+				line-height: 1.75;
+				color: #334155;
+				white-space: pre-line;
+			}
+			.dnth-single-features-block {
+				margin-top: 26px;
+				padding-top: 24px;
+				border-top: 1px solid #f1f5f9;
+			}
+			.dnth-single-features-block h3 {
+				margin: 0 0 16px;
+				font-size: 18px;
+				font-weight: 800;
+				color: #0f172a;
+			}
+			.dnth-single-features-list {
+				list-style: none;
+				margin: 0;
+				padding: 0;
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+				gap: 12px;
+			}
+			.dnth-single-features-list li {
+				display: flex;
+				align-items: flex-start;
+				gap: 10px;
+				padding: 12px 14px;
+				background: #f8fafc;
+				border: 1px solid #e2e8f0;
+				border-radius: 12px;
+				font-size: 14px;
+				font-weight: 600;
+				color: #1e293b;
+				line-height: 1.45;
+			}
+			.dnth-feat-check {
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				width: 20px;
+				height: 20px;
+				border-radius: 999px;
+				background: #dcfce7;
+				color: #15803d;
+				font-size: 12px;
+				font-weight: 800;
+				flex-shrink: 0;
+				margin-top: 1px;
+			}
+
+			/* Project Screenshots Gallery Grid */
+			.dnth-single-gallery-box {
+				background: #ffffff;
+				border: 1px solid #e2e8f0;
+				border-radius: 18px;
+				padding: 28px 32px;
+				margin-bottom: 28px;
+				box-shadow: 0 4px 16px rgba(15, 23, 42, 0.03);
+			}
+			.dnth-single-gallery-head {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 12px;
+				margin-bottom: 18px;
+			}
+			.dnth-single-gallery-head h2 {
+				margin: 0;
+				font-size: 20px;
+				font-weight: 800;
+				color: #0f172a;
+			}
+			.dnth-single-gallery-count {
+				font-size: 12.5px;
+				font-weight: 700;
+				padding: 4px 11px;
+				border-radius: 999px;
+				background: #f1f5f9;
+				color: #475569;
+			}
+			.dnth-single-gallery-grid {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+				gap: 16px;
+			}
+			.dnth-gallery-thumb-btn {
+				position: relative;
+				display: block;
+				width: 100%;
+				padding: 0;
+				border: 1px solid #e2e8f0;
+				border-radius: 14px;
+				overflow: hidden;
+				aspect-ratio: 16 / 10;
+				background: #0f172a;
+				cursor: pointer;
+				transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+			}
+			.dnth-gallery-thumb-btn:hover {
+				transform: translateY(-3px);
+				border-color: #38bdf8;
+				box-shadow: 0 12px 24px rgba(15, 23, 42, 0.12);
+			}
+			.dnth-gallery-thumb-btn img {
+				width: 100%;
+				height: 100%;
+				object-fit: cover;
+				display: block;
+				transition: transform 0.35s ease;
+			}
+			.dnth-gallery-thumb-btn:hover img {
+				transform: scale(1.05);
+			}
+			.dnth-gallery-zoom-badge {
+				position: absolute;
+				inset: 0;
+				background: rgba(15, 23, 42, 0.42);
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				opacity: 0;
+				transition: opacity 0.2s ease;
+			}
+			.dnth-gallery-thumb-btn:hover .dnth-gallery-zoom-badge {
+				opacity: 1;
+			}
+			.dnth-gallery-zoom-badge span {
+				display: inline-flex;
+				align-items: center;
+				gap: 6px;
+				padding: 7px 14px;
+				border-radius: 999px;
+				background: rgba(255, 255, 255, 0.95);
+				color: #0f172a;
+				font-size: 12px;
+				font-weight: 700;
+			}
+
+			/* Popup Modal Overlay (Shared for Gallery Lightbox & Video Player) */
+			.dnth-modal-backdrop {
+				position: fixed;
+				inset: 0;
+				z-index: 99999;
+				background: rgba(5, 9, 20, 0.90);
+				backdrop-filter: blur(8px);
+				-webkit-backdrop-filter: blur(8px);
+				display: none;
+				align-items: center;
+				justify-content: center;
+				padding: 24px;
+			}
+			.dnth-modal-backdrop.is-open {
+				display: flex;
+			}
+			.dnth-modal-dialog {
+				position: relative;
+				width: 100%;
+				max-width: 1040px;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				gap: 14px;
+			}
+			.dnth-modal-top-bar {
+				width: 100%;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				color: #e2e8f0;
+				font-size: 14px;
+				font-weight: 700;
+			}
+			.dnth-modal-close {
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				width: 40px;
+				height: 40px;
+				border-radius: 999px;
+				border: 1px solid rgba(255, 255, 255, 0.22);
+				background: rgba(255, 255, 255, 0.1);
+				color: #ffffff;
+				font-size: 22px;
+				line-height: 1;
+				cursor: pointer;
+				transition: all 0.18s ease;
+			}
+			.dnth-modal-close:hover {
+				background: #ef4444;
+				border-color: #ef4444;
+			}
+			.dnth-modal-stage {
+				position: relative;
+				width: 100%;
+				background: #090d16;
+				border-radius: 16px;
+				overflow: hidden;
+				border: 1px solid rgba(255, 255, 255, 0.15);
+				box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+				display: flex;
+				align-items: center;
+				justify-content: center;
+			}
+			.dnth-modal-stage img {
+				max-width: 100%;
+				max-height: 78vh;
+				width: auto;
+				height: auto;
+				display: block;
+			}
+			.dnth-modal-video-ratio {
+				position: relative;
+				width: 100%;
+				aspect-ratio: 16 / 9;
+			}
+			.dnth-modal-video-ratio iframe,
+			.dnth-modal-video-ratio video {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+				border: 0;
+			}
+			.dnth-modal-nav-btn {
+				position: absolute;
+				top: 50%;
+				transform: translateY(-50%);
+				z-index: 3;
+				width: 44px;
+				height: 44px;
+				border-radius: 999px;
+				border: 1px solid rgba(255, 255, 255, 0.25);
+				background: rgba(15, 23, 42, 0.82);
+				color: #ffffff;
+				font-size: 20px;
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				cursor: pointer;
+				transition: all 0.18s ease;
+			}
+			.dnth-modal-nav-btn:hover {
+				background: #0284c7;
+				border-color: #38bdf8;
+			}
+			.dnth-modal-nav-btn.is-prev { left: 14px; }
+			.dnth-modal-nav-btn.is-next { right: 14px; }
+
+			/* Subtle SVG Animations */
+			@keyframes dnthSvgPulse {
+				0%, 100% { opacity: 1; transform: scale(1); }
+				50% { opacity: 0.45; transform: scale(1.22); }
+			}
+			@keyframes dnthSvgFloat {
+				0%, 100% { transform: translateY(0); }
+				50% { transform: translateY(-5px); }
+			}
+			@keyframes dnthSvgGlow {
+				0%, 100% { opacity: 0.85; }
+				50% { opacity: 1; }
+			}
+			.dnth-svg-pulse {
+				transform-box: fill-box;
+				transform-origin: center;
+				animation: dnthSvgPulse 2.4s ease-in-out infinite;
+			}
+			.dnth-svg-float {
+				transform-box: fill-box;
+				transform-origin: center;
+				animation: dnthSvgFloat 4.6s ease-in-out infinite;
+			}
+			.dnth-svg-glow {
+				animation: dnthSvgGlow 5s ease-in-out infinite;
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.dnth-svg-pulse,
+				.dnth-svg-float,
+				.dnth-svg-glow {
+					animation: none;
+				}
+			}
 		';
 
 		wp_add_inline_style( $handle, $css );
@@ -406,18 +779,66 @@ $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/88016861
 	<?php
 	while ( have_posts() ) :
 		the_post();
-		$post_id      = get_the_ID();
-		$cover_meta   = (string) get_post_meta( $post_id, '_project_cover_title', true );
-		$cover_title  = '' !== trim( $cover_meta ) ? trim( $cover_meta ) : get_the_title( $post_id );
-		$proj_desc    = (string) get_post_meta( $post_id, '_project_description', true );
+		$post_id       = get_the_ID();
+		$project_title = get_the_title( $post_id );
+
+		$short_desc = trim( (string) get_post_meta( $post_id, '_project_short_description', true ) );
+		$long_desc  = trim( (string) get_post_meta( $post_id, '_project_long_description', true ) );
+		if ( '' === $long_desc ) {
+			$long_desc = trim( (string) get_post_meta( $post_id, '_project_description', true ) );
+		}
+		if ( '' === $short_desc && '' !== $long_desc ) {
+			$short_desc = wp_trim_words( $long_desc, 28, '...' );
+		}
+
 		$raw_svg      = (string) get_post_meta( $post_id, '_project_svg_code', true );
 		$clean_svg    = devnahian_sanitize_project_svg( $raw_svg );
-		$proj_live    = (string) get_post_meta( $post_id, '_project_live_url', true );
-		$proj_dl      = (string) get_post_meta( $post_id, '_project_download_url', true );
-		$proj_video   = (string) get_post_meta( $post_id, '_project_video_url', true );
-		$proj_version = (string) get_post_meta( $post_id, '_project_version', true );
+		$proj_live    = trim( (string) get_post_meta( $post_id, '_project_live_url', true ) );
+		$proj_dl      = trim( (string) get_post_meta( $post_id, '_project_download_url', true ) );
+		$proj_video   = trim( (string) get_post_meta( $post_id, '_project_video_url', true ) );
+		$proj_version = trim( (string) get_post_meta( $post_id, '_project_version', true ) );
 		$proj_stack   = get_post_meta( $post_id, '_project_tech_stack', true );
 		$proj_feats   = get_post_meta( $post_id, '_project_features', true );
+
+		// Resolve Badge & Categories.
+		$post_terms = get_the_terms( $post_id, 'project_category' );
+		$cat_names  = array();
+		if ( ! is_wp_error( $post_terms ) && ! empty( $post_terms ) ) {
+			foreach ( $post_terms as $term_item ) {
+				$cat_names[] = $term_item->name;
+			}
+		}
+
+		$custom_badge = trim( (string) get_post_meta( $post_id, '_project_badge', true ) );
+		$badge_text   = '' !== $custom_badge ? $custom_badge : ( ! empty( $cat_names ) ? $cat_names[0] : __( 'Case Study', 'devnahian' ) );
+
+		// Resolve Gallery Images (Media Library attachment IDs or legacy URLs).
+		$gallery_raw   = get_post_meta( $post_id, '_project_gallery', true );
+		$gallery_items = array();
+		if ( is_array( $gallery_raw ) ) {
+			foreach ( $gallery_raw as $g_item ) {
+				if ( is_numeric( $g_item ) && absint( $g_item ) > 0 ) {
+					$att_id   = absint( $g_item );
+					$full_url = wp_get_attachment_image_url( $att_id, 'full' );
+					$med_url  = wp_get_attachment_image_url( $att_id, 'medium_large' );
+					$alt_text = trim( (string) get_post_meta( $att_id, '_wp_attachment_image_alt', true ) );
+					if ( $full_url ) {
+						$gallery_items[] = array(
+							'full'  => $full_url,
+							'thumb' => $med_url ? $med_url : $full_url,
+							'alt'   => '' !== $alt_text ? $alt_text : $project_title,
+						);
+					}
+				} elseif ( is_string( $g_item ) && '' !== trim( $g_item ) ) {
+					$clean_u         = esc_url_raw( trim( $g_item ) );
+					$gallery_items[] = array(
+						'full'  => $clean_u,
+						'thumb' => $clean_u,
+						'alt'   => $project_title,
+					);
+				}
+			}
+		}
 
 		$stack_tags = array();
 		if ( is_array( $proj_stack ) ) {
@@ -441,8 +862,7 @@ $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/88016861
 			}
 		}
 
-		$badge_text  = ! empty( $stack_tags ) ? $stack_tags[0] : __( 'Web Project', 'devnahian' );
-		$palette     = devnahian_get_project_cover_palette( $badge_text . ' ' . $cover_title );
+		$palette     = devnahian_get_project_cover_palette( $badge_text . ' ' . $project_title );
 		$cover_style = sprintf(
 			'--dnth-proj-bg:%1$s;--dnth-proj-accent:%2$s;--dnth-proj-pill-bg:%3$s;--dnth-proj-pill-border:%4$s;--dnth-proj-pill-text:%5$s;',
 			$palette['bg'],
@@ -453,6 +873,7 @@ $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/88016861
 		);
 
 		$video_embed = devnahian_resolve_project_video( $proj_video );
+		$has_video   = ( '' !== $video_embed['src'] );
 		$has_svg     = ( '' !== $clean_svg );
 		$has_thumb   = has_post_thumbnail( $post_id );
 		$archive_url = get_post_type_archive_link( get_post_type() );
@@ -473,23 +894,36 @@ $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/88016861
 						<span><?php esc_html_e( 'Projects', 'devnahian' ); ?></span>
 					</a>
 					<span aria-hidden="true">/</span>
-					<span><?php the_title(); ?></span>
+					<span><?php echo esc_html( $project_title ); ?></span>
 				</nav>
 
-				<h1><?php the_title(); ?></h1>
+				<div class="dnth-single-badge-pill">
+					<span class="dnth-single-badge-dot" aria-hidden="true"></span>
+					<span><?php echo esc_html( $badge_text ); ?></span>
+				</div>
 
-				<?php if ( '' !== trim( $proj_desc ) ) : ?>
-					<p class="dnth-single-lead"><?php echo esc_html( wp_trim_words( $proj_desc, 28, '...' ) ); ?></p>
+				<h1><?php echo esc_html( $project_title ); ?></h1>
+
+				<?php if ( '' !== $short_desc ) : ?>
+					<p class="dnth-single-lead"><?php echo esc_html( $short_desc ); ?></p>
 				<?php endif; ?>
 
-				<?php if ( '' !== trim( $proj_live ) || '' !== trim( $proj_dl ) ) : ?>
+				<?php if ( '' !== $proj_live || '' !== $proj_dl || $has_video ) : ?>
 					<div class="dnth-single-hero-actions">
-						<?php if ( '' !== trim( $proj_live ) ) : ?>
+						<?php if ( '' !== $proj_live ) : ?>
 							<a href="<?php echo esc_url( $proj_live ); ?>" target="_blank" rel="noopener noreferrer" class="dnth-btn dnth-btn-primary">
 								<?php esc_html_e( 'View Live Project', 'devnahian' ); ?> &nearr;
 							</a>
 						<?php endif; ?>
-						<?php if ( '' !== trim( $proj_dl ) ) : ?>
+
+						<?php if ( $has_video ) : ?>
+							<button type="button" class="dnth-btn dnth-btn-video-trigger dnth-js-open-video">
+								<svg width="15" height="15" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+								<span><?php esc_html_e( 'Watch Video Demo', 'devnahian' ); ?></span>
+							</button>
+						<?php endif; ?>
+
+						<?php if ( '' !== $proj_dl ) : ?>
 							<a href="<?php echo esc_url( $proj_dl ); ?>" target="_blank" rel="noopener noreferrer" class="dnth-btn dnth-btn-outline">
 								<?php esc_html_e( 'Download / Repo', 'devnahian' ); ?>
 							</a>
@@ -503,37 +937,15 @@ $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/88016861
 			<div class="dnth-container">
 				<div class="dnth-single-grid">
 					<div class="dnth-single-main">
-						<?php if ( $has_svg || $has_thumb ) : ?>
-							<div class="dnth-single-cover">
-								<?php if ( $has_svg ) : ?>
-									<div class="dnth-single-svg-wrap" role="img" aria-label="<?php echo esc_attr( $cover_title ); ?>">
-										<?php echo $clean_svg; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-									</div>
-								<?php else : ?>
-									<?php echo wp_kses_post( get_the_post_thumbnail( $post_id, 'large', array( 'loading' => 'eager' ) ) ); ?>
-								<?php endif; ?>
-							</div>
-						<?php endif; ?>
-
-						<?php if ( '' !== $video_embed['src'] ) : ?>
-							<div class="dnth-single-video">
-								<div class="dnth-video-frame">
-									<?php if ( 'iframe' === $video_embed['type'] ) : ?>
-										<iframe
-											src="<?php echo esc_url( $video_embed['src'] ); ?>"
-											title="<?php echo esc_attr( get_the_title() ); ?>"
-											allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-											allowfullscreen
-										></iframe>
-									<?php elseif ( 'video' === $video_embed['type'] ) : ?>
-										<video src="<?php echo esc_url( $video_embed['src'] ); ?>" controls preload="metadata"></video>
-									<?php endif; ?>
+						<!-- Featured SVG / Thumbnail / Fallback Cover -->
+						<div class="dnth-single-cover">
+							<?php if ( $has_svg ) : ?>
+								<div class="dnth-single-svg-wrap" role="img" aria-label="<?php echo esc_attr( $project_title ); ?>">
+									<?php echo $clean_svg; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 								</div>
-							</div>
-						<?php endif; ?>
-
-						<?php if ( ! $has_svg && ! $has_thumb && '' === $video_embed['src'] ) : ?>
-							<div class="dnth-single-cover">
+							<?php elseif ( $has_thumb ) : ?>
+								<?php echo wp_kses_post( get_the_post_thumbnail( $post_id, 'large', array( 'loading' => 'eager' ) ) ); ?>
+							<?php else : ?>
 								<div
 									class="dnth-single-cover-frame"
 									style="<?php echo esc_attr( $cover_style ); ?>"
@@ -544,28 +956,41 @@ $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/88016861
 										</span>
 										<span class="dnth-single-cover-pill"><?php echo esc_html( $badge_text ); ?></span>
 									</div>
-									<h2 class="dnth-single-cover-heading"><?php echo esc_html( $cover_title ); ?></h2>
+									<h2 class="dnth-single-cover-heading"><?php echo esc_html( $project_title ); ?></h2>
 									<div class="dnth-single-cover-foot">
-										<span><?php esc_html_e( 'Case Study Showcase', 'devnahian' ); ?></span>
-										<span><?php echo esc_html( '' !== trim( $proj_version ) ? $proj_version : get_the_date( 'Y', $post_id ) ); ?></span>
+										<span><?php esc_html_e( 'Portfolio Showcase', 'devnahian' ); ?></span>
+										<?php if ( '' !== $proj_version ) : ?>
+											<span><?php echo esc_html( $proj_version ); ?></span>
+										<?php endif; ?>
 									</div>
 								</div>
-							</div>
-						<?php endif; ?>
+							<?php endif; ?>
 
-						<?php if ( '' !== trim( $proj_desc ) || ! empty( $clean_features ) ) : ?>
+							<?php if ( $has_video ) : ?>
+								<button type="button" class="dnth-cover-video-overlay-btn dnth-js-open-video">
+									<svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+									<span><?php esc_html_e( 'Play Video Walkthrough', 'devnahian' ); ?></span>
+								</button>
+							<?php endif; ?>
+						</div>
+
+						<!-- Long Description & Key Features -->
+						<?php if ( '' !== $long_desc || ! empty( $clean_features ) ) : ?>
 							<article id="post-<?php echo (int) $post_id; ?>" <?php post_class( 'dnth-single-article' ); ?>>
-								<?php if ( '' !== trim( $proj_desc ) ) : ?>
-									<h2><?php esc_html_e( 'About This Project', 'devnahian' ); ?></h2>
-									<p class="dnth-single-desc-text"><?php echo esc_html( $proj_desc ); ?></p>
+								<?php if ( '' !== $long_desc ) : ?>
+									<h2><?php esc_html_e( 'Project Case Study', 'devnahian' ); ?></h2>
+									<p class="dnth-single-desc-text"><?php echo esc_html( $long_desc ); ?></p>
 								<?php endif; ?>
 
 								<?php if ( ! empty( $clean_features ) ) : ?>
 									<div class="dnth-single-features-block">
-										<h3><?php esc_html_e( 'Key Features', 'devnahian' ); ?></h3>
+										<h3><?php esc_html_e( 'Key Features & Highlights', 'devnahian' ); ?></h3>
 										<ul class="dnth-single-features-list">
 											<?php foreach ( $clean_features as $feature_item ) : ?>
-												<li><?php echo esc_html( $feature_item ); ?></li>
+												<li>
+													<span class="dnth-feat-check" aria-hidden="true">&#10003;</span>
+													<span><?php echo esc_html( $feature_item ); ?></span>
+												</li>
 											<?php endforeach; ?>
 										</ul>
 									</div>
@@ -573,6 +998,45 @@ $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/88016861
 							</article>
 						<?php endif; ?>
 
+						<!-- Project Screenshots Gallery (Opens Lightbox Popup Modal) -->
+						<?php if ( ! empty( $gallery_items ) ) : ?>
+							<section class="dnth-single-gallery-box" aria-label="<?php esc_attr_e( 'Project Screenshots Gallery', 'devnahian' ); ?>">
+								<div class="dnth-single-gallery-head">
+									<h2><?php esc_html_e( 'Project Gallery', 'devnahian' ); ?></h2>
+									<span class="dnth-single-gallery-count">
+										<?php
+										printf(
+											/* translators: %s: Number of screenshots in gallery. */
+											esc_html__( '%s Screenshots', 'devnahian' ),
+											esc_html( number_format_i18n( count( $gallery_items ) ) )
+										);
+										?>
+									</span>
+								</div>
+
+								<div class="dnth-single-gallery-grid">
+									<?php foreach ( $gallery_items as $g_index => $g_img ) : ?>
+										<button
+											type="button"
+											class="dnth-gallery-thumb-btn dnth-js-open-gallery"
+											data-index="<?php echo (int) $g_index; ?>"
+											data-full="<?php echo esc_url( $g_img['full'] ); ?>"
+											data-alt="<?php echo esc_attr( $g_img['alt'] ); ?>"
+										>
+											<img src="<?php echo esc_url( $g_img['thumb'] ); ?>" alt="<?php echo esc_attr( $g_img['alt'] ); ?>" loading="lazy" />
+											<span class="dnth-gallery-zoom-badge">
+												<span>
+													<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/></svg>
+													<?php esc_html_e( 'Preview', 'devnahian' ); ?>
+												</span>
+											</span>
+										</button>
+									<?php endforeach; ?>
+								</div>
+							</section>
+						<?php endif; ?>
+
+						<!-- Previous / Next Project Navigation -->
 						<?php if ( $prev_post || $next_post ) : ?>
 							<nav class="dnth-post-nav" aria-label="<?php esc_attr_e( 'Project Navigation', 'devnahian' ); ?>">
 								<?php if ( $prev_post ) : ?>
@@ -594,21 +1058,29 @@ $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/88016861
 						<?php endif; ?>
 					</div>
 
+					<!-- Sidebar (No Publish Date) -->
 					<aside class="dnth-single-sidebar" aria-label="<?php esc_attr_e( 'Project Details', 'devnahian' ); ?>">
 						<div class="dnth-single-card">
 							<h2 class="dnth-single-card-title"><?php esc_html_e( 'Project Overview', 'devnahian' ); ?></h2>
 							<ul class="dnth-spec-list">
-								<?php if ( '' !== trim( $proj_version ) ) : ?>
+								<li class="dnth-spec-row">
+									<span class="dnth-spec-label"><?php esc_html_e( 'Highlight', 'devnahian' ); ?></span>
+									<span class="dnth-spec-value"><?php echo esc_html( $badge_text ); ?></span>
+								</li>
+
+								<?php if ( ! empty( $cat_names ) ) : ?>
+									<li class="dnth-spec-row">
+										<span class="dnth-spec-label"><?php esc_html_e( 'Category', 'devnahian' ); ?></span>
+										<span class="dnth-spec-value"><?php echo esc_html( implode( ', ', $cat_names ) ); ?></span>
+									</li>
+								<?php endif; ?>
+
+								<?php if ( '' !== $proj_version ) : ?>
 									<li class="dnth-spec-row">
 										<span class="dnth-spec-label"><?php esc_html_e( 'Version / Status', 'devnahian' ); ?></span>
 										<span class="dnth-spec-value"><?php echo esc_html( $proj_version ); ?></span>
 									</li>
 								<?php endif; ?>
-
-								<li class="dnth-spec-row">
-									<span class="dnth-spec-label"><?php esc_html_e( 'Published', 'devnahian' ); ?></span>
-									<span class="dnth-spec-value"><?php echo esc_html( get_the_date() ); ?></span>
-								</li>
 							</ul>
 
 							<?php if ( ! empty( $stack_tags ) ) : ?>
@@ -641,6 +1113,171 @@ $contact_wa    = get_theme_mod( 'dnth_contact_whatsapp', 'https://wa.me/88016861
 				</div>
 			</div>
 		</div>
+
+		<!-- Gallery Lightbox Popup Modal -->
+		<?php if ( ! empty( $gallery_items ) ) : ?>
+			<div id="dnth-gallery-modal" class="dnth-modal-backdrop" role="dialog" aria-modal="true" aria-label="<?php esc_attr_e( 'Image Gallery Preview', 'devnahian' ); ?>">
+				<div class="dnth-modal-dialog">
+					<div class="dnth-modal-top-bar">
+						<span id="dnth-gallery-counter">1 / <?php echo (int) count( $gallery_items ); ?></span>
+						<button type="button" class="dnth-modal-close dnth-js-close-modal" aria-label="<?php esc_attr_e( 'Close Gallery', 'devnahian' ); ?>">&times;</button>
+					</div>
+					<div class="dnth-modal-stage">
+						<?php if ( count( $gallery_items ) > 1 ) : ?>
+							<button type="button" class="dnth-modal-nav-btn is-prev" id="dnth-gallery-prev" aria-label="<?php esc_attr_e( 'Previous Image', 'devnahian' ); ?>">&#10094;</button>
+							<button type="button" class="dnth-modal-nav-btn is-next" id="dnth-gallery-next" aria-label="<?php esc_attr_e( 'Next Image', 'devnahian' ); ?>">&#10095;</button>
+						<?php endif; ?>
+						<img id="dnth-gallery-modal-img" src="" alt="" />
+					</div>
+				</div>
+			</div>
+		<?php endif; ?>
+
+		<!-- Video Walkthrough Popup Modal -->
+		<?php if ( $has_video ) : ?>
+			<div
+				id="dnth-video-modal"
+				class="dnth-modal-backdrop"
+				role="dialog"
+				aria-modal="true"
+				aria-label="<?php esc_attr_e( 'Project Video Walkthrough', 'devnahian' ); ?>"
+				data-video-type="<?php echo esc_attr( $video_embed['type'] ); ?>"
+				data-video-src="<?php echo esc_url( $video_embed['src'] ); ?>"
+			>
+				<div class="dnth-modal-dialog">
+					<div class="dnth-modal-top-bar">
+						<span><?php echo esc_html( $project_title ); ?> — <?php esc_html_e( 'Video Walkthrough', 'devnahian' ); ?></span>
+						<button type="button" class="dnth-modal-close dnth-js-close-modal" aria-label="<?php esc_attr_e( 'Close Video', 'devnahian' ); ?>">&times;</button>
+					</div>
+					<div class="dnth-modal-stage">
+						<div class="dnth-modal-video-ratio" id="dnth-video-modal-container"></div>
+					</div>
+				</div>
+			</div>
+		<?php endif; ?>
+
+		<script>
+		document.addEventListener('DOMContentLoaded', function() {
+			// 1. Gallery Lightbox Modal Logic
+			const galleryModal = document.getElementById('dnth-gallery-modal');
+			const galleryTriggers = document.querySelectorAll('.dnth-js-open-gallery');
+			const galleryImg = document.getElementById('dnth-gallery-modal-img');
+			const galleryCounter = document.getElementById('dnth-gallery-counter');
+			const galleryPrev = document.getElementById('dnth-gallery-prev');
+			const galleryNext = document.getElementById('dnth-gallery-next');
+			let currentIndex = 0;
+
+			const slides = Array.from(galleryTriggers).map(function(btn) {
+				return {
+					full: btn.getAttribute('data-full') || '',
+					alt: btn.getAttribute('data-alt') || ''
+				};
+			});
+
+			function showSlide(index) {
+				if (!slides.length || !galleryImg) return;
+				currentIndex = (index + slides.length) % slides.length;
+				galleryImg.src = slides[currentIndex].full;
+				galleryImg.alt = slides[currentIndex].alt;
+				if (galleryCounter) {
+					galleryCounter.textContent = (currentIndex + 1) + ' / ' + slides.length;
+				}
+			}
+
+			if (galleryModal && galleryTriggers.length) {
+				galleryTriggers.forEach(function(btn) {
+					btn.addEventListener('click', function() {
+						const idx = parseInt(btn.getAttribute('data-index') || '0', 10);
+						showSlide(idx);
+						galleryModal.classList.add('is-open');
+						document.body.style.overflow = 'hidden';
+					});
+				});
+
+				if (galleryPrev) {
+					galleryPrev.addEventListener('click', function(e) {
+						e.stopPropagation();
+						showSlide(currentIndex - 1);
+					});
+				}
+				if (galleryNext) {
+					galleryNext.addEventListener('click', function(e) {
+						e.stopPropagation();
+						showSlide(currentIndex + 1);
+					});
+				}
+			}
+
+			// 2. Video Walkthrough Modal Logic
+			const videoModal = document.getElementById('dnth-video-modal');
+			const videoContainer = document.getElementById('dnth-video-modal-container');
+			const videoTriggers = document.querySelectorAll('.dnth-js-open-video');
+
+			function openVideoModal() {
+				if (!videoModal || !videoContainer) return;
+				const vType = videoModal.getAttribute('data-video-type');
+				const vSrc = videoModal.getAttribute('data-video-src');
+				if (!vSrc) return;
+
+				videoContainer.innerHTML = '';
+				if ('iframe' === vType) {
+					const iframe = document.createElement('iframe');
+					iframe.src = vSrc;
+					iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+					iframe.allowFullscreen = true;
+					videoContainer.appendChild(iframe);
+				} else if ('video' === vType) {
+					const video = document.createElement('video');
+					video.src = vSrc;
+					video.controls = true;
+					video.autoplay = true;
+					videoContainer.appendChild(video);
+				}
+
+				videoModal.classList.add('is-open');
+				document.body.style.overflow = 'hidden';
+			}
+
+			function closeAllModals() {
+				if (galleryModal) {
+					galleryModal.classList.remove('is-open');
+				}
+				if (videoModal) {
+					videoModal.classList.remove('is-open');
+				}
+				if (videoContainer) {
+					videoContainer.innerHTML = '';
+				}
+				document.body.style.overflow = '';
+			}
+
+			videoTriggers.forEach(function(btn) {
+				btn.addEventListener('click', openVideoModal);
+			});
+
+			document.querySelectorAll('.dnth-js-close-modal').forEach(function(btn) {
+				btn.addEventListener('click', closeAllModals);
+			});
+
+			[galleryModal, videoModal].forEach(function(modalEl) {
+				if (!modalEl) return;
+				modalEl.addEventListener('click', function(e) {
+					if (e.target === modalEl) {
+						closeAllModals();
+					}
+				});
+			});
+
+			document.addEventListener('keydown', function(e) {
+				if (e.key === 'Escape') {
+					closeAllModals();
+				} else if (galleryModal && galleryModal.classList.contains('is-open')) {
+					if (e.key === 'ArrowLeft') showSlide(currentIndex - 1);
+					if (e.key === 'ArrowRight') showSlide(currentIndex + 1);
+				}
+			});
+		});
+		</script>
 
 	<?php endwhile; ?>
 </main><!-- #main -->
