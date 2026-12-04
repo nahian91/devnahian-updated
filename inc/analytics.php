@@ -1,8 +1,8 @@
 <?php
 /**
- * High-Accuracy Cache-Proof Post & Page/CPT Analytics (v17)
+ * High-Accuracy Cache-Proof Post & Page/CPT Analytics (v18)
  * Features: REST API Tracking (Bypasses Page Cache), 30-Min Unique Session Deduplication,
- * Bot/Prefetch Filtering, Post Milestones (+N Today) + Today Top 20 Cards,
+ * Bot/Prefetch Filtering, Post Milestones (+N Today) + Today Top 20 Cards with Overall Rank & Movement Sign,
  * Leaderboard with Period Top 20 & Category Filter, 7-Day Trending List,
  * and Pages & CPT Views (excluding lessons, sorted by Today Views).
  *
@@ -11,7 +11,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'DNTH_ANALYTICS_CACHE_KEY', 'dnth_admin_post_analytics_v17' );
+define( 'DNTH_ANALYTICS_CACHE_KEY', 'dnth_admin_post_analytics_v18' );
 
 /**
  * Register "Analytics" submenu page under Posts.
@@ -586,7 +586,8 @@ function devnahian_get_post_category_map_fast() {
 
 /**
  * Fetch published posts analytics in a single lean SQL query with thumbnail meta joined
- * (no N+1 has_post_thumbnail calls at 5,000+ posts), including today's milestone gains and 7-day views.
+ * (no N+1 has_post_thumbnail calls at 5,000+ posts), including today's milestone gains,
+ * 7-day views, overall rank, and rank movement sign.
  *
  * @return array{total_posts:int,counts:array<int,int>,today_gains:array<int,int>,leaderboard:array<int,array<string,mixed>>,stale_count:int}
  */
@@ -739,6 +740,40 @@ function devnahian_get_posts_analytics_bundle() {
 		}
 	}
 
+	// Calculate overall rank across all published posts and compare with previous rank snapshot.
+	$prev_rank_snapshot = get_option( 'dnth_leaderboard_prev_rank', array() );
+	if ( ! is_array( $prev_rank_snapshot ) ) {
+		$prev_rank_snapshot = array();
+	}
+
+	$next_rank_snapshot = array();
+	foreach ( $leaderboard as $pos_idx => &$lb_entry ) {
+		$curr_rank                    = $pos_idx + 1;
+		$entry_pid                    = (int) $lb_entry['id'];
+		$next_rank_snapshot[ $entry_pid ] = $curr_rank;
+
+		$lb_entry['overall_rank'] = $curr_rank;
+		$lb_entry['rank_move']    = 'same';
+		$lb_entry['rank_delta']   = 0;
+
+		if ( array_key_exists( $entry_pid, $prev_rank_snapshot ) ) {
+			$old_rank = absint( $prev_rank_snapshot[ $entry_pid ] );
+			if ( $old_rank > 0 ) {
+				$delta                  = $old_rank - $curr_rank;
+				$lb_entry['rank_delta'] = $delta;
+				if ( $delta > 0 ) {
+					$lb_entry['rank_move'] = 'up';
+				} elseif ( $delta < 0 ) {
+					$lb_entry['rank_move'] = 'down';
+				}
+			}
+		} else {
+			$lb_entry['rank_move'] = 'new';
+		}
+	}
+	unset( $lb_entry );
+
+	update_option( 'dnth_leaderboard_prev_rank', $next_rank_snapshot, false );
 	update_option( 'dnth_leaderboard_prev_views', $next_snapshot, false );
 
 	$bundle = array(
@@ -763,14 +798,17 @@ add_action( 'wp_ajax_dnth_rate_post', 'devnahian_flush_post_analytics_cache', 1 
 add_action( 'wp_ajax_nopriv_dnth_rate_post', 'devnahian_flush_post_analytics_cache', 1 );
 
 /**
- * Render Today Top 20 Posts as clean cards below Post Milestones.
+ * Render Today Top 20 Posts as clean cards below Post Milestones,
+ * showing overall post rank and rank movement sign.
  *
- * @param array<int,array<string,mixed>> $rows Full leaderboard rows.
+ * @param array<int,array<string,mixed>> $rows        Full leaderboard rows.
+ * @param int                            $total_posts Total published posts count.
  * @return string HTML markup.
  */
-function devnahian_render_today_top20_cards( $rows ) {
+function devnahian_render_today_top20_cards( $rows, $total_posts = 0 ) {
 	$today_map = devnahian_get_window_post_views( 1, 0 );
 	$top_items = array();
+	$total_cnt = $total_posts > 0 ? (int) $total_posts : ( is_array( $rows ) ? count( $rows ) : 0 );
 
 	if ( is_array( $rows ) ) {
 		foreach ( $rows as $row ) {
@@ -803,7 +841,7 @@ function devnahian_render_today_top20_cards( $rows ) {
 		<div class="dnth-today20-header">
 			<div>
 				<h3><?php esc_html_e( 'Today Top 20 Posts', 'devnahian' ); ?></h3>
-				<p><?php esc_html_e( 'Top 20 blog posts ranked by today’s unique verified views.', 'devnahian' ); ?></p>
+				<p><?php esc_html_e( 'Top 20 posts today with overall post ranking and rank movement indicator.', 'devnahian' ); ?></p>
 			</div>
 			<span class="dnth-today20-pill">
 				<?php
@@ -824,27 +862,63 @@ function devnahian_render_today_top20_cards( $rows ) {
 			<div class="dnth-today20-grid">
 				<?php foreach ( $top_items as $idx => $post_item ) : ?>
 					<?php
-					$pid         = (int) $post_item['id'];
-					$rank_num    = $idx + 1;
-					$t_views     = (int) ( $post_item['today_views'] ?? 0 );
-					$all_views   = (int) ( $post_item['views'] ?? 0 );
-					$q_score     = (float) ( $post_item['quality_score'] ?? 0 );
-					$q_tone      = (string) ( $post_item['quality_tone'] ?? 'mid' );
-					$edit_url    = (string) get_edit_post_link( $pid );
-					$view_url    = (string) get_permalink( $pid );
-					$target_url  = '' !== $edit_url ? $edit_url : $view_url;
-					$rank_cls    = $rank_num <= 3 ? 'is-podium' : '';
-					$tone_cls    = 'good' === $q_tone ? 'is-good' : ( 'low' === $q_tone ? 'is-low' : 'is-mid' );
+					$pid          = (int) $post_item['id'];
+					$today_rank   = $idx + 1;
+					$overall_rank = (int) ( $post_item['overall_rank'] ?? 0 );
+					$rank_move    = (string) ( $post_item['rank_move'] ?? 'same' );
+					$rank_delta   = (int) ( $post_item['rank_delta'] ?? 0 );
+					$t_views      = (int) ( $post_item['today_views'] ?? 0 );
+					$all_views    = (int) ( $post_item['views'] ?? 0 );
+					$q_score      = (float) ( $post_item['quality_score'] ?? 0 );
+					$q_tone       = (string) ( $post_item['quality_tone'] ?? 'mid' );
+					$edit_url     = (string) get_edit_post_link( $pid );
+					$view_url     = (string) get_permalink( $pid );
+					$target_url   = '' !== $edit_url ? $edit_url : $view_url;
+					$rank_cls     = $today_rank <= 3 ? 'is-podium' : '';
+					$tone_cls     = 'good' === $q_tone ? 'is-good' : ( 'low' === $q_tone ? 'is-low' : 'is-mid' );
 					?>
 					<article class="dnth-today20-card <?php echo esc_attr( $rank_cls ); ?>">
 						<div class="dnth-today20-card-top">
 							<span class="dnth-today20-rank <?php echo esc_attr( $rank_cls ); ?>">
-								#<?php echo esc_html( number_format_i18n( $rank_num ) ); ?>
+								#<?php echo esc_html( number_format_i18n( $today_rank ) ); ?> <?php esc_html_e( 'Today', 'devnahian' ); ?>
 							</span>
 							<span class="dnth-today20-today-badge">
 								<strong><?php echo esc_html( number_format_i18n( $t_views ) ); ?></strong>
-								<span><?php esc_html_e( 'today', 'devnahian' ); ?></span>
+								<span><?php esc_html_e( 'views', 'devnahian' ); ?></span>
 							</span>
+						</div>
+
+						<div class="dnth-today20-rank-row">
+							<span class="dnth-today20-overall">
+								<?php
+								if ( $overall_rank > 0 ) {
+									printf(
+										/* translators: 1: Post overall rank among all posts, 2: Total published posts. */
+										esc_html__( 'Overall Rank: #%1$s / %2$s', 'devnahian' ),
+										esc_html( number_format_i18n( $overall_rank ) ),
+										esc_html( number_format_i18n( $total_cnt ) )
+									);
+								}
+								?>
+							</span>
+
+							<?php if ( 'up' === $rank_move && $rank_delta > 0 ) : ?>
+								<span class="dnth-rank-sign is-up" title="<?php esc_attr_e( 'Overall rank improved', 'devnahian' ); ?>">
+									&#9650; +<?php echo esc_html( number_format_i18n( $rank_delta ) ); ?>
+								</span>
+							<?php elseif ( 'down' === $rank_move && $rank_delta < 0 ) : ?>
+								<span class="dnth-rank-sign is-down" title="<?php esc_attr_e( 'Overall rank dropped', 'devnahian' ); ?>">
+									&#9660; <?php echo esc_html( number_format_i18n( $rank_delta ) ); ?>
+								</span>
+							<?php elseif ( 'new' === $rank_move ) : ?>
+								<span class="dnth-rank-sign is-new" title="<?php esc_attr_e( 'New to rank snapshot', 'devnahian' ); ?>">
+									&#9733; NEW
+								</span>
+							<?php else : ?>
+								<span class="dnth-rank-sign is-flat" title="<?php esc_attr_e( 'Overall rank unchanged', 'devnahian' ); ?>">
+									&#8212; 0
+								</span>
+							<?php endif; ?>
 						</div>
 
 						<h4 class="dnth-today20-title">
@@ -1587,6 +1661,51 @@ function devnahian_render_post_analytics_page() {
 			.dnth-today20-today-badge strong {
 				font-size: 14px;
 			}
+			.dnth-today20-rank-row {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 8px;
+				flex-wrap: wrap;
+				background: #f8fafc;
+				border: 1px solid #e2e8f0;
+				border-radius: 10px;
+				padding: 7px 10px;
+			}
+			.dnth-today20-overall {
+				font-size: 12px;
+				font-weight: 700;
+				color: #0f172a;
+			}
+			.dnth-rank-sign {
+				display: inline-flex;
+				align-items: center;
+				gap: 4px;
+				padding: 2px 8px;
+				border-radius: 999px;
+				font-size: 11px;
+				font-weight: 800;
+			}
+			.dnth-rank-sign.is-up {
+				background: #dcfce7;
+				color: #15803d;
+				border: 1px solid #86efac;
+			}
+			.dnth-rank-sign.is-down {
+				background: #fee2e2;
+				color: #b91c1c;
+				border: 1px solid #fca5a5;
+			}
+			.dnth-rank-sign.is-new {
+				background: #e0f2fe;
+				color: #0369a1;
+				border: 1px solid #7dd3fc;
+			}
+			.dnth-rank-sign.is-flat {
+				background: #f1f5f9;
+				color: #475569;
+				border: 1px solid #cbd5e1;
+			}
 			.dnth-today20-title {
 				margin: 0;
 				font-size: 14.5px;
@@ -2217,7 +2336,7 @@ function devnahian_render_post_analytics_page() {
 					<?php endforeach; ?>
 				</div>
 
-				<?php echo wp_kses_post( devnahian_render_today_top20_cards( $leaderboard ) ); ?>
+				<?php echo wp_kses_post( devnahian_render_today_top20_cards( $leaderboard, $total_posts ) ); ?>
 
 			<?php elseif ( 'leaderboard' === $active_period ) : ?>
 				<div class="dnth-lb-toolbar">
