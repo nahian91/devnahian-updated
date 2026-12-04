@@ -3,7 +3,7 @@
  * High-Accuracy Cache-Proof Post & Page/CPT Analytics (v18)
  * Features: REST API Tracking (Bypasses Page Cache), 30-Min Unique Session Deduplication,
  * Bot/Prefetch Filtering, Post Milestones (+N Today) + Today Top 20 Cards with Overall Rank & Movement Sign,
- * Leaderboard with Period Top 20 & Category Filter, 7-Day Trending List,
+ * Leaderboard with Period Top 20, Category Filter, Post Search Box & 7-Day Trending List,
  * and Pages & CPT Views (excluding lessons, sorted by Today Views).
  *
  * @package devnahian
@@ -748,8 +748,8 @@ function devnahian_get_posts_analytics_bundle() {
 
 	$next_rank_snapshot = array();
 	foreach ( $leaderboard as $pos_idx => &$lb_entry ) {
-		$curr_rank                    = $pos_idx + 1;
-		$entry_pid                    = (int) $lb_entry['id'];
+		$curr_rank                        = $pos_idx + 1;
+		$entry_pid                        = (int) $lb_entry['id'];
 		$next_rank_snapshot[ $entry_pid ] = $curr_rank;
 
 		$lb_entry['overall_rank'] = $curr_rank;
@@ -1119,7 +1119,7 @@ function devnahian_render_post_analytics_page() {
 		),
 		'leaderboard' => array(
 			'label'   => __( 'Leaderboard', 'devnahian' ),
-			'compare' => __( 'Top 20 period filter + Category filter + 7-Day Trending List', 'devnahian' ),
+			'compare' => __( 'Top 20 period filter + Category filter + Post Search + 7-Day Trending List', 'devnahian' ),
 			'empty'   => __( 'No published posts match the current view.', 'devnahian' ),
 		),
 		'pages'       => array(
@@ -1156,6 +1156,9 @@ function devnahian_render_post_analytics_page() {
 
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 	$cat_filter = isset( $_GET['cat'] ) ? absint( wp_unslash( $_GET['cat'] ) ) : 0;
+
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	$search_query = isset( $_GET['s'] ) ? trim( sanitize_text_field( wp_unslash( $_GET['s'] ) ) ) : '';
 
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 	$current_page = isset( $_GET['paged'] ) ? max( 1, absint( wp_unslash( $_GET['paged'] ) ) ) : 1;
@@ -1199,6 +1202,27 @@ function devnahian_render_post_analytics_page() {
 					$leaderboard,
 					function ( $row ) {
 						return ! empty( $row['is_stale_6m'] );
+					}
+				)
+			);
+		}
+
+		if ( '' !== $search_query ) {
+			$needle_lower = function_exists( 'mb_strtolower' )
+				? mb_strtolower( $search_query )
+				: strtolower( $search_query );
+			$needle_id    = ctype_digit( $search_query ) ? absint( $search_query ) : 0;
+
+			$leaderboard = array_values(
+				array_filter(
+					$leaderboard,
+					function ( $row ) use ( $needle_lower, $needle_id ) {
+						$title_hay = function_exists( 'mb_strtolower' )
+							? mb_strtolower( (string) ( $row['title'] ?? '' ) )
+							: strtolower( (string) ( $row['title'] ?? '' ) );
+						$id_match  = ( $needle_id > 0 && (int) ( $row['id'] ?? 0 ) === $needle_id );
+
+						return $id_match || ( false !== strpos( $title_hay, $needle_lower ) );
 					}
 				)
 			);
@@ -1283,6 +1307,7 @@ function devnahian_render_post_analytics_page() {
 			'order'    => $order,
 			'stale_6m' => $stale_filter,
 			'cat'      => $cat_filter,
+			's'        => $search_query,
 		),
 		$base_url
 	);
@@ -1830,7 +1855,7 @@ function devnahian_render_post_analytics_page() {
 				color: #64748b;
 			}
 
-			/* Leaderboard Toolbar, Period Top 20 Filter, Category Filter, 7D Trending List & Pagination */
+			/* Leaderboard Toolbar, Period Top 20 Filter, Category Filter, Search Box, 7D Trending List & Pagination */
 			.dnth-lb-toolbar {
 				display: flex;
 				align-items: center;
@@ -1907,6 +1932,7 @@ function devnahian_render_post_analytics_page() {
 				display: inline-flex;
 				align-items: center;
 				gap: 8px;
+				flex-wrap: wrap;
 			}
 			.dnth-lb-cat-select {
 				height: 32px;
@@ -1917,6 +1943,39 @@ function devnahian_render_post_analytics_page() {
 				color: #0f172a;
 				font-size: 12.5px;
 				font-weight: 600;
+			}
+			.dnth-lb-search-input {
+				height: 32px;
+				min-width: 210px;
+				padding: 0 11px;
+				border-radius: 8px;
+				border: 1px solid #cbd5e1;
+				background: #ffffff;
+				color: #0f172a;
+				font-size: 12.5px;
+			}
+			.dnth-lb-search-input:focus {
+				border-color: #0284c7;
+				outline: none;
+				box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.15);
+			}
+			.dnth-lb-search-btn {
+				height: 32px !important;
+				line-height: 30px !important;
+				padding: 0 12px !important;
+				border-radius: 8px !important;
+				font-weight: 700 !important;
+				font-size: 12.5px !important;
+			}
+			.dnth-lb-clear-btn {
+				font-size: 12px;
+				font-weight: 700;
+				color: #dc2626;
+				text-decoration: none;
+				padding: 4px 6px;
+			}
+			.dnth-lb-clear-btn:hover {
+				text-decoration: underline;
 			}
 
 			/* Clean 7-Day Trending List Card */
@@ -2342,7 +2401,7 @@ function devnahian_render_post_analytics_page() {
 				<div class="dnth-lb-toolbar">
 					<div class="dnth-lb-quick-filters">
 						<a
-							href="<?php echo esc_url( add_query_arg( array( 'period' => 'leaderboard', 'range' => $lb_range, 'orderby' => $orderby, 'order' => $order, 'stale_6m' => 0, 'cat' => $cat_filter, 'paged' => 1 ), $base_url ) ); ?>"
+							href="<?php echo esc_url( add_query_arg( array( 'period' => 'leaderboard', 'range' => $lb_range, 'orderby' => $orderby, 'order' => $order, 'stale_6m' => 0, 'cat' => $cat_filter, 's' => $search_query, 'paged' => 1 ), $base_url ) ); ?>"
 							class="dnth-lb-filter-chip <?php echo 0 === $stale_filter ? 'is-active' : ''; ?>"
 						>
 							<?php
@@ -2354,7 +2413,7 @@ function devnahian_render_post_analytics_page() {
 							?>
 						</a>
 						<a
-							href="<?php echo esc_url( add_query_arg( array( 'period' => 'leaderboard', 'range' => $lb_range, 'orderby' => $orderby, 'order' => $order, 'stale_6m' => 1, 'cat' => $cat_filter, 'paged' => 1 ), $base_url ) ); ?>"
+							href="<?php echo esc_url( add_query_arg( array( 'period' => 'leaderboard', 'range' => $lb_range, 'orderby' => $orderby, 'order' => $order, 'stale_6m' => 1, 'cat' => $cat_filter, 's' => $search_query, 'paged' => 1 ), $base_url ) ); ?>"
 							class="dnth-lb-filter-chip is-stale <?php echo 1 === $stale_filter ? 'is-active' : ''; ?>"
 						>
 							<?php
@@ -2382,6 +2441,25 @@ function devnahian_render_post_analytics_page() {
 									</option>
 								<?php endforeach; ?>
 							</select>
+
+							<label for="dnth-lb-search" class="screen-reader-text"><?php esc_html_e( 'Search Posts', 'devnahian' ); ?></label>
+							<input
+								type="search"
+								id="dnth-lb-search"
+								name="s"
+								class="dnth-lb-search-input"
+								value="<?php echo esc_attr( $search_query ); ?>"
+								placeholder="<?php esc_attr_e( 'Search post title or ID...', 'devnahian' ); ?>"
+							/>
+							<button type="submit" class="button dnth-lb-search-btn"><?php esc_html_e( 'Search', 'devnahian' ); ?></button>
+							<?php if ( '' !== $search_query ) : ?>
+								<a
+									href="<?php echo esc_url( add_query_arg( array( 'period' => 'leaderboard', 'range' => $lb_range, 'orderby' => $orderby, 'order' => $order, 'stale_6m' => $stale_filter, 'cat' => $cat_filter, 's' => '', 'paged' => 1 ), $base_url ) ); ?>"
+									class="dnth-lb-clear-btn"
+								>
+									<?php esc_html_e( 'Clear', 'devnahian' ); ?>
+								</a>
+							<?php endif; ?>
 						</form>
 					</div>
 
@@ -2416,6 +2494,7 @@ function devnahian_render_post_analytics_page() {
 									'range'    => $r_key,
 									'cat'      => $cat_filter,
 									'stale_6m' => $stale_filter,
+									's'        => $search_query,
 									'paged'    => 1,
 								),
 								$base_url
