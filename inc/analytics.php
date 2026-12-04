@@ -2,8 +2,9 @@
 /**
  * High-Accuracy Cache-Proof Post & Page/CPT Analytics (v17)
  * Features: REST API Tracking (Bypasses Page Cache), 30-Min Unique Session Deduplication,
- * Bot/Prefetch Filtering, Post Milestones (+N Today), Leaderboard with Period Top 20 & Category Filter,
- * 7-Day Trending List, and Pages & CPT Views (excluding lessons, sorted by Today Views).
+ * Bot/Prefetch Filtering, Post Milestones (+N Today) + Today Top 20 Cards,
+ * Leaderboard with Period Top 20 & Category Filter, 7-Day Trending List,
+ * and Pages & CPT Views (excluding lessons, sorted by Today Views).
  *
  * @package devnahian
  */
@@ -723,6 +724,7 @@ function devnahian_get_posts_analytics_bundle() {
 				'title_sort'       => strtolower( $title_clean ),
 				'categories'       => isset( $cat_map[ $pid ] ) ? array_values( $cat_map[ $pid ] ) : array(),
 				'views'            => $views,
+				'today_views'      => $today_v,
 				'views_7d'         => $views_7d,
 				'trend_7d'         => $trend_7d,
 				'view_move'        => $view_move,
@@ -759,6 +761,137 @@ function devnahian_flush_post_analytics_cache() {
 }
 add_action( 'wp_ajax_dnth_rate_post', 'devnahian_flush_post_analytics_cache', 1 );
 add_action( 'wp_ajax_nopriv_dnth_rate_post', 'devnahian_flush_post_analytics_cache', 1 );
+
+/**
+ * Render Today Top 20 Posts as clean cards below Post Milestones.
+ *
+ * @param array<int,array<string,mixed>> $rows Full leaderboard rows.
+ * @return string HTML markup.
+ */
+function devnahian_render_today_top20_cards( $rows ) {
+	$today_map = devnahian_get_window_post_views( 1, 0 );
+	$top_items = array();
+
+	if ( is_array( $rows ) ) {
+		foreach ( $rows as $row ) {
+			$pid     = (int) ( $row['id'] ?? 0 );
+			$t_views = isset( $today_map[ $pid ] ) ? absint( $today_map[ $pid ] ) : absint( $row['today_views'] ?? 0 );
+			if ( $t_views > 0 ) {
+				$copy                = $row;
+				$copy['today_views'] = $t_views;
+				$top_items[]         = $copy;
+			}
+		}
+	}
+
+	usort(
+		$top_items,
+		function ( $a, $b ) {
+			$cmp = ( (int) ( $b['today_views'] ?? 0 ) ) <=> ( (int) ( $a['today_views'] ?? 0 ) );
+			if ( 0 !== $cmp ) {
+				return $cmp;
+			}
+			return ( (int) ( $b['views'] ?? 0 ) ) <=> ( (int) ( $a['views'] ?? 0 ) );
+		}
+	);
+
+	$top_items = array_slice( $top_items, 0, 20 );
+
+	ob_start();
+	?>
+	<div class="dnth-today20-section">
+		<div class="dnth-today20-header">
+			<div>
+				<h3><?php esc_html_e( 'Today Top 20 Posts', 'devnahian' ); ?></h3>
+				<p><?php esc_html_e( 'Top 20 blog posts ranked by today’s unique verified views.', 'devnahian' ); ?></p>
+			</div>
+			<span class="dnth-today20-pill">
+				<?php
+				printf(
+					/* translators: %s: Number of posts shown (up to 20). */
+					esc_html__( 'Top %s Today', 'devnahian' ),
+					esc_html( number_format_i18n( count( $top_items ) ) )
+				);
+				?>
+			</span>
+		</div>
+
+		<?php if ( empty( $top_items ) ) : ?>
+			<div class="dnth-today20-empty">
+				<?php esc_html_e( 'No post views recorded yet for today.', 'devnahian' ); ?>
+			</div>
+		<?php else : ?>
+			<div class="dnth-today20-grid">
+				<?php foreach ( $top_items as $idx => $post_item ) : ?>
+					<?php
+					$pid         = (int) $post_item['id'];
+					$rank_num    = $idx + 1;
+					$t_views     = (int) ( $post_item['today_views'] ?? 0 );
+					$all_views   = (int) ( $post_item['views'] ?? 0 );
+					$q_score     = (float) ( $post_item['quality_score'] ?? 0 );
+					$q_tone      = (string) ( $post_item['quality_tone'] ?? 'mid' );
+					$edit_url    = (string) get_edit_post_link( $pid );
+					$view_url    = (string) get_permalink( $pid );
+					$target_url  = '' !== $edit_url ? $edit_url : $view_url;
+					$rank_cls    = $rank_num <= 3 ? 'is-podium' : '';
+					$tone_cls    = 'good' === $q_tone ? 'is-good' : ( 'low' === $q_tone ? 'is-low' : 'is-mid' );
+					?>
+					<article class="dnth-today20-card <?php echo esc_attr( $rank_cls ); ?>">
+						<div class="dnth-today20-card-top">
+							<span class="dnth-today20-rank <?php echo esc_attr( $rank_cls ); ?>">
+								#<?php echo esc_html( number_format_i18n( $rank_num ) ); ?>
+							</span>
+							<span class="dnth-today20-today-badge">
+								<strong><?php echo esc_html( number_format_i18n( $t_views ) ); ?></strong>
+								<span><?php esc_html_e( 'today', 'devnahian' ); ?></span>
+							</span>
+						</div>
+
+						<h4 class="dnth-today20-title">
+							<?php if ( '' !== $target_url ) : ?>
+								<a href="<?php echo esc_url( $target_url ); ?>">
+									<?php echo esc_html( (string) $post_item['title'] ); ?>
+								</a>
+							<?php else : ?>
+								<?php echo esc_html( (string) $post_item['title'] ); ?>
+							<?php endif; ?>
+						</h4>
+
+						<div class="dnth-today20-meta">
+							<span class="dnth-today20-total">
+								<?php
+								printf(
+									/* translators: %s: Total all-time post views. */
+									esc_html__( '%s total views', 'devnahian' ),
+									esc_html( number_format_i18n( $all_views ) )
+								);
+								?>
+							</span>
+							<span class="dnth-today20-score <?php echo esc_attr( $tone_cls ); ?>">
+								<?php echo esc_html( number_format_i18n( $q_score, 1 ) . '/10' ); ?>
+							</span>
+						</div>
+
+						<div class="dnth-today20-actions">
+							<?php if ( '' !== $edit_url ) : ?>
+								<a href="<?php echo esc_url( $edit_url ); ?>" class="dnth-today20-link">
+									<?php esc_html_e( 'Edit Post', 'devnahian' ); ?>
+								</a>
+							<?php endif; ?>
+							<?php if ( '' !== $view_url ) : ?>
+								<a href="<?php echo esc_url( $view_url ); ?>" target="_blank" rel="noopener noreferrer" class="dnth-today20-link is-ghost">
+									<?php esc_html_e( 'View Live', 'devnahian' ); ?> &rarr;
+								</a>
+							<?php endif; ?>
+						</div>
+					</article>
+				<?php endforeach; ?>
+			</div>
+		<?php endif; ?>
+	</div>
+	<?php
+	return ob_get_clean();
+}
 
 /**
  * Render a clean, structured list card for top 7-day trending posts in the active Leaderboard filter.
@@ -907,7 +1040,7 @@ function devnahian_render_post_analytics_page() {
 	$allowed_tabs  = array(
 		'milestones'  => array(
 			'label'   => __( 'Post Milestones', 'devnahian' ),
-			'compare' => __( 'Milestone share across all published posts • +N = newly crossed today', 'devnahian' ),
+			'compare' => __( 'Milestone share across all published posts • +N = newly crossed today • Today Top 20 cards below', 'devnahian' ),
 			'empty'   => __( 'No published posts found.', 'devnahian' ),
 		),
 		'leaderboard' => array(
@@ -1353,6 +1486,178 @@ function devnahian_render_post_analytics_page() {
 				font-size: 12px;
 				color: #64748b;
 				font-weight: 500;
+			}
+
+			/* Today Top 20 Cards Below Milestones */
+			.dnth-today20-section {
+				margin-top: 28px;
+				padding-top: 24px;
+				border-top: 1px solid #e2e8f0;
+			}
+			.dnth-today20-header {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 12px;
+				flex-wrap: wrap;
+				margin-bottom: 18px;
+			}
+			.dnth-today20-header h3 {
+				margin: 0 0 4px;
+				font-size: 18px;
+				font-weight: 800;
+				color: #0f172a;
+			}
+			.dnth-today20-header p {
+				margin: 0;
+				font-size: 13px;
+				color: #64748b;
+			}
+			.dnth-today20-pill {
+				display: inline-flex;
+				align-items: center;
+				padding: 5px 13px;
+				border-radius: 999px;
+				font-size: 12px;
+				font-weight: 800;
+				background: #e0f2fe;
+				color: #0369a1;
+				border: 1px solid #bae6fd;
+			}
+			.dnth-today20-grid {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+				gap: 16px;
+			}
+			.dnth-today20-card {
+				position: relative;
+				background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+				border: 1px solid #e2e8f0;
+				border-radius: 16px;
+				padding: 16px 18px;
+				display: flex;
+				flex-direction: column;
+				justify-content: space-between;
+				gap: 12px;
+				box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+				transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+			}
+			.dnth-today20-card:hover {
+				transform: translateY(-2px);
+				border-color: #7dd3fc;
+				box-shadow: 0 10px 22px rgba(15, 23, 42, 0.08);
+			}
+			.dnth-today20-card.is-podium {
+				border-color: #bae6fd;
+				background: linear-gradient(180deg, #f0f9ff 0%, #ffffff 100%);
+			}
+			.dnth-today20-card-top {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 8px;
+			}
+			.dnth-today20-rank {
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				padding: 3px 10px;
+				border-radius: 8px;
+				font-size: 12px;
+				font-weight: 800;
+				background: #f1f5f9;
+				color: #334155;
+			}
+			.dnth-today20-rank.is-podium {
+				background: #0f172a;
+				color: #38bdf8;
+			}
+			.dnth-today20-today-badge {
+				display: inline-flex;
+				align-items: baseline;
+				gap: 4px;
+				padding: 4px 10px;
+				border-radius: 999px;
+				font-size: 11.5px;
+				font-weight: 800;
+				background: #dcfce7;
+				color: #15803d;
+				border: 1px solid #86efac;
+			}
+			.dnth-today20-today-badge strong {
+				font-size: 14px;
+			}
+			.dnth-today20-title {
+				margin: 0;
+				font-size: 14.5px;
+				font-weight: 700;
+				line-height: 1.42;
+				color: #0f172a;
+			}
+			.dnth-today20-title a {
+				color: #0f172a;
+				text-decoration: none;
+			}
+			.dnth-today20-title a:hover {
+				color: #0284c7;
+			}
+			.dnth-today20-meta {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 8px;
+				font-size: 12px;
+				color: #64748b;
+				font-weight: 600;
+			}
+			.dnth-today20-score {
+				display: inline-flex;
+				align-items: center;
+				padding: 2px 8px;
+				border-radius: 999px;
+				font-size: 11px;
+				font-weight: 800;
+			}
+			.dnth-today20-score.is-good {
+				background: #dcfce7;
+				color: #15803d;
+			}
+			.dnth-today20-score.is-mid {
+				background: #e0f2fe;
+				color: #0369a1;
+			}
+			.dnth-today20-score.is-low {
+				background: #fef3c7;
+				color: #92400e;
+			}
+			.dnth-today20-actions {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 8px;
+				padding-top: 10px;
+				border-top: 1px solid #f1f5f9;
+			}
+			.dnth-today20-link {
+				font-size: 12px;
+				font-weight: 700;
+				color: #0284c7;
+				text-decoration: none;
+			}
+			.dnth-today20-link:hover {
+				text-decoration: underline;
+			}
+			.dnth-today20-link.is-ghost {
+				color: #475569;
+			}
+			.dnth-today20-empty {
+				background: #f8fafc;
+				border: 1px dashed #cbd5e1;
+				border-radius: 14px;
+				padding: 22px;
+				text-align: center;
+				font-size: 13.5px;
+				color: #64748b;
 			}
 
 			/* Main Tabs Section */
@@ -1911,6 +2216,8 @@ function devnahian_render_post_analytics_page() {
 						</div>
 					<?php endforeach; ?>
 				</div>
+
+				<?php echo wp_kses_post( devnahian_render_today_top20_cards( $leaderboard ) ); ?>
 
 			<?php elseif ( 'leaderboard' === $active_period ) : ?>
 				<div class="dnth-lb-toolbar">
