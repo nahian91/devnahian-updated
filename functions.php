@@ -627,7 +627,7 @@ add_filter( 'tutor_student_register_validation', function ( $validation ) {
 }, 999 );
 
 /**
- * Add "Courses" column to WordPress Users table showing how many courses each user has.
+ * Add "Courses" column to WordPress Users table for Tutor LMS enrollments.
  *
  * @package devnahian
  */
@@ -635,11 +635,10 @@ add_filter( 'tutor_student_register_validation', function ( $validation ) {
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Count how many courses a given user has enrolled in / owns.
- * Checks common LMS meta keys/tables safely and deduplicates course IDs.
+ * Count unique enrolled courses for a user in Tutor LMS.
  *
  * @param int $user_id WordPress User ID.
- * @return int Number of courses.
+ * @return int Number of enrolled courses.
  */
 function devnahian_get_user_course_count( $user_id ) {
 	$user_id = absint( $user_id );
@@ -649,95 +648,47 @@ function devnahian_get_user_course_count( $user_id ) {
 
 	$course_ids = array();
 
-	// 1. Check common user meta keys storing course IDs (single ID, comma-separated, serialized array, or JSON).
-	$meta_keys = array(
-		'_dnth_enrolled_courses',
-		'dnth_enrolled_courses',
-		'enrolled_courses',
-		'user_courses',
-		'tutor_enrolled_courses',
-		'_lp_user_courses',
-	);
-
-	foreach ( $meta_keys as $key ) {
-		$raw_values = get_user_meta( $user_id, $key, false );
-		if ( empty( $raw_values ) || ! is_array( $raw_values ) ) {
-			continue;
-		}
-
-		foreach ( $raw_values as $val ) {
-			if ( is_array( $val ) ) {
-				foreach ( $val as $item ) {
-					$id = absint( $item );
-					if ( $id > 0 ) {
-						$course_ids[ $id ] = $id;
-					}
-				}
-			} elseif ( is_string( $val ) || is_numeric( $val ) ) {
-				$str = trim( (string) $val );
-				if ( '' === $str ) {
-					continue;
-				}
-				$decoded = json_decode( $str, true );
-				if ( is_array( $decoded ) ) {
-					foreach ( $decoded as $item ) {
-						$id = absint( $item );
-						if ( $id > 0 ) {
-							$course_ids[ $id ] = $id;
-						}
-					}
-				} else {
-					foreach ( preg_split( '/[\s,;|]+/', $str ) as $part ) {
-						$id = absint( $part );
-						if ( $id > 0 ) {
-							$course_ids[ $id ] = $id;
-						}
-					}
-				}
-			}
-		}
-	}
-
-	// 2. Check LearnDash user meta keys like course_{course_id}_access_from.
+	// 1. Primary Tutor LMS query: tutor_enrolled posts have post_author = user_id and post_parent = course_id.
 	global $wpdb;
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-	$ld_rows = $wpdb->get_col(
+	$enrolled_rows = $wpdb->get_results(
 		$wpdb->prepare(
-			"SELECT meta_key FROM {$wpdb->usermeta} WHERE user_id = %d AND meta_key LIKE %s",
-			$user_id,
-			'course\_%\_access\_from'
+			"SELECT ID, post_parent, post_status
+			FROM {$wpdb->posts}
+			WHERE post_type = %s
+				AND post_author = %d
+				AND post_status NOT IN ( 'trash', 'auto-draft', 'draft' )",
+			'tutor_enrolled',
+			$user_id
 		)
 	);
-	if ( is_array( $ld_rows ) ) {
-		foreach ( $ld_rows as $mk ) {
-			if ( preg_match( '/^course_(\d+)_access_from$/', (string) $mk, $m ) ) {
-				$id = absint( $m[1] );
-				if ( $id > 0 ) {
-					$course_ids[ $id ] = $id;
-				}
+
+	if ( is_array( $enrolled_rows ) && ! empty( $enrolled_rows ) ) {
+		foreach ( $enrolled_rows as $row ) {
+			$cid = absint( $row->post_parent );
+			if ( $cid > 0 ) {
+				$course_ids[ $cid ] = $cid;
+			} elseif ( absint( $row->ID ) > 0 ) {
+				$course_ids[ absint( $row->ID ) ] = absint( $row->ID );
 			}
 		}
 	}
 
-	// 3. Check Tutor LMS / standard enrollment posts if tutor_enrolled post type exists.
-	if ( post_type_exists( 'tutor_enrolled' ) ) {
-		$enrolled_posts = get_posts(
-			array(
-				'post_type'      => 'tutor_enrolled',
-				'post_status'    => array( 'completed', 'publish' ),
-				'author'         => $user_id,
-				'posts_per_page' => -1,
-				'fields'         => 'ids',
-				'no_found_rows'  => true,
-			)
-		);
-		if ( ! empty( $enrolled_posts ) ) {
-			foreach ( $enrolled_posts as $ep_id ) {
-				$parent_id = absint( wp_get_post_parent_id( $ep_id ) );
-				if ( $parent_id > 0 ) {
-					$course_ids[ $parent_id ] = $parent_id;
-				} else {
-					$course_ids[ absint( $ep_id ) ] = absint( $ep_id );
+	// 2. Fallback to Tutor LMS helper if available and no rows found above.
+	if ( empty( $course_ids ) && function_exists( 'tutor_utils' ) ) {
+		$enrolled_courses = tutor_utils()->get_enrolled_courses_by_user( $user_id );
+		if ( is_object( $enrolled_courses ) && ! empty( $enrolled_courses->posts ) && is_array( $enrolled_courses->posts ) ) {
+			foreach ( $enrolled_courses->posts as $c_post ) {
+				$cid = is_object( $c_post ) ? absint( $c_post->ID ) : absint( $c_post );
+				if ( $cid > 0 ) {
+					$course_ids[ $cid ] = $cid;
+				}
+			}
+		} elseif ( is_array( $enrolled_courses ) && ! empty( $enrolled_courses ) ) {
+			foreach ( $enrolled_courses as $c_post ) {
+				$cid = is_object( $c_post ) ? absint( $c_post->ID ) : absint( $c_post );
+				if ( $cid > 0 ) {
+					$course_ids[ $cid ] = $cid;
 				}
 			}
 		}
