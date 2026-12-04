@@ -625,3 +625,212 @@ add_filter( 'registration_errors', function ( $errors ) {
 add_filter( 'tutor_student_register_validation', function ( $validation ) {
 	return new WP_Error( 'registration_disabled', __( 'Student registration is disabled.', 'devnahian' ) );
 }, 999 );
+
+/**
+ * Add "Courses" column to WordPress Users table showing how many courses each user has.
+ *
+ * @package devnahian
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Count how many courses a given user has enrolled in / owns.
+ * Checks common LMS meta keys/tables safely and deduplicates course IDs.
+ *
+ * @param int $user_id WordPress User ID.
+ * @return int Number of courses.
+ */
+function devnahian_get_user_course_count( $user_id ) {
+	$user_id = absint( $user_id );
+	if ( $user_id <= 0 ) {
+		return 0;
+	}
+
+	$course_ids = array();
+
+	// 1. Check common user meta keys storing course IDs (single ID, comma-separated, serialized array, or JSON).
+	$meta_keys = array(
+		'_dnth_enrolled_courses',
+		'dnth_enrolled_courses',
+		'enrolled_courses',
+		'user_courses',
+		'tutor_enrolled_courses',
+		'_lp_user_courses',
+	);
+
+	foreach ( $meta_keys as $key ) {
+		$raw_values = get_user_meta( $user_id, $key, false );
+		if ( empty( $raw_values ) || ! is_array( $raw_values ) ) {
+			continue;
+		}
+
+		foreach ( $raw_values as $val ) {
+			if ( is_array( $val ) ) {
+				foreach ( $val as $item ) {
+					$id = absint( $item );
+					if ( $id > 0 ) {
+						$course_ids[ $id ] = $id;
+					}
+				}
+			} elseif ( is_string( $val ) || is_numeric( $val ) ) {
+				$str = trim( (string) $val );
+				if ( '' === $str ) {
+					continue;
+				}
+				$decoded = json_decode( $str, true );
+				if ( is_array( $decoded ) ) {
+					foreach ( $decoded as $item ) {
+						$id = absint( $item );
+						if ( $id > 0 ) {
+							$course_ids[ $id ] = $id;
+						}
+					}
+				} else {
+					foreach ( preg_split( '/[\s,;|]+/', $str ) as $part ) {
+						$id = absint( $part );
+						if ( $id > 0 ) {
+							$course_ids[ $id ] = $id;
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// 2. Check LearnDash user meta keys like course_{course_id}_access_from.
+	global $wpdb;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+	$ld_rows = $wpdb->get_col(
+		$wpdb->prepare(
+			"SELECT meta_key FROM {$wpdb->usermeta} WHERE user_id = %d AND meta_key LIKE %s",
+			$user_id,
+			'course\_%\_access\_from'
+		)
+	);
+	if ( is_array( $ld_rows ) ) {
+		foreach ( $ld_rows as $mk ) {
+			if ( preg_match( '/^course_(\d+)_access_from$/', (string) $mk, $m ) ) {
+				$id = absint( $m[1] );
+				if ( $id > 0 ) {
+					$course_ids[ $id ] = $id;
+				}
+			}
+		}
+	}
+
+	// 3. Check Tutor LMS / standard enrollment posts if tutor_enrolled post type exists.
+	if ( post_type_exists( 'tutor_enrolled' ) ) {
+		$enrolled_posts = get_posts(
+			array(
+				'post_type'      => 'tutor_enrolled',
+				'post_status'    => array( 'completed', 'publish' ),
+				'author'         => $user_id,
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+			)
+		);
+		if ( ! empty( $enrolled_posts ) ) {
+			foreach ( $enrolled_posts as $ep_id ) {
+				$parent_id = absint( wp_get_post_parent_id( $ep_id ) );
+				if ( $parent_id > 0 ) {
+					$course_ids[ $parent_id ] = $parent_id;
+				} else {
+					$course_ids[ absint( $ep_id ) ] = absint( $ep_id );
+				}
+			}
+		}
+	}
+
+	return count( $course_ids );
+}
+
+/**
+ * Add "Courses" column to Users list table.
+ *
+ * @param array<string,string> $columns Existing columns.
+ * @return array<string,string>
+ */
+function devnahian_add_users_courses_column( $columns ) {
+	$new_columns = array();
+
+	foreach ( $columns as $key => $label ) {
+		$new_columns[ $key ] = $label;
+		if ( 'email' === $key ) {
+			$new_columns['dnth_courses'] = esc_html__( 'Courses', 'devnahian' );
+		}
+	}
+
+	if ( ! isset( $new_columns['dnth_courses'] ) ) {
+		$new_columns['dnth_courses'] = esc_html__( 'Courses', 'devnahian' );
+	}
+
+	return $new_columns;
+}
+add_filter( 'manage_users_columns', 'devnahian_add_users_courses_column' );
+
+/**
+ * Render clean number badge in the Users "Courses" column.
+ *
+ * @param string $output      Custom column output.
+ * @param string $column_name Column slug.
+ * @param int    $user_id     Current row user ID.
+ * @return string
+ */
+function devnahian_render_users_courses_column( $output, $column_name, $user_id ) {
+	if ( 'dnth_courses' !== $column_name ) {
+		return $output;
+	}
+
+	$count = devnahian_get_user_course_count( $user_id );
+	$cls   = $count > 0 ? 'dnth-course-pill has-courses' : 'dnth-course-pill is-zero';
+
+	return sprintf(
+		'<span class="%1$s">%2$s</span>',
+		esc_attr( $cls ),
+		esc_html( number_format_i18n( $count ) )
+	);
+}
+add_filter( 'manage_users_custom_column', 'devnahian_render_users_courses_column', 10, 3 );
+
+/**
+ * Style the number badge cleanly on the Users admin screen.
+ */
+function devnahian_users_courses_column_styles() {
+	$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+	if ( ! $screen || 'users' !== $screen->id ) {
+		return;
+	}
+	?>
+	<style>
+		.column-dnth_courses {
+			width: 95px;
+			text-align: left;
+		}
+		.dnth-course-pill {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			min-width: 28px;
+			height: 24px;
+			padding: 0 9px;
+			border-radius: 999px;
+			font-size: 12px;
+			font-weight: 700;
+			line-height: 1;
+		}
+		.dnth-course-pill.has-courses {
+			background: #dcfce7;
+			color: #15803d;
+			border: 1px solid #86efac;
+		}
+		.dnth-course-pill.is-zero {
+			background: #f1f5f9;
+			color: #64748b;
+			border: 1px solid #cbd5e1;
+		}
+	</style>
+	<?php
+}
+add_action( 'admin_head-users.php', 'devnahian_users_courses_column_styles' );
