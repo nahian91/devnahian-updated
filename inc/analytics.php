@@ -1,19 +1,21 @@
 <?php
 /**
- * High-Accuracy Cache-Proof Post & Page/CPT Analytics (v18)
+ * High-Accuracy Cache-Proof Post & Page/CPT Analytics (v19)
  * Features: REST API Tracking (Bypasses Page Cache), 30-Min Unique Session Deduplication,
  * Bot/Prefetch Filtering, Site-Timezone Midnight Reset (12:00 AM BD Time),
+ * Organic Google Referrer Signal Detection,
  * Post Milestones (+N Today) + Today Top 20 Cards with Overall Rank & Movement Sign,
  * Leaderboard with Period Top 20, Category Filter, Post Search Box & 7-Day Trending List,
  * Pages & CPT Views (excluding lessons, sorted by Today Views),
- * and Last-Tab 30-Day Daily Views with Total, Post & Page/CPT Day-over-Day Comparison.
+ * 30-Day Daily Views with Total, Post & Page/CPT Day-over-Day Comparison,
+ * and API-Free Search & Index Status Tab (Google Search Signal, noindex Check, Thin Content Audit & 1-Click site: Check).
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'DNTH_ANALYTICS_CACHE_KEY', 'dnth_admin_post_analytics_v18' );
+define( 'DNTH_ANALYTICS_CACHE_KEY', 'dnth_admin_post_analytics_v19' );
 
 /**
  * Get current UNIX timestamp aligned to WordPress site timezone.
@@ -52,6 +54,44 @@ function devnahian_register_post_analytics_submenu() {
 	);
 }
 add_action( 'admin_menu', 'devnahian_register_post_analytics_submenu' );
+
+/**
+ * Handle manual "Mark Indexed / Unmark" toggle in the Search & Index Status tab.
+ */
+function devnahian_handle_manual_index_toggle() {
+	if ( ! is_admin() || ! current_user_can( 'edit_posts' ) ) {
+		return;
+	}
+	if ( ! isset( $_GET['page'], $_GET['dnth_toggle_index'], $_GET['_wpnonce'] ) ) {
+		return;
+	}
+	if ( 'devnahian-post-analytics' !== sanitize_key( wp_unslash( $_GET['page'] ) ) ) {
+		return;
+	}
+
+	$post_id = absint( wp_unslash( $_GET['dnth_toggle_index'] ) );
+	if ( $post_id <= 0 ) {
+		return;
+	}
+
+	if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'dnth_toggle_index_' . $post_id ) ) {
+		wp_die( esc_html__( 'Security check failed.', 'devnahian' ) );
+	}
+
+	$current = (int) get_post_meta( $post_id, '_dnth_manual_indexed', true );
+	if ( 1 === $current ) {
+		delete_post_meta( $post_id, '_dnth_manual_indexed' );
+	} else {
+		update_post_meta( $post_id, '_dnth_manual_indexed', 1 );
+	}
+
+	delete_transient( DNTH_ANALYTICS_CACHE_KEY );
+
+	$redirect_url = remove_query_arg( array( 'dnth_toggle_index', '_wpnonce' ) );
+	wp_safe_redirect( $redirect_url );
+	exit;
+}
+add_action( 'admin_init', 'devnahian_handle_manual_index_toggle' );
 
 /**
  * Define supported milestone thresholds (0 = exact 0 views, others = N+).
@@ -145,7 +185,7 @@ add_action( 'rest_api_init', 'devnahian_register_analytics_rest_route' );
 
 /**
  * Enqueue tiny non-blocking JS tracker on singular posts, pages, and tracked CPTs.
- * Works 100% accurately even when LiteSpeed Cache, WP Rocket, or Cloudflare Full-Page Cache is active.
+ * Also passes document.referrer so organic Google Search clicks are detected accurately.
  */
 function devnahian_enqueue_accurate_view_tracker() {
 	if ( is_admin() || is_preview() || current_user_can( 'edit_posts' ) ) {
@@ -168,6 +208,7 @@ function devnahian_enqueue_accurate_view_tracker() {
 			if(navigator.webdriver) return;
 			if(document.visibilityState === "prerender") return;
 			var pid = %d;
+			var ref = document.referrer || "";
 			var key = "dnth_v_" + pid;
 			var now = Date.now();
 			try {
@@ -179,7 +220,7 @@ function devnahian_enqueue_accurate_view_tracker() {
 				fetch(%s, {
 					method: "POST",
 					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ post_id: pid }),
+					body: JSON.stringify({ post_id: pid, referrer: ref }),
 					keepalive: true
 				}).catch(function(){});
 			}, 1200);
@@ -188,11 +229,30 @@ function devnahian_enqueue_accurate_view_tracker() {
 		wp_json_encode( $endpoint )
 	);
 
-	wp_register_script( 'dnth-accurate-tracker', '', array(), '1.0.0', true );
+	wp_register_script( 'dnth-accurate-tracker', '', array(), '1.1.0', true );
 	wp_enqueue_script( 'dnth-accurate-tracker' );
 	wp_add_inline_script( 'dnth-accurate-tracker', $script );
 }
 add_action( 'wp_enqueue_scripts', 'devnahian_enqueue_accurate_view_tracker' );
+
+/**
+ * Check if a referrer URL belongs to Google Search.
+ *
+ * @param string $referrer Referrer URL string.
+ * @return bool
+ */
+function devnahian_is_google_search_referrer( $referrer ) {
+	$referrer = trim( (string) $referrer );
+	if ( '' === $referrer ) {
+		return false;
+	}
+	$host = wp_parse_url( $referrer, PHP_URL_HOST );
+	if ( ! is_string( $host ) || '' === $host ) {
+		return false;
+	}
+	$host = strtolower( $host );
+	return (bool) preg_match( '/(^|\.)google\.[a-z.]{2,}$/i', $host );
+}
 
 /**
  * Process REST API view hit with server-side IP/UA 30-minute deduplication & bot filtering.
@@ -217,8 +277,10 @@ function devnahian_rest_record_accurate_view( WP_REST_Request $request ) {
 		return new WP_REST_Response( array( 'counted' => false, 'reason' => 'bot' ), 200 );
 	}
 
-	$params  = $request->get_json_params();
-	$post_id = isset( $params['post_id'] ) ? absint( $params['post_id'] ) : 0;
+	$params   = $request->get_json_params();
+	$post_id  = isset( $params['post_id'] ) ? absint( $params['post_id'] ) : 0;
+	$referrer = isset( $params['referrer'] ) ? esc_url_raw( (string) $params['referrer'] ) : '';
+
 	if ( $post_id <= 0 || 'publish' !== get_post_status( $post_id ) ) {
 		return new WP_REST_Response( array( 'counted' => false, 'reason' => 'invalid_post' ), 200 );
 	}
@@ -242,6 +304,13 @@ function devnahian_rest_record_accurate_view( WP_REST_Request $request ) {
 
 	// Use WordPress site timezone so daily buckets reset at 12:00 AM local time.
 	$today_date = devnahian_analytics_date_key( 'now' );
+
+	// Track organic Google Search referrer hits as an API-free index verification signal.
+	if ( devnahian_is_google_search_referrer( $referrer ) ) {
+		$g_hits = absint( get_post_meta( $post_id, '_dnth_google_search_hits', true ) ) + 1;
+		update_post_meta( $post_id, '_dnth_google_search_hits', $g_hits );
+		update_post_meta( $post_id, '_dnth_last_google_visit', $today_date );
+	}
 
 	// Record Page or CPT view.
 	if ( 'post' !== $post_type ) {
@@ -432,7 +501,6 @@ function devnahian_get_last_30_days_comparison_rows() {
 		}
 	}
 
-	// Fetch 31 days (offset 0..30) so day offset 29 can compare against day offset 30.
 	$day_totals = array();
 	for ( $offset = 0; $offset <= 30; $offset++ ) {
 		$date_key = devnahian_analytics_date_key( '-' . $offset . ' days' );
@@ -760,17 +828,16 @@ function devnahian_get_post_category_map_fast() {
 }
 
 /**
- * Fetch published posts analytics in a single lean SQL query with thumbnail meta joined
- * (no N+1 has_post_thumbnail calls at 5,000+ posts), including today's milestone gains,
- * 7-day views, overall rank, and rank movement sign.
+ * Fetch published posts analytics in a single lean SQL query with SEO/Search readiness signals
+ * (Google Search referrer hits, manual index flag, noindex meta check, and content length).
  *
- * @return array{total_posts:int,counts:array<int,int>,today_gains:array<int,int>,leaderboard:array<int,array<string,mixed>>,stale_count:int}
+ * @return array{total_posts:int,counts:array<int,int>,today_gains:array<int,int>,leaderboard:array<int,array<string,mixed>>,stale_count:int,search_summary:array<string,int>}
  */
 function devnahian_get_posts_analytics_bundle() {
 	global $wpdb;
 
 	$cached = get_transient( DNTH_ANALYTICS_CACHE_KEY );
-	if ( is_array( $cached ) && isset( $cached['counts'], $cached['today_gains'], $cached['leaderboard'] ) ) {
+	if ( is_array( $cached ) && isset( $cached['counts'], $cached['today_gains'], $cached['leaderboard'], $cached['search_summary'] ) ) {
 		return $cached;
 	}
 
@@ -787,7 +854,7 @@ function devnahian_get_posts_analytics_bundle() {
 	$prev7_views_map = devnahian_get_window_post_views( 7, 7 );
 	$cat_map         = devnahian_get_post_category_map_fast();
 
-	// Single aggregated query avoiding per-post meta/thumbnail queries.
+	// Single aggregated query including SEO/Search readiness meta keys.
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 	$rows = $wpdb->get_results(
 		"SELECT
@@ -798,7 +865,11 @@ function devnahian_get_posts_analytics_bundle() {
 			p.post_modified,
 			COALESCE( SUM( CASE WHEN pm.meta_key IN ( '_dnth_emoji_love', '_dnth_emoji_fire', '_dnth_emoji_clap', '_dnth_emoji_bulb', '_dnth_emoji_meh' ) THEN CAST( pm.meta_value AS UNSIGNED ) ELSE 0 END ), 0 ) AS reaction_total,
 			COALESCE( MAX( CASE WHEN pm.meta_key IN ( '_dnth_post_views', 'post_views_count', 'views' ) THEN CAST( pm.meta_value AS UNSIGNED ) ELSE 0 END ), 0 ) AS view_total,
-			MAX( CASE WHEN pm.meta_key = '_thumbnail_id' AND pm.meta_value <> '' AND pm.meta_value <> '0' THEN 1 ELSE 0 END ) AS has_thumb
+			MAX( CASE WHEN pm.meta_key = '_thumbnail_id' AND pm.meta_value <> '' AND pm.meta_value <> '0' THEN 1 ELSE 0 END ) AS has_thumb,
+			COALESCE( MAX( CASE WHEN pm.meta_key = '_dnth_google_search_hits' THEN CAST( pm.meta_value AS UNSIGNED ) ELSE 0 END ), 0 ) AS google_hits,
+			COALESCE( MAX( CASE WHEN pm.meta_key = '_dnth_manual_indexed' THEN CAST( pm.meta_value AS UNSIGNED ) ELSE 0 END ), 0 ) AS manual_indexed,
+			MAX( CASE WHEN pm.meta_key IN ( '_yoast_wpseo_meta-robots-noindex', '_aioseo_noindex' ) AND pm.meta_value = '1' THEN 1 ELSE 0 END ) AS is_noindex_flag,
+			MAX( CASE WHEN pm.meta_key = 'rank_math_robots' AND pm.meta_value LIKE '%noindex%' THEN 1 ELSE 0 END ) AS is_rm_noindex
 		FROM {$wpdb->posts} p
 		LEFT JOIN {$wpdb->postmeta} pm
 			ON p.ID = pm.post_id
@@ -811,7 +882,12 @@ function devnahian_get_posts_analytics_bundle() {
 				'_dnth_post_views',
 				'post_views_count',
 				'views',
-				'_thumbnail_id'
+				'_thumbnail_id',
+				'_dnth_google_search_hits',
+				'_dnth_manual_indexed',
+				'_yoast_wpseo_meta-robots-noindex',
+				'_aioseo_noindex',
+				'rank_math_robots'
 			)
 		WHERE p.post_type = 'post'
 			AND p.post_status = 'publish'
@@ -830,23 +906,51 @@ function devnahian_get_posts_analytics_bundle() {
 	$stale_count       = 0;
 	$leaderboard       = array();
 
+	$search_summary = array(
+		'verified' => 0,
+		'ready'    => 0,
+		'thin'     => 0,
+		'noindex'  => 0,
+	);
+
+	$blog_public = ( '0' !== (string) get_option( 'blog_public', '1' ) );
+
 	if ( is_array( $rows ) ) {
 		$total_posts = count( $rows );
 
 		foreach ( $rows as $row ) {
-			$pid         = absint( $row->ID );
-			$reactions   = absint( $row->reaction_total );
-			$views       = absint( $row->view_total );
-			$score       = $views + $reactions;
-			$today_v     = absint( $today_views_map[ $pid ] ?? 0 );
-			$views_7d    = absint( $last7_views_map[ $pid ] ?? 0 );
-			$prev_7d     = absint( $prev7_views_map[ $pid ] ?? 0 );
-			$trend_7d    = $views_7d - $prev_7d;
-			$prev_views  = max( 0, $views - $today_v );
-			$prev_score  = max( 0, $score - $today_v );
-			$content_len = absint( $row->content_len );
-			$has_excerpt = ! empty( $row->has_excerpt );
-			$has_thumb   = ! empty( $row->has_thumb );
+			$pid          = absint( $row->ID );
+			$reactions    = absint( $row->reaction_total );
+			$views        = absint( $row->view_total );
+			$score        = $views + $reactions;
+			$today_v      = absint( $today_views_map[ $pid ] ?? 0 );
+			$views_7d     = absint( $last7_views_map[ $pid ] ?? 0 );
+			$prev_7d      = absint( $prev7_views_map[ $pid ] ?? 0 );
+			$trend_7d     = $views_7d - $prev_7d;
+			$prev_views   = max( 0, $views - $today_v );
+			$prev_score   = max( 0, $score - $today_v );
+			$content_len  = absint( $row->content_len );
+			$has_excerpt  = ! empty( $row->has_excerpt );
+			$has_thumb    = ! empty( $row->has_thumb );
+			$google_hits  = absint( $row->google_hits );
+			$manual_idx   = ! empty( $row->manual_indexed );
+			$is_noindex   = ( ! $blog_public || ! empty( $row->is_noindex_flag ) || ! empty( $row->is_rm_noindex ) );
+			$is_thin      = ( $content_len < 1500 ); // Roughly < 250-300 words.
+			$is_verified  = ( $google_hits > 0 || $manual_idx );
+
+			if ( $is_noindex ) {
+				$index_state = 'noindex';
+				++$search_summary['noindex'];
+			} elseif ( $is_verified ) {
+				$index_state = 'verified';
+				++$search_summary['verified'];
+			} elseif ( $is_thin ) {
+				$index_state = 'thin';
+				++$search_summary['thin'];
+			} else {
+				$index_state = 'ready';
+				++$search_summary['ready'];
+			}
 
 			$next_snapshot[ $pid ] = $views;
 
@@ -911,6 +1015,11 @@ function devnahian_get_posts_analytics_bundle() {
 				'last_updated_raw' => $mod_raw,
 				'last_updated_ts'  => false !== $mod_ts ? (int) $mod_ts : 0,
 				'is_stale_6m'      => $is_stale,
+				'google_hits'      => $google_hits,
+				'manual_indexed'   => $manual_idx,
+				'is_noindex'       => $is_noindex,
+				'is_thin'          => $is_thin,
+				'index_state'      => $index_state,
 			);
 		}
 	}
@@ -952,11 +1061,12 @@ function devnahian_get_posts_analytics_bundle() {
 	update_option( 'dnth_leaderboard_prev_views', $next_snapshot, false );
 
 	$bundle = array(
-		'total_posts' => $total_posts,
-		'counts'      => $counts,
-		'today_gains' => $today_gains,
-		'leaderboard' => $leaderboard,
-		'stale_count' => $stale_count,
+		'total_posts'    => $total_posts,
+		'counts'         => $counts,
+		'today_gains'    => $today_gains,
+		'leaderboard'    => $leaderboard,
+		'stale_count'    => $stale_count,
+		'search_summary' => $search_summary,
 	);
 
 	set_transient( DNTH_ANALYTICS_CACHE_KEY, $bundle, 5 * MINUTE_IN_SECONDS );
@@ -1307,6 +1417,11 @@ function devnahian_render_post_analytics_page() {
 			'compare' => __( 'Per-day Total Views, Post Views & Page/CPT Views compared against previous day', 'devnahian' ),
 			'empty'   => __( 'No daily view data recorded yet.', 'devnahian' ),
 		),
+		'search_idx'  => array(
+			'label'   => __( 'Search & Index Status', 'devnahian' ),
+			'compare' => __( 'API-free Google Search signal, noindex check, thin content audit & 1-click site: Google check', 'devnahian' ),
+			'empty'   => __( 'No posts match the current search/index filter.', 'devnahian' ),
+		),
 	);
 
 	if ( ! isset( $allowed_tabs[ $active_period ] ) ) {
@@ -1341,17 +1456,24 @@ function devnahian_render_post_analytics_page() {
 	$search_query = isset( $_GET['s'] ) ? trim( sanitize_text_field( wp_unslash( $_GET['s'] ) ) ) : '';
 
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	$idx_filter = isset( $_GET['idx_state'] ) ? sanitize_key( wp_unslash( $_GET['idx_state'] ) ) : 'all';
+	if ( ! in_array( $idx_filter, array( 'all', 'verified', 'ready', 'thin', 'noindex' ), true ) ) {
+		$idx_filter = 'all';
+	}
+
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 	$current_page = isset( $_GET['paged'] ) ? max( 1, absint( wp_unslash( $_GET['paged'] ) ) ) : 1;
 	$per_page     = 20;
 
-	$milestones    = devnahian_get_analytics_milestones();
-	$bundle        = devnahian_get_posts_analytics_bundle();
-	$counts        = $bundle['counts'];
-	$today_gains   = $bundle['today_gains'] ?? array();
-	$total_posts   = (int) $bundle['total_posts'];
-	$stale_count   = (int) ( $bundle['stale_count'] ?? 0 );
-	$leaderboard   = $bundle['leaderboard'];
-	$today_summary = devnahian_get_today_post_views_summary();
+	$milestones     = devnahian_get_analytics_milestones();
+	$bundle         = devnahian_get_posts_analytics_bundle();
+	$counts         = $bundle['counts'];
+	$today_gains    = $bundle['today_gains'] ?? array();
+	$total_posts    = (int) $bundle['total_posts'];
+	$stale_count    = (int) ( $bundle['stale_count'] ?? 0 );
+	$search_summary = $bundle['search_summary'] ?? array( 'verified' => 0, 'ready' => 0, 'thin' => 0, 'noindex' => 0 );
+	$leaderboard    = $bundle['leaderboard'];
+	$today_summary  = devnahian_get_today_post_views_summary();
 
 	$categories_list = get_categories(
 		array(
@@ -1462,6 +1584,38 @@ function devnahian_render_post_analytics_page() {
 				);
 			}
 		}
+	} elseif ( 'search_idx' === $active_period ) {
+		if ( 'all' !== $idx_filter ) {
+			$leaderboard = array_values(
+				array_filter(
+					$leaderboard,
+					function ( $row ) use ( $idx_filter ) {
+						return (string) ( $row['index_state'] ?? 'ready' ) === $idx_filter;
+					}
+				)
+			);
+		}
+
+		if ( '' !== $search_query ) {
+			$needle_lower = function_exists( 'mb_strtolower' )
+				? mb_strtolower( $search_query )
+				: strtolower( $search_query );
+			$needle_id    = ctype_digit( $search_query ) ? absint( $search_query ) : 0;
+
+			$leaderboard = array_values(
+				array_filter(
+					$leaderboard,
+					function ( $row ) use ( $needle_lower, $needle_id ) {
+						$title_hay = function_exists( 'mb_strtolower' )
+							? mb_strtolower( (string) ( $row['title'] ?? '' ) )
+							: strtolower( (string) ( $row['title'] ?? '' ) );
+						$id_match  = ( $needle_id > 0 && (int) ( $row['id'] ?? 0 ) === $needle_id );
+
+						return $id_match || ( false !== strpos( $title_hay, $needle_lower ) );
+					}
+				)
+			);
+		}
 	}
 
 	$total_lb_items = count( $leaderboard );
@@ -1501,6 +1655,15 @@ function devnahian_render_post_analytics_page() {
 			'stale_6m' => $stale_filter,
 			'cat'      => $cat_filter,
 			's'        => $search_query,
+		),
+		$base_url
+	);
+
+	$idx_filter_base = add_query_arg(
+		array(
+			'period'    => 'search_idx',
+			'idx_state' => $idx_filter,
+			's'         => $search_query,
 		),
 		$base_url
 	);
@@ -2498,7 +2661,7 @@ function devnahian_render_post_analytics_page() {
 				color: #ffffff;
 			}
 
-			/* Last Tab: 30-Day Daily Comparison Styles */
+			/* 30-Day Daily Comparison Styles */
 			.dnth-30d-summary {
 				display: grid;
 				grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
@@ -2570,6 +2733,75 @@ function devnahian_render_post_analytics_page() {
 				background: #e0f2fe;
 				color: #0369a1;
 				margin-left: 6px;
+			}
+
+			/* Search & Index Readiness Tab Badges & Buttons */
+			.dnth-idx-badge {
+				display: inline-flex;
+				align-items: center;
+				gap: 5px;
+				padding: 4px 10px;
+				border-radius: 999px;
+				font-size: 11.5px;
+				font-weight: 800;
+			}
+			.dnth-idx-badge.is-verified {
+				background: #dcfce7;
+				color: #15803d;
+				border: 1px solid #86efac;
+			}
+			.dnth-idx-badge.is-ready {
+				background: #e0f2fe;
+				color: #0369a1;
+				border: 1px solid #7dd3fc;
+			}
+			.dnth-idx-badge.is-thin {
+				background: #fef3c7;
+				color: #92400e;
+				border: 1px solid #fcd34d;
+			}
+			.dnth-idx-badge.is-noindex {
+				background: #fee2e2;
+				color: #b91c1c;
+				border: 1px solid #fca5a5;
+			}
+			.dnth-idx-actions {
+				display: inline-flex;
+				align-items: center;
+				gap: 6px;
+				flex-wrap: wrap;
+			}
+			.dnth-google-check-btn {
+				display: inline-flex;
+				align-items: center;
+				gap: 4px;
+				padding: 4px 10px;
+				border-radius: 8px;
+				font-size: 11.5px;
+				font-weight: 700;
+				background: #0f172a;
+				color: #38bdf8;
+				text-decoration: none;
+			}
+			.dnth-google-check-btn:hover {
+				background: #1e293b;
+				color: #7dd3fc;
+			}
+			.dnth-mark-idx-btn {
+				display: inline-flex;
+				align-items: center;
+				padding: 4px 9px;
+				border-radius: 8px;
+				font-size: 11.5px;
+				font-weight: 700;
+				border: 1px solid #cbd5e1;
+				background: #f8fafc;
+				color: #334155;
+				text-decoration: none;
+			}
+			.dnth-mark-idx-btn:hover {
+				border-color: #16a34a;
+				color: #15803d;
 			}
 		</style>
 
@@ -3020,15 +3252,15 @@ function devnahian_render_post_analytics_page() {
 						<tbody>
 							<?php foreach ( $days30_rows as $d_item ) : ?>
 								<?php
-								$d_key      = (string) $d_item['date_key'];
-								$d_ts       = strtotime( $d_key );
-								$d_label    = false !== $d_ts
+								$d_key    = (string) $d_item['date_key'];
+								$d_ts     = strtotime( $d_key );
+								$d_label  = false !== $d_ts
 									? date_i18n( get_option( 'date_format' ), $d_ts )
 									: $d_key;
-								$is_today   = ! empty( $d_item['is_today'] );
-								$pct_val    = $d_item['pct_change'];
-								$t_diff     = (int) $d_item['total_diff'];
-								$pct_cls    = $t_diff > 0 ? 'is-up' : ( $t_diff < 0 ? 'is-down' : 'is-flat' );
+								$is_today = ! empty( $d_item['is_today'] );
+								$pct_val  = $d_item['pct_change'];
+								$t_diff   = (int) $d_item['total_diff'];
+								$pct_cls  = $t_diff > 0 ? 'is-up' : ( $t_diff < 0 ? 'is-down' : 'is-flat' );
 								?>
 								<tr>
 									<td>
@@ -3077,6 +3309,193 @@ function devnahian_render_post_analytics_page() {
 					</table>
 				<?php else : ?>
 					<p><?php echo esc_html( $allowed_tabs['days30']['empty'] ); ?></p>
+				<?php endif; ?>
+
+			<?php elseif ( 'search_idx' === $active_period ) : ?>
+				<div class="dnth-30d-summary">
+					<div class="dnth-30d-sum-card">
+						<span><?php esc_html_e( 'Google Traffic / Verified Indexed', 'devnahian' ); ?></span>
+						<strong style="color:#15803d;"><?php echo esc_html( number_format_i18n( (int) ( $search_summary['verified'] ?? 0 ) ) ); ?></strong>
+					</div>
+					<div class="dnth-30d-sum-card">
+						<span><?php esc_html_e( 'Search Ready (Eligible)', 'devnahian' ); ?></span>
+						<strong style="color:#0369a1;"><?php echo esc_html( number_format_i18n( (int) ( $search_summary['ready'] ?? 0 ) ) ); ?></strong>
+					</div>
+					<div class="dnth-30d-sum-card">
+						<span><?php esc_html_e( 'Thin Content (<300 Words)', 'devnahian' ); ?></span>
+						<strong style="color:#b45309;"><?php echo esc_html( number_format_i18n( (int) ( $search_summary['thin'] ?? 0 ) ) ); ?></strong>
+					</div>
+					<div class="dnth-30d-sum-card">
+						<span><?php esc_html_e( 'Blocked (noindex)', 'devnahian' ); ?></span>
+						<strong style="color:#b91c1c;"><?php echo esc_html( number_format_i18n( (int) ( $search_summary['noindex'] ?? 0 ) ) ); ?></strong>
+					</div>
+				</div>
+
+				<div class="dnth-lb-toolbar">
+					<div class="dnth-lb-quick-filters">
+						<?php
+						$idx_tabs = array(
+							'all'      => sprintf( __( 'All (%s)', 'devnahian' ), number_format_i18n( $total_posts ) ),
+							'verified' => sprintf( __( 'Google Verified (%s)', 'devnahian' ), number_format_i18n( (int) ( $search_summary['verified'] ?? 0 ) ) ),
+							'ready'    => sprintf( __( 'Search Ready (%s)', 'devnahian' ), number_format_i18n( (int) ( $search_summary['ready'] ?? 0 ) ) ),
+							'thin'     => sprintf( __( 'Thin Content (%s)', 'devnahian' ), number_format_i18n( (int) ( $search_summary['thin'] ?? 0 ) ) ),
+							'noindex'  => sprintf( __( 'noindex Blocked (%s)', 'devnahian' ), number_format_i18n( (int) ( $search_summary['noindex'] ?? 0 ) ) ),
+						);
+						foreach ( $idx_tabs as $ik => $ilabel ) :
+							$iurl = add_query_arg(
+								array(
+									'period'    => 'search_idx',
+									'idx_state' => $ik,
+									's'         => $search_query,
+									'paged'     => 1,
+								),
+								$base_url
+							);
+							?>
+							<a href="<?php echo esc_url( $iurl ); ?>" class="dnth-lb-filter-chip <?php echo $idx_filter === $ik ? 'is-active' : ''; ?>">
+								<?php echo esc_html( $ilabel ); ?>
+							</a>
+						<?php endforeach; ?>
+
+						<form method="get" action="<?php echo esc_url( admin_url( 'edit.php' ) ); ?>" class="dnth-lb-cat-form">
+							<input type="hidden" name="page" value="devnahian-post-analytics" />
+							<input type="hidden" name="period" value="search_idx" />
+							<input type="hidden" name="idx_state" value="<?php echo esc_attr( $idx_filter ); ?>" />
+							<input
+								type="search"
+								name="s"
+								class="dnth-lb-search-input"
+								value="<?php echo esc_attr( $search_query ); ?>"
+								placeholder="<?php esc_attr_e( 'Search post title or ID...', 'devnahian' ); ?>"
+							/>
+							<button type="submit" class="button dnth-lb-search-btn"><?php esc_html_e( 'Search', 'devnahian' ); ?></button>
+							<?php if ( '' !== $search_query ) : ?>
+								<a href="<?php echo esc_url( add_query_arg( array( 'period' => 'search_idx', 'idx_state' => $idx_filter, 's' => '', 'paged' => 1 ), $base_url ) ); ?>" class="dnth-lb-clear-btn">
+									<?php esc_html_e( 'Clear', 'devnahian' ); ?>
+								</a>
+							<?php endif; ?>
+						</form>
+					</div>
+				</div>
+
+				<?php if ( ! empty( $paged_leader ) ) : ?>
+					<table class="wp-list-table widefat fixed striped">
+						<thead>
+							<tr>
+								<th><?php esc_html_e( 'Post Title', 'devnahian' ); ?></th>
+								<th style="width:215px;"><?php esc_html_e( 'Google & Index Status', 'devnahian' ); ?></th>
+								<th style="width:145px;"><?php esc_html_e( 'Google Search Hits', 'devnahian' ); ?></th>
+								<th style="width:240px;"><?php esc_html_e( 'Verify / Action', 'devnahian' ); ?></th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php foreach ( $paged_leader as $s_row ) : ?>
+								<?php
+								$spid       = (int) $s_row['id'];
+								$s_state    = (string) ( $s_row['index_state'] ?? 'ready' );
+								$g_hits     = (int) ( $s_row['google_hits'] ?? 0 );
+								$m_idx      = ! empty( $s_row['manual_indexed'] );
+								$edit_url   = (string) get_edit_post_link( $spid );
+								$view_url   = (string) get_permalink( $spid );
+								$google_url = 'https://www.google.com/search?q=' . rawurlencode( 'site:' . $view_url );
+								$toggle_url = wp_nonce_url(
+									add_query_arg(
+										array(
+											'period'            => 'search_idx',
+											'idx_state'         => $idx_filter,
+											's'                 => $search_query,
+											'paged'             => $current_page,
+											'dnth_toggle_index' => $spid,
+										),
+										$base_url
+									),
+									'dnth_toggle_index_' . $spid
+								);
+								?>
+								<tr>
+									<td>
+										<strong>
+											<?php if ( '' !== $edit_url ) : ?>
+												<a href="<?php echo esc_url( $edit_url ); ?>"><?php echo esc_html( (string) $s_row['title'] ); ?></a>
+											<?php else : ?>
+												<?php echo esc_html( (string) $s_row['title'] ); ?>
+											<?php endif; ?>
+										</strong>
+										<div class="row-actions">
+											<span class="description"><?php echo esc_html( $view_url ); ?></span>
+										</div>
+									</td>
+									<td>
+										<?php if ( 'verified' === $s_state ) : ?>
+											<span class="dnth-idx-badge is-verified">
+												&#10003; <?php echo $g_hits > 0 ? esc_html__( 'Indexed (Google Traffic)', 'devnahian' ) : esc_html__( 'Indexed (Verified)', 'devnahian' ); ?>
+											</span>
+										<?php elseif ( 'noindex' === $s_state ) : ?>
+											<span class="dnth-idx-badge is-noindex">
+												&#10005; <?php esc_html_e( 'Blocked (noindex)', 'devnahian' ); ?>
+											</span>
+										<?php elseif ( 'thin' === $s_state ) : ?>
+											<span class="dnth-idx-badge is-thin">
+												&#9888; <?php esc_html_e( 'Thin Content (<300w)', 'devnahian' ); ?>
+											</span>
+										<?php else : ?>
+											<span class="dnth-idx-badge is-ready">
+												&#9679; <?php esc_html_e( 'Search Ready', 'devnahian' ); ?>
+											</span>
+										<?php endif; ?>
+									</td>
+									<td>
+										<strong><?php echo esc_html( number_format_i18n( $g_hits ) ); ?></strong>
+										<span class="description"> <?php esc_html_e( 'clicks', 'devnahian' ); ?></span>
+									</td>
+									<td>
+										<div class="dnth-idx-actions">
+											<a href="<?php echo esc_url( $google_url ); ?>" target="_blank" rel="noopener noreferrer" class="dnth-google-check-btn">
+												<?php esc_html_e( 'Check in Google', 'devnahian' ); ?> &nearr;
+											</a>
+											<a href="<?php echo esc_url( $toggle_url ); ?>" class="dnth-mark-idx-btn">
+												<?php echo $m_idx ? esc_html__( 'Unmark', 'devnahian' ) : esc_html__( 'Mark Indexed', 'devnahian' ); ?>
+											</a>
+										</div>
+									</td>
+								</tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
+
+					<?php if ( $total_pages > 1 ) : ?>
+						<?php
+						$window_radius = 2;
+						$start_page    = max( 1, $current_page - $window_radius );
+						$end_page      = min( $total_pages, $current_page + $window_radius );
+						?>
+						<div class="dnth-lb-pagination">
+							<span class="description">
+								<?php
+								$from_item = $offset + 1;
+								$to_item   = min( $total_lb_items, $offset + $per_page );
+								printf(
+									esc_html__( 'Showing %1$s–%2$s of %3$s', 'devnahian' ),
+									esc_html( number_format_i18n( $from_item ) ),
+									esc_html( number_format_i18n( $to_item ) ),
+									esc_html( number_format_i18n( $total_lb_items ) )
+								);
+								?>
+							</span>
+							<div class="dnth-lb-page-links">
+								<?php for ( $p = $start_page; $p <= $end_page; $p++ ) : ?>
+									<a
+										href="<?php echo esc_url( add_query_arg( 'paged', $p, $idx_filter_base ) ); ?>"
+										class="dnth-lb-page-btn <?php echo $p === $current_page ? 'is-current' : ''; ?>"
+									>
+										<?php echo esc_html( number_format_i18n( $p ) ); ?>
+									</a>
+								<?php endfor; ?>
+							</div>
+						</div>
+					<?php endif; ?>
+				<?php else : ?>
+					<p><?php echo esc_html( $allowed_tabs['search_idx']['empty'] ); ?></p>
 				<?php endif; ?>
 
 			<?php else : ?>
