@@ -358,7 +358,7 @@ function devnahian_tools_hub_thumbnail_svg( $key ) {
 
 $tools_list = array(
 	array(
-		'slug'     => 'webp-converter',
+		'slug'     => 'bulk-image-to-webp-converter',
 		'title'    => __( 'Bulk Image to WebP Converter', 'devnahian' ),
 		'desc'     => __( 'Convert & compress PNG/JPG images into fast WebP format right inside your browser with zero server upload.', 'devnahian' ),
 		'cat_name' => __( 'SEO & Speed', 'devnahian' ),
@@ -366,7 +366,7 @@ $tools_list = array(
 		'thumb'    => 'webp',
 	),
 	array(
-		'slug'     => 'ai-prompt-builder',
+		'slug'     => 'ai-prompt-architect-enhancer',
 		'title'    => __( 'AI Prompt Architect & Enhancer', 'devnahian' ),
 		'desc'     => __( 'Transform rough ideas into structured Role + Context + Format prompts for ChatGPT, Claude, and Gemini.', 'devnahian' ),
 		'cat_name' => __( 'AI & Content', 'devnahian' ),
@@ -374,7 +374,7 @@ $tools_list = array(
 		'thumb'    => 'prompt',
 	),
 	array(
-		'slug'     => 'schema-generator',
+		'slug'     => 'json-ld-schema-markup-generator',
 		'title'    => __( 'JSON-LD Schema Markup Generator', 'devnahian' ),
 		'desc'     => __( 'Generate valid Google Rich Snippet JSON-LD code for FAQ, Article, Local Business, and Product pages.', 'devnahian' ),
 		'cat_name' => __( 'SEO & Schema', 'devnahian' ),
@@ -382,7 +382,7 @@ $tools_list = array(
 		'thumb'    => 'schema',
 	),
 	array(
-		'slug'     => 'youtube-thumbnail-analyzer',
+		'slug'     => 'youtube-thumbnail-title-ctr-checker',
 		'title'    => __( 'YouTube Thumbnail & Title CTR Checker', 'devnahian' ),
 		'desc'     => __( 'Download HD/4K YouTube thumbnails in 1 click and score your video title for click-through appeal.', 'devnahian' ),
 		'cat_name' => __( 'Creator Tools', 'devnahian' ),
@@ -390,7 +390,7 @@ $tools_list = array(
 		'thumb'    => 'youtube',
 	),
 	array(
-		'slug'     => 'text-case-slug-cleaner',
+		'slug'     => 'text-case-slug-line-cleaner',
 		'title'    => __( 'Text Case, Slug & Line Cleaner', 'devnahian' ),
 		'desc'     => __( 'Convert Title Case, camelCase, SEO URL slugs, strip duplicate lines, and clean messy formatting fast.', 'devnahian' ),
 		'cat_name' => __( 'Writing & SEO', 'devnahian' ),
@@ -398,7 +398,7 @@ $tools_list = array(
 		'thumb'    => 'text',
 	),
 	array(
-		'slug'     => 'qr-utm-builder',
+		'slug'     => 'custom-qr-code-utm-link-builder',
 		'title'    => __( 'Custom QR Code & UTM Link Builder', 'devnahian' ),
 		'desc'     => __( 'Build campaign-ready Google Analytics UTM URLs and download crisp custom-colored PNG/SVG QR codes.', 'devnahian' ),
 		'cat_name' => __( 'Marketing', 'devnahian' ),
@@ -406,7 +406,7 @@ $tools_list = array(
 		'thumb'    => 'qr',
 	),
 	array(
-		'slug'     => 'json-formatter',
+		'slug'     => 'json-formatter-validator-minifier',
 		'title'    => __( 'JSON Formatter, Validator & Minifier', 'devnahian' ),
 		'desc'     => __( 'Beautify raw API JSON payloads, detect exact syntax errors, and minify JSON with one-click copy.', 'devnahian' ),
 		'cat_name' => __( 'Developer UI', 'devnahian' ),
@@ -414,7 +414,7 @@ $tools_list = array(
 		'thumb'    => 'json',
 	),
 	array(
-		'slug'     => 'css-glass-shadow-generator',
+		'slug'     => 'css-glassmorphism-shadow-studio',
 		'title'    => __( 'CSS Glassmorphism & Shadow Studio', 'devnahian' ),
 		'desc'     => __( 'Visually craft modern frosted-glass cards, mesh gradients, and soft layered CSS box-shadows live.', 'devnahian' ),
 		'cat_name' => __( 'UI Design', 'devnahian' ),
@@ -422,7 +422,7 @@ $tools_list = array(
 		'thumb'    => 'css',
 	),
 	array(
-		'slug'     => 'wp-robots-htaccess-generator',
+		'slug'     => 'wordpress-robots-txt-htaccess-builder',
 		'title'    => __( 'WordPress robots.txt & .htaccess Builder', 'devnahian' ),
 		'desc'     => __( 'Generate clean WordPress robots.txt rules, browser caching, and security headers in seconds.', 'devnahian' ),
 		'cat_name' => __( 'WordPress', 'devnahian' ),
@@ -430,7 +430,7 @@ $tools_list = array(
 		'thumb'    => 'wp',
 	),
 	array(
-		'slug'     => 'freelance-roi-calculator',
+		'slug'     => 'freelance-rate-website-roi-calculator',
 		'title'    => __( 'Freelance Rate & Website ROI Calculator', 'devnahian' ),
 		'desc'     => __( 'Calculate your ideal freelance hourly rate or estimate revenue gains from website speed & conversion upgrades.', 'devnahian' ),
 		'cat_name' => __( 'Business Calc', 'devnahian' ),
@@ -438,7 +438,7 @@ $tools_list = array(
 		'thumb'    => 'roi',
 	),
 	array(
-		'slug'     => 'password-api-key-generator',
+		'slug'     => 'strong-password-api-key-generator',
 		'title'    => __( 'Strong Password & API Key Generator', 'devnahian' ),
 		'desc'     => __( 'Generate cryptographically secure passwords, WordPress salts, and random API tokens locally in your browser.', 'devnahian' ),
 		'cat_name' => __( 'Security', 'devnahian' ),
