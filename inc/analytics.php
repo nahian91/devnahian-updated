@@ -2,7 +2,8 @@
 /**
  * High-Accuracy Cache-Proof Post & Page/CPT Analytics (v18)
  * Features: REST API Tracking (Bypasses Page Cache), 30-Min Unique Session Deduplication,
- * Bot/Prefetch Filtering, Post Milestones (+N Today) + Today Top 20 Cards with Overall Rank & Movement Sign,
+ * Bot/Prefetch Filtering, Site-Timezone Midnight Reset (12:00 AM BD Time),
+ * Post Milestones (+N Today) + Today Top 20 Cards with Overall Rank & Movement Sign,
  * Leaderboard with Period Top 20, Category Filter, Post Search Box & 7-Day Trending List,
  * and Pages & CPT Views (excluding lessons, sorted by Today Views).
  *
@@ -12,6 +13,30 @@
 defined( 'ABSPATH' ) || exit;
 
 define( 'DNTH_ANALYTICS_CACHE_KEY', 'dnth_admin_post_analytics_v18' );
+
+/**
+ * Get current UNIX timestamp aligned to WordPress site timezone.
+ *
+ * @return int
+ */
+function devnahian_analytics_now_ts() {
+	return (int) wp_date( 'U' );
+}
+
+/**
+ * Format a Y-m-d date key in WordPress site timezone.
+ *
+ * @param string $modifier Relative date offset (e.g. 'now', '-1 days', '-7 days').
+ * @return string
+ */
+function devnahian_analytics_date_key( $modifier = 'now' ) {
+	$tz = wp_timezone();
+	$dt = new DateTimeImmutable( 'now', $tz );
+	if ( 'now' !== $modifier && '' !== trim( (string) $modifier ) ) {
+		$dt = $dt->modify( (string) $modifier );
+	}
+	return $dt->format( 'Y-m-d' );
+}
 
 /**
  * Register "Analytics" submenu page under Posts.
@@ -214,7 +239,8 @@ function devnahian_rest_record_accurate_view( WP_REST_Request $request ) {
 	}
 	set_transient( $dedup_id, 1, 30 * MINUTE_IN_SECONDS );
 
-	$today_date = wp_date( 'Y-m-d' );
+	// Use WordPress site timezone so daily buckets reset at 12:00 AM local time.
+	$today_date = devnahian_analytics_date_key( 'now' );
 
 	// Record Page or CPT view.
 	if ( 'post' !== $post_type ) {
@@ -270,10 +296,9 @@ function devnahian_rest_record_accurate_view( WP_REST_Request $request ) {
 
 	// Prune logs older than 35 days only when more than 35 date buckets exist.
 	if ( count( $history ) > 35 ) {
-		$cutoff_ts = strtotime( '-35 days', current_time( 'timestamp' ) );
+		$cutoff_key = devnahian_analytics_date_key( '-35 days' );
 		foreach ( array_keys( $history ) as $log_date ) {
-			$log_ts = strtotime( (string) $log_date );
-			if ( false !== $log_ts && $log_ts < $cutoff_ts ) {
+			if ( (string) $log_date < $cutoff_key ) {
 				unset( $history[ $log_date ] );
 			}
 		}
@@ -285,12 +310,12 @@ function devnahian_rest_record_accurate_view( WP_REST_Request $request ) {
 }
 
 /**
- * Retrieve today's total post views count.
+ * Retrieve today's total post views count in site timezone.
  *
  * @return array{date:string,views:int}
  */
 function devnahian_get_today_post_views_summary() {
-	$today_date = wp_date( 'Y-m-d' );
+	$today_date = devnahian_analytics_date_key( 'now' );
 	$daily_data = get_option( 'dnth_today_post_views', array() );
 
 	if ( ! is_array( $daily_data ) || ( $daily_data['date'] ?? '' ) !== $today_date ) {
@@ -307,7 +332,7 @@ function devnahian_get_today_post_views_summary() {
 }
 
 /**
- * Aggregate per-post views for a date window.
+ * Aggregate per-post views for a date window in site timezone.
  *
  * @param int $days        Number of days in window (1, 7, or 15).
  * @param int $offset_days Days back to shift window end (0 = ending today, 1 = yesterday).
@@ -321,7 +346,7 @@ function devnahian_get_window_post_views( $days, $offset_days = 0 ) {
 		$history = array();
 	}
 
-	$today_str = wp_date( 'Y-m-d' );
+	$today_str = devnahian_analytics_date_key( 'now' );
 	$today_opt = get_option( 'dnth_today_post_views', array() );
 	if ( is_array( $today_opt ) && ( $today_opt['date'] ?? '' ) === $today_str && ! empty( $today_opt['post_ids'] ) && is_array( $today_opt['post_ids'] ) ) {
 		if ( empty( $history[ $today_str ] ) ) {
@@ -329,12 +354,11 @@ function devnahian_get_window_post_views( $days, $offset_days = 0 ) {
 		}
 	}
 
-	$now_ts = current_time( 'timestamp' );
 	$totals = array();
 
 	for ( $i = 0; $i < $days; $i++ ) {
 		$day_offset = $offset_days + $i;
-		$date_key   = wp_date( 'Y-m-d', strtotime( '-' . $day_offset . ' days', $now_ts ) );
+		$date_key   = devnahian_analytics_date_key( '-' . $day_offset . ' days' );
 		if ( empty( $history[ $date_key ] ) || ! is_array( $history[ $date_key ] ) ) {
 			continue;
 		}
@@ -386,7 +410,7 @@ function devnahian_get_page_views_rows() {
 		return array();
 	}
 
-	$today_date = wp_date( 'Y-m-d' );
+	$today_date = devnahian_analytics_date_key( 'now' );
 	$page_daily = get_option( 'dnth_today_page_views', array() );
 	$today_map  = ( is_array( $page_daily ) && ( $page_daily['date'] ?? '' ) === $today_date && ! empty( $page_daily['page_ids'] ) && is_array( $page_daily['page_ids'] ) )
 		? $page_daily['page_ids']
@@ -649,7 +673,7 @@ function devnahian_get_posts_analytics_bundle() {
 		$prev_snapshot = array();
 	}
 
-	$six_months_ago_ts = (int) strtotime( '-6 months', current_time( 'timestamp' ) );
+	$six_months_ago_ts = (int) strtotime( '-6 months', devnahian_analytics_now_ts() );
 	$next_snapshot     = array();
 	$total_posts       = 0;
 	$stale_count       = 0;
@@ -1321,7 +1345,7 @@ function devnahian_render_post_analytics_page() {
 					<span><?php echo esc_html( wp_date( get_option( 'date_format' ) ) ); ?></span>
 				</span>
 				<h2><?php esc_html_e( "Today's Total Post Views", 'devnahian' ); ?></h2>
-				<p><?php esc_html_e( 'Total blog post views recorded today (unique session verified).', 'devnahian' ); ?></p>
+				<p><?php esc_html_e( 'Total blog post views recorded today (unique session verified • resets at 12:00 AM site time).', 'devnahian' ); ?></p>
 			</div>
 
 			<div class="dnth-today-stat">
