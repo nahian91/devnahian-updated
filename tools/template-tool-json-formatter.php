@@ -1,0 +1,727 @@
+<?php
+/**
+ * Template Name: Tool - JSON Formatter, Validator & Minifier
+ * Description: Client-side JSON formatter, syntax validator, and minifier with indentation options, sample payload, copy/download actions, theme-matched breadcrumb, and SEO schema.
+ *
+ * @package devnahian
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+get_header();
+
+$current_page_id = (int) get_queried_object_id();
+$page_title      = get_the_title( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'JSON Formatter, Validator & Minifier', 'devnahian' );
+$page_permalink  = get_permalink( $current_page_id );
+if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
+	$page_permalink = home_url( '/' );
+}
+
+$tools_hub_page = get_page_by_path( 'free-tools' );
+if ( ! ( $tools_hub_page instanceof WP_Post ) ) {
+	$tools_hub_page = get_page_by_path( 'tools' );
+}
+$tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hub_page->post_status )
+	? (string) get_permalink( $tools_hub_page->ID )
+	: home_url( '/free-tools/' );
+
+$schema_data = array(
+	'@context' => 'https://schema.org',
+	'@graph'   => array(
+		array(
+			'@type'               => 'SoftwareApplication',
+			'name'                => $display_title,
+			'url'                 => $page_permalink,
+			'applicationCategory' => 'DeveloperApplication',
+			'operatingSystem'     => 'Any (Web Browser)',
+			'isAccessibleForFree' => true,
+			'offers'              => array(
+				'@type'         => 'Offer',
+				'price'         => '0',
+				'priceCurrency' => 'USD',
+			),
+			'featureList'         => array(
+				'JSON beautifier with 2-space, 4-space, and tab indentation',
+				'One-click JSON minifier for compact payloads',
+				'Real-time JSON syntax validation and error reporting',
+				'Zero server upload browser-only developer tool',
+			),
+		),
+		array(
+			'@type'      => 'FAQPage',
+			'mainEntity' => array(
+				array(
+					'@type'          => 'Question',
+					'name'           => 'How does this JSON formatter and validator work?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'It parses and formats your JSON directly inside your browser using native JavaScript JSON.parse and JSON.stringify, reporting syntax errors immediately without sending data to a server.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Why is standard JSON strict about quotes and commas?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'RFC 8259 JSON requires double quotes around property names and strings and does not allow trailing commas after the last element in an object or array.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'When should I minify JSON instead of beautifying it?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Beautifying makes JSON easier for humans to read and debug, while minifying removes extra whitespace to reduce payload size during API responses or configuration storage.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Is my JSON payload stored or logged on this website?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'No. All JSON validation, formatting, and minification occur locally in your browser.',
+					),
+				),
+			),
+		),
+	),
+);
+?>
+
+<main id="primary" class="site-main">
+	<style>
+		.dnth-jf-wrap {
+			padding: 36px 0 88px;
+			background: #f8fafc;
+			color: #0f172a;
+		}
+		.dnth-jf-card {
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 22px;
+			padding: 28px;
+			box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+		}
+		.dnth-jf-topbar {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			flex-wrap: wrap;
+			padding-bottom: 18px;
+			margin-bottom: 22px;
+			border-bottom: 1px solid #f1f5f9;
+		}
+		.dnth-jf-pills {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+		.dnth-jf-pill {
+			display: inline-flex;
+			align-items: center;
+			padding: 5px 12px;
+			border-radius: 999px;
+			font-size: 12px;
+			font-weight: 700;
+			background: #f0f9ff;
+			border: 1px solid #bae6fd;
+			color: #0369a1;
+		}
+		.dnth-jf-pill.is-green {
+			background: #ecfdf5;
+			border-color: #a7f3d0;
+			color: #047857;
+		}
+		.dnth-jf-note {
+			font-size: 12.5px;
+			font-weight: 600;
+			color: #64748b;
+		}
+
+		/* Action Toolbar */
+		.dnth-jf-toolbar {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			flex-wrap: wrap;
+			background: #f8fafc;
+			border: 1px solid #e2e8f0;
+			border-radius: 16px;
+			padding: 14px 18px;
+			margin-bottom: 22px;
+		}
+		.dnth-jf-actions {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+		.dnth-jf-btn {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			padding: 7px 14px;
+			border-radius: 9px;
+			font-size: 12.5px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-jf-btn:hover {
+			border-color: #0284c7;
+			color: #0284c7;
+		}
+		.dnth-jf-btn.is-primary {
+			background: #0f172a;
+			border-color: #0f172a;
+			color: #ffffff;
+		}
+		.dnth-jf-btn.is-primary:hover {
+			background: #0284c7;
+			border-color: #0284c7;
+			color: #ffffff;
+		}
+		.dnth-jf-indent-wrap {
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			font-size: 12.5px;
+			font-weight: 700;
+			color: #334155;
+		}
+		.dnth-jf-select {
+			height: 36px;
+			padding: 0 10px;
+			border-radius: 9px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			font-size: 12.5px;
+			font-weight: 700;
+		}
+
+		/* Status Banner */
+		.dnth-jf-status {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			flex-wrap: wrap;
+			padding: 11px 16px;
+			border-radius: 12px;
+			margin-bottom: 18px;
+			font-size: 13px;
+			font-weight: 700;
+			background: #dcfce7;
+			border: 1px solid #86efac;
+			color: #166534;
+		}
+		.dnth-jf-status.is-error {
+			background: #fef2f2;
+			border-color: #fecaca;
+			color: #b91c1c;
+		}
+		.dnth-jf-status.is-empty {
+			background: #f1f5f9;
+			border-color: #cbd5e1;
+			color: #475569;
+		}
+
+		/* Two-Column Editor */
+		.dnth-jf-grid {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 22px;
+		}
+		@media (max-width: 900px) {
+			.dnth-jf-grid {
+				grid-template-columns: 1fr;
+			}
+		}
+		.dnth-jf-pane {
+			background: #f8fafc;
+			border: 1px solid #e2e8f0;
+			border-radius: 18px;
+			padding: 18px;
+			display: flex;
+			flex-direction: column;
+			gap: 12px;
+		}
+		.dnth-jf-pane-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
+		}
+		.dnth-jf-pane-head h2 {
+			margin: 0;
+			font-size: 1.04rem;
+			font-weight: 800;
+			color: #0f172a;
+		}
+		.dnth-jf-mini-btns {
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+		.dnth-jf-mini-btn {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #334155;
+			padding: 5px 11px;
+			border-radius: 8px;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+		}
+		.dnth-jf-mini-btn:hover {
+			border-color: #0284c7;
+			color: #0284c7;
+		}
+		.dnth-jf-mini-btn.is-dark {
+			background: #0f172a;
+			border-color: #0f172a;
+			color: #ffffff;
+		}
+		.dnth-jf-mini-btn.is-dark:hover {
+			background: #0284c7;
+			border-color: #0284c7;
+		}
+		.dnth-jf-textarea {
+			width: 100%;
+			min-height: 340px;
+			padding: 15px;
+			border-radius: 13px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			font-size: 12.8px;
+			line-height: 1.62;
+			resize: vertical;
+		}
+		.dnth-jf-textarea:focus {
+			outline: none;
+			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+		}
+		.dnth-jf-meta {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
+			font-size: 12px;
+			font-weight: 700;
+			color: #64748b;
+		}
+
+		/* SEO Content & FAQ */
+		.dnth-jf-seo {
+			margin-top: 36px;
+			display: flex;
+			flex-direction: column;
+			gap: 24px;
+		}
+		.dnth-jf-seo-grid {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+			gap: 22px;
+		}
+		.dnth-jf-seo-card {
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 18px;
+			padding: 26px 28px;
+			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+		}
+		.dnth-jf-seo-card h2 {
+			margin: 0 0 12px;
+			font-size: 1.22rem;
+			font-weight: 800;
+			color: #0f172a;
+		}
+		.dnth-jf-seo-card p,
+		.dnth-jf-seo-card li {
+			font-size: 0.95rem;
+			line-height: 1.7;
+			color: #475569;
+		}
+		.dnth-jf-seo-card p {
+			margin: 0 0 12px;
+		}
+		.dnth-jf-seo-card ol,
+		.dnth-jf-seo-card ul {
+			margin: 0;
+			padding-left: 20px;
+		}
+		.dnth-jf-seo-card li + li {
+			margin-top: 8px;
+		}
+		.dnth-jfaq-list {
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+		}
+		.dnth-jfaq-item {
+			border: 1px solid #e2e8f0;
+			border-radius: 12px;
+			padding: 13px 16px;
+			background: #f8fafc;
+		}
+		.dnth-jfaq-item summary {
+			font-size: 14px;
+			font-weight: 700;
+			color: #0f172a;
+			cursor: pointer;
+		}
+		.dnth-jfaq-item p {
+			margin: 8px 0 0;
+			font-size: 13.5px;
+			line-height: 1.65;
+			color: #475569;
+		}
+	</style>
+
+	<!-- Theme-Matched Hero & Breadcrumb -->
+	<section class="dnth-projects-hero" aria-label="<?php esc_attr_e( 'Tool header and breadcrumb', 'devnahian' ); ?>">
+		<div class="dnth-container dnth-projects-hero-inner">
+			<nav class="dnth-breadcrumb" aria-label="<?php esc_attr_e( 'Breadcrumb', 'devnahian' ); ?>">
+				<a href="<?php echo esc_url( home_url( '/' ) ); ?>">
+					<svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+					<span><?php esc_html_e( 'Home', 'devnahian' ); ?></span>
+				</a>
+				<span class="dnth-breadcrumb-sep" aria-hidden="true">/</span>
+				<a href="<?php echo esc_url( $tools_hub_url ); ?>"><?php esc_html_e( 'Free Tools', 'devnahian' ); ?></a>
+				<span class="dnth-breadcrumb-sep" aria-hidden="true">/</span>
+				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
+			</nav>
+			<h1><?php echo esc_html( $display_title ); ?></h1>
+			<p><?php esc_html_e( 'Format, validate, and minify JSON payloads instantly inside your browser with clear syntax feedback and zero server upload.', 'devnahian' ); ?></p>
+		</div>
+	</section>
+
+	<section class="dnth-jf-wrap">
+		<div class="dnth-container">
+			<div class="dnth-jf-card">
+				<div class="dnth-jf-topbar">
+					<div class="dnth-jf-pills">
+						<span class="dnth-jf-pill"><?php esc_html_e( 'JSON Formatter & Validator', 'devnahian' ); ?></span>
+						<span class="dnth-jf-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
+					</div>
+					<span class="dnth-jf-note"><?php esc_html_e( 'Strict RFC 8259 JSON validation in your browser', 'devnahian' ); ?></span>
+				</div>
+
+				<!-- Action Toolbar -->
+				<div class="dnth-jf-toolbar">
+					<div class="dnth-jf-actions">
+						<button type="button" class="dnth-jf-btn is-primary" id="dnth-jf-beautify"><?php esc_html_e( 'Beautify / Format', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-jf-btn" id="dnth-jf-minify"><?php esc_html_e( 'Minify', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-jf-btn" id="dnth-jf-sample"><?php esc_html_e( 'Load Sample', 'devnahian' ); ?></button>
+					</div>
+
+					<div class="dnth-jf-indent-wrap">
+						<label for="dnth-jf-indent"><?php esc_html_e( 'Indent:', 'devnahian' ); ?></label>
+						<select id="dnth-jf-indent" class="dnth-jf-select">
+							<option value="2" selected><?php esc_html_e( '2 Spaces', 'devnahian' ); ?></option>
+							<option value="4"><?php esc_html_e( '4 Spaces', 'devnahian' ); ?></option>
+							<option value="tab"><?php esc_html_e( 'Tab', 'devnahian' ); ?></option>
+						</select>
+					</div>
+				</div>
+
+				<!-- Validation Status Banner -->
+				<div class="dnth-jf-status" id="dnth-jf-status" role="status" aria-live="polite">
+					<span id="dnth-jf-status-msg"><?php esc_html_e( 'Valid JSON', 'devnahian' ); ?></span>
+					<span id="dnth-jf-root-kind"></span>
+				</div>
+
+				<!-- Input / Output Editor -->
+				<div class="dnth-jf-grid">
+					<div class="dnth-jf-pane">
+						<div class="dnth-jf-pane-head">
+							<h2><?php esc_html_e( 'Raw JSON Input', 'devnahian' ); ?></h2>
+							<div class="dnth-jf-mini-btns">
+								<button type="button" class="dnth-jf-mini-btn" id="dnth-jf-clear"><?php esc_html_e( 'Clear', 'devnahian' ); ?></button>
+							</div>
+						</div>
+						<textarea id="dnth-jf-input" class="dnth-jf-textarea" aria-label="<?php esc_attr_e( 'Raw JSON input', 'devnahian' ); ?>">{
+  "site": "devnahian.com",
+  "tool": "JSON Formatter",
+  "clientSide": true,
+  "features": ["beautify", "validate", "minify"]
+}</textarea>
+						<div class="dnth-jf-meta">
+							<span id="dnth-jf-in-size">0 B • 0 lines</span>
+						</div>
+					</div>
+
+					<div class="dnth-jf-pane">
+						<div class="dnth-jf-pane-head">
+							<h2><?php esc_html_e( 'Formatted / Minified Output', 'devnahian' ); ?></h2>
+							<div class="dnth-jf-mini-btns">
+								<button type="button" class="dnth-jf-mini-btn" id="dnth-jf-use-out"><?php esc_html_e( 'Use as Input', 'devnahian' ); ?></button>
+								<button type="button" class="dnth-jf-mini-btn" id="dnth-jf-dl"><?php esc_html_e( 'Download .JSON', 'devnahian' ); ?></button>
+								<button type="button" class="dnth-jf-mini-btn is-dark" id="dnth-jf-copy">
+									<span id="dnth-jf-copy-label"><?php esc_html_e( 'Copy Output', 'devnahian' ); ?></span>
+								</button>
+							</div>
+						</div>
+						<textarea id="dnth-jf-output" class="dnth-jf-textarea" aria-label="<?php esc_attr_e( 'Formatted or minified JSON output', 'devnahian' ); ?>"></textarea>
+						<div class="dnth-jf-meta">
+							<span id="dnth-jf-out-size">0 B • 0 lines</span>
+							<span id="dnth-jf-diff-label"></span>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<!-- SEO & Developer Guide -->
+			<div class="dnth-jf-seo">
+				<div class="dnth-jf-seo-grid">
+					<div class="dnth-jf-seo-card">
+						<h2><?php esc_html_e( 'How to Format, Validate & Minify JSON', 'devnahian' ); ?></h2>
+						<ol>
+							<li><strong><?php esc_html_e( 'Paste Your JSON Payload:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Enter an API response, config file, or structured object into the left editor—validation runs automatically as you type.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Beautify or Minify:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Click Beautify / Format with your preferred indentation to inspect nested keys, or click Minify to compress whitespace.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Copy or Download:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Copy the result to your clipboard or download a .json file directly from your browser.', 'devnahian' ); ?></li>
+						</ol>
+					</div>
+
+					<div class="dnth-jf-seo-card">
+						<h2><?php esc_html_e( 'Common JSON Syntax Errors to Watch For', 'devnahian' ); ?></h2>
+						<ul>
+							<li><strong><?php esc_html_e( 'Trailing Commas:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Leaving a comma after the last property in an object or last item in an array is valid in JavaScript objects but invalid in JSON.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Single Quotes or Unquoted Keys:', 'devnahian' ); ?></strong> <?php esc_html_e( 'JSON keys and string values must use standard double quotes (").', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Comments or Unescaped Control Characters:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Standard JSON does not support // or /* */ comments; strip comments before parsing.', 'devnahian' ); ?></li>
+						</ul>
+					</div>
+				</div>
+
+				<div class="dnth-jf-seo-card">
+					<h2><?php esc_html_e( 'Frequently Asked Questions', 'devnahian' ); ?></h2>
+					<div class="dnth-jfaq-list">
+						<details class="dnth-jfaq-item" open>
+							<summary><?php esc_html_e( 'How does this JSON formatter and validator work?', 'devnahian' ); ?></summary>
+							<p><?php esc_html_e( 'It validates and formats your input locally in your browser using JavaScript without sending any data to a remote server.', 'devnahian' ); ?></p>
+						</details>
+						<details class="dnth-jfaq-item">
+							<summary><?php esc_html_e( 'Why is standard JSON strict about quotes and commas?', 'devnahian' ); ?></summary>
+							<p><?php esc_html_e( 'Standard JSON follows RFC 8259 rules, requiring double quotes for keys and strings and disallowing trailing commas.', 'devnahian' ); ?></p>
+						</details>
+						<details class="dnth-jfaq-item">
+							<summary><?php esc_html_e( 'Is my JSON payload stored or logged on this website?', 'devnahian' ); ?></summary>
+							<p><?php esc_html_e( 'No. Everything happens client-side in your browser with zero server storage.', 'devnahian' ); ?></p>
+						</details>
+					</div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<script type="application/ld+json"><?php echo wp_json_encode( $schema_data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ); ?></script>
+
+	<script>
+		(function() {
+			var inputEl = document.getElementById('dnth-jf-input');
+			var outputEl = document.getElementById('dnth-jf-output');
+			var beautifyBtn = document.getElementById('dnth-jf-beautify');
+			var minifyBtn = document.getElementById('dnth-jf-minify');
+			var sampleBtn = document.getElementById('dnth-jf-sample');
+			var indentEl = document.getElementById('dnth-jf-indent');
+			var clearBtn = document.getElementById('dnth-jf-clear');
+			var useOutBtn = document.getElementById('dnth-jf-use-out');
+			var dlBtn = document.getElementById('dnth-jf-dl');
+			var copyBtn = document.getElementById('dnth-jf-copy');
+			var copyLabel = document.getElementById('dnth-jf-copy-label');
+
+			var statusBox = document.getElementById('dnth-jf-status');
+			var statusMsg = document.getElementById('dnth-jf-status-msg');
+			var rootKind = document.getElementById('dnth-jf-root-kind');
+			var inSizeEl = document.getElementById('dnth-jf-in-size');
+			var outSizeEl = document.getElementById('dnth-jf-out-size');
+			var diffLabel = document.getElementById('dnth-jf-diff-label');
+
+			var samplePayload = {
+				id: 104,
+				project: 'Free Tools Hub',
+				active: true,
+				metrics: {
+					clientSide: true,
+					serverQueries: 0
+				},
+				tags: ['wordpress', 'json', 'developer']
+			};
+
+			function formatBytes(bytes) {
+				if (!bytes || bytes <= 0) return '0 B';
+				if (bytes < 1024) return bytes + ' B';
+				return (bytes / 1024).toFixed(1) + ' KB';
+			}
+
+			function getIndentValue() {
+				if (!indentEl) return 2;
+				if (indentEl.value === 'tab') return '\t';
+				var n = parseInt(indentEl.value, 10);
+				return isNaN(n) ? 2 : n;
+			}
+
+			function updateSizeStats() {
+				var rawIn = inputEl ? inputEl.value : '';
+				var rawOut = outputEl ? outputEl.value : '';
+				var inBytes = new Blob([rawIn]).size;
+				var outBytes = new Blob([rawOut]).size;
+				var inLines = rawIn ? rawIn.split(/\r?\n/).length : 0;
+				var outLines = rawOut ? rawOut.split(/\r?\n/).length : 0;
+
+				if (inSizeEl) {
+					inSizeEl.textContent = formatBytes(inBytes) + ' • ' + inLines + (inLines === 1 ? ' line' : ' lines');
+				}
+				if (outSizeEl) {
+					outSizeEl.textContent = formatBytes(outBytes) + ' • ' + outLines + (outLines === 1 ? ' line' : ' lines');
+				}
+				if (diffLabel) {
+					if (inBytes > 0 && outBytes > 0) {
+						var delta = outBytes - inBytes;
+						if (delta < 0) {
+							var savedPct = Math.round((Math.abs(delta) / inBytes) * 100);
+							diffLabel.textContent = '-' + savedPct + '% size vs input';
+						} else if (delta > 0) {
+							diffLabel.textContent = '+' + formatBytes(delta) + ' formatted spacing';
+						} else {
+							diffLabel.textContent = 'Same byte size';
+						}
+					} else {
+						diffLabel.textContent = '';
+					}
+				}
+			}
+
+			function setStatus(state, message, kindText) {
+				if (!statusBox) return;
+				statusBox.classList.remove('is-error', 'is-empty');
+				if (state === 'error') statusBox.classList.add('is-error');
+				if (state === 'empty') statusBox.classList.add('is-empty');
+				if (statusMsg) statusMsg.textContent = message;
+				if (rootKind) rootKind.textContent = kindText || '';
+			}
+
+			function runTransform(mode) {
+				var raw = inputEl ? inputEl.value : '';
+				if (!raw.trim()) {
+					if (outputEl) outputEl.value = '';
+					setStatus('empty', 'Paste JSON on the left to validate, format, or minify.', '');
+					updateSizeStats();
+					return;
+				}
+
+				try {
+					var parsed = JSON.parse(raw);
+					var kind = Array.isArray(parsed) ? 'Root: Array (' + parsed.length + ' items)' : (parsed !== null && typeof parsed === 'object' ? 'Root: Object (' + Object.keys(parsed).length + ' keys)' : 'Root: ' + typeof parsed);
+					var formatted = mode === 'minify'
+						? JSON.stringify(parsed)
+						: JSON.stringify(parsed, null, getIndentValue());
+
+					if (outputEl) {
+						outputEl.value = formatted;
+					}
+					setStatus('valid', mode === 'minify' ? 'Valid JSON • Minified successfully' : 'Valid JSON • Formatted cleanly', kind);
+				} catch (err) {
+					setStatus('error', 'Invalid JSON: ' + (err && err.message ? err.message : 'Syntax error'), '');
+				}
+
+				updateSizeStats();
+			}
+
+			if (beautifyBtn) {
+				beautifyBtn.addEventListener('click', function() { runTransform('beautify'); });
+			}
+			if (minifyBtn) {
+				minifyBtn.addEventListener('click', function() { runTransform('minify'); });
+			}
+			if (sampleBtn && inputEl) {
+				sampleBtn.addEventListener('click', function() {
+					inputEl.value = JSON.stringify(samplePayload, null, 2);
+					runTransform('beautify');
+				});
+			}
+			if (indentEl) {
+				indentEl.addEventListener('change', function() { runTransform('beautify'); });
+			}
+			if (inputEl) {
+				inputEl.addEventListener('input', function() { runTransform('beautify'); });
+			}
+			if (outputEl) {
+				outputEl.addEventListener('input', updateSizeStats);
+			}
+
+			if (clearBtn && inputEl) {
+				clearBtn.addEventListener('click', function() {
+					inputEl.value = '';
+					if (outputEl) outputEl.value = '';
+					setStatus('empty', 'Paste JSON on the left to validate, format, or minify.', '');
+					updateSizeStats();
+				});
+			}
+
+			if (useOutBtn && inputEl && outputEl) {
+				useOutBtn.addEventListener('click', function() {
+					if (!outputEl.value) return;
+					inputEl.value = outputEl.value;
+					runTransform('beautify');
+				});
+			}
+
+			if (copyBtn && outputEl) {
+				copyBtn.addEventListener('click', function() {
+					var text = outputEl.value;
+					if (!text) return;
+					if (navigator.clipboard && navigator.clipboard.writeText) {
+						navigator.clipboard.writeText(text).then(function() {
+							if (copyLabel) copyLabel.textContent = 'Copied!';
+							setTimeout(function() {
+								if (copyLabel) copyLabel.textContent = 'Copy Output';
+							}, 1500);
+						});
+					} else {
+						outputEl.select();
+						document.execCommand('copy');
+						if (copyLabel) copyLabel.textContent = 'Copied!';
+						setTimeout(function() {
+							if (copyLabel) copyLabel.textContent = 'Copy Output';
+						}, 1500);
+					}
+				});
+			}
+
+			if (dlBtn && outputEl) {
+				dlBtn.addEventListener('click', function() {
+					var text = outputEl.value;
+					if (!text) return;
+					var blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+					var url = URL.createObjectURL(blob);
+					var a = document.createElement('a');
+					a.href = url;
+					a.download = 'formatted-data.json';
+					document.body.appendChild(a);
+					a.click();
+					document.body.removeChild(a);
+					URL.revokeObjectURL(url);
+				});
+			}
+
+			runTransform('beautify');
+		})();
+	</script>
+</main><!-- #main -->
+
+<?php
+get_footer();

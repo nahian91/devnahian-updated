@@ -1,0 +1,911 @@
+<?php
+/**
+ * Template Name: Tool - YouTube Thumbnail & Title CTR Checker
+ * Description: Client-side YouTube thumbnail extractor, custom thumbnail feed previewer, and title CTR score analyzer with theme-matched breadcrumb and SEO schema.
+ *
+ * @package devnahian
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+get_header();
+
+$current_page_id = (int) get_queried_object_id();
+$page_title      = get_the_title( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'YouTube Thumbnail & Title CTR Checker', 'devnahian' );
+$page_permalink  = get_permalink( $current_page_id );
+if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
+	$page_permalink = home_url( '/' );
+}
+
+$tools_hub_page = get_page_by_path( 'free-tools' );
+if ( ! ( $tools_hub_page instanceof WP_Post ) ) {
+	$tools_hub_page = get_page_by_path( 'tools' );
+}
+$tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hub_page->post_status )
+	? (string) get_permalink( $tools_hub_page->ID )
+	: home_url( '/free-tools/' );
+
+$schema_data = array(
+	'@context' => 'https://schema.org',
+	'@graph'   => array(
+		array(
+			'@type'               => 'SoftwareApplication',
+			'name'                => $display_title,
+			'url'                 => $page_permalink,
+			'applicationCategory' => 'MultimediaApplication',
+			'operatingSystem'     => 'Any (Web Browser)',
+			'isAccessibleForFree' => true,
+			'offers'              => array(
+				'@type'         => 'Offer',
+				'price'         => '0',
+				'priceCurrency' => 'USD',
+			),
+			'featureList'         => array(
+				'YouTube video ID and thumbnail resolution extractor',
+				'Custom thumbnail upload and live feed preview',
+				'Client-side title length and CTR hook analyzer',
+				'Zero server upload browser-only tool',
+			),
+		),
+		array(
+			'@type'      => 'FAQPage',
+			'mainEntity' => array(
+				array(
+					'@type'          => 'Question',
+					'name'           => 'How do I grab a YouTube video thumbnail with this tool?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Paste any standard YouTube link, youtu.be link, Shorts URL, or 11-character video ID into the input box and click Load Video to preview available thumbnail resolutions.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Can I test a custom thumbnail before uploading to YouTube?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Yes. Use the Upload Custom Thumbnail button to preview your design alongside your draft title and CTR score before publishing.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'What is a good video title length for YouTube click-through rate?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Titles around 40 to 65 characters tend to stay clear and readable across desktop and mobile feeds without getting cut off awkwardly.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Does this CTR checker use real YouTube Studio channel analytics?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'No. It evaluates structural copy signals (length, clarity, numbers, hook words) and visual feed presentation in your browser, while actual impression CTR comes from YouTube Studio.',
+					),
+				),
+			),
+		),
+	),
+);
+?>
+
+<main id="primary" class="site-main">
+	<style>
+		.dnth-yt-ctr-wrap {
+			padding: 36px 0 88px;
+			background: #f8fafc;
+			color: #0f172a;
+		}
+		.dnth-yt-ctr-card {
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 22px;
+			padding: 28px;
+			box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+		}
+		.dnth-yt-topbar {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			flex-wrap: wrap;
+			padding-bottom: 18px;
+			margin-bottom: 22px;
+			border-bottom: 1px solid #f1f5f9;
+		}
+		.dnth-yt-pill-row {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+		.dnth-yt-pill {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			padding: 5px 12px;
+			border-radius: 999px;
+			font-size: 12px;
+			font-weight: 700;
+			background: #fef2f2;
+			border: 1px solid #fecaca;
+			color: #b91c1c;
+		}
+		.dnth-yt-pill.is-blue {
+			background: #f0f9ff;
+			border-color: #bae6fd;
+			color: #0369a1;
+		}
+		.dnth-yt-note {
+			font-size: 12.5px;
+			font-weight: 600;
+			color: #64748b;
+		}
+
+		/* Input Grid */
+		.dnth-yt-input-grid {
+			display: grid;
+			grid-template-columns: 1.25fr 1fr;
+			gap: 18px;
+			background: #f8fafc;
+			border: 1px solid #e2e8f0;
+			border-radius: 16px;
+			padding: 20px;
+			margin-bottom: 24px;
+		}
+		@media (max-width: 900px) {
+			.dnth-yt-input-grid {
+				grid-template-columns: 1fr;
+			}
+		}
+		.dnth-yt-field {
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+		}
+		.dnth-yt-field label {
+			font-size: 13px;
+			font-weight: 800;
+			color: #0f172a;
+		}
+		.dnth-yt-url-row {
+			display: flex;
+			gap: 10px;
+			flex-wrap: wrap;
+		}
+		.dnth-yt-input {
+			flex: 1;
+			min-width: 200px;
+			height: 42px;
+			padding: 0 14px;
+			border-radius: 11px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			font-size: 13.5px;
+		}
+		.dnth-yt-input:focus {
+			outline: none;
+			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+		}
+		.dnth-yt-btn-dark {
+			height: 42px;
+			padding: 0 18px;
+			border-radius: 11px;
+			border: none;
+			background: #0f172a;
+			color: #ffffff;
+			font-size: 13px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: background 0.15s ease;
+		}
+		.dnth-yt-btn-dark:hover {
+			background: #0284c7;
+		}
+		.dnth-yt-btn-light {
+			height: 42px;
+			padding: 0 15px;
+			border-radius: 11px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			font-size: 13px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-yt-btn-light:hover {
+			border-color: #0284c7;
+			color: #0284c7;
+		}
+		.dnth-yt-err {
+			margin: 2px 0 0;
+			font-size: 12px;
+			font-weight: 700;
+			color: #dc2626;
+			min-height: 16px;
+		}
+
+		/* Workspace Split: Feed Preview + CTR Score */
+		.dnth-yt-workspace {
+			display: grid;
+			grid-template-columns: 1.25fr 1fr;
+			gap: 24px;
+			align-items: start;
+		}
+		@media (max-width: 960px) {
+			.dnth-yt-workspace {
+				grid-template-columns: 1fr;
+			}
+		}
+
+		/* Feed Preview Card */
+		.dnth-yt-preview-panel {
+			background: #f8fafc;
+			border: 1px solid #e2e8f0;
+			border-radius: 18px;
+			padding: 20px;
+		}
+		.dnth-yt-panel-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
+			margin-bottom: 14px;
+		}
+		.dnth-yt-panel-head h2 {
+			margin: 0;
+			font-size: 1.08rem;
+			font-weight: 800;
+			color: #0f172a;
+		}
+		.dnth-yt-view-toggle {
+			display: inline-flex;
+			background: #e2e8f0;
+			padding: 3px;
+			border-radius: 10px;
+			gap: 3px;
+		}
+		.dnth-yt-view-btn {
+			appearance: none;
+			border: none;
+			background: transparent;
+			color: #475569;
+			padding: 5px 11px;
+			border-radius: 8px;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+		}
+		.dnth-yt-view-btn.is-active {
+			background: #ffffff;
+			color: #0f172a;
+			box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+		}
+		.dnth-yt-feed-card {
+			max-width: 440px;
+			margin: 0 auto;
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 16px;
+			overflow: hidden;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+			transition: max-width 0.2s ease;
+		}
+		.dnth-yt-feed-card.is-mobile {
+			max-width: 340px;
+		}
+		.dnth-yt-thumb-box {
+			position: relative;
+			aspect-ratio: 16 / 9;
+			background: #e2e8f0;
+			overflow: hidden;
+		}
+		.dnth-yt-thumb-box img {
+			display: block;
+			width: 100%;
+			height: 100%;
+			object-fit: cover;
+		}
+		.dnth-yt-duration-badge {
+			position: absolute;
+			right: 8px;
+			bottom: 8px;
+			padding: 2px 7px;
+			border-radius: 6px;
+			background: rgba(15, 23, 42, 0.86);
+			color: #ffffff;
+			font-family: monospace;
+			font-size: 11px;
+			font-weight: 700;
+		}
+		.dnth-yt-feed-meta {
+			display: flex;
+			gap: 12px;
+			padding: 14px 16px 16px;
+			align-items: flex-start;
+		}
+		.dnth-yt-avatar {
+			width: 36px;
+			height: 36px;
+			border-radius: 999px;
+			background: #e0f2fe;
+			color: #0369a1;
+			font-size: 13px;
+			font-weight: 800;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+		}
+		.dnth-yt-feed-title {
+			margin: 0 0 5px;
+			font-size: 15px;
+			font-weight: 800;
+			line-height: 1.38;
+			color: #0f172a;
+			word-break: break-word;
+		}
+		.dnth-yt-feed-sub {
+			margin: 0;
+			font-size: 12px;
+			font-weight: 600;
+			color: #64748b;
+		}
+
+		/* Resolution Downloads */
+		.dnth-yt-res-grid {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 10px;
+			margin-top: 16px;
+		}
+		.dnth-yt-res-link {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			padding: 9px 12px;
+			border-radius: 11px;
+			border: 1px solid #e2e8f0;
+			background: #ffffff;
+			color: #0f172a;
+			text-decoration: none;
+			font-size: 12px;
+			font-weight: 700;
+			transition: border-color 0.15s ease, color 0.15s ease;
+		}
+		.dnth-yt-res-link:hover {
+			border-color: #0284c7;
+			color: #0284c7;
+		}
+		.dnth-yt-res-link span.is-dim {
+			color: #64748b;
+			font-weight: 600;
+		}
+
+		/* CTR Score Analyzer Panel */
+		.dnth-yt-score-panel {
+			background: #f8fafc;
+			border: 1px solid #e2e8f0;
+			border-radius: 18px;
+			padding: 20px;
+		}
+		.dnth-yt-score-hero {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 14px;
+			padding: 16px 18px;
+			margin-bottom: 16px;
+		}
+		.dnth-yt-score-num {
+			font-size: 32px;
+			font-weight: 800;
+			line-height: 1;
+			color: #0284c7;
+		}
+		.dnth-yt-score-verdict {
+			margin: 4px 0 0;
+			font-size: 13px;
+			font-weight: 700;
+			color: #334155;
+		}
+		.dnth-yt-meter {
+			width: 100%;
+			height: 9px;
+			border-radius: 999px;
+			background: #e2e8f0;
+			overflow: hidden;
+			margin-bottom: 16px;
+		}
+		.dnth-yt-meter-fill {
+			height: 100%;
+			width: 65%;
+			border-radius: 999px;
+			background: #0284c7;
+			transition: width 0.2s ease, background 0.2s ease;
+		}
+		.dnth-yt-checks {
+			list-style: none;
+			margin: 0 0 14px;
+			padding: 0;
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+		}
+		.dnth-yt-check-item {
+			display: flex;
+			align-items: flex-start;
+			gap: 8px;
+			font-size: 13px;
+			line-height: 1.5;
+			color: #334155;
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 10px;
+			padding: 9px 12px;
+		}
+		.dnth-yt-check-tag {
+			font-weight: 800;
+			font-size: 11.5px;
+			padding: 1px 7px;
+			border-radius: 999px;
+			flex-shrink: 0;
+		}
+		.dnth-yt-check-tag.is-pass {
+			background: #dcfce7;
+			color: #15803d;
+		}
+		.dnth-yt-check-tag.is-tip {
+			background: #fef3c7;
+			color: #92400e;
+		}
+		.dnth-yt-disclaimer {
+			margin: 0;
+			font-size: 12px;
+			line-height: 1.55;
+			color: #64748b;
+		}
+
+		/* SEO Section Below Tool */
+		.dnth-yt-seo {
+			margin-top: 36px;
+			display: flex;
+			flex-direction: column;
+			gap: 24px;
+		}
+		.dnth-yt-seo-grid {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+			gap: 22px;
+		}
+		.dnth-yt-seo-card {
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 18px;
+			padding: 26px 28px;
+			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+		}
+		.dnth-yt-seo-card h2 {
+			margin: 0 0 12px;
+			font-size: 1.22rem;
+			font-weight: 800;
+			color: #0f172a;
+		}
+		.dnth-yt-seo-card p,
+		.dnth-yt-seo-card li {
+			font-size: 0.95rem;
+			line-height: 1.7;
+			color: #475569;
+		}
+		.dnth-yt-seo-card p {
+			margin: 0 0 12px;
+		}
+		.dnth-yt-seo-card ol,
+		.dnth-yt-seo-card ul {
+			margin: 0;
+			padding-left: 20px;
+		}
+		.dnth-yt-seo-card li + li {
+			margin-top: 8px;
+		}
+		.dnth-yt-faq-list {
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+		}
+		.dnth-yt-faq-item {
+			border: 1px solid #e2e8f0;
+			border-radius: 12px;
+			padding: 13px 16px;
+			background: #f8fafc;
+		}
+		.dnth-yt-faq-item summary {
+			font-size: 14px;
+			font-weight: 700;
+			color: #0f172a;
+			cursor: pointer;
+		}
+		.dnth-yt-faq-item p {
+			margin: 8px 0 0;
+			font-size: 13.5px;
+			line-height: 1.65;
+			color: #475569;
+		}
+	</style>
+
+	<!-- Theme-Matched Hero & Breadcrumb -->
+	<section class="dnth-projects-hero" aria-label="<?php esc_attr_e( 'Tool header and breadcrumb', 'devnahian' ); ?>">
+		<div class="dnth-container dnth-projects-hero-inner">
+			<nav class="dnth-breadcrumb" aria-label="<?php esc_attr_e( 'Breadcrumb', 'devnahian' ); ?>">
+				<a href="<?php echo esc_url( home_url( '/' ) ); ?>">
+					<svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+					<span><?php esc_html_e( 'Home', 'devnahian' ); ?></span>
+				</a>
+				<span class="dnth-breadcrumb-sep" aria-hidden="true">/</span>
+				<a href="<?php echo esc_url( $tools_hub_url ); ?>"><?php esc_html_e( 'Free Tools', 'devnahian' ); ?></a>
+				<span class="dnth-breadcrumb-sep" aria-hidden="true">/</span>
+				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
+			</nav>
+			<h1><?php echo esc_html( $display_title ); ?></h1>
+			<p><?php esc_html_e( 'Preview YouTube thumbnails in feed context, download available resolutions, and check title structure for stronger click-through appeal.', 'devnahian' ); ?></p>
+		</div>
+	</section>
+
+	<section class="dnth-yt-ctr-wrap">
+		<div class="dnth-container">
+			<div class="dnth-yt-ctr-card">
+				<div class="dnth-yt-topbar">
+					<div class="dnth-yt-pill-row">
+						<span class="dnth-yt-pill"><?php esc_html_e( 'Thumbnail & CTR Studio', 'devnahian' ); ?></span>
+						<span class="dnth-yt-pill is-blue"><?php esc_html_e( '100% Client-Side • Instant Preview', 'devnahian' ); ?></span>
+					</div>
+					<span class="dnth-yt-note"><?php esc_html_e( 'Works with YouTube URLs, Video IDs, or Custom Thumbnails', 'devnahian' ); ?></span>
+				</div>
+
+				<!-- Inputs -->
+				<div class="dnth-yt-input-grid">
+					<div class="dnth-yt-field">
+						<label for="dnth-yt-url-input"><?php esc_html_e( 'YouTube Video URL or ID', 'devnahian' ); ?></label>
+						<div class="dnth-yt-url-row">
+							<input
+								type="text"
+								id="dnth-yt-url-input"
+								class="dnth-yt-input"
+								placeholder="<?php esc_attr_e( 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'devnahian' ); ?>"
+							/>
+							<button type="button" id="dnth-yt-load-btn" class="dnth-yt-btn-dark"><?php esc_html_e( 'Load Video', 'devnahian' ); ?></button>
+							<button type="button" id="dnth-yt-upload-btn" class="dnth-yt-btn-light"><?php esc_html_e( 'Custom Image', 'devnahian' ); ?></button>
+							<input type="file" id="dnth-yt-file-input" accept="image/png,image/jpeg,image/jpg,image/webp" hidden />
+						</div>
+						<p class="dnth-yt-err" id="dnth-yt-err"></p>
+					</div>
+
+					<div class="dnth-yt-field">
+						<label for="dnth-yt-title-input"><?php esc_html_e( 'Video Title to Test CTR & Hook', 'devnahian' ); ?></label>
+						<input
+							type="text"
+							id="dnth-yt-title-input"
+							class="dnth-yt-input"
+							value="<?php esc_attr_e( '7 WordPress Speed Fixes That Cut Page Load Time in Half', 'devnahian' ); ?>"
+							placeholder="<?php esc_attr_e( 'Enter your draft or existing video title...', 'devnahian' ); ?>"
+						/>
+						<span class="dnth-yt-note" id="dnth-yt-char-count">0 characters</span>
+					</div>
+				</div>
+
+				<!-- Workspace -->
+				<div class="dnth-yt-workspace">
+					<!-- Feed Preview + Resolution Links -->
+					<div class="dnth-yt-preview-panel">
+						<div class="dnth-yt-panel-head">
+							<h2><?php esc_html_e( 'Feed Card Preview', 'devnahian' ); ?></h2>
+							<div class="dnth-yt-view-toggle" role="group" aria-label="<?php esc_attr_e( 'Preview layout mode', 'devnahian' ); ?>">
+								<button type="button" class="dnth-yt-view-btn is-active" data-mode="desktop"><?php esc_html_e( 'Desktop', 'devnahian' ); ?></button>
+								<button type="button" class="dnth-yt-view-btn" data-mode="mobile"><?php esc_html_e( 'Mobile', 'devnahian' ); ?></button>
+							</div>
+						</div>
+
+						<div class="dnth-yt-feed-card" id="dnth-yt-feed-card">
+							<div class="dnth-yt-thumb-box">
+								<img id="dnth-yt-preview-img" src="https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg" alt="<?php esc_attr_e( 'YouTube thumbnail preview', 'devnahian' ); ?>" />
+								<span class="dnth-yt-duration-badge">12:40</span>
+							</div>
+							<div class="dnth-yt-feed-meta">
+								<span class="dnth-yt-avatar" aria-hidden="true">DN</span>
+								<div>
+									<h3 class="dnth-yt-feed-title" id="dnth-yt-feed-title">7 WordPress Speed Fixes That Cut Page Load Time in Half</h3>
+									<p class="dnth-yt-feed-sub"><?php esc_html_e( 'Your Channel • 14K views • 3 days ago', 'devnahian' ); ?></p>
+								</div>
+							</div>
+						</div>
+
+						<div class="dnth-yt-res-grid" id="dnth-yt-res-grid">
+							<a class="dnth-yt-res-link" id="dnth-res-max" href="https://img.youtube.com/vi/dQw4w9WgXcQ/maxresdefault.jpg" target="_blank" rel="noopener noreferrer">
+								<span>MaxRes HD</span>
+								<span class="is-dim">1280&times;720</span>
+							</a>
+							<a class="dnth-yt-res-link" id="dnth-res-sd" href="https://img.youtube.com/vi/dQw4w9WgXcQ/sddefault.jpg" target="_blank" rel="noopener noreferrer">
+								<span>Standard</span>
+								<span class="is-dim">640&times;480</span>
+							</a>
+							<a class="dnth-yt-res-link" id="dnth-res-hq" href="https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg" target="_blank" rel="noopener noreferrer">
+								<span>High Quality</span>
+								<span class="is-dim">480&times;360</span>
+							</a>
+							<a class="dnth-yt-res-link" id="dnth-res-mq" href="https://img.youtube.com/vi/dQw4w9WgXcQ/mqdefault.jpg" target="_blank" rel="noopener noreferrer">
+								<span>Medium</span>
+								<span class="is-dim">320&times;180</span>
+							</a>
+						</div>
+					</div>
+
+					<!-- Title CTR Heuristic Checker -->
+					<div class="dnth-yt-score-panel">
+						<div class="dnth-yt-panel-head">
+							<h2><?php esc_html_e( 'Title CTR Heuristic Score', 'devnahian' ); ?></h2>
+						</div>
+
+						<div class="dnth-yt-score-hero">
+							<div>
+								<div class="dnth-yt-score-num" id="dnth-yt-score-num">0 / 100</div>
+								<p class="dnth-yt-score-verdict" id="dnth-yt-score-verdict"><?php esc_html_e( 'Analyzing title...', 'devnahian' ); ?></p>
+							</div>
+						</div>
+
+						<div class="dnth-yt-meter">
+							<div class="dnth-yt-meter-fill" id="dnth-yt-meter-fill"></div>
+						</div>
+
+						<ul class="dnth-yt-checks" id="dnth-yt-checks"></ul>
+
+						<p class="dnth-yt-disclaimer">
+							<?php esc_html_e( 'Note: This score evaluates title structure and clarity in your browser. Real impression click-through rate depends on your audience, niche, and thumbnail contrast.', 'devnahian' ); ?>
+						</p>
+					</div>
+				</div>
+			</div>
+
+			<!-- SEO & Creator Guide -->
+			<div class="dnth-yt-seo">
+				<div class="dnth-yt-seo-grid">
+					<div class="dnth-yt-seo-card">
+						<h2><?php esc_html_e( 'How to Use This Thumbnail & Title Checker', 'devnahian' ); ?></h2>
+						<ol>
+							<li><strong><?php esc_html_e( 'Paste a Link or Upload Artwork:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Enter a YouTube URL or video ID to inspect existing thumbnail sizes, or upload a custom thumbnail image to test before publishing.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Refine Your Title:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Type your video title to watch the live feed card and CTR checklist update immediately.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Check Desktop & Mobile Views:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Switch between Desktop and Mobile preview modes to make sure text stays legible on small screens.', 'devnahian' ); ?></li>
+						</ol>
+					</div>
+
+					<div class="dnth-yt-seo-card">
+						<h2><?php esc_html_e( 'Tips for Higher Click-Through Rate (CTR)', 'devnahian' ); ?></h2>
+						<ul>
+							<li><strong><?php esc_html_e( 'Avoid Repeating the Thumbnail Word-for-Word:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Let the thumbnail carry visual curiosity or a short focal phrase while the title adds clear context.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Keep Titles Focused:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Aim for clear, specific phrasing around 40–65 characters so viewers grasp the value right away.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Match Title Promise to Video Intro:', 'devnahian' ); ?></strong> <?php esc_html_e( 'High CTR only helps growth when retention stays strong in the first 30 seconds.', 'devnahian' ); ?></li>
+						</ul>
+					</div>
+				</div>
+
+				<div class="dnth-yt-seo-card">
+					<h2><?php esc_html_e( 'Frequently Asked Questions', 'devnahian' ); ?></h2>
+					<div class="dnth-yt-faq-list">
+						<details class="dnth-yt-faq-item" open>
+							<summary><?php esc_html_e( 'How do I grab a YouTube video thumbnail with this tool?', 'devnahian' ); ?></summary>
+							<p><?php esc_html_e( 'Paste any standard YouTube link, youtu.be link, Shorts URL, or 11-character video ID into the input box and click Load Video to preview available thumbnail resolutions.', 'devnahian' ); ?></p>
+						</details>
+						<details class="dnth-yt-faq-item">
+							<summary><?php esc_html_e( 'Can I test a custom thumbnail before uploading to YouTube?', 'devnahian' ); ?></summary>
+							<p><?php esc_html_e( 'Yes. Click Custom Image to load a local PNG, JPG, or WebP file and preview it alongside your title in both desktop and mobile card sizes.', 'devnahian' ); ?></p>
+						</details>
+						<details class="dnth-yt-faq-item">
+							<summary><?php esc_html_e( 'Does this tool show official YouTube Studio analytics?', 'devnahian' ); ?></summary>
+							<p><?php esc_html_e( 'No. It checks title readability, length, and visual feed framing locally in your browser without connecting to external APIs or uploading your files.', 'devnahian' ); ?></p>
+						</details>
+					</div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<script type="application/ld+json"><?php echo wp_json_encode( $schema_data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ); ?></script>
+
+	<script>
+		(function() {
+			var urlInput = document.getElementById('dnth-yt-url-input');
+			var loadBtn = document.getElementById('dnth-yt-load-btn');
+			var uploadBtn = document.getElementById('dnth-yt-upload-btn');
+			var fileInput = document.getElementById('dnth-yt-file-input');
+			var errEl = document.getElementById('dnth-yt-err');
+			var titleInput = document.getElementById('dnth-yt-title-input');
+			var charCountEl = document.getElementById('dnth-yt-char-count');
+			var feedCard = document.getElementById('dnth-yt-feed-card');
+			var previewImg = document.getElementById('dnth-yt-preview-img');
+			var feedTitle = document.getElementById('dnth-yt-feed-title');
+			var viewBtns = document.querySelectorAll('.dnth-yt-view-btn');
+
+			var resMax = document.getElementById('dnth-res-max');
+			var resSd = document.getElementById('dnth-res-sd');
+			var resHq = document.getElementById('dnth-res-hq');
+			var resMq = document.getElementById('dnth-res-mq');
+
+			var scoreNumEl = document.getElementById('dnth-yt-score-num');
+			var verdictEl = document.getElementById('dnth-yt-score-verdict');
+			var meterFill = document.getElementById('dnth-yt-meter-fill');
+			var checksList = document.getElementById('dnth-yt-checks');
+
+			var customBlobUrl = '';
+
+			function extractVideoId(raw) {
+				var str = String(raw || '').trim();
+				if (!str) return '';
+				if (/^[a-zA-Z0-9_-]{11}$/.test(str)) {
+					return str;
+				}
+				var match = str.match(/(?:v=|\/v\/|\/embed\/|youtu\.be\/|\/shorts\/)([a-zA-Z0-9_-]{11})/);
+				return match ? match[1] : '';
+			}
+
+			function setThumbnailsForId(vid) {
+				if (customBlobUrl) {
+					URL.revokeObjectURL(customBlobUrl);
+					customBlobUrl = '';
+				}
+				var maxUrl = 'https://img.youtube.com/vi/' + vid + '/maxresdefault.jpg';
+				var sdUrl = 'https://img.youtube.com/vi/' + vid + '/sddefault.jpg';
+				var hqUrl = 'https://img.youtube.com/vi/' + vid + '/hqdefault.jpg';
+				var mqUrl = 'https://img.youtube.com/vi/' + vid + '/mqdefault.jpg';
+
+				previewImg.src = hqUrl;
+				var highProbe = new Image();
+				highProbe.onload = function() {
+					if (highProbe.naturalWidth > 120) {
+						previewImg.src = maxUrl;
+					}
+				};
+				highProbe.src = maxUrl;
+
+				if (resMax) resMax.href = maxUrl;
+				if (resSd) resSd.href = sdUrl;
+				if (resHq) resHq.href = hqUrl;
+				if (resMq) resMq.href = mqUrl;
+			}
+
+			function evaluateTitle(rawTitle) {
+				var t = String(rawTitle || '').trim();
+				feedTitle.textContent = t || 'Untitled Video';
+				charCountEl.textContent = t.length + ' characters';
+
+				if (!t) {
+					scoreNumEl.textContent = '0 / 100';
+					verdictEl.textContent = 'Enter a title to check CTR factors';
+					meterFill.style.width = '0%';
+					checksList.innerHTML = '<li class="dnth-yt-check-item"><span class="dnth-yt-check-tag is-tip">Tip</span><span>Add a clear, specific video title above.</span></li>';
+					return;
+				}
+
+				var score = 45;
+				var checks = [];
+
+				if (t.length >= 35 && t.length <= 68) {
+					score += 20;
+					checks.push({ pass: true, text: 'Ideal length (' + t.length + ' chars) for readability without heavy truncation.' });
+				} else if (t.length < 35) {
+					score += 8;
+					checks.push({ pass: false, text: 'Short title (' + t.length + ' chars) — consider adding specific context or outcome.' });
+				} else {
+					score += 6;
+					checks.push({ pass: false, text: 'Long title (' + t.length + ' chars) — may get trimmed on smaller screens.' });
+				}
+
+				if (/\d+/.test(t)) {
+					score += 12;
+					checks.push({ pass: true, text: 'Includes a number or list count, which often sets clear expectations.' });
+				} else {
+					checks.push({ pass: false, text: 'No number detected — concrete counts or metrics can help set expectations.' });
+				}
+
+				if (/\b(how|why|guide|fix|mistake|secret|best|vs|tips|tutorial|step|faster|easy|free)\b/i.test(t)) {
+					score += 13;
+					checks.push({ pass: true, text: 'Uses action or curiosity framing that clarifies viewer value.' });
+				} else {
+					checks.push({ pass: false, text: 'Consider adding a clear action verb or outcome phrase (e.g., how, guide, tips).' });
+				}
+
+				var upperWords = t.split(/\s+/).filter(function(w) {
+					return w.length > 2 && w === w.toUpperCase() && /[A-Z]/.test(w);
+				});
+				if (upperWords.length <= 2) {
+					score += 10;
+					checks.push({ pass: true, text: 'Balanced capitalization avoids ALL-CAPS fatigue.' });
+				} else {
+					checks.push({ pass: false, text: 'Multiple ALL-CAPS words detected — keep emphasis selective.' });
+				}
+
+				score = Math.max(0, Math.min(100, score));
+				scoreNumEl.textContent = score + ' / 100';
+				meterFill.style.width = score + '%';
+
+				if (score >= 80) {
+					verdictEl.textContent = 'Strong CTR structure';
+					meterFill.style.background = '#16a34a';
+				} else if (score >= 60) {
+					verdictEl.textContent = 'Solid start — room to sharpen';
+					meterFill.style.background = '#0284c7';
+				} else {
+					verdictEl.textContent = 'Needs tighter focus or hook';
+					meterFill.style.background = '#d97706';
+				}
+
+				checksList.innerHTML = checks.map(function(c) {
+					var cls = c.pass ? 'is-pass' : 'is-tip';
+					var lbl = c.pass ? 'Good' : 'Tip';
+					return '<li class="dnth-yt-check-item"><span class="dnth-yt-check-tag ' + cls + '">' + lbl + '</span><span>' + c.text.replace(/</g, '&lt;') + '</span></li>';
+				}).join('');
+			}
+
+			if (loadBtn && urlInput) {
+				loadBtn.addEventListener('click', function() {
+					errEl.textContent = '';
+					var vid = extractVideoId(urlInput.value);
+					if (!vid) {
+						errEl.textContent = 'Please enter a valid YouTube URL or 11-character video ID.';
+						return;
+					}
+					setThumbnailsForId(vid);
+				});
+
+				urlInput.addEventListener('keydown', function(e) {
+					if (e.key === 'Enter') {
+						e.preventDefault();
+						loadBtn.click();
+					}
+				});
+			}
+
+			if (uploadBtn && fileInput) {
+				uploadBtn.addEventListener('click', function() {
+					fileInput.click();
+				});
+				fileInput.addEventListener('change', function() {
+					var file = fileInput.files && fileInput.files[0];
+					if (!file) return;
+					if (customBlobUrl) {
+						URL.revokeObjectURL(customBlobUrl);
+					}
+					customBlobUrl = URL.createObjectURL(file);
+					previewImg.src = customBlobUrl;
+					errEl.textContent = '';
+					fileInput.value = '';
+				});
+			}
+
+			if (titleInput) {
+				titleInput.addEventListener('input', function() {
+					evaluateTitle(titleInput.value);
+				});
+				evaluateTitle(titleInput.value);
+			}
+
+			viewBtns.forEach(function(btn) {
+				btn.addEventListener('click', function() {
+					viewBtns.forEach(function(b) { b.classList.remove('is-active'); });
+					btn.classList.add('is-active');
+					var mode = btn.getAttribute('data-mode');
+					feedCard.classList.toggle('is-mobile', mode === 'mobile');
+				});
+			});
+		})();
+	</script>
+</main><!-- #main -->
+
+<?php
+get_footer();

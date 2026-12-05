@@ -1,0 +1,979 @@
+<?php
+/**
+ * Template Name: Tool - JSON-LD Schema Markup Generator
+ * Description: Client-side JSON-LD structured data generator for FAQPage, Article, LocalBusiness, and Product schemas with live validation, copy/download tools, and theme-matched breadcrumb.
+ *
+ * @package devnahian
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+get_header();
+
+$current_page_id = (int) get_queried_object_id();
+$page_title      = get_the_title( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'JSON-LD Schema Markup Generator', 'devnahian' );
+$page_permalink  = get_permalink( $current_page_id );
+if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
+	$page_permalink = home_url( '/' );
+}
+
+$tools_hub_page = get_page_by_path( 'free-tools' );
+if ( ! ( $tools_hub_page instanceof WP_Post ) ) {
+	$tools_hub_page = get_page_by_path( 'tools' );
+}
+$tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hub_page->post_status )
+	? (string) get_permalink( $tools_hub_page->ID )
+	: home_url( '/free-tools/' );
+
+$schema_data = array(
+	'@context' => 'https://schema.org',
+	'@graph'   => array(
+		array(
+			'@type'               => 'SoftwareApplication',
+			'name'                => $display_title,
+			'url'                 => $page_permalink,
+			'applicationCategory' => 'DeveloperApplication',
+			'operatingSystem'     => 'Any (Web Browser)',
+			'isAccessibleForFree' => true,
+			'offers'              => array(
+				'@type'         => 'Offer',
+				'price'         => '0',
+				'priceCurrency' => 'USD',
+			),
+			'featureList'         => array(
+				'FAQPage, Article, LocalBusiness, and Product JSON-LD builder',
+				'Dynamic question and answer blocks for FAQ schema',
+				'Live JSON syntax validation and one-click copy',
+				'Zero server upload browser-only generator',
+			),
+		),
+		array(
+			'@type'      => 'FAQPage',
+			'mainEntity' => array(
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Where should I paste generated JSON-LD schema on a website?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'You can place the script type="application/ld+json" block inside the head or body section of the specific page it describes, or inject it cleanly via your theme or SEO plugin.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Does JSON-LD schema guarantee rich results in Google Search?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Valid structured data helps search engines understand page entities and eligibility, but displaying rich snippets remains at Google’s discretion based on content quality and policy compliance.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'How do I test my generated JSON-LD code before publishing?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Paste your code into Google’s Rich Results Test and the Schema.org validator to verify there are no syntax errors or missing recommended fields.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Are my business or product details stored on this website?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'No. All JSON-LD generation and validation run locally in your browser with no server storage.',
+					),
+				),
+			),
+		),
+	),
+);
+?>
+
+<main id="primary" class="site-main">
+	<style>
+		.dnth-schema-wrap {
+			padding: 36px 0 88px;
+			background: #f8fafc;
+			color: #0f172a;
+		}
+		.dnth-schema-card {
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 22px;
+			padding: 28px;
+			box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+		}
+		.dnth-schema-topbar {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			flex-wrap: wrap;
+			padding-bottom: 18px;
+			margin-bottom: 22px;
+			border-bottom: 1px solid #f1f5f9;
+		}
+		.dnth-schema-pills {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+		.dnth-schema-pill {
+			display: inline-flex;
+			align-items: center;
+			padding: 5px 12px;
+			border-radius: 999px;
+			font-size: 12px;
+			font-weight: 700;
+			background: #eef2ff;
+			border: 1px solid #c7d2fe;
+			color: #3730a3;
+		}
+		.dnth-schema-pill.is-blue {
+			background: #f0f9ff;
+			border-color: #bae6fd;
+			color: #0369a1;
+		}
+		.dnth-schema-note {
+			font-size: 12.5px;
+			font-weight: 600;
+			color: #64748b;
+		}
+
+		/* Type Switcher Bar */
+		.dnth-schema-types-bar {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			flex-wrap: wrap;
+			background: #f8fafc;
+			border: 1px solid #e2e8f0;
+			border-radius: 16px;
+			padding: 14px 18px;
+			margin-bottom: 22px;
+		}
+		.dnth-schema-types-label {
+			font-size: 13px;
+			font-weight: 800;
+			color: #0f172a;
+		}
+		.dnth-schema-types {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+		.dnth-stype-btn {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #334155;
+			padding: 6px 14px;
+			border-radius: 999px;
+			font-size: 12.5px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-stype-btn:hover {
+			border-color: #4f46e5;
+			color: #4338ca;
+		}
+		.dnth-stype-btn.is-active {
+			background: #0f172a;
+			border-color: #0f172a;
+			color: #ffffff;
+		}
+
+		/* Builder Grid */
+		.dnth-schema-grid {
+			display: grid;
+			grid-template-columns: 1.05fr 1fr;
+			gap: 24px;
+			align-items: start;
+		}
+		@media (max-width: 960px) {
+			.dnth-schema-grid {
+				grid-template-columns: 1fr;
+			}
+		}
+
+		.dnth-sform-panel {
+			background: #f8fafc;
+			border: 1px solid #e2e8f0;
+			border-radius: 18px;
+			padding: 20px;
+			display: flex;
+			flex-direction: column;
+			gap: 14px;
+		}
+		.dnth-sfield {
+			display: flex;
+			flex-direction: column;
+			gap: 6px;
+		}
+		.dnth-sfield label {
+			font-size: 13px;
+			font-weight: 800;
+			color: #0f172a;
+		}
+		.dnth-sinput,
+		.dnth-stextarea {
+			width: 100%;
+			border-radius: 11px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			font-size: 13.5px;
+			font-family: inherit;
+			transition: border-color 0.15s ease, box-shadow 0.15s ease;
+		}
+		.dnth-sinput {
+			height: 40px;
+			padding: 0 12px;
+		}
+		.dnth-stextarea {
+			padding: 10px 12px;
+			line-height: 1.55;
+			resize: vertical;
+		}
+		.dnth-sinput:focus,
+		.dnth-stextarea:focus {
+			outline: none;
+			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+		}
+		.dnth-srow-2 {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 12px;
+		}
+		@media (max-width: 600px) {
+			.dnth-srow-2 {
+				grid-template-columns: 1fr;
+			}
+		}
+
+		/* FAQ Repeater Rows */
+		.dnth-faq-builder-list {
+			display: flex;
+			flex-direction: column;
+			gap: 12px;
+		}
+		.dnth-faq-entry {
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 13px;
+			padding: 14px;
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+		}
+		.dnth-faq-entry-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			font-size: 12px;
+			font-weight: 800;
+			color: #475569;
+		}
+		.dnth-faq-remove-btn {
+			appearance: none;
+			border: 1px solid #e2e8f0;
+			background: #f8fafc;
+			color: #dc2626;
+			padding: 3px 9px;
+			border-radius: 7px;
+			font-size: 11.5px;
+			font-weight: 700;
+			cursor: pointer;
+		}
+		.dnth-faq-remove-btn:hover {
+			border-color: #fca5a5;
+			background: #fef2f2;
+		}
+		.dnth-faq-add-btn {
+			appearance: none;
+			align-self: flex-start;
+			border: 1.5px dashed #0284c7;
+			background: #f0f9ff;
+			color: #0369a1;
+			padding: 8px 14px;
+			border-radius: 10px;
+			font-size: 12.5px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-faq-add-btn:hover {
+			background: #0284c7;
+			color: #ffffff;
+		}
+
+		/* Output Panel */
+		.dnth-sout-panel {
+			background: #f8fafc;
+			border: 1px solid #e2e8f0;
+			border-radius: 18px;
+			padding: 20px;
+			display: flex;
+			flex-direction: column;
+			gap: 14px;
+		}
+		.dnth-sout-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
+		}
+		.dnth-sout-head h2 {
+			margin: 0;
+			font-size: 1.08rem;
+			font-weight: 800;
+			color: #0f172a;
+		}
+		.dnth-sout-actions {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+		.dnth-sbtn-copy {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			padding: 8px 15px;
+			border-radius: 10px;
+			border: none;
+			background: #0f172a;
+			color: #ffffff;
+			font-size: 12.5px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: background 0.15s ease;
+		}
+		.dnth-sbtn-copy:hover {
+			background: #0284c7;
+		}
+		.dnth-sbtn-secondary {
+			padding: 8px 13px;
+			border-radius: 10px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #334155;
+			font-size: 12.5px;
+			font-weight: 700;
+			cursor: pointer;
+		}
+		.dnth-sbtn-secondary:hover {
+			border-color: #0284c7;
+			color: #0284c7;
+		}
+		.dnth-schema-code {
+			width: 100%;
+			min-height: 380px;
+			padding: 16px;
+			border-radius: 14px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			font-size: 12.5px;
+			line-height: 1.62;
+			resize: vertical;
+		}
+		.dnth-schema-code:focus {
+			outline: none;
+			border-color: #0284c7;
+		}
+		.dnth-sout-foot {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
+			font-size: 12px;
+			font-weight: 600;
+			color: #64748b;
+		}
+		.dnth-valid-badge {
+			padding: 3px 10px;
+			border-radius: 999px;
+			font-size: 11.5px;
+			font-weight: 800;
+			background: #dcfce7;
+			color: #15803d;
+		}
+		.dnth-valid-badge.is-warn {
+			background: #fef3c7;
+			color: #92400e;
+		}
+
+		/* SEO Guide & FAQ */
+		.dnth-schema-seo {
+			margin-top: 36px;
+			display: flex;
+			flex-direction: column;
+			gap: 24px;
+		}
+		.dnth-schema-seo-grid {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+			gap: 22px;
+		}
+		.dnth-schema-seo-card {
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 18px;
+			padding: 26px 28px;
+			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+		}
+		.dnth-schema-seo-card h2 {
+			margin: 0 0 12px;
+			font-size: 1.22rem;
+			font-weight: 800;
+			color: #0f172a;
+		}
+		.dnth-schema-seo-card p,
+		.dnth-schema-seo-card li {
+			font-size: 0.95rem;
+			line-height: 1.7;
+			color: #475569;
+		}
+		.dnth-schema-seo-card p {
+			margin: 0 0 12px;
+		}
+		.dnth-schema-seo-card ol,
+		.dnth-schema-seo-card ul {
+			margin: 0;
+			padding-left: 20px;
+		}
+		.dnth-schema-seo-card li + li {
+			margin-top: 8px;
+		}
+		.dnth-sfaq-list {
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+		}
+		.dnth-sfaq-item {
+			border: 1px solid #e2e8f0;
+			border-radius: 12px;
+			padding: 13px 16px;
+			background: #f8fafc;
+		}
+		.dnth-sfaq-item summary {
+			font-size: 14px;
+			font-weight: 700;
+			color: #0f172a;
+			cursor: pointer;
+		}
+		.dnth-sfaq-item p {
+			margin: 8px 0 0;
+			font-size: 13.5px;
+			line-height: 1.65;
+			color: #475569;
+		}
+	</style>
+
+	<!-- Theme-Matched Hero & Breadcrumb -->
+	<section class="dnth-projects-hero" aria-label="<?php esc_attr_e( 'Tool header and breadcrumb', 'devnahian' ); ?>">
+		<div class="dnth-container dnth-projects-hero-inner">
+			<nav class="dnth-breadcrumb" aria-label="<?php esc_attr_e( 'Breadcrumb', 'devnahian' ); ?>">
+				<a href="<?php echo esc_url( home_url( '/' ) ); ?>">
+					<svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+					<span><?php esc_html_e( 'Home', 'devnahian' ); ?></span>
+				</a>
+				<span class="dnth-breadcrumb-sep" aria-hidden="true">/</span>
+				<a href="<?php echo esc_url( $tools_hub_url ); ?>"><?php esc_html_e( 'Free Tools', 'devnahian' ); ?></a>
+				<span class="dnth-breadcrumb-sep" aria-hidden="true">/</span>
+				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
+			</nav>
+			<h1><?php echo esc_html( $display_title ); ?></h1>
+			<p><?php esc_html_e( 'Generate clean, validated JSON-LD structured data for FAQPage, Article, LocalBusiness, and Product pages right in your browser.', 'devnahian' ); ?></p>
+		</div>
+	</section>
+
+	<section class="dnth-schema-wrap">
+		<div class="dnth-container">
+			<div class="dnth-schema-card">
+				<div class="dnth-schema-topbar">
+					<div class="dnth-schema-pills">
+						<span class="dnth-schema-pill"><?php esc_html_e( 'Schema.org JSON-LD Builder', 'devnahian' ); ?></span>
+						<span class="dnth-schema-pill is-blue"><?php esc_html_e( '100% Client-Side • Live JSON Check', 'devnahian' ); ?></span>
+					</div>
+					<span class="dnth-schema-note"><?php esc_html_e( 'Outputs valid application/ld+json markup', 'devnahian' ); ?></span>
+				</div>
+
+				<!-- Schema Type Selector -->
+				<div class="dnth-schema-types-bar">
+					<span class="dnth-schema-types-label"><?php esc_html_e( 'Schema Type:', 'devnahian' ); ?></span>
+					<div class="dnth-schema-types" role="group" aria-label="<?php esc_attr_e( 'Select schema type', 'devnahian' ); ?>">
+						<button type="button" class="dnth-stype-btn is-active" data-stype="FAQPage">FAQPage</button>
+						<button type="button" class="dnth-stype-btn" data-stype="Article">Article</button>
+						<button type="button" class="dnth-stype-btn" data-stype="LocalBusiness">LocalBusiness</button>
+						<button type="button" class="dnth-stype-btn" data-stype="Product">Product</button>
+					</div>
+				</div>
+
+				<!-- Builder Workspace -->
+				<div class="dnth-schema-grid">
+					<div class="dnth-sform-panel">
+						<!-- FAQPage Form -->
+						<div id="dnth-form-FAQPage" class="dnth-schema-form-group">
+							<div class="dnth-faq-builder-list" id="dnth-faq-entries"></div>
+							<button type="button" class="dnth-faq-add-btn" id="dnth-add-faq-btn">+ <?php esc_html_e( 'Add Question & Answer', 'devnahian' ); ?></button>
+						</div>
+
+						<!-- Article Form -->
+						<div id="dnth-form-Article" class="dnth-schema-form-group" style="display:none;">
+							<div class="dnth-sfield">
+								<label for="dnth-art-headline"><?php esc_html_e( 'Article Headline', 'devnahian' ); ?></label>
+								<input type="text" id="dnth-art-headline" class="dnth-sinput" value="How to Speed Up WordPress Core Web Vitals" />
+							</div>
+							<div class="dnth-sfield">
+								<label for="dnth-art-url"><?php esc_html_e( 'Article URL', 'devnahian' ); ?></label>
+								<input type="url" id="dnth-art-url" class="dnth-sinput" value="https://devnahian.com/wordpress-core-web-vitals/" />
+							</div>
+							<div class="dnth-srow-2">
+								<div class="dnth-sfield">
+									<label for="dnth-art-author"><?php esc_html_e( 'Author Name', 'devnahian' ); ?></label>
+									<input type="text" id="dnth-art-author" class="dnth-sinput" value="Nahian" />
+								</div>
+								<div class="dnth-sfield">
+									<label for="dnth-art-date"><?php esc_html_e( 'Date Published (YYYY-MM-DD)', 'devnahian' ); ?></label>
+									<input type="text" id="dnth-art-date" class="dnth-sinput" value="2026-12-06" />
+								</div>
+							</div>
+							<div class="dnth-sfield">
+								<label for="dnth-art-image"><?php esc_html_e( 'Featured Image URL', 'devnahian' ); ?></label>
+								<input type="url" id="dnth-art-image" class="dnth-sinput" value="https://devnahian.com/wp-content/uploads/article-cover.webp" />
+							</div>
+						</div>
+
+						<!-- LocalBusiness Form -->
+						<div id="dnth-form-LocalBusiness" class="dnth-schema-form-group" style="display:none;">
+							<div class="dnth-sfield">
+								<label for="dnth-lb-name"><?php esc_html_e( 'Business Name', 'devnahian' ); ?></label>
+								<input type="text" id="dnth-lb-name" class="dnth-sinput" value="DevNahian Web Studio" />
+							</div>
+							<div class="dnth-srow-2">
+								<div class="dnth-sfield">
+									<label for="dnth-lb-url"><?php esc_html_e( 'Website URL', 'devnahian' ); ?></label>
+									<input type="url" id="dnth-lb-url" class="dnth-sinput" value="https://devnahian.com/" />
+								</div>
+								<div class="dnth-sfield">
+									<label for="dnth-lb-phone"><?php esc_html_e( 'Telephone', 'devnahian' ); ?></label>
+									<input type="text" id="dnth-lb-phone" class="dnth-sinput" value="+880-1700-000000" />
+								</div>
+							</div>
+							<div class="dnth-sfield">
+								<label for="dnth-lb-street"><?php esc_html_e( 'Street Address', 'devnahian' ); ?></label>
+								<input type="text" id="dnth-lb-street" class="dnth-sinput" value="Zindabazar Main Road" />
+							</div>
+							<div class="dnth-srow-2">
+								<div class="dnth-sfield">
+									<label for="dnth-lb-city"><?php esc_html_e( 'City', 'devnahian' ); ?></label>
+									<input type="text" id="dnth-lb-city" class="dnth-sinput" value="Sylhet" />
+								</div>
+								<div class="dnth-sfield">
+									<label for="dnth-lb-country"><?php esc_html_e( 'Country Code', 'devnahian' ); ?></label>
+									<input type="text" id="dnth-lb-country" class="dnth-sinput" value="BD" />
+								</div>
+							</div>
+						</div>
+
+						<!-- Product Form -->
+						<div id="dnth-form-Product" class="dnth-schema-form-group" style="display:none;">
+							<div class="dnth-sfield">
+								<label for="dnth-prd-name"><?php esc_html_e( 'Product Name', 'devnahian' ); ?></label>
+								<input type="text" id="dnth-prd-name" class="dnth-sinput" value="Custom WordPress Theme Package" />
+							</div>
+							<div class="dnth-sfield">
+								<label for="dnth-prd-desc"><?php esc_html_e( 'Short Description', 'devnahian' ); ?></label>
+								<textarea id="dnth-prd-desc" class="dnth-stextarea" rows="2">Clean, speed-focused WordPress theme build tailored for custom layouts and SEO structure.</textarea>
+							</div>
+							<div class="dnth-srow-2">
+								<div class="dnth-sfield">
+									<label for="dnth-prd-price"><?php esc_html_e( 'Price', 'devnahian' ); ?></label>
+									<input type="text" id="dnth-prd-price" class="dnth-sinput" value="299.00" />
+								</div>
+								<div class="dnth-sfield">
+									<label for="dnth-prd-currency"><?php esc_html_e( 'Currency (ISO 4217)', 'devnahian' ); ?></label>
+									<input type="text" id="dnth-prd-currency" class="dnth-sinput" value="USD" />
+								</div>
+							</div>
+							<div class="dnth-sfield">
+								<label for="dnth-prd-url"><?php esc_html_e( 'Product URL', 'devnahian' ); ?></label>
+								<input type="url" id="dnth-prd-url" class="dnth-sinput" value="https://devnahian.com/themes/" />
+							</div>
+						</div>
+					</div>
+
+					<!-- JSON-LD Output Panel -->
+					<div class="dnth-sout-panel">
+						<div class="dnth-sout-head">
+							<h2><?php esc_html_e( 'Generated JSON-LD Output', 'devnahian' ); ?></h2>
+							<div class="dnth-sout-actions">
+								<button type="button" class="dnth-sbtn-copy" id="dnth-s-copy-btn">
+									<span id="dnth-s-copy-label"><?php esc_html_e( 'Copy Script Tag', 'devnahian' ); ?></span>
+								</button>
+								<button type="button" class="dnth-sbtn-secondary" id="dnth-s-dl-btn"><?php esc_html_e( 'Download .JSON', 'devnahian' ); ?></button>
+							</div>
+						</div>
+
+						<textarea id="dnth-schema-output" class="dnth-schema-code" aria-label="<?php esc_attr_e( 'Generated JSON-LD code', 'devnahian' ); ?>"></textarea>
+
+						<div class="dnth-sout-foot">
+							<span id="dnth-s-byte-info">0 bytes</span>
+							<span class="dnth-valid-badge" id="dnth-s-valid-badge">Valid JSON-LD</span>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<!-- SEO & Structured Data Guide -->
+			<div class="dnth-schema-seo">
+				<div class="dnth-schema-seo-grid">
+					<div class="dnth-schema-seo-card">
+						<h2><?php esc_html_e( 'How to Implement JSON-LD Schema', 'devnahian' ); ?></h2>
+						<ol>
+							<li><strong><?php esc_html_e( 'Choose the Matching Schema Type:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Pick FAQPage for Q&A sections, Article for blog posts, LocalBusiness for a physical location or service area, or Product for an item with pricing.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Match Visible Page Content:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Ensure the headline, answers, business details, or product information in your JSON-LD matches what visitors see on the page.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Test Before & After Publishing:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Validate the markup using Google’s Rich Results Test and Schema.org validator, then monitor Search Console reports.', 'devnahian' ); ?></li>
+						</ol>
+					</div>
+
+					<div class="dnth-schema-seo-card">
+						<h2><?php esc_html_e( 'Common JSON-LD Mistakes to Avoid', 'devnahian' ); ?></h2>
+						<ul>
+							<li><strong><?php esc_html_e( 'Trailing Commas or Broken Quotes:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Standard JSON does not allow trailing commas after the last item in an object or array, and smart quotes can break parsers.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Marking Up Hidden or Unrelated Content:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Structured data should accurately describe the primary page content rather than adding misleading claims.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Inconsistent Business Details:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Keep business names, addresses, and phone numbers consistent across your site and listings.', 'devnahian' ); ?></li>
+						</ul>
+					</div>
+				</div>
+
+				<div class="dnth-schema-seo-card">
+					<h2><?php esc_html_e( 'Frequently Asked Questions', 'devnahian' ); ?></h2>
+					<div class="dnth-sfaq-list">
+						<details class="dnth-sfaq-item" open>
+							<summary><?php esc_html_e( 'Where should I paste generated JSON-LD schema on a website?', 'devnahian' ); ?></summary>
+							<p><?php esc_html_e( 'You can place the script type="application/ld+json" tag inside the head or body of the target page, or output it through your theme template or SEO setup.', 'devnahian' ); ?></p>
+						</details>
+						<details class="dnth-sfaq-item">
+							<summary><?php esc_html_e( 'Does JSON-LD schema guarantee rich results in Google Search?', 'devnahian' ); ?></summary>
+							<p><?php esc_html_e( 'No. Valid JSON-LD makes your page eligible for rich result features, while Google determines when and how rich snippets appear.', 'devnahian' ); ?></p>
+						</details>
+						<details class="dnth-sfaq-item">
+							<summary><?php esc_html_e( 'Are my inputs saved on this server?', 'devnahian' ); ?></summary>
+							<p><?php esc_html_e( 'No. Everything runs locally in your browser with zero server storage.', 'devnahian' ); ?></p>
+						</details>
+					</div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<script type="application/ld+json"><?php echo wp_json_encode( $schema_data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ); ?></script>
+
+	<script>
+		(function() {
+			var typeBtns = document.querySelectorAll('.dnth-stype-btn');
+			var formGroups = document.querySelectorAll('.dnth-schema-form-group');
+			var faqEntriesWrap = document.getElementById('dnth-faq-entries');
+			var addFaqBtn = document.getElementById('dnth-add-faq-btn');
+			var outputArea = document.getElementById('dnth-schema-output');
+			var copyBtn = document.getElementById('dnth-s-copy-btn');
+			var copyLabel = document.getElementById('dnth-s-copy-label');
+			var dlBtn = document.getElementById('dnth-s-dl-btn');
+			var byteInfo = document.getElementById('dnth-s-byte-info');
+			var validBadge = document.getElementById('dnth-s-valid-badge');
+
+			var currentType = 'FAQPage';
+			var faqItems = [
+				{
+					q: 'How fast is this client-side tool?',
+					a: 'It runs directly in your browser using JavaScript with zero server round-trips.'
+				},
+				{
+					q: 'Can I customize the generated JSON-LD before copying?',
+					a: 'Yes. Update any field on the left or edit the generated JSON-LD output directly on the right.'
+				}
+			];
+
+			function escapeAttr(str) {
+				return String(str || '').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+			}
+
+			function renderFaqInputs() {
+				if (!faqEntriesWrap) return;
+				var html = '';
+				faqItems.forEach(function(item, idx) {
+					html += '<div class="dnth-faq-entry" data-fidx="' + idx + '">';
+					html += '<div class="dnth-faq-entry-head">';
+					html += '<span>Question #' + (idx + 1) + '</span>';
+					if (faqItems.length > 1) {
+						html += '<button type="button" class="dnth-faq-remove-btn" data-fidx="' + idx + '">Remove</button>';
+					}
+					html += '</div>';
+					html += '<div class="dnth-sfield">';
+					html += '<label>Question</label>';
+					html += '<input type="text" class="dnth-sinput js-faq-q" data-fidx="' + idx + '" value="' + escapeAttr(item.q) + '" placeholder="Enter a question..." />';
+					html += '</div>';
+					html += '<div class="dnth-sfield">';
+					html += '<label>Answer</label>';
+					html += '<textarea class="dnth-stextarea js-faq-a" data-fidx="' + idx + '" rows="2" placeholder="Enter the answer...">' + escapeAttr(item.a) + '</textarea>';
+					html += '</div>';
+					html += '</div>';
+				});
+				faqEntriesWrap.innerHTML = html;
+			}
+
+			function buildSchemaObject() {
+				if (currentType === 'FAQPage') {
+					var entities = faqItems
+						.filter(function(it) { return (it.q || '').trim() && (it.a || '').trim(); })
+						.map(function(it) {
+							return {
+								'@type': 'Question',
+								'name': it.q.trim(),
+								'acceptedAnswer': {
+									'@type': 'Answer',
+									'text': it.a.trim()
+								}
+							};
+						});
+
+					return {
+						'@context': 'https://schema.org',
+						'@type': 'FAQPage',
+						'mainEntity': entities
+					};
+				}
+
+				if (currentType === 'Article') {
+					var headline = (document.getElementById('dnth-art-headline').value || '').trim();
+					var artUrl = (document.getElementById('dnth-art-url').value || '').trim();
+					var author = (document.getElementById('dnth-art-author').value || '').trim();
+					var datePub = (document.getElementById('dnth-art-date').value || '').trim();
+					var imgUrl = (document.getElementById('dnth-art-image').value || '').trim();
+
+					var artObj = {
+						'@context': 'https://schema.org',
+						'@type': 'Article',
+						'headline': headline,
+						'author': {
+							'@type': 'Person',
+							'name': author
+						}
+					};
+					if (artUrl) artObj.url = artUrl;
+					if (datePub) artObj.datePublished = datePub;
+					if (imgUrl) artObj.image = [imgUrl];
+					return artObj;
+				}
+
+				if (currentType === 'LocalBusiness') {
+					var bName = (document.getElementById('dnth-lb-name').value || '').trim();
+					var bUrl = (document.getElementById('dnth-lb-url').value || '').trim();
+					var bPhone = (document.getElementById('dnth-lb-phone').value || '').trim();
+					var bStreet = (document.getElementById('dnth-lb-street').value || '').trim();
+					var bCity = (document.getElementById('dnth-lb-city').value || '').trim();
+					var bCountry = (document.getElementById('dnth-lb-country').value || '').trim();
+
+					var lbObj = {
+						'@context': 'https://schema.org',
+						'@type': 'LocalBusiness',
+						'name': bName
+					};
+					if (bUrl) lbObj.url = bUrl;
+					if (bPhone) lbObj.telephone = bPhone;
+					if (bStreet || bCity || bCountry) {
+						lbObj.address = {
+							'@type': 'PostalAddress',
+							'streetAddress': bStreet,
+							'addressLocality': bCity,
+							'addressCountry': bCountry
+						};
+					}
+					return lbObj;
+				}
+
+				var pName = (document.getElementById('dnth-prd-name').value || '').trim();
+				var pDesc = (document.getElementById('dnth-prd-desc').value || '').trim();
+				var pPrice = (document.getElementById('dnth-prd-price').value || '').trim();
+				var pCurr = (document.getElementById('dnth-prd-currency').value || 'USD').trim();
+				var pUrl = (document.getElementById('dnth-prd-url').value || '').trim();
+
+				var prdObj = {
+					'@context': 'https://schema.org',
+					'@type': 'Product',
+					'name': pName,
+					'description': pDesc
+				};
+				if (pUrl) prdObj.url = pUrl;
+				if (pPrice) {
+					prdObj.offers = {
+						'@type': 'Offer',
+						'price': pPrice,
+						'priceCurrency': pCurr || 'USD',
+						'availability': 'https://schema.org/InStock'
+					};
+				}
+				return prdObj;
+			}
+
+			function validateOutputText(rawText) {
+				var trimmed = String(rawText || '').trim();
+				var jsonCandidate = trimmed;
+				var openMatch = trimmed.match(/^<script[^>]*>/i);
+				var closeMatch = trimmed.match(/<\/script>$/i);
+				if (openMatch && closeMatch) {
+					jsonCandidate = trimmed.slice(openMatch[0].length, trimmed.length - closeMatch[0].length).trim();
+				}
+
+				try {
+					JSON.parse(jsonCandidate);
+					if (validBadge) {
+						validBadge.textContent = 'Valid JSON-LD';
+						validBadge.classList.remove('is-warn');
+					}
+				} catch (err) {
+					if (validBadge) {
+						validBadge.textContent = 'Check JSON Syntax';
+						validBadge.classList.add('is-warn');
+					}
+				}
+
+				if (byteInfo) {
+					var bytes = new Blob([trimmed]).size;
+					byteInfo.textContent = bytes + ' bytes';
+				}
+			}
+
+			function updateSchemaOutput() {
+				var obj = buildSchemaObject();
+				var pretty = JSON.stringify(obj, null, 2);
+				var wrapped = '<script type="application/ld+json">\n' + pretty + '\n<\/script>';
+				if (outputArea) {
+					outputArea.value = wrapped;
+				}
+				validateOutputText(wrapped);
+			}
+
+			typeBtns.forEach(function(btn) {
+				btn.addEventListener('click', function() {
+					currentType = btn.getAttribute('data-stype') || 'FAQPage';
+					typeBtns.forEach(function(b) { b.classList.remove('is-active'); });
+					btn.classList.add('is-active');
+					formGroups.forEach(function(fg) {
+						fg.style.display = (fg.id === 'dnth-form-' + currentType) ? 'block' : 'none';
+					});
+					updateSchemaOutput();
+				});
+			});
+
+			if (faqEntriesWrap) {
+				faqEntriesWrap.addEventListener('input', function(e) {
+					var qInput = e.target.closest('.js-faq-q');
+					if (qInput) {
+						var idx = parseInt(qInput.getAttribute('data-fidx'), 10);
+						if (faqItems[idx]) faqItems[idx].q = qInput.value;
+						updateSchemaOutput();
+						return;
+					}
+					var aInput = e.target.closest('.js-faq-a');
+					if (aInput) {
+						var aIdx = parseInt(aInput.getAttribute('data-fidx'), 10);
+						if (faqItems[aIdx]) faqItems[aIdx].a = aInput.value;
+						updateSchemaOutput();
+					}
+				});
+
+				faqEntriesWrap.addEventListener('click', function(e) {
+					var remBtn = e.target.closest('.dnth-faq-remove-btn');
+					if (!remBtn) return;
+					var rIdx = parseInt(remBtn.getAttribute('data-fidx'), 10);
+					if (faqItems.length > 1 && faqItems[rIdx]) {
+						faqItems.splice(rIdx, 1);
+						renderFaqInputs();
+						updateSchemaOutput();
+					}
+				});
+			}
+
+			if (addFaqBtn) {
+				addFaqBtn.addEventListener('click', function() {
+					faqItems.push({ q: '', a: '' });
+					renderFaqInputs();
+					updateSchemaOutput();
+				});
+			}
+
+			document.querySelectorAll('.dnth-schema-form-group input, .dnth-schema-form-group textarea').forEach(function(el) {
+				if (el.closest('#dnth-faq-entries')) return;
+				el.addEventListener('input', updateSchemaOutput);
+			});
+
+			if (outputArea) {
+				outputArea.addEventListener('input', function() {
+					validateOutputText(outputArea.value);
+				});
+			}
+
+			if (copyBtn && outputArea) {
+				copyBtn.addEventListener('click', function() {
+					var val = outputArea.value;
+					if (!val) return;
+					if (navigator.clipboard && navigator.clipboard.writeText) {
+						navigator.clipboard.writeText(val).then(function() {
+							if (copyLabel) copyLabel.textContent = 'Copied!';
+							setTimeout(function() {
+								if (copyLabel) copyLabel.textContent = 'Copy Script Tag';
+							}, 1500);
+						});
+					} else {
+						outputArea.select();
+						document.execCommand('copy');
+						if (copyLabel) copyLabel.textContent = 'Copied!';
+						setTimeout(function() {
+							if (copyLabel) copyLabel.textContent = 'Copy Script Tag';
+						}, 1500);
+					}
+				});
+			}
+
+			if (dlBtn && outputArea) {
+				dlBtn.addEventListener('click', function() {
+					var raw = outputArea.value.trim();
+					var cleanJson = raw;
+					var openM = raw.match(/^<script[^>]*>/i);
+					var closeM = raw.match(/<\/script>$/i);
+					if (openM && closeM) {
+						cleanJson = raw.slice(openM[0].length, raw.length - closeM[0].length).trim();
+					}
+					var blob = new Blob([cleanJson], { type: 'application/json' });
+					var url = URL.createObjectURL(blob);
+					var a = document.createElement('a');
+					a.href = url;
+					a.download = currentType.toLowerCase() + '-schema.jsonld';
+					document.body.appendChild(a);
+					a.click();
+					document.body.removeChild(a);
+					URL.revokeObjectURL(url);
+				});
+			}
+
+			renderFaqInputs();
+			updateSchemaOutput();
+		})();
+	</script>
+</main><!-- #main -->
+
+<?php
+get_footer();

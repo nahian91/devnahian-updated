@@ -1,0 +1,925 @@
+<?php
+/**
+ * Template Name: Tool - Color Palette & Contrast Checker
+ * Description: Client-side WCAG color contrast ratio checker, harmonious palette generator, and CSS custom property exporter with theme-matched breadcrumb and SEO schema.
+ *
+ * @package devnahian
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+get_header();
+
+$current_page_id = (int) get_queried_object_id();
+$page_title      = get_the_title( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'Color Palette & Contrast Checker', 'devnahian' );
+$page_permalink  = get_permalink( $current_page_id );
+if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
+	$page_permalink = home_url( '/' );
+}
+
+$tools_hub_page = get_page_by_path( 'free-tools' );
+if ( ! ( $tools_hub_page instanceof WP_Post ) ) {
+	$tools_hub_page = get_page_by_path( 'tools' );
+}
+$tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hub_page->post_status )
+	? (string) get_permalink( $tools_hub_page->ID )
+	: home_url( '/free-tools/' );
+
+$schema_data = array(
+	'@context' => 'https://schema.org',
+	'@graph'   => array(
+		array(
+			'@type'               => 'SoftwareApplication',
+			'name'                => $display_title,
+			'url'                 => $page_permalink,
+			'applicationCategory' => 'DesignApplication',
+			'operatingSystem'     => 'Any (Web Browser)',
+			'isAccessibleForFree' => true,
+			'offers'              => array(
+				'@type'         => 'Offer',
+				'price'         => '0',
+				'priceCurrency' => 'USD',
+			),
+			'featureList'         => array(
+				'WCAG contrast ratio calculator with AA and AAA badges',
+				'Harmonious light and accent palette generator',
+				'Live UI card preview and one-click CSS variable export',
+				'Zero server upload browser-only design utility',
+			),
+		),
+		array(
+			'@type'      => 'FAQPage',
+			'mainEntity' => array(
+				array(
+					'@type'          => 'Question',
+					'name'           => 'What contrast ratio is recommended for readable body text?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'A contrast ratio of at least 4.5:1 is the standard WCAG AA benchmark for normal-sized text, while 3:1 applies to large text and essential UI graphics.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'How does the palette generator build complementary shades?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'It converts your base color into HSL space and derives softer tints, a complementary accent, and clean CSS custom properties locally in your browser.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Why test colors on a sample UI card instead of swatches alone?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Viewing headings, body copy, borders, and buttons together reveals how surface hierarchy and text contrast feel in real interface layouts.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Are my color choices or palettes stored on the server?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'No. All contrast calculations, palette generation, and CSS exports run locally in your browser.',
+					),
+				),
+			),
+		),
+	),
+);
+?>
+
+<main id="primary" class="site-main">
+	<style>
+		.dnth-cc-wrap {
+			padding: 36px 0 88px;
+			background: #f8fafc;
+			color: #0f172a;
+		}
+		.dnth-cc-card {
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 22px;
+			padding: 28px;
+			box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+		}
+		.dnth-cc-topbar {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			flex-wrap: wrap;
+			padding-bottom: 18px;
+			margin-bottom: 22px;
+			border-bottom: 1px solid #f1f5f9;
+		}
+		.dnth-cc-pills {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+		.dnth-cc-pill {
+			display: inline-flex;
+			align-items: center;
+			padding: 5px 12px;
+			border-radius: 999px;
+			font-size: 12px;
+			font-weight: 700;
+			background: #f0f9ff;
+			border: 1px solid #bae6fd;
+			color: #0369a1;
+		}
+		.dnth-cc-pill.is-green {
+			background: #ecfdf5;
+			border-color: #a7f3d0;
+			color: #047857;
+		}
+		.dnth-cc-note {
+			font-size: 12.5px;
+			font-weight: 600;
+			color: #64748b;
+		}
+
+		/* Main Workspace */
+		.dnth-cc-grid {
+			display: grid;
+			grid-template-columns: 1.05fr 1.15fr;
+			gap: 24px;
+			align-items: start;
+		}
+		@media (max-width: 960px) {
+			.dnth-cc-grid {
+				grid-template-columns: 1fr;
+			}
+		}
+
+		.dnth-cc-controls {
+			background: #f8fafc;
+			border: 1px solid #e2e8f0;
+			border-radius: 18px;
+			padding: 20px;
+			display: flex;
+			flex-direction: column;
+			gap: 15px;
+		}
+		.dnth-cfield {
+			display: flex;
+			flex-direction: column;
+			gap: 6px;
+		}
+		.dnth-cfield label {
+			font-size: 13px;
+			font-weight: 800;
+			color: #0f172a;
+		}
+		.dnth-cpicker-row {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+		}
+		.dnth-ccolor-input {
+			width: 48px;
+			height: 40px;
+			padding: 2px 4px;
+			border-radius: 10px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			cursor: pointer;
+			flex-shrink: 0;
+		}
+		.dnth-chex-input {
+			flex: 1;
+			height: 40px;
+			padding: 0 12px;
+			border-radius: 10px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			font-size: 13px;
+			font-weight: 700;
+		}
+		.dnth-chex-input:focus {
+			outline: none;
+			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+		}
+		.dnth-cbtn-row {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+		.dnth-cswap-btn {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			padding: 8px 14px;
+			border-radius: 10px;
+			font-size: 12.5px;
+			font-weight: 700;
+			cursor: pointer;
+		}
+		.dnth-cswap-btn:hover {
+			border-color: #0284c7;
+			color: #0284c7;
+		}
+
+		/* Contrast Score Box */
+		.dnth-cc-score-box {
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 14px;
+			padding: 16px;
+			display: flex;
+			flex-direction: column;
+			gap: 12px;
+		}
+		.dnth-cc-ratio-top {
+			display: flex;
+			align-items: baseline;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
+		}
+		.dnth-cc-ratio-num {
+			font-size: 30px;
+			font-weight: 800;
+			color: #0f172a;
+			line-height: 1;
+		}
+		.dnth-cc-badges {
+			display: flex;
+			gap: 6px;
+			flex-wrap: wrap;
+		}
+		.dnth-cbadge {
+			padding: 3px 9px;
+			border-radius: 999px;
+			font-size: 11px;
+			font-weight: 800;
+		}
+		.dnth-cbadge.is-pass {
+			background: #dcfce7;
+			color: #15803d;
+		}
+		.dnth-cbadge.is-fail {
+			background: #fee2e2;
+			color: #b91c1c;
+		}
+
+		/* Right Preview + Palette Stack */
+		.dnth-cc-right {
+			display: flex;
+			flex-direction: column;
+			gap: 18px;
+		}
+		.dnth-cc-ui-stage {
+			border: 1px solid #e2e8f0;
+			border-radius: 18px;
+			padding: 24px;
+			transition: background 0.15s ease, color 0.15s ease;
+		}
+		.dnth-cc-ui-card {
+			max-width: 420px;
+			margin: 0 auto;
+			border-radius: 16px;
+			padding: 20px 22px;
+			border: 1px solid rgba(15, 23, 42, 0.12);
+			background: #ffffff;
+			box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+		}
+		.dnth-cc-ui-card h2 {
+			margin: 0 0 8px;
+			font-size: 1.2rem;
+			font-weight: 800;
+		}
+		.dnth-cc-ui-card p {
+			margin: 0 0 16px;
+			font-size: 0.94rem;
+			line-height: 1.6;
+		}
+		.dnth-cc-ui-btn {
+			display: inline-block;
+			padding: 9px 18px;
+			border-radius: 10px;
+			font-size: 13px;
+			font-weight: 700;
+			text-decoration: none;
+		}
+
+		/* Palette Swatches & CSS Output */
+		.dnth-cc-palette-box {
+			background: #f8fafc;
+			border: 1px solid #e2e8f0;
+			border-radius: 18px;
+			padding: 18px 20px;
+			display: flex;
+			flex-direction: column;
+			gap: 14px;
+		}
+		.dnth-cc-swatches {
+			display: grid;
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+			gap: 10px;
+		}
+		@media (max-width: 600px) {
+			.dnth-cc-swatches {
+				grid-template-columns: repeat(2, minmax(0, 1fr));
+			}
+		}
+		.dnth-cswatch {
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 12px;
+			padding: 8px;
+			display: flex;
+			flex-direction: column;
+			gap: 6px;
+		}
+		.dnth-cswatch-chip {
+			height: 36px;
+			border-radius: 8px;
+			border: 1px solid rgba(15, 23, 42, 0.08);
+		}
+		.dnth-cswatch-label {
+			font-size: 11px;
+			font-weight: 800;
+			color: #475569;
+		}
+		.dnth-cswatch-hex {
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			font-size: 12px;
+			font-weight: 700;
+			color: #0f172a;
+		}
+		.dnth-cc-code-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
+		}
+		.dnth-cc-code-head h2 {
+			margin: 0;
+			font-size: 1.04rem;
+			font-weight: 800;
+			color: #0f172a;
+		}
+		.dnth-cc-code-btns {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+		.dnth-cc-copy-btn {
+			padding: 8px 15px;
+			border-radius: 10px;
+			border: none;
+			background: #0f172a;
+			color: #ffffff;
+			font-size: 12.5px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: background 0.15s ease;
+		}
+		.dnth-cc-copy-btn:hover {
+			background: #0284c7;
+		}
+		.dnth-cc-dl-btn {
+			padding: 8px 13px;
+			border-radius: 10px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #334155;
+			font-size: 12.5px;
+			font-weight: 700;
+			cursor: pointer;
+		}
+		.dnth-cc-dl-btn:hover {
+			border-color: #0284c7;
+			color: #0284c7;
+		}
+		.dnth-cc-code-area {
+			width: 100%;
+			min-height: 165px;
+			padding: 13px;
+			border-radius: 12px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			font-size: 12.2px;
+			line-height: 1.6;
+			resize: vertical;
+		}
+		.dnth-cc-code-area:focus {
+			outline: none;
+			border-color: #0284c7;
+		}
+
+		/* SEO Content & FAQ */
+		.dnth-cc-seo {
+			margin-top: 36px;
+			display: flex;
+			flex-direction: column;
+			gap: 24px;
+		}
+		.dnth-cc-seo-grid {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+			gap: 22px;
+		}
+		.dnth-cc-seo-card {
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 18px;
+			padding: 26px 28px;
+			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+		}
+		.dnth-cc-seo-card h2 {
+			margin: 0 0 12px;
+			font-size: 1.22rem;
+			font-weight: 800;
+			color: #0f172a;
+		}
+		.dnth-cc-seo-card p,
+		.dnth-cc-seo-card li {
+			font-size: 0.95rem;
+			line-height: 1.7;
+			color: #475569;
+		}
+		.dnth-cc-seo-card p {
+			margin: 0 0 12px;
+		}
+		.dnth-cc-seo-card ol,
+		.dnth-cc-seo-card ul {
+			margin: 0;
+			padding-left: 20px;
+		}
+		.dnth-cc-seo-card li + li {
+			margin-top: 8px;
+		}
+		.dnth-ccfaq-list {
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+		}
+		.dnth-ccfaq-item {
+			border: 1px solid #e2e8f0;
+			border-radius: 12px;
+			padding: 13px 16px;
+			background: #f8fafc;
+		}
+		.dnth-ccfaq-item summary {
+			font-size: 14px;
+			font-weight: 700;
+			color: #0f172a;
+			cursor: pointer;
+		}
+		.dnth-ccfaq-item p {
+			margin: 8px 0 0;
+			font-size: 13.5px;
+			line-height: 1.65;
+			color: #475569;
+		}
+	</style>
+
+	<!-- Theme-Matched Hero & Breadcrumb -->
+	<section class="dnth-projects-hero" aria-label="<?php esc_attr_e( 'Tool header and breadcrumb', 'devnahian' ); ?>">
+		<div class="dnth-container dnth-projects-hero-inner">
+			<nav class="dnth-breadcrumb" aria-label="<?php esc_attr_e( 'Breadcrumb', 'devnahian' ); ?>">
+				<a href="<?php echo esc_url( home_url( '/' ) ); ?>">
+					<svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+					<span><?php esc_html_e( 'Home', 'devnahian' ); ?></span>
+				</a>
+				<span class="dnth-breadcrumb-sep" aria-hidden="true">/</span>
+				<a href="<?php echo esc_url( $tools_hub_url ); ?>"><?php esc_html_e( 'Free Tools', 'devnahian' ); ?></a>
+				<span class="dnth-breadcrumb-sep" aria-hidden="true">/</span>
+				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
+			</nav>
+			<h1><?php echo esc_html( $display_title ); ?></h1>
+			<p><?php esc_html_e( 'Check text-to-background contrast ratios, generate balanced palette tokens, and copy CSS variables locally in your browser.', 'devnahian' ); ?></p>
+		</div>
+	</section>
+
+	<section class="dnth-cc-wrap">
+		<div class="dnth-container">
+			<div class="dnth-cc-card">
+				<div class="dnth-cc-topbar">
+					<div class="dnth-cc-pills">
+						<span class="dnth-cc-pill"><?php esc_html_e( 'Contrast & Palette Studio', 'devnahian' ); ?></span>
+						<span class="dnth-cc-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
+					</div>
+					<span class="dnth-cc-note"><?php esc_html_e( 'Live WCAG contrast ratio + CSS custom properties', 'devnahian' ); ?></span>
+				</div>
+
+				<!-- Main Grid -->
+				<div class="dnth-cc-grid">
+					<!-- Color Pickers & Contrast Status -->
+					<div class="dnth-cc-controls">
+						<div class="dnth-cfield">
+							<label for="dnth-cc-fg-hex"><?php esc_html_e( 'Text / Foreground Color', 'devnahian' ); ?></label>
+							<div class="dnth-cpicker-row">
+								<input type="color" id="dnth-cc-fg-picker" class="dnth-ccolor-input" value="#0f172a" />
+								<input type="text" id="dnth-cc-fg-hex" class="dnth-chex-input" value="#0f172a" maxlength="7" />
+							</div>
+						</div>
+
+						<div class="dnth-cfield">
+							<label for="dnth-cc-bg-hex"><?php esc_html_e( 'Surface / Background Color', 'devnahian' ); ?></label>
+							<div class="dnth-cpicker-row">
+								<input type="color" id="dnth-cc-bg-picker" class="dnth-ccolor-input" value="#f8fafc" />
+								<input type="text" id="dnth-cc-bg-hex" class="dnth-chex-input" value="#f8fafc" maxlength="7" />
+							</div>
+						</div>
+
+						<div class="dnth-cfield">
+							<label for="dnth-cc-acc-hex"><?php esc_html_e( 'Primary Accent Color (For Palette & Button)', 'devnahian' ); ?></label>
+							<div class="dnth-cpicker-row">
+								<input type="color" id="dnth-cc-acc-picker" class="dnth-ccolor-input" value="#0284c7" />
+								<input type="text" id="dnth-cc-acc-hex" class="dnth-chex-input" value="#0284c7" maxlength="7" />
+							</div>
+						</div>
+
+						<div class="dnth-cbtn-row">
+							<button type="button" class="dnth-cswap-btn" id="dnth-cc-swap-btn"><?php esc_html_e( 'Swap Text & Surface', 'devnahian' ); ?></button>
+							<button type="button" class="dnth-cswap-btn" id="dnth-cc-reset-btn"><?php esc_html_e( 'Reset Defaults', 'devnahian' ); ?></button>
+						</div>
+
+						<div class="dnth-cc-score-box">
+							<div class="dnth-cc-ratio-top">
+								<span class="dnth-cc-ratio-num" id="dnth-cc-ratio">18.2:1</span>
+								<span class="dnth-cc-note" id="dnth-cc-rating"><?php esc_html_e( 'AAA Compliant', 'devnahian' ); ?></span>
+							</div>
+							<div class="dnth-cc-badges" id="dnth-cc-badges"></div>
+						</div>
+					</div>
+
+					<!-- Live Card Preview + Generated Palette CSS -->
+					<div class="dnth-cc-right">
+						<div class="dnth-cc-ui-stage" id="dnth-cc-stage">
+							<div class="dnth-cc-ui-card" id="dnth-cc-sample-card">
+								<h2 id="dnth-cc-sample-heading"><?php esc_html_e( 'Readable UI Hierarchy', 'devnahian' ); ?></h2>
+								<p id="dnth-cc-sample-body"><?php esc_html_e( 'Good contrast keeps paragraphs easy to read on light and dark surfaces without straining the eyes.', 'devnahian' ); ?></p>
+								<a href="#dnth-cc-css-out" class="dnth-cc-ui-btn" id="dnth-cc-sample-btn"><?php esc_html_e( 'Sample Action', 'devnahian' ); ?></a>
+							</div>
+						</div>
+
+						<div class="dnth-cc-palette-box" id="dnth-cc-css-out">
+							<div class="dnth-cc-swatches" id="dnth-cc-swatches"></div>
+
+							<div class="dnth-cc-code-head">
+								<h2><?php esc_html_e( 'Generated CSS Variables', 'devnahian' ); ?></h2>
+								<div class="dnth-cc-code-btns">
+									<button type="button" class="dnth-cc-copy-btn" id="dnth-cc-copy-btn">
+										<span id="dnth-cc-copy-label"><?php esc_html_e( 'Copy CSS', 'devnahian' ); ?></span>
+									</button>
+									<button type="button" class="dnth-cc-dl-btn" id="dnth-cc-dl-btn"><?php esc_html_e( 'Download .CSS', 'devnahian' ); ?></button>
+								</div>
+							</div>
+
+							<textarea id="dnth-cc-code" class="dnth-cc-code-area" readonly aria-label="<?php esc_attr_e( 'Generated CSS custom properties', 'devnahian' ); ?>"></textarea>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<!-- SEO & Design Guide -->
+			<div class="dnth-cc-seo">
+				<div class="dnth-cc-seo-grid">
+					<div class="dnth-cc-seo-card">
+						<h2><?php esc_html_e( 'How to Check Contrast & Build a Clean Palette', 'devnahian' ); ?></h2>
+						<ol>
+							<li><strong><?php esc_html_e( 'Choose Text, Surface & Accent Colors:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Pick or type hex colors for your text, page or card background, and primary accent.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Review AA & AAA Badges:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Aim for 4.5:1 or higher on normal body text and 3:1 or higher on large text and interface elements.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Copy CSS Custom Properties:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Copy the generated :root variables into your stylesheet to keep colors consistent across your site.', 'devnahian' ); ?></li>
+						</ol>
+					</div>
+
+					<div class="dnth-cc-seo-card">
+						<h2><?php esc_html_e( 'Practical UI Color Tips', 'devnahian' ); ?></h2>
+						<ul>
+							<li><strong><?php esc_html_e( 'Avoid Pure White Glare on Saturated Accents:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Check button text contrast carefully when pairing bright accents with white or dark labels.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Use Neutral Grays for Borders & Muted Captions:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Keep subtle borders low-contrast so primary content and actions stay in focus.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Test Real Components:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Inspect headings, body text, and buttons together rather than relying on isolated color swatches.', 'devnahian' ); ?></li>
+						</ul>
+					</div>
+				</div>
+
+				<div class="dnth-cc-seo-card">
+					<h2><?php esc_html_e( 'Frequently Asked Questions', 'devnahian' ); ?></h2>
+					<div class="dnth-ccfaq-list">
+						<details class="dnth-ccfaq-item" open>
+							<summary><?php esc_html_e( 'What contrast ratio is recommended for readable body text?', 'devnahian' ); ?></summary>
+							<p><?php esc_html_e( 'A ratio of at least 4.5:1 is the standard WCAG AA benchmark for normal text, while 3:1 is the threshold for large text and UI components.', 'devnahian' ); ?></p>
+						</details>
+						<details class="dnth-ccfaq-item">
+							<summary><?php esc_html_e( 'How does the palette generator build complementary shades?', 'devnahian' ); ?></summary>
+							<p><?php esc_html_e( 'It converts your accent hex to HSL and derives a soft tint, a deeper hover shade, and a complementary tone locally in your browser.', 'devnahian' ); ?></p>
+						</details>
+						<details class="dnth-ccfaq-item">
+							<summary><?php esc_html_e( 'Are my color choices or palettes stored on the server?', 'devnahian' ); ?></summary>
+							<p><?php esc_html_e( 'No. Everything runs locally inside your browser with zero server storage.', 'devnahian' ); ?></p>
+						</details>
+					</div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<script type="application/ld+json"><?php echo wp_json_encode( $schema_data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ); ?></script>
+
+	<script>
+		(function() {
+			var fgPicker = document.getElementById('dnth-cc-fg-picker');
+			var fgHex = document.getElementById('dnth-cc-fg-hex');
+			var bgPicker = document.getElementById('dnth-cc-bg-picker');
+			var bgHex = document.getElementById('dnth-cc-bg-hex');
+			var accPicker = document.getElementById('dnth-cc-acc-picker');
+			var accHex = document.getElementById('dnth-cc-acc-hex');
+
+			var swapBtn = document.getElementById('dnth-cc-swap-btn');
+			var resetBtn = document.getElementById('dnth-cc-reset-btn');
+			var ratioEl = document.getElementById('dnth-cc-ratio');
+			var ratingEl = document.getElementById('dnth-cc-rating');
+			var badgesEl = document.getElementById('dnth-cc-badges');
+
+			var stageEl = document.getElementById('dnth-cc-stage');
+			var sampleCard = document.getElementById('dnth-cc-sample-card');
+			var sampleHeading = document.getElementById('dnth-cc-sample-heading');
+			var sampleBody = document.getElementById('dnth-cc-sample-body');
+			var sampleBtn = document.getElementById('dnth-cc-sample-btn');
+			var swatchesEl = document.getElementById('dnth-cc-swatches');
+			var codeOut = document.getElementById('dnth-cc-code');
+			var copyBtn = document.getElementById('dnth-cc-copy-btn');
+			var copyLabel = document.getElementById('dnth-cc-copy-label');
+			var dlBtn = document.getElementById('dnth-cc-dl-btn');
+
+			function normalizeHex(raw, fallback) {
+				var s = String(raw || '').trim();
+				if (s.charAt(0) !== '#') s = '#' + s;
+				if (/^#[0-9a-fA-F]{3}$/.test(s)) {
+					s = '#' + s[1] + s[1] + s[2] + s[2] + s[3] + s[3];
+				}
+				if (/^#[0-9a-fA-F]{6}$/.test(s)) {
+					return s.toLowerCase();
+				}
+				return fallback;
+			}
+
+			function hexToRgb(hex) {
+				var clean = normalizeHex(hex, '#000000').slice(1);
+				return {
+					r: parseInt(clean.slice(0, 2), 16),
+					g: parseInt(clean.slice(2, 4), 16),
+					b: parseInt(clean.slice(4, 6), 16)
+				};
+			}
+
+			function rgbToHex(r, g, b) {
+				var toHex = function(n) {
+					var clamped = Math.max(0, Math.min(255, Math.round(n)));
+					return clamped.toString(16).padStart(2, '0');
+				};
+				return '#' + toHex(r) + toHex(g) + toHex(b);
+			}
+
+			function relLuminance(hex) {
+				var rgb = hexToRgb(hex);
+				var channels = [rgb.r, rgb.g, rgb.b].map(function(c) {
+					var s = c / 255;
+					return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+				});
+				return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+			}
+
+			function contrastRatio(hexA, hexB) {
+				var l1 = relLuminance(hexA);
+				var l2 = relLuminance(hexB);
+				var lighter = Math.max(l1, l2);
+				var darker = Math.min(l1, l2);
+				return (lighter + 0.05) / (darker + 0.05);
+			}
+
+			function hexToHsl(hex) {
+				var rgb = hexToRgb(hex);
+				var r = rgb.r / 255;
+				var g = rgb.g / 255;
+				var b = rgb.b / 255;
+				var max = Math.max(r, g, b);
+				var min = Math.min(r, g, b);
+				var h = 0;
+				var s = 0;
+				var l = (max + min) / 2;
+
+				if (max !== min) {
+					var d = max - min;
+					s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+					if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+					else if (max === g) h = (b - r) / d + 2;
+					else h = (r - g) / d + 4;
+					h /= 6;
+				}
+
+				return {
+					h: Math.round(h * 360),
+					s: Math.round(s * 100),
+					l: Math.round(l * 100)
+				};
+			}
+
+			function hslToHex(h, s, l) {
+				var hue = ((h % 360) + 360) % 360 / 360;
+				var sat = Math.max(0, Math.min(100, s)) / 100;
+				var light = Math.max(0, Math.min(100, l)) / 100;
+
+				if (sat === 0) {
+					var gray = light * 255;
+					return rgbToHex(gray, gray, gray);
+				}
+
+				var hue2rgb = function(p, q, t) {
+					var tt = t;
+					if (tt < 0) tt += 1;
+					if (tt > 1) tt -= 1;
+					if (tt < 1 / 6) return p + (q - p) * 6 * tt;
+					if (tt < 1 / 2) return q;
+					if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
+					return p;
+				};
+
+				var q = light < 0.5 ? light * (1 + sat) : light + sat - light * sat;
+				var p = 2 * light - q;
+				return rgbToHex(
+					hue2rgb(p, q, hue + 1 / 3) * 255,
+					hue2rgb(p, q, hue) * 255,
+					hue2rgb(p, q, hue - 1 / 3) * 255
+				);
+			}
+
+			function renderAll(syncInputs) {
+				var fg = normalizeHex(fgHex ? fgHex.value : '#0f172a', '#0f172a');
+				var bg = normalizeHex(bgHex ? bgHex.value : '#f8fafc', '#f8fafc');
+				var acc = normalizeHex(accHex ? accHex.value : '#0284c7', '#0284c7');
+
+				if (syncInputs) {
+					if (fgHex) fgHex.value = fg;
+					if (bgHex) bgHex.value = bg;
+					if (accHex) accHex.value = acc;
+				}
+				if (fgPicker) fgPicker.value = fg;
+				if (bgPicker) bgPicker.value = bg;
+				if (accPicker) accPicker.value = acc;
+
+				var ratio = contrastRatio(fg, bg);
+				var ratioStr = ratio.toFixed(2) + ':1';
+				if (ratioEl) ratioEl.textContent = ratioStr;
+
+				var passAaNormal = ratio >= 4.5;
+				var passAaLarge = ratio >= 3.0;
+				var passAaaNormal = ratio >= 7.0;
+
+				if (ratingEl) {
+					if (passAaaNormal) ratingEl.textContent = 'AAA Contrast';
+					else if (passAaNormal) ratingEl.textContent = 'AA Contrast';
+					else if (passAaLarge) ratingEl.textContent = 'Large Text Only';
+					else ratingEl.textContent = 'Low Contrast';
+				}
+
+				if (badgesEl) {
+					var makeBadge = function(lbl, ok) {
+						return '<span class="dnth-cbadge ' + (ok ? 'is-pass' : 'is-fail') + '">' + lbl + ': ' + (ok ? 'Pass' : 'Fail') + '</span>';
+					};
+					badgesEl.innerHTML =
+						makeBadge('AA Normal (4.5:1)', passAaNormal) +
+						makeBadge('AA Large (3:1)', passAaLarge) +
+						makeBadge('AAA Normal (7:1)', passAaaNormal);
+				}
+
+				var hsl = hexToHsl(acc);
+				var softTint = hslToHex(hsl.h, Math.min(90, Math.max(20, hsl.s)), 94);
+				var deepAccent = hslToHex(hsl.h, hsl.s, Math.max(22, hsl.l - 12));
+				var compAccent = hslToHex(hsl.h + 180, Math.min(85, Math.max(30, hsl.s)), Math.min(55, Math.max(35, hsl.l)));
+				var btnTextColor = contrastRatio('#ffffff', acc) >= 4.5 ? '#ffffff' : '#0f172a';
+
+				if (stageEl) stageEl.style.background = bg;
+				if (sampleHeading) sampleHeading.style.color = fg;
+				if (sampleBody) sampleBody.style.color = fg;
+				if (sampleBtn) {
+					sampleBtn.style.background = acc;
+					sampleBtn.style.color = btnTextColor;
+				}
+
+				var palette = [
+					{ name: 'Surface', hex: bg },
+					{ name: 'Text', hex: fg },
+					{ name: 'Accent', hex: acc },
+					{ name: 'Soft Tint', hex: softTint }
+				];
+
+				if (swatchesEl) {
+					swatchesEl.innerHTML = palette.map(function(item) {
+						return '<div class="dnth-cswatch">' +
+							'<div class="dnth-cswatch-chip" style="background:' + item.hex + ';"></div>' +
+							'<span class="dnth-cswatch-label">' + item.name + '</span>' +
+							'<span class="dnth-cswatch-hex">' + item.hex + '</span>' +
+							'</div>';
+					}).join('');
+				}
+
+				var cssVars = [
+					':root {',
+					'  --color-bg: ' + bg + ';',
+					'  --color-text: ' + fg + ';',
+					'  --color-primary: ' + acc + ';',
+					'  --color-primary-hover: ' + deepAccent + ';',
+					'  --color-accent-soft: ' + softTint + ';',
+					'  --color-complement: ' + compAccent + ';',
+					'}'
+				].join('\n');
+
+				if (codeOut) {
+					codeOut.value = cssVars;
+				}
+			}
+
+			if (fgPicker && fgHex) {
+				fgPicker.addEventListener('input', function() { fgHex.value = fgPicker.value; renderAll(false); });
+				fgHex.addEventListener('input', function() { renderAll(false); });
+				fgHex.addEventListener('change', function() { renderAll(true); });
+			}
+			if (bgPicker && bgHex) {
+				bgPicker.addEventListener('input', function() { bgHex.value = bgPicker.value; renderAll(false); });
+				bgHex.addEventListener('input', function() { renderAll(false); });
+				bgHex.addEventListener('change', function() { renderAll(true); });
+			}
+			if (accPicker && accHex) {
+				accPicker.addEventListener('input', function() { accHex.value = accPicker.value; renderAll(false); });
+				accHex.addEventListener('input', function() { renderAll(false); });
+				accHex.addEventListener('change', function() { renderAll(true); });
+			}
+
+			if (swapBtn && fgHex && bgHex) {
+				swapBtn.addEventListener('click', function() {
+					var tmp = fgHex.value;
+					fgHex.value = bgHex.value;
+					bgHex.value = tmp;
+					renderAll(true);
+				});
+			}
+
+			if (resetBtn) {
+				resetBtn.addEventListener('click', function() {
+					if (fgHex) fgHex.value = '#0f172a';
+					if (bgHex) bgHex.value = '#f8fafc';
+					if (accHex) accHex.value = '#0284c7';
+					renderAll(true);
+				});
+			}
+
+			if (copyBtn && codeOut) {
+				copyBtn.addEventListener('click', function() {
+					var val = codeOut.value;
+					if (!val) return;
+					if (navigator.clipboard && navigator.clipboard.writeText) {
+						navigator.clipboard.writeText(val).then(function() {
+							if (copyLabel) copyLabel.textContent = 'Copied!';
+							setTimeout(function() {
+								if (copyLabel) copyLabel.textContent = 'Copy CSS';
+							}, 1500);
+						});
+					} else {
+						codeOut.select();
+						document.execCommand('copy');
+						if (copyLabel) copyLabel.textContent = 'Copied!';
+						setTimeout(function() {
+							if (copyLabel) copyLabel.textContent = 'Copy CSS';
+						}, 1500);
+					}
+				});
+			}
+
+			if (dlBtn && codeOut) {
+				dlBtn.addEventListener('click', function() {
+					var blob = new Blob([codeOut.value], { type: 'text/css;charset=utf-8' });
+					var url = URL.createObjectURL(blob);
+					var a = document.createElement('a');
+					a.href = url;
+					a.download = 'color-palette-tokens.css';
+					document.body.appendChild(a);
+					a.click();
+					document.body.removeChild(a);
+					URL.revokeObjectURL(url);
+				});
+			}
+
+			renderAll(true);
+		})();
+	</script>
+</main><!-- #main -->
+
+<?php
+get_footer();
