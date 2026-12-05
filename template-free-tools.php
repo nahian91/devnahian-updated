@@ -446,7 +446,7 @@ $tools_list = array(
 		'thumb'    => 'password',
 	),
 	array(
-		'slug'     => 'word-reading-time-counter',
+		'slug'     => 'word-character-reading-time-counter',
 		'title'    => __( 'Word, Character & Reading Time Counter', 'devnahian' ),
 		'desc'     => __( 'Analyze exact word count, character limits, sentence density, keyword frequency, and estimated reading time.', 'devnahian' ),
 		'cat_name' => __( 'Writing & SEO', 'devnahian' ),
@@ -454,7 +454,7 @@ $tools_list = array(
 		'thumb'    => 'counter',
 	),
 	array(
-		'slug'     => 'meta-og-previewer',
+		'slug'     => 'meta-tag-open-graph-social-card-previewer',
 		'title'    => __( 'Meta Tag, Open Graph & Social Card Previewer', 'devnahian' ),
 		'desc'     => __( 'Preview search snippets and Open Graph social cards while generating copy-ready HTML meta and Open Graph tags.', 'devnahian' ),
 		'cat_name' => __( 'SEO & Schema', 'devnahian' ),
@@ -462,7 +462,7 @@ $tools_list = array(
 		'thumb'    => 'meta_og',
 	),
 	array(
-		'slug'     => 'color-contrast-checker',
+		'slug'     => 'color-palette-contrast-checker',
 		'title'    => __( 'Color Palette & Contrast Checker', 'devnahian' ),
 		'desc'     => __( 'Check text-to-background contrast ratios, preview UI cards, and copy harmonious CSS color variables.', 'devnahian' ),
 		'cat_name' => __( 'UI Design', 'devnahian' ),
@@ -470,7 +470,7 @@ $tools_list = array(
 		'thumb'    => 'contrast',
 	),
 	array(
-		'slug'     => 'text-humanizer-readability',
+		'slug'     => 'ai-text-humanizer-readability-polisher',
 		'title'    => __( 'AI Text Humanizer & Readability Polisher', 'devnahian' ),
 		'desc'     => __( 'Tighten wordiness, split long sentences, and inspect readability metrics right inside your browser.', 'devnahian' ),
 		'cat_name' => __( 'AI & Content', 'devnahian' ),
