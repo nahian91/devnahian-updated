@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - Custom QR Code & UTM Link Builder
- * Description: Client-side UTM campaign URL builder and custom-styled canvas QR code generator with theme-matched breadcrumb and SEO schema.
+ * Description: Client-side UTM campaign URL builder and custom-styled canvas QR code generator with channel presets, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
@@ -26,6 +26,7 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	? (string) get_permalink( $tools_hub_page->ID )
 	: home_url( '/free-tools/' );
 
+$contact_page_url = home_url( '/contact/' );
 $default_base_url = home_url( '/free-tools/' );
 
 $schema_data = array(
@@ -46,7 +47,7 @@ $schema_data = array(
 			'featureList'         => array(
 				'UTM tracking URL builder with source, medium, campaign, term, and content parameters',
 				'Client-side QR code canvas renderer with custom colors and PNG export',
-				'One-click URL copy and parameter reset',
+				'Channel presets, one-click URL copy, and parameter reset',
 				'Zero server upload browser-only marketing tool',
 			),
 		),
@@ -83,6 +84,14 @@ $schema_data = array(
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
 						'text'  => 'No. URL assembly and QR rendering run locally in your browser without external tracking servers.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Can I get help setting up campaign tracking or custom marketing tools?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Yes. If you need analytics tracking setup, WordPress landing pages, or custom browser tools for your campaigns, reach out via the contact page.',
 					),
 				),
 			),
@@ -141,6 +150,52 @@ $schema_data = array(
 			font-size: 12.5px;
 			font-weight: 600;
 			color: #64748b;
+		}
+
+		/* Channel Preset Bar */
+		.dnth-qru-presets {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			flex-wrap: wrap;
+			background: #f8fafc;
+			border: 1px solid #e2e8f0;
+			border-radius: 16px;
+			padding: 13px 18px;
+			margin-bottom: 22px;
+		}
+		.dnth-qru-preset-lbl {
+			font-size: 13px;
+			font-weight: 800;
+			color: #0f172a;
+		}
+		.dnth-qru-preset-btns {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+		.dnth-qpreset {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #334155;
+			padding: 6px 13px;
+			border-radius: 999px;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-qpreset:hover {
+			border-color: #0284c7;
+			color: #0284c7;
+		}
+		.dnth-qpreset.is-active {
+			background: #0f172a;
+			border-color: #0f172a;
+			color: #ffffff;
 		}
 
 		/* Workspace Grid */
@@ -365,28 +420,128 @@ $schema_data = array(
 		.dnth-qru-seo-card li + li {
 			margin-top: 8px;
 		}
+
+		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
 		.dnth-qufaq-list {
 			display: flex;
 			flex-direction: column;
-			gap: 10px;
+			gap: 12px;
 		}
 		.dnth-qufaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 13px 16px;
+			border-radius: 14px;
 			background: #f8fafc;
+			overflow: hidden;
+			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+		}
+		.dnth-qufaq-item[open] {
+			background: #ffffff;
+			border-color: #7dd3fc;
+			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
 		}
 		.dnth-qufaq-item summary {
-			font-size: 14px;
-			font-weight: 700;
+			list-style: none;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			padding: 15px 18px;
+			font-size: 14.5px;
+			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
+			user-select: none;
 		}
-		.dnth-qufaq-item p {
-			margin: 8px 0 0;
-			font-size: 13.5px;
-			line-height: 1.65;
+		.dnth-qufaq-item summary::-webkit-details-marker {
+			display: none;
+		}
+		.dnth-qufaq-q-left {
+			display: flex;
+			align-items: center;
+			gap: 11px;
+		}
+		.dnth-qufaq-q-icon {
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
+			background: #fffbeb;
+			color: #b45309;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+		}
+		.dnth-qufaq-item[open] .dnth-qufaq-q-icon {
+			background: #0284c7;
+			color: #ffffff;
+		}
+		.dnth-qufaq-chevron {
+			width: 28px;
+			height: 28px;
+			border-radius: 8px;
+			background: #ffffff;
+			border: 1px solid #cbd5e1;
 			color: #475569;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+			transition: transform 0.2s ease, background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+		}
+		.dnth-qufaq-item[open] .dnth-qufaq-chevron {
+			transform: rotate(180deg);
+			background: #0f172a;
+			border-color: #0f172a;
+			color: #ffffff;
+		}
+		.dnth-qufaq-answer {
+			padding: 0 18px 16px 59px;
+		}
+		@media (max-width: 600px) {
+			.dnth-qufaq-answer {
+				padding: 0 16px 16px 18px;
+			}
+		}
+		.dnth-qufaq-answer p {
+			margin: 0;
+			font-size: 13.8px;
+			line-height: 1.68;
+			color: #475569;
+		}
+		.dnth-qufaq-cta-box {
+			margin-top: 14px;
+			padding: 15px 18px;
+			border-radius: 12px;
+			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
+			border: 1px solid #bae6fd;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			flex-wrap: wrap;
+		}
+		.dnth-qufaq-cta-text {
+			font-size: 13.5px;
+			font-weight: 700;
+			color: #0f172a;
+		}
+		.dnth-qufaq-cta-btn {
+			display: inline-flex;
+			align-items: center;
+			gap: 7px;
+			padding: 9px 16px;
+			border-radius: 10px;
+			background: #0284c7;
+			color: #ffffff;
+			font-size: 13px;
+			font-weight: 700;
+			text-decoration: none;
+			transition: background 0.16s ease, transform 0.16s ease;
+		}
+		.dnth-qufaq-cta-btn:hover {
+			background: #0369a1;
+			color: #ffffff;
+			transform: translateY(-1px);
 		}
 	</style>
 
@@ -417,6 +572,17 @@ $schema_data = array(
 						<span class="dnth-qru-pill is-blue"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
 					</div>
 					<span class="dnth-qru-note"><?php esc_html_e( 'Generates tracking URLs & downloadable PNG QR codes locally', 'devnahian' ); ?></span>
+				</div>
+
+				<!-- Channel Presets -->
+				<div class="dnth-qru-presets">
+					<span class="dnth-qru-preset-lbl"><?php esc_html_e( 'Channel Presets:', 'devnahian' ); ?></span>
+					<div class="dnth-qru-preset-btns" role="group" aria-label="<?php esc_attr_e( 'UTM channel presets', 'devnahian' ); ?>">
+						<button type="button" class="dnth-qpreset is-active" data-qpreset="newsletter"><?php esc_html_e( 'Newsletter', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-qpreset" data-qpreset="social"><?php esc_html_e( 'Social Post', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-qpreset" data-qpreset="ads"><?php esc_html_e( 'Paid Ads', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-qpreset" data-qpreset="print"><?php esc_html_e( 'Print QR', 'devnahian' ); ?></button>
+					</div>
 				</div>
 
 				<!-- Workspace -->
@@ -519,20 +685,100 @@ $schema_data = array(
 					</div>
 				</div>
 
+				<!-- 5-Item Single-Open Accordion FAQ -->
 				<div class="dnth-qru-seo-card">
 					<h2><?php esc_html_e( 'Frequently Asked Questions', 'devnahian' ); ?></h2>
-					<div class="dnth-qufaq-list">
+					<div class="dnth-qufaq-list" id="dnth-qru-faq">
 						<details class="dnth-qufaq-item" open>
-							<summary><?php esc_html_e( 'What are UTM parameters used for in campaign links?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'UTM tags attach structured source, medium, and campaign parameters to a URL so analytics platforms can measure campaign traffic.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-qufaq-q-left">
+									<span class="dnth-qufaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+									</span>
+									<span><?php esc_html_e( 'What are UTM parameters used for in campaign links?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-qufaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-qufaq-answer">
+								<p><?php esc_html_e( 'UTM tags attach structured source, medium, and campaign parameters to a URL so analytics platforms can measure campaign traffic.', 'devnahian' ); ?></p>
+							</div>
 						</details>
+
 						<details class="dnth-qufaq-item">
-							<summary><?php esc_html_e( 'Should I use UTM tags on internal links within my own site?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'No. Use UTM parameters for external traffic sources and campaigns rather than internal site-to-site links.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-qufaq-q-left">
+									<span class="dnth-qufaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Should I use UTM tags on internal links within my own site?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-qufaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-qufaq-answer">
+								<p><?php esc_html_e( 'No. Use UTM parameters for external traffic sources and campaigns rather than internal site-to-site links.', 'devnahian' ); ?></p>
+							</div>
 						</details>
+
 						<details class="dnth-qufaq-item">
-							<summary><?php esc_html_e( 'How do I keep a custom-colored QR code easy to scan?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'Use high contrast between dark and light colors, keep surrounding margin clear, and scan-test the downloaded image before publishing.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-qufaq-q-left">
+									<span class="dnth-qufaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+									</span>
+									<span><?php esc_html_e( 'How do I keep a custom-colored QR code easy to scan?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-qufaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-qufaq-answer">
+								<p><?php esc_html_e( 'Use high contrast between dark and light colors, keep surrounding margin clear, and scan-test the downloaded image before publishing.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-qufaq-item">
+							<summary>
+								<span class="dnth-qufaq-q-left">
+									<span class="dnth-qufaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Are my campaign URLs or QR codes sent to a server?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-qufaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-qufaq-answer">
+								<p><?php esc_html_e( 'No. URL assembly and QR rendering run locally in your browser without external tracking servers.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-qufaq-item">
+							<summary>
+								<span class="dnth-qufaq-q-left">
+									<span class="dnth-qufaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Can I get help setting up campaign tracking or custom marketing tools?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-qufaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-qufaq-answer">
+								<p><?php esc_html_e( 'Yes. If you need analytics tracking setup, WordPress landing pages, or custom browser tools for your campaigns, reach out via the contact page.', 'devnahian' ); ?></p>
+								<div class="dnth-qufaq-cta-box">
+									<span class="dnth-qufaq-cta-text"><?php esc_html_e( 'Need campaign landing pages, tracking setup, or a custom tool?', 'devnahian' ); ?></span>
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-qufaq-cta-btn">
+										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
+										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+									</a>
+								</div>
+							</div>
 						</details>
 					</div>
 				</div>
@@ -544,6 +790,7 @@ $schema_data = array(
 
 	<script>
 		(function() {
+			var presetBtns = document.querySelectorAll('.dnth-qpreset');
 			var baseInput = document.getElementById('dnth-qru-base');
 			var sourceInput = document.getElementById('dnth-qru-source');
 			var mediumInput = document.getElementById('dnth-qru-medium');
@@ -561,8 +808,27 @@ $schema_data = array(
 			var canvas = document.getElementById('dnth-qru-canvas');
 			var dlQrBtn = document.getElementById('dnth-qru-dl-qr');
 			var qrNote = document.getElementById('dnth-qru-qr-note');
+			var faqDetails = document.querySelectorAll('#dnth-qru-faq details.dnth-qufaq-item');
+
+			faqDetails.forEach(function(detail) {
+				detail.addEventListener('toggle', function() {
+					if (detail.open) {
+						faqDetails.forEach(function(other) {
+							if (other !== detail && other.open) {
+								other.open = false;
+							}
+						});
+					}
+				});
+			});
 
 			var initialBase = baseInput ? baseInput.value : '';
+			var channelPresets = {
+				newsletter: { source: 'newsletter', medium: 'email', campaign: 'december-launch', content: 'header-link', term: '' },
+				social: { source: 'linkedin', medium: 'social', campaign: 'tools-spotlight', content: 'post-link', term: '' },
+				ads: { source: 'google', medium: 'cpc', campaign: 'brand-search', content: 'ad-1', term: 'wordpress-tools' },
+				print: { source: 'qr-code', medium: 'print', campaign: 'event-flyer', content: 'booth-card', term: '' }
+			};
 
 			function buildUtmUrl() {
 				var rawBase = baseInput ? baseInput.value.trim() : '';
@@ -604,7 +870,6 @@ $schema_data = array(
 				return cleanUrl + sep + queryParts.join('&') + hashPart;
 			}
 
-			// Deterministic 21x21 matrix QR-style renderer with standard finder patterns & data hash
 			function buildMatrix(text) {
 				var size = 21;
 				var grid = [];
@@ -705,6 +970,23 @@ $schema_data = array(
 				renderQr(url);
 			}
 
+			presetBtns.forEach(function(btn) {
+				btn.addEventListener('click', function() {
+					var key = btn.getAttribute('data-qpreset');
+					var p = channelPresets[key];
+					if (!p) return;
+					presetBtns.forEach(function(b) { b.classList.remove('is-active'); });
+					btn.classList.add('is-active');
+
+					if (sourceInput) sourceInput.value = p.source;
+					if (mediumInput) mediumInput.value = p.medium;
+					if (campaignInput) campaignInput.value = p.campaign;
+					if (contentInput) contentInput.value = p.content;
+					if (termInput) termInput.value = p.term;
+					syncAll();
+				});
+			});
+
 			[baseInput, sourceInput, mediumInput, campaignInput, contentInput, termInput, fgInput, bgInput, sizeSelect].forEach(function(el) {
 				if (!el) return;
 				var evt = (el.tagName === 'SELECT' || el.type === 'color') ? 'change' : 'input';
@@ -742,6 +1024,11 @@ $schema_data = array(
 			if (resetBtn) {
 				resetBtn.addEventListener('click', function() {
 					if (baseInput) baseInput.value = initialBase;
+					var firstPreset = document.querySelector('.dnth-qpreset[data-qpreset="newsletter"]');
+					if (firstPreset) {
+						presetBtns.forEach(function(b) { b.classList.remove('is-active'); });
+						firstPreset.classList.add('is-active');
+					}
 					if (sourceInput) sourceInput.value = 'newsletter';
 					if (mediumInput) mediumInput.value = 'email';
 					if (campaignInput) campaignInput.value = 'december-launch';

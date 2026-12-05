@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - Color Palette & Contrast Checker
- * Description: Client-side WCAG color contrast ratio checker, harmonious palette generator, and CSS custom property exporter with theme-matched breadcrumb and SEO schema.
+ * Description: Client-side WCAG color contrast ratio checker, harmonious palette generator, and CSS custom property exporter with 5-item single-open FAQ, contact CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
@@ -25,6 +25,8 @@ if ( ! ( $tools_hub_page instanceof WP_Post ) ) {
 $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hub_page->post_status )
 	? (string) get_permalink( $tools_hub_page->ID )
 	: home_url( '/free-tools/' );
+
+$contact_page_url = home_url( '/contact/' );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -81,6 +83,14 @@ $schema_data = array(
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
 						'text'  => 'No. All contrast calculations, palette generation, and CSS exports run locally in your browser.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Can I get help building a custom accessible theme or design system?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Yes. If you need custom WordPress frontend styling, accessible UI components, or design tokens for your site, reach out via the contact page.',
 					),
 				),
 			),
@@ -216,11 +226,12 @@ $schema_data = array(
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
-			padding: 8px 14px;
+			padding: 8px 13px;
 			border-radius: 10px;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			transition: border-color 0.15s ease, color 0.15s ease;
 		}
 		.dnth-cswap-btn:hover {
 			border-color: #0284c7;
@@ -462,28 +473,128 @@ $schema_data = array(
 		.dnth-cc-seo-card li + li {
 			margin-top: 8px;
 		}
+
+		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
 		.dnth-ccfaq-list {
 			display: flex;
 			flex-direction: column;
-			gap: 10px;
+			gap: 12px;
 		}
 		.dnth-ccfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 13px 16px;
+			border-radius: 14px;
 			background: #f8fafc;
+			overflow: hidden;
+			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+		}
+		.dnth-ccfaq-item[open] {
+			background: #ffffff;
+			border-color: #7dd3fc;
+			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
 		}
 		.dnth-ccfaq-item summary {
-			font-size: 14px;
-			font-weight: 700;
+			list-style: none;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			padding: 15px 18px;
+			font-size: 14.5px;
+			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
+			user-select: none;
 		}
-		.dnth-ccfaq-item p {
-			margin: 8px 0 0;
-			font-size: 13.5px;
-			line-height: 1.65;
+		.dnth-ccfaq-item summary::-webkit-details-marker {
+			display: none;
+		}
+		.dnth-ccfaq-q-left {
+			display: flex;
+			align-items: center;
+			gap: 11px;
+		}
+		.dnth-ccfaq-q-icon {
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
+			background: #e0f2fe;
+			color: #0284c7;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+		}
+		.dnth-ccfaq-item[open] .dnth-ccfaq-q-icon {
+			background: #0284c7;
+			color: #ffffff;
+		}
+		.dnth-ccfaq-chevron {
+			width: 28px;
+			height: 28px;
+			border-radius: 8px;
+			background: #ffffff;
+			border: 1px solid #cbd5e1;
 			color: #475569;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+			transition: transform 0.2s ease, background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+		}
+		.dnth-ccfaq-item[open] .dnth-ccfaq-chevron {
+			transform: rotate(180deg);
+			background: #0f172a;
+			border-color: #0f172a;
+			color: #ffffff;
+		}
+		.dnth-ccfaq-answer {
+			padding: 0 18px 16px 59px;
+		}
+		@media (max-width: 600px) {
+			.dnth-ccfaq-answer {
+				padding: 0 16px 16px 18px;
+			}
+		}
+		.dnth-ccfaq-answer p {
+			margin: 0;
+			font-size: 13.8px;
+			line-height: 1.68;
+			color: #475569;
+		}
+		.dnth-ccfaq-cta-box {
+			margin-top: 14px;
+			padding: 15px 18px;
+			border-radius: 12px;
+			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
+			border: 1px solid #bae6fd;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			flex-wrap: wrap;
+		}
+		.dnth-ccfaq-cta-text {
+			font-size: 13.5px;
+			font-weight: 700;
+			color: #0f172a;
+		}
+		.dnth-ccfaq-cta-btn {
+			display: inline-flex;
+			align-items: center;
+			gap: 7px;
+			padding: 9px 16px;
+			border-radius: 10px;
+			background: #0284c7;
+			color: #ffffff;
+			font-size: 13px;
+			font-weight: 700;
+			text-decoration: none;
+			transition: background 0.16s ease, transform 0.16s ease;
+		}
+		.dnth-ccfaq-cta-btn:hover {
+			background: #0369a1;
+			color: #ffffff;
+			transform: translateY(-1px);
 		}
 	</style>
 
@@ -546,13 +657,14 @@ $schema_data = array(
 
 						<div class="dnth-cbtn-row">
 							<button type="button" class="dnth-cswap-btn" id="dnth-cc-swap-btn"><?php esc_html_e( 'Swap Text & Surface', 'devnahian' ); ?></button>
+							<button type="button" class="dnth-cswap-btn" id="dnth-cc-random-btn"><?php esc_html_e( 'Random Accent', 'devnahian' ); ?></button>
 							<button type="button" class="dnth-cswap-btn" id="dnth-cc-reset-btn"><?php esc_html_e( 'Reset Defaults', 'devnahian' ); ?></button>
 						</div>
 
 						<div class="dnth-cc-score-box">
 							<div class="dnth-cc-ratio-top">
 								<span class="dnth-cc-ratio-num" id="dnth-cc-ratio">18.2:1</span>
-								<span class="dnth-cc-note" id="dnth-cc-rating"><?php esc_html_e( 'AAA Compliant', 'devnahian' ); ?></span>
+								<span class="dnth-cc-note" id="dnth-cc-rating"><?php esc_html_e( 'AAA Contrast', 'devnahian' ); ?></span>
 							</div>
 							<div class="dnth-cc-badges" id="dnth-cc-badges"></div>
 						</div>
@@ -609,20 +721,100 @@ $schema_data = array(
 					</div>
 				</div>
 
+				<!-- 5-Item Single-Open Accordion FAQ -->
 				<div class="dnth-cc-seo-card">
 					<h2><?php esc_html_e( 'Frequently Asked Questions', 'devnahian' ); ?></h2>
-					<div class="dnth-ccfaq-list">
+					<div class="dnth-ccfaq-list" id="dnth-cc-faq">
 						<details class="dnth-ccfaq-item" open>
-							<summary><?php esc_html_e( 'What contrast ratio is recommended for readable body text?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'A ratio of at least 4.5:1 is the standard WCAG AA benchmark for normal text, while 3:1 is the threshold for large text and UI components.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-ccfaq-q-left">
+									<span class="dnth-ccfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+									</span>
+									<span><?php esc_html_e( 'What contrast ratio is recommended for readable body text?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-ccfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-ccfaq-answer">
+								<p><?php esc_html_e( 'A contrast ratio of at least 4.5:1 is the standard WCAG AA benchmark for normal text, while 3:1 is the threshold for large text and UI components.', 'devnahian' ); ?></p>
+							</div>
 						</details>
+
 						<details class="dnth-ccfaq-item">
-							<summary><?php esc_html_e( 'How does the palette generator build complementary shades?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'It converts your accent hex to HSL and derives a soft tint, a deeper hover shade, and a complementary tone locally in your browser.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-ccfaq-q-left">
+									<span class="dnth-ccfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="10.5" r="2.5"/><circle cx="8.5" cy="7.5" r="2.5"/><circle cx="6.5" cy="12.5" r="2.5"/><path d="M12 22a10 10 0 0 1 0-20c5.5 0 10 4 10 9.5 0 2.5-1.5 4.5-4 4.5h-2.5c-1.1 0-2 .9-2 2 0 .6.2 1.2.6 1.6.4.4.4 1.1.1 1.6-.3.5-.9.8-1.5.8z"/></svg>
+									</span>
+									<span><?php esc_html_e( 'How does the palette generator build complementary shades?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-ccfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-ccfaq-answer">
+								<p><?php esc_html_e( 'It converts your accent hex to HSL and derives a soft tint, a deeper hover shade, and a complementary tone locally in your browser.', 'devnahian' ); ?></p>
+							</div>
 						</details>
+
 						<details class="dnth-ccfaq-item">
-							<summary><?php esc_html_e( 'Are my color choices or palettes stored on the server?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'No. Everything runs locally inside your browser with zero server storage.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-ccfaq-q-left">
+									<span class="dnth-ccfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Why test colors on a sample UI card instead of swatches alone?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-ccfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-ccfaq-answer">
+								<p><?php esc_html_e( 'Viewing headings, body copy, borders, and buttons together reveals how surface hierarchy and text contrast feel in real interface layouts.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-ccfaq-item">
+							<summary>
+								<span class="dnth-ccfaq-q-left">
+									<span class="dnth-ccfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Are my color choices or palettes stored on the server?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-ccfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-ccfaq-answer">
+								<p><?php esc_html_e( 'No. Everything runs locally inside your browser with zero server storage.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-ccfaq-item">
+							<summary>
+								<span class="dnth-ccfaq-q-left">
+									<span class="dnth-ccfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Can I get help building a custom accessible theme or design system?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-ccfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-ccfaq-answer">
+								<p><?php esc_html_e( 'Yes. If you need custom WordPress frontend styling, accessible UI components, or design tokens for your site, reach out directly.', 'devnahian' ); ?></p>
+								<div class="dnth-ccfaq-cta-box">
+									<span class="dnth-ccfaq-cta-text"><?php esc_html_e( 'Want custom WordPress UI design or front-end development?', 'devnahian' ); ?></span>
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-ccfaq-cta-btn">
+										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
+										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+									</a>
+								</div>
+							</div>
 						</details>
 					</div>
 				</div>
@@ -642,6 +834,7 @@ $schema_data = array(
 			var accHex = document.getElementById('dnth-cc-acc-hex');
 
 			var swapBtn = document.getElementById('dnth-cc-swap-btn');
+			var randomBtn = document.getElementById('dnth-cc-random-btn');
 			var resetBtn = document.getElementById('dnth-cc-reset-btn');
 			var ratioEl = document.getElementById('dnth-cc-ratio');
 			var ratingEl = document.getElementById('dnth-cc-rating');
@@ -657,6 +850,19 @@ $schema_data = array(
 			var copyBtn = document.getElementById('dnth-cc-copy-btn');
 			var copyLabel = document.getElementById('dnth-cc-copy-label');
 			var dlBtn = document.getElementById('dnth-cc-dl-btn');
+			var faqDetails = document.querySelectorAll('#dnth-cc-faq details.dnth-ccfaq-item');
+
+			faqDetails.forEach(function(detail) {
+				detail.addEventListener('toggle', function() {
+					if (detail.open) {
+						faqDetails.forEach(function(other) {
+							if (other !== detail && other.open) {
+								other.open = false;
+							}
+						});
+					}
+				});
+			});
 
 			function normalizeHex(raw, fallback) {
 				var s = String(raw || '').trim();
@@ -789,6 +995,10 @@ $schema_data = array(
 					else ratingEl.textContent = 'Low Contrast';
 				}
 
+				var btnTextColor = contrastRatio('#ffffff', acc) >= 4.5 ? '#ffffff' : '#0f172a';
+				var btnRatio = contrastRatio(btnTextColor, acc);
+				var btnPass = btnRatio >= 4.5;
+
 				if (badgesEl) {
 					var makeBadge = function(lbl, ok) {
 						return '<span class="dnth-cbadge ' + (ok ? 'is-pass' : 'is-fail') + '">' + lbl + ': ' + (ok ? 'Pass' : 'Fail') + '</span>';
@@ -796,14 +1006,14 @@ $schema_data = array(
 					badgesEl.innerHTML =
 						makeBadge('AA Normal (4.5:1)', passAaNormal) +
 						makeBadge('AA Large (3:1)', passAaLarge) +
-						makeBadge('AAA Normal (7:1)', passAaaNormal);
+						makeBadge('AAA Normal (7:1)', passAaaNormal) +
+						makeBadge('Button (' + btnRatio.toFixed(1) + ':1)', btnPass);
 				}
 
 				var hsl = hexToHsl(acc);
 				var softTint = hslToHex(hsl.h, Math.min(90, Math.max(20, hsl.s)), 94);
 				var deepAccent = hslToHex(hsl.h, hsl.s, Math.max(22, hsl.l - 12));
 				var compAccent = hslToHex(hsl.h + 180, Math.min(85, Math.max(30, hsl.s)), Math.min(55, Math.max(35, hsl.l)));
-				var btnTextColor = contrastRatio('#ffffff', acc) >= 4.5 ? '#ffffff' : '#0f172a';
 
 				if (stageEl) stageEl.style.background = bg;
 				if (sampleHeading) sampleHeading.style.color = fg;
@@ -867,6 +1077,14 @@ $schema_data = array(
 					var tmp = fgHex.value;
 					fgHex.value = bgHex.value;
 					bgHex.value = tmp;
+					renderAll(true);
+				});
+			}
+
+			if (randomBtn && accHex) {
+				randomBtn.addEventListener('click', function() {
+					var randHue = Math.floor(Math.random() * 360);
+					accHex.value = hslToHex(randHue, 78, 42);
 					renderAll(true);
 				});
 			}

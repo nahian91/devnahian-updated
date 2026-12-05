@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - AI Text Humanizer & Readability Polisher
- * Description: Client-side draft readability analyzer and text polisher that tightens wordiness, breaks up long sentences, and shows live readability metrics with theme-matched breadcrumb and SEO schema.
+ * Description: Client-side draft readability analyzer and text polisher that tightens wordiness, breaks up long sentences, and shows live readability metrics with 5-item single-open FAQ, contact CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
@@ -25,6 +25,8 @@ if ( ! ( $tools_hub_page instanceof WP_Post ) ) {
 $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hub_page->post_status )
 	? (string) get_permalink( $tools_hub_page->ID )
 	: home_url( '/free-tools/' );
+
+$contact_page_url = home_url( '/contact/' );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -81,6 +83,14 @@ $schema_data = array(
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
 						'text'  => 'No. All text polishing and readability calculations happen locally in your browser.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Can I request custom editorial rules or WordPress content tools?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Yes. If you need custom publishing tools, content workflows, or WordPress development support, reach out via the contact page.',
 					),
 				),
 			),
@@ -354,28 +364,128 @@ $schema_data = array(
 		.dnth-th-seo-card li + li {
 			margin-top: 8px;
 		}
+
+		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
 		.dnth-thfaq-list {
 			display: flex;
 			flex-direction: column;
-			gap: 10px;
+			gap: 12px;
 		}
 		.dnth-thfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 13px 16px;
+			border-radius: 14px;
 			background: #f8fafc;
+			overflow: hidden;
+			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+		}
+		.dnth-thfaq-item[open] {
+			background: #ffffff;
+			border-color: #7dd3fc;
+			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
 		}
 		.dnth-thfaq-item summary {
-			font-size: 14px;
-			font-weight: 700;
+			list-style: none;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			padding: 15px 18px;
+			font-size: 14.5px;
+			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
+			user-select: none;
 		}
-		.dnth-thfaq-item p {
-			margin: 8px 0 0;
-			font-size: 13.5px;
-			line-height: 1.65;
+		.dnth-thfaq-item summary::-webkit-details-marker {
+			display: none;
+		}
+		.dnth-thfaq-q-left {
+			display: flex;
+			align-items: center;
+			gap: 11px;
+		}
+		.dnth-thfaq-q-icon {
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
+			background: #f5f3ff;
+			color: #5b21b6;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+		}
+		.dnth-thfaq-item[open] .dnth-thfaq-q-icon {
+			background: #0284c7;
+			color: #ffffff;
+		}
+		.dnth-thfaq-chevron {
+			width: 28px;
+			height: 28px;
+			border-radius: 8px;
+			background: #ffffff;
+			border: 1px solid #cbd5e1;
 			color: #475569;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+			transition: transform 0.2s ease, background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+		}
+		.dnth-thfaq-item[open] .dnth-thfaq-chevron {
+			transform: rotate(180deg);
+			background: #0f172a;
+			border-color: #0f172a;
+			color: #ffffff;
+		}
+		.dnth-thfaq-answer {
+			padding: 0 18px 16px 59px;
+		}
+		@media (max-width: 600px) {
+			.dnth-thfaq-answer {
+				padding: 0 16px 16px 18px;
+			}
+		}
+		.dnth-thfaq-answer p {
+			margin: 0;
+			font-size: 13.8px;
+			line-height: 1.68;
+			color: #475569;
+		}
+		.dnth-thfaq-cta-box {
+			margin-top: 14px;
+			padding: 15px 18px;
+			border-radius: 12px;
+			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
+			border: 1px solid #bae6fd;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			flex-wrap: wrap;
+		}
+		.dnth-thfaq-cta-text {
+			font-size: 13.5px;
+			font-weight: 700;
+			color: #0f172a;
+		}
+		.dnth-thfaq-cta-btn {
+			display: inline-flex;
+			align-items: center;
+			gap: 7px;
+			padding: 9px 16px;
+			border-radius: 10px;
+			background: #0284c7;
+			color: #ffffff;
+			font-size: 13px;
+			font-weight: 700;
+			text-decoration: none;
+			transition: background 0.16s ease, transform 0.16s ease;
+		}
+		.dnth-thfaq-cta-btn:hover {
+			background: #0369a1;
+			color: #ffffff;
+			transform: translateY(-1px);
 		}
 	</style>
 
@@ -444,6 +554,7 @@ $schema_data = array(
 						<div class="dnth-th-pane-head">
 							<h2><?php esc_html_e( 'Draft Input', 'devnahian' ); ?></h2>
 							<div class="dnth-th-mini-btns">
+								<button type="button" class="dnth-th-mini-btn" id="dnth-th-reset-in"><?php esc_html_e( 'Reset Sample', 'devnahian' ); ?></button>
 								<button type="button" class="dnth-th-mini-btn" id="dnth-th-clear-in"><?php esc_html_e( 'Clear', 'devnahian' ); ?></button>
 							</div>
 						</div>
@@ -495,20 +606,100 @@ $schema_data = array(
 					</div>
 				</div>
 
+				<!-- 5-Item Single-Open Accordion FAQ -->
 				<div class="dnth-th-seo-card">
 					<h2><?php esc_html_e( 'Frequently Asked Questions', 'devnahian' ); ?></h2>
-					<div class="dnth-thfaq-list">
+					<div class="dnth-thfaq-list" id="dnth-th-faq">
 						<details class="dnth-thfaq-item" open>
-							<summary><?php esc_html_e( 'What does this readability polisher actually do to my text?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'It trims common wordy filler phrases, splits long sentences where helpful, and normalizes spacing directly in your browser.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-thfaq-q-left">
+									<span class="dnth-thfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+									</span>
+									<span><?php esc_html_e( 'What does this readability polisher actually do to my text?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-thfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-thfaq-answer">
+								<p><?php esc_html_e( 'It trims common wordy filler phrases, splits long sentences where helpful, and normalizes spacing directly in your browser.', 'devnahian' ); ?></p>
+							</div>
 						</details>
+
 						<details class="dnth-thfaq-item">
-							<summary><?php esc_html_e( 'Can this tool bypass AI detection or guarantee ranking improvements?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'No. Focus on clear, accurate, reader-first writing rather than trying to game detectors or search algorithms.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-thfaq-q-left">
+									<span class="dnth-thfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Can this tool bypass AI detection or guarantee ranking improvements?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-thfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-thfaq-answer">
+								<p><?php esc_html_e( 'No. Focus on clear, accurate, reader-first writing rather than trying to game detectors or search algorithms.', 'devnahian' ); ?></p>
+							</div>
 						</details>
+
 						<details class="dnth-thfaq-item">
-							<summary><?php esc_html_e( 'Are my drafts sent to or stored on a server?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'No. Every calculation and edit runs locally inside your browser with zero server storage.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-thfaq-q-left">
+									<span class="dnth-thfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Should I review the polished output before publishing?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-thfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-thfaq-answer">
+								<p><?php esc_html_e( 'Yes. Always read through the polished text to verify tone, nuance, technical accuracy, and formatting before publishing.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-thfaq-item">
+							<summary>
+								<span class="dnth-thfaq-q-left">
+									<span class="dnth-thfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Are my drafts sent to or stored on a server?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-thfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-thfaq-answer">
+								<p><?php esc_html_e( 'No. Every calculation and edit runs locally inside your browser with zero server storage.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-thfaq-item">
+							<summary>
+								<span class="dnth-thfaq-q-left">
+									<span class="dnth-thfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Can I request custom editorial rules or WordPress content tools?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-thfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-thfaq-answer">
+								<p><?php esc_html_e( 'Yes. If you need custom publishing tools, content workflows, or WordPress development support, reach out via the contact page.', 'devnahian' ); ?></p>
+								<div class="dnth-thfaq-cta-box">
+									<span class="dnth-thfaq-cta-text"><?php esc_html_e( 'Need custom WordPress content tools or editorial support?', 'devnahian' ); ?></span>
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-thfaq-cta-btn">
+										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
+										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+									</a>
+								</div>
+							</div>
 						</details>
 					</div>
 				</div>
@@ -523,6 +714,7 @@ $schema_data = array(
 			var inputEl = document.getElementById('dnth-th-input');
 			var outputEl = document.getElementById('dnth-th-output');
 			var modeBtns = document.querySelectorAll('.dnth-th-mode-btn');
+			var resetInBtn = document.getElementById('dnth-th-reset-in');
 			var clearInBtn = document.getElementById('dnth-th-clear-in');
 			var useOutBtn = document.getElementById('dnth-th-use-out');
 			var copyBtn = document.getElementById('dnth-th-copy');
@@ -536,7 +728,21 @@ $schema_data = array(
 			var inInfoEl = document.getElementById('dnth-th-in-info');
 			var outInfoEl = document.getElementById('dnth-th-out-info');
 			var statusLbl = document.getElementById('dnth-th-status-lbl');
+			var faqDetails = document.querySelectorAll('#dnth-th-faq details.dnth-thfaq-item');
 
+			faqDetails.forEach(function(detail) {
+				detail.addEventListener('toggle', function() {
+					if (detail.open) {
+						faqDetails.forEach(function(other) {
+							if (other !== detail && other.open) {
+								other.open = false;
+							}
+						});
+					}
+				});
+			});
+
+			var sampleDraft = 'In order to make your website load faster for visitors on mobile devices, it is important to note that large images and cluttered layouts can slow down rendering and hurt user engagement over time.';
 			var currentMode = 'clear';
 
 			function countWords(str) {
@@ -691,6 +897,13 @@ $schema_data = array(
 			}
 			if (outputEl) {
 				outputEl.addEventListener('input', updateMetrics);
+			}
+
+			if (resetInBtn && inputEl) {
+				resetInBtn.addEventListener('click', function() {
+					inputEl.value = sampleDraft;
+					runPolish();
+				});
 			}
 
 			if (clearInBtn && inputEl) {

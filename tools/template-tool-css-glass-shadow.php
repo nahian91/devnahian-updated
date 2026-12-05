@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - CSS Glassmorphism & Shadow Studio
- * Description: Client-side CSS glassmorphism and layered box-shadow generator with live backdrop preview, presets, copy/download actions, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side CSS glassmorphism and layered box-shadow generator with live backdrop preview, custom class name, presets, copy/download actions, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
@@ -26,6 +26,8 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	? (string) get_permalink( $tools_hub_page->ID )
 	: home_url( '/free-tools/' );
 
+$contact_page_url = home_url( '/contact/' );
+
 $schema_data = array(
 	'@context' => 'https://schema.org',
 	'@graph'   => array(
@@ -44,8 +46,8 @@ $schema_data = array(
 			'featureList'         => array(
 				'Live glassmorphism blur, opacity, and border generator',
 				'Layered CSS box-shadow controls with live preview',
-				'Backdrop scene presets and one-click CSS copy',
-				'Zero server upload browser-only CSS studio',
+				'Custom CSS selector name, presets, and backdrop scenes',
+				'One-click CSS copy and .css download with zero server upload',
 			),
 		),
 		array(
@@ -81,6 +83,14 @@ $schema_data = array(
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
 						'text'  => 'No. All CSS generation and live previews run locally inside your browser.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Can I request custom frontend components or WordPress styling?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Yes. If you need custom WordPress UI components, responsive layouts, or tailored browser utilities, reach out via the contact page.',
 					),
 				),
 			),
@@ -209,6 +219,34 @@ $schema_data = array(
 			display: flex;
 			flex-direction: column;
 			gap: 15px;
+		}
+		.dnth-gclass-row {
+			display: flex;
+			flex-direction: column;
+			gap: 6px;
+			padding-bottom: 12px;
+			border-bottom: 1px solid #e2e8f0;
+		}
+		.dnth-gclass-row label {
+			font-size: 12.5px;
+			font-weight: 800;
+			color: #0f172a;
+		}
+		.dnth-gclass-input {
+			height: 38px;
+			padding: 0 12px;
+			border-radius: 10px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			font-size: 13px;
+			font-weight: 700;
+		}
+		.dnth-gclass-input:focus {
+			outline: none;
+			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 		}
 		.dnth-gslider-item {
 			display: flex;
@@ -430,28 +468,128 @@ $schema_data = array(
 		.dnth-glass-seo-card li + li {
 			margin-top: 8px;
 		}
+
+		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
 		.dnth-gfaq-list {
 			display: flex;
 			flex-direction: column;
-			gap: 10px;
+			gap: 12px;
 		}
 		.dnth-gfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 13px 16px;
+			border-radius: 14px;
 			background: #f8fafc;
+			overflow: hidden;
+			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+		}
+		.dnth-gfaq-item[open] {
+			background: #ffffff;
+			border-color: #7dd3fc;
+			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
 		}
 		.dnth-gfaq-item summary {
-			font-size: 14px;
-			font-weight: 700;
+			list-style: none;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			padding: 15px 18px;
+			font-size: 14.5px;
+			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
+			user-select: none;
 		}
-		.dnth-gfaq-item p {
-			margin: 8px 0 0;
-			font-size: 13.5px;
-			line-height: 1.65;
+		.dnth-gfaq-item summary::-webkit-details-marker {
+			display: none;
+		}
+		.dnth-gfaq-q-left {
+			display: flex;
+			align-items: center;
+			gap: 11px;
+		}
+		.dnth-gfaq-q-icon {
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
+			background: #f5f3ff;
+			color: #5b21b6;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+		}
+		.dnth-gfaq-item[open] .dnth-gfaq-q-icon {
+			background: #0284c7;
+			color: #ffffff;
+		}
+		.dnth-gfaq-chevron {
+			width: 28px;
+			height: 28px;
+			border-radius: 8px;
+			background: #ffffff;
+			border: 1px solid #cbd5e1;
 			color: #475569;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+			transition: transform 0.2s ease, background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+		}
+		.dnth-gfaq-item[open] .dnth-gfaq-chevron {
+			transform: rotate(180deg);
+			background: #0f172a;
+			border-color: #0f172a;
+			color: #ffffff;
+		}
+		.dnth-gfaq-answer {
+			padding: 0 18px 16px 59px;
+		}
+		@media (max-width: 600px) {
+			.dnth-gfaq-answer {
+				padding: 0 16px 16px 18px;
+			}
+		}
+		.dnth-gfaq-answer p {
+			margin: 0;
+			font-size: 13.8px;
+			line-height: 1.68;
+			color: #475569;
+		}
+		.dnth-gfaq-cta-box {
+			margin-top: 14px;
+			padding: 15px 18px;
+			border-radius: 12px;
+			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
+			border: 1px solid #bae6fd;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			flex-wrap: wrap;
+		}
+		.dnth-gfaq-cta-text {
+			font-size: 13.5px;
+			font-weight: 700;
+			color: #0f172a;
+		}
+		.dnth-gfaq-cta-btn {
+			display: inline-flex;
+			align-items: center;
+			gap: 7px;
+			padding: 9px 16px;
+			border-radius: 10px;
+			background: #0284c7;
+			color: #ffffff;
+			font-size: 13px;
+			font-weight: 700;
+			text-decoration: none;
+			transition: background 0.16s ease, transform 0.16s ease;
+		}
+		.dnth-gfaq-cta-btn:hover {
+			background: #0369a1;
+			color: #ffffff;
+			transform: translateY(-1px);
 		}
 	</style>
 
@@ -505,6 +643,11 @@ $schema_data = array(
 				<div class="dnth-glass-grid">
 					<!-- Sliders -->
 					<div class="dnth-gcontrols">
+						<div class="dnth-gclass-row">
+							<label for="dnth-g-selector"><?php esc_html_e( 'CSS Class Name', 'devnahian' ); ?></label>
+							<input type="text" id="dnth-g-selector" class="dnth-gclass-input" value="glass-card" maxlength="60" />
+						</div>
+
 						<div class="dnth-gslider-item">
 							<div class="dnth-gslider-top">
 								<label for="dnth-g-blur"><?php esc_html_e( 'Backdrop Blur', 'devnahian' ); ?></label>
@@ -582,6 +725,7 @@ $schema_data = array(
 										<span id="dnth-g-copy-label"><?php esc_html_e( 'Copy CSS', 'devnahian' ); ?></span>
 									</button>
 									<button type="button" class="dnth-gdl-btn" id="dnth-g-dl-btn"><?php esc_html_e( 'Download .CSS', 'devnahian' ); ?></button>
+									<button type="button" class="dnth-gdl-btn" id="dnth-g-reset-btn"><?php esc_html_e( 'Reset', 'devnahian' ); ?></button>
 								</div>
 							</div>
 							<textarea id="dnth-gcode-output" class="dnth-gcode-area" readonly aria-label="<?php esc_attr_e( 'Generated CSS code', 'devnahian' ); ?>"></textarea>
@@ -598,7 +742,7 @@ $schema_data = array(
 						<ol>
 							<li><strong><?php esc_html_e( 'Start With a Preset or Backdrop:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Pick a starting preset and switch backdrop scenes to see how the card interacts with colors underneath.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Tune Blur and Fill Opacity Together:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Moderate blur with sufficient background opacity keeps text crisp and readable across different screen areas.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Copy and Adapt the Class Name:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Paste the generated CSS into your stylesheet and rename the selector to match your component.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Customize the Class & Copy CSS:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Set your preferred selector name and copy or download the generated CSS into your stylesheet.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
 
@@ -612,20 +756,100 @@ $schema_data = array(
 					</div>
 				</div>
 
+				<!-- 5-Item Single-Open Accordion FAQ -->
 				<div class="dnth-glass-seo-card">
 					<h2><?php esc_html_e( 'Frequently Asked Questions', 'devnahian' ); ?></h2>
-					<div class="dnth-gfaq-list">
+					<div class="dnth-gfaq-list" id="dnth-glass-faq">
 						<details class="dnth-gfaq-item" open>
-							<summary><?php esc_html_e( 'How does CSS glassmorphism work in modern browsers?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'It combines a translucent background color with backdrop-filter blur and a subtle border so background content softens behind the element.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-gfaq-q-left">
+									<span class="dnth-gfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 8h10"/></svg>
+									</span>
+									<span><?php esc_html_e( 'How does CSS glassmorphism work in modern browsers?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-gfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-gfaq-answer">
+								<p><?php esc_html_e( 'It combines a translucent background color with backdrop-filter blur and a subtle border so background content softens behind the element.', 'devnahian' ); ?></p>
+							</div>
 						</details>
+
 						<details class="dnth-gfaq-item">
-							<summary><?php esc_html_e( 'Why include -webkit-backdrop-filter alongside backdrop-filter?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'Including -webkit-backdrop-filter helps ensure consistent glass rendering in Safari and WebKit-based browsers.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-gfaq-q-left">
+									<span class="dnth-gfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Why include -webkit-backdrop-filter alongside backdrop-filter?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-gfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-gfaq-answer">
+								<p><?php esc_html_e( 'Including -webkit-backdrop-filter helps ensure consistent glass rendering in Safari and WebKit-based browsers.', 'devnahian' ); ?></p>
+							</div>
 						</details>
+
 						<details class="dnth-gfaq-item">
-							<summary><?php esc_html_e( 'Are my styles or settings saved on the server?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'No. Everything runs locally in your browser with zero server storage.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-gfaq-q-left">
+									<span class="dnth-gfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/></svg>
+									</span>
+									<span><?php esc_html_e( 'What should I watch out for with text over glass cards?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-gfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-gfaq-answer">
+								<p><?php esc_html_e( 'Keep background opacity high enough and choose dark or high-contrast text so body copy and labels remain easy to read over busy gradients or images.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-gfaq-item">
+							<summary>
+								<span class="dnth-gfaq-q-left">
+									<span class="dnth-gfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Are my styles or settings saved on the server?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-gfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-gfaq-answer">
+								<p><?php esc_html_e( 'No. Everything runs locally inside your browser with zero server storage.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-gfaq-item">
+							<summary>
+								<span class="dnth-gfaq-q-left">
+									<span class="dnth-gfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Can I request custom frontend components or WordPress styling?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-gfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-gfaq-answer">
+								<p><?php esc_html_e( 'Yes. If you need custom WordPress UI components, responsive layouts, or tailored browser utilities, reach out directly.', 'devnahian' ); ?></p>
+								<div class="dnth-gfaq-cta-box">
+									<span class="dnth-gfaq-cta-text"><?php esc_html_e( 'Need custom WordPress frontend work or a tailored tool?', 'devnahian' ); ?></span>
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-gfaq-cta-btn">
+										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
+										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+									</a>
+								</div>
+							</div>
 						</details>
 					</div>
 				</div>
@@ -637,6 +861,7 @@ $schema_data = array(
 
 	<script>
 		(function() {
+			var selectorEl = document.getElementById('dnth-g-selector');
 			var blurEl = document.getElementById('dnth-g-blur');
 			var opacityEl = document.getElementById('dnth-g-opacity');
 			var radiusEl = document.getElementById('dnth-g-radius');
@@ -659,9 +884,23 @@ $schema_data = array(
 			var copyBtn = document.getElementById('dnth-g-copy-btn');
 			var copyLabel = document.getElementById('dnth-g-copy-label');
 			var dlBtn = document.getElementById('dnth-g-dl-btn');
+			var resetBtn = document.getElementById('dnth-g-reset-btn');
 
 			var presetBtns = document.querySelectorAll('[data-gpreset]');
 			var sceneBtns = document.querySelectorAll('[data-scene]');
+			var faqDetails = document.querySelectorAll('#dnth-glass-faq details.dnth-gfaq-item');
+
+			faqDetails.forEach(function(detail) {
+				detail.addEventListener('toggle', function() {
+					if (detail.open) {
+						faqDetails.forEach(function(other) {
+							if (other !== detail && other.open) {
+								other.open = false;
+							}
+						});
+					}
+				});
+			});
 
 			var presets = {
 				frosted: { blur: 14, opacity: 72, radius: 18, border: 75, sy: 16, sb: 36, sa: 12 },
@@ -669,7 +908,17 @@ $schema_data = array(
 				crisp: { blur: 10, opacity: 80, radius: 14, border: 95, sy: 8, sb: 20, sa: 8 }
 			};
 
+			function sanitizeClassName(raw) {
+				var clean = String(raw || '')
+					.trim()
+					.replace(/^\.+/, '')
+					.replace(/[^a-zA-Z0-9_-]+/g, '-')
+					.replace(/^-+|-+$/g, '');
+				return clean || 'glass-card';
+			}
+
 			function updateGlass() {
+				var className = sanitizeClassName(selectorEl ? selectorEl.value : 'glass-card');
 				var blur = parseInt(blurEl.value, 10) || 0;
 				var opPct = parseInt(opacityEl.value, 10) || 0;
 				var radius = parseInt(radiusEl.value, 10) || 0;
@@ -705,7 +954,7 @@ $schema_data = array(
 				}
 
 				var cssText = [
-					'.glass-card {',
+					'.' + className + ' {',
 					'  background: ' + bgRgba + ';',
 					'  backdrop-filter: ' + blurCss + ';',
 					'  -webkit-backdrop-filter: ' + blurCss + ';',
@@ -752,9 +1001,18 @@ $schema_data = array(
 				});
 			});
 
-			[blurEl, opacityEl, radiusEl, borderEl, shadowYEl, shadowBlurEl, shadowAlphaEl].forEach(function(el) {
+			[selectorEl, blurEl, opacityEl, radiusEl, borderEl, shadowYEl, shadowBlurEl, shadowAlphaEl].forEach(function(el) {
 				if (el) el.addEventListener('input', updateGlass);
 			});
+
+			if (resetBtn) {
+				resetBtn.addEventListener('click', function() {
+					if (selectorEl) selectorEl.value = 'glass-card';
+					var firstPreset = document.querySelector('[data-gpreset="frosted"]');
+					if (firstPreset) firstPreset.click();
+					else updateGlass();
+				});
+			}
 
 			if (copyBtn && codeOut) {
 				copyBtn.addEventListener('click', function() {
@@ -784,7 +1042,7 @@ $schema_data = array(
 					var url = URL.createObjectURL(blob);
 					var a = document.createElement('a');
 					a.href = url;
-					a.download = 'glass-shadow-card.css';
+					a.download = sanitizeClassName(selectorEl ? selectorEl.value : 'glass-shadow-card') + '.css';
 					document.body.appendChild(a);
 					a.click();
 					document.body.removeChild(a);

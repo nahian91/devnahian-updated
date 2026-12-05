@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - Meta Tag, Open Graph & Social Card Previewer
- * Description: Client-side SEO meta tag and Open Graph social card previewer with character counters, live search/social previews, copy/download actions, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side SEO meta tag and Open Graph social card previewer with character counters, live search/social previews, copy/download/reset actions, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
@@ -25,6 +25,8 @@ if ( ! ( $tools_hub_page instanceof WP_Post ) ) {
 $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hub_page->post_status )
 	? (string) get_permalink( $tools_hub_page->ID )
 	: home_url( '/free-tools/' );
+
+$contact_page_url = home_url( '/contact/' );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -81,6 +83,14 @@ $schema_data = array(
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
 						'text'  => 'No. All previews and tag generation run locally in your browser.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Can I get help with technical SEO or custom WordPress templates?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Yes. If you want technical SEO implementation, WordPress theme customization, or tailored browser tools, reach out via the contact page.',
 					),
 				),
 			),
@@ -446,28 +456,128 @@ $schema_data = array(
 		.dnth-og-seo-card li + li {
 			margin-top: 8px;
 		}
+
+		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
 		.dnth-ofaq-list {
 			display: flex;
 			flex-direction: column;
-			gap: 10px;
+			gap: 12px;
 		}
 		.dnth-ofaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 13px 16px;
+			border-radius: 14px;
 			background: #f8fafc;
+			overflow: hidden;
+			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+		}
+		.dnth-ofaq-item[open] {
+			background: #ffffff;
+			border-color: #7dd3fc;
+			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
 		}
 		.dnth-ofaq-item summary {
-			font-size: 14px;
-			font-weight: 700;
+			list-style: none;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			padding: 15px 18px;
+			font-size: 14.5px;
+			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
+			user-select: none;
 		}
-		.dnth-ofaq-item p {
-			margin: 8px 0 0;
-			font-size: 13.5px;
-			line-height: 1.65;
+		.dnth-ofaq-item summary::-webkit-details-marker {
+			display: none;
+		}
+		.dnth-ofaq-q-left {
+			display: flex;
+			align-items: center;
+			gap: 11px;
+		}
+		.dnth-ofaq-q-icon {
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
+			background: #e0f2fe;
+			color: #0284c7;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+		}
+		.dnth-ofaq-item[open] .dnth-ofaq-q-icon {
+			background: #0284c7;
+			color: #ffffff;
+		}
+		.dnth-ofaq-chevron {
+			width: 28px;
+			height: 28px;
+			border-radius: 8px;
+			background: #ffffff;
+			border: 1px solid #cbd5e1;
 			color: #475569;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+			transition: transform 0.2s ease, background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+		}
+		.dnth-ofaq-item[open] .dnth-ofaq-chevron {
+			transform: rotate(180deg);
+			background: #0f172a;
+			border-color: #0f172a;
+			color: #ffffff;
+		}
+		.dnth-ofaq-answer {
+			padding: 0 18px 16px 59px;
+		}
+		@media (max-width: 600px) {
+			.dnth-ofaq-answer {
+				padding: 0 16px 16px 18px;
+			}
+		}
+		.dnth-ofaq-answer p {
+			margin: 0;
+			font-size: 13.8px;
+			line-height: 1.68;
+			color: #475569;
+		}
+		.dnth-ofaq-cta-box {
+			margin-top: 14px;
+			padding: 15px 18px;
+			border-radius: 12px;
+			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
+			border: 1px solid #bae6fd;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			flex-wrap: wrap;
+		}
+		.dnth-ofaq-cta-text {
+			font-size: 13.5px;
+			font-weight: 700;
+			color: #0f172a;
+		}
+		.dnth-ofaq-cta-btn {
+			display: inline-flex;
+			align-items: center;
+			gap: 7px;
+			padding: 9px 16px;
+			border-radius: 10px;
+			background: #0284c7;
+			color: #ffffff;
+			font-size: 13px;
+			font-weight: 700;
+			text-decoration: none;
+			transition: background 0.16s ease, transform 0.16s ease;
+		}
+		.dnth-ofaq-cta-btn:hover {
+			background: #0369a1;
+			color: #ffffff;
+			transform: translateY(-1px);
 		}
 	</style>
 
@@ -570,6 +680,7 @@ $schema_data = array(
 										<span id="dnth-og-copy-label"><?php esc_html_e( 'Copy Tags', 'devnahian' ); ?></span>
 									</button>
 									<button type="button" class="dnth-og-dl-btn" id="dnth-og-dl"><?php esc_html_e( 'Download .HTML', 'devnahian' ); ?></button>
+									<button type="button" class="dnth-og-dl-btn" id="dnth-og-reset"><?php esc_html_e( 'Reset', 'devnahian' ); ?></button>
 								</div>
 							</div>
 							<textarea id="dnth-og-code" class="dnth-og-code-area" readonly aria-label="<?php esc_attr_e( 'Generated HTML meta tags', 'devnahian' ); ?>"></textarea>
@@ -600,20 +711,100 @@ $schema_data = array(
 					</div>
 				</div>
 
+				<!-- 5-Item Single-Open Accordion FAQ -->
 				<div class="dnth-og-seo-card">
 					<h2><?php esc_html_e( 'Frequently Asked Questions', 'devnahian' ); ?></h2>
-					<div class="dnth-ofaq-list">
+					<div class="dnth-ofaq-list" id="dnth-og-faq">
 						<details class="dnth-ofaq-item" open>
-							<summary><?php esc_html_e( 'What are Open Graph (og:) meta tags used for?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'Open Graph tags help social platforms and messaging apps display a structured title, description, and preview image when links are shared.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-ofaq-q-left">
+									<span class="dnth-ofaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+									</span>
+									<span><?php esc_html_e( 'What are Open Graph (og:) meta tags used for?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-ofaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-ofaq-answer">
+								<p><?php esc_html_e( 'Open Graph tags help social platforms and messaging apps display a structured title, summary, and preview image when a URL is shared.', 'devnahian' ); ?></p>
+							</div>
 						</details>
+
 						<details class="dnth-ofaq-item">
-							<summary><?php esc_html_e( 'Does Google always show the exact meta description I write?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'Not always. Search engines may display your meta description or generate a snippet tailored to the query and page content.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-ofaq-q-left">
+									<span class="dnth-ofaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Does Google always show the exact meta description I write?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-ofaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-ofaq-answer">
+								<p><?php esc_html_e( 'Not always. A clear, accurate meta description helps summarize your page, while Google may generate a different snippet based on the user query and page content.', 'devnahian' ); ?></p>
+							</div>
 						</details>
+
 						<details class="dnth-ofaq-item">
-							<summary><?php esc_html_e( 'Are my draft titles, URLs, or preview images uploaded to a server?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'No. Everything runs locally in your browser with zero server storage.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-ofaq-q-left">
+									<span class="dnth-ofaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+									</span>
+									<span><?php esc_html_e( 'What aspect ratio works well for Open Graph share images?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-ofaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-ofaq-answer">
+								<p><?php esc_html_e( 'A landscape 1.91:1 image (such as 1200x630 px) with clean focal framing and minimal edge text works well across most social link previews.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-ofaq-item">
+							<summary>
+								<span class="dnth-ofaq-q-left">
+									<span class="dnth-ofaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Are my draft titles, URLs, or preview images uploaded to a server?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-ofaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-ofaq-answer">
+								<p><?php esc_html_e( 'No. All previews and tag generation run locally in your browser with zero server storage.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-ofaq-item">
+							<summary>
+								<span class="dnth-ofaq-q-left">
+									<span class="dnth-ofaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Can I get help with technical SEO or custom WordPress templates?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-ofaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-ofaq-answer">
+								<p><?php esc_html_e( 'Yes. If you want technical SEO implementation, WordPress theme customization, or tailored browser tools, reach out via the contact page.', 'devnahian' ); ?></p>
+								<div class="dnth-ofaq-cta-box">
+									<span class="dnth-ofaq-cta-text"><?php esc_html_e( 'Need WordPress SEO setup, custom templates, or a tailored tool?', 'devnahian' ); ?></span>
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-ofaq-cta-btn">
+										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
+										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+									</a>
+								</div>
+							</div>
 						</details>
 					</div>
 				</div>
@@ -649,6 +840,28 @@ $schema_data = array(
 			var copyBtn = document.getElementById('dnth-og-copy');
 			var copyLabel = document.getElementById('dnth-og-copy-label');
 			var dlBtn = document.getElementById('dnth-og-dl');
+			var resetBtn = document.getElementById('dnth-og-reset');
+			var faqDetails = document.querySelectorAll('#dnth-og-faq details.dnth-ofaq-item');
+
+			faqDetails.forEach(function(detail) {
+				detail.addEventListener('toggle', function() {
+					if (detail.open) {
+						faqDetails.forEach(function(other) {
+							if (other !== detail && other.open) {
+								other.open = false;
+							}
+						});
+					}
+				});
+			});
+
+			var defaults = {
+				title: 'Fast Client-Side WordPress Tools & SEO Utilities',
+				desc: 'Lightweight, browser-based WordPress and web tools for image optimization, schema generation, text cleanup, and developer workflows.',
+				url: <?php echo wp_json_encode( $page_permalink ); ?>,
+				site: <?php echo wp_json_encode( get_bloginfo( 'name' ) ); ?>,
+				img: 'https://devnahian.com/wp-content/uploads/og-preview.webp'
+			};
 
 			var localBlobUrl = '';
 
@@ -727,6 +940,22 @@ $schema_data = array(
 					localBlobUrl = URL.createObjectURL(f);
 					if (ogImgEl) ogImgEl.src = localBlobUrl;
 					fileInput.value = '';
+				});
+			}
+
+			if (resetBtn) {
+				resetBtn.addEventListener('click', function() {
+					if (localBlobUrl) {
+						URL.revokeObjectURL(localBlobUrl);
+						localBlobUrl = '';
+					}
+					if (titleInput) titleInput.value = defaults.title;
+					if (descInput) descInput.value = defaults.desc;
+					if (urlInput) urlInput.value = defaults.url;
+					if (siteInput) siteInput.value = defaults.site;
+					if (imgInput) imgInput.value = defaults.img;
+					if (ogImgEl) ogImgEl.src = defaults.img;
+					syncPreviewAndTags();
 				});
 			}
 

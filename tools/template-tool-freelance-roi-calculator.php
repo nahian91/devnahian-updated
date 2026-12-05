@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - Freelance Rate & Website ROI Calculator
- * Description: Client-side Freelance Hourly Rate calculator and Website Conversion/Speed ROI estimator with theme-matched breadcrumb and SEO schema.
+ * Description: Client-side Freelance Hourly Rate calculator and Website Conversion/Speed ROI estimator with 5-item single-open FAQ, contact CTA, copy summary, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
@@ -26,6 +26,8 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	? (string) get_permalink( $tools_hub_page->ID )
 	: home_url( '/free-tools/' );
 
+$contact_page_url = home_url( '/contact/' );
+
 $schema_data = array(
 	'@context' => 'https://schema.org',
 	'@graph'   => array(
@@ -44,7 +46,7 @@ $schema_data = array(
 			'featureList'         => array(
 				'Freelance hourly rate calculator with overhead, tax buffer, and billable hours',
 				'Website conversion and speed improvement ROI estimator',
-				'Instant client-side calculation with zero server upload',
+				'One-click summary copy and zero server upload browser-only tool',
 			),
 		),
 		array(
@@ -80,6 +82,14 @@ $schema_data = array(
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
 						'text'  => 'No. It is a planning and estimation utility; consult a qualified accountant or financial advisor for formal tax or investment decisions.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Can I get help planning a WordPress build or speed optimization project?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Yes. If you want a tailored WordPress website, performance tuning, or custom web tool scope, reach out via the contact page.',
 					),
 				),
 			),
@@ -178,6 +188,27 @@ $schema_data = array(
 			background: #0f172a;
 			border-color: #0f172a;
 			color: #ffffff;
+		}
+		.dnth-roi-actions {
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+		.dnth-roi-copy-btn {
+			appearance: none;
+			border: none;
+			background: #0f172a;
+			color: #ffffff;
+			padding: 7px 14px;
+			border-radius: 9px;
+			font-size: 12.5px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: background 0.15s ease;
+		}
+		.dnth-roi-copy-btn:hover {
+			background: #0284c7;
 		}
 		.dnth-roi-reset-btn {
 			appearance: none;
@@ -374,28 +405,128 @@ $schema_data = array(
 		.dnth-roi-seo-card li + li {
 			margin-top: 8px;
 		}
+
+		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
 		.dnth-rfaq-list {
 			display: flex;
 			flex-direction: column;
-			gap: 10px;
+			gap: 12px;
 		}
 		.dnth-rfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 13px 16px;
+			border-radius: 14px;
 			background: #f8fafc;
+			overflow: hidden;
+			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+		}
+		.dnth-rfaq-item[open] {
+			background: #ffffff;
+			border-color: #7dd3fc;
+			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
 		}
 		.dnth-rfaq-item summary {
-			font-size: 14px;
-			font-weight: 700;
+			list-style: none;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			padding: 15px 18px;
+			font-size: 14.5px;
+			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
+			user-select: none;
 		}
-		.dnth-rfaq-item p {
-			margin: 8px 0 0;
-			font-size: 13.5px;
-			line-height: 1.65;
+		.dnth-rfaq-item summary::-webkit-details-marker {
+			display: none;
+		}
+		.dnth-rfaq-q-left {
+			display: flex;
+			align-items: center;
+			gap: 11px;
+		}
+		.dnth-rfaq-q-icon {
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
+			background: #ecfdf5;
+			color: #047857;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+		}
+		.dnth-rfaq-item[open] .dnth-rfaq-q-icon {
+			background: #0284c7;
+			color: #ffffff;
+		}
+		.dnth-rfaq-chevron {
+			width: 28px;
+			height: 28px;
+			border-radius: 8px;
+			background: #ffffff;
+			border: 1px solid #cbd5e1;
 			color: #475569;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+			transition: transform 0.2s ease, background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+		}
+		.dnth-rfaq-item[open] .dnth-rfaq-chevron {
+			transform: rotate(180deg);
+			background: #0f172a;
+			border-color: #0f172a;
+			color: #ffffff;
+		}
+		.dnth-rfaq-answer {
+			padding: 0 18px 16px 59px;
+		}
+		@media (max-width: 600px) {
+			.dnth-rfaq-answer {
+				padding: 0 16px 16px 18px;
+			}
+		}
+		.dnth-rfaq-answer p {
+			margin: 0;
+			font-size: 13.8px;
+			line-height: 1.68;
+			color: #475569;
+		}
+		.dnth-rfaq-cta-box {
+			margin-top: 14px;
+			padding: 15px 18px;
+			border-radius: 12px;
+			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
+			border: 1px solid #bae6fd;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			flex-wrap: wrap;
+		}
+		.dnth-rfaq-cta-text {
+			font-size: 13.5px;
+			font-weight: 700;
+			color: #0f172a;
+		}
+		.dnth-rfaq-cta-btn {
+			display: inline-flex;
+			align-items: center;
+			gap: 7px;
+			padding: 9px 16px;
+			border-radius: 10px;
+			background: #0284c7;
+			color: #ffffff;
+			font-size: 13px;
+			font-weight: 700;
+			text-decoration: none;
+			transition: background 0.16s ease, transform 0.16s ease;
+		}
+		.dnth-rfaq-cta-btn:hover {
+			background: #0369a1;
+			color: #ffffff;
+			transform: translateY(-1px);
 		}
 	</style>
 
@@ -434,7 +565,12 @@ $schema_data = array(
 						<button type="button" class="dnth-roi-mode-btn is-active" data-rmode="rate"><?php esc_html_e( 'Freelance Hourly Rate', 'devnahian' ); ?></button>
 						<button type="button" class="dnth-roi-mode-btn" data-rmode="roi"><?php esc_html_e( 'Website ROI Estimator', 'devnahian' ); ?></button>
 					</div>
-					<button type="button" class="dnth-roi-reset-btn" id="dnth-roi-reset"><?php esc_html_e( 'Reset Defaults', 'devnahian' ); ?></button>
+					<div class="dnth-roi-actions">
+						<button type="button" class="dnth-roi-copy-btn" id="dnth-roi-copy">
+							<span id="dnth-roi-copy-label"><?php esc_html_e( 'Copy Summary', 'devnahian' ); ?></span>
+						</button>
+						<button type="button" class="dnth-roi-reset-btn" id="dnth-roi-reset"><?php esc_html_e( 'Reset Defaults', 'devnahian' ); ?></button>
+					</div>
 				</div>
 
 				<!-- Calculator Grid -->
@@ -538,20 +674,100 @@ $schema_data = array(
 					</div>
 				</div>
 
+				<!-- 5-Item Single-Open Accordion FAQ -->
 				<div class="dnth-roi-seo-card">
 					<h2><?php esc_html_e( 'Frequently Asked Questions', 'devnahian' ); ?></h2>
-					<div class="dnth-rfaq-list">
+					<div class="dnth-rfaq-list" id="dnth-roi-faq">
 						<details class="dnth-rfaq-item" open>
-							<summary><?php esc_html_e( 'Why do freelancers track billable hours instead of all working hours?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'Client communication, proposals, invoicing, and maintenance take time without direct billing. Basing your rate on billable hours helps cover unbilled time.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-rfaq-q-left">
+									<span class="dnth-rfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Why do freelancers need to track billable hours instead of all working hours?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-rfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-rfaq-answer">
+								<p><?php esc_html_e( 'Non-billable tasks such as client communication, proposals, invoicing, learning, and administration reduce how many hours can be directly billed. Pricing across realistic billable hours prevents undercharging.', 'devnahian' ); ?></p>
+							</div>
 						</details>
+
 						<details class="dnth-rfaq-item">
-							<summary><?php esc_html_e( 'How is Website ROI estimated in this calculator?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'It calculates extra monthly conversions from your conversion rate delta, multiplies them by your average value per conversion, and compares the return against project cost.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-rfaq-q-left">
+									<span class="dnth-rfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+									</span>
+									<span><?php esc_html_e( 'How is Website ROI estimated in this calculator?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-rfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-rfaq-answer">
+								<p><?php esc_html_e( 'It compares current conversions against projected conversions after an uplift in conversion rate, multiplies additional conversions by average order or lead value, and compares the gain against your estimated project cost.', 'devnahian' ); ?></p>
+							</div>
 						</details>
+
 						<details class="dnth-rfaq-item">
-							<summary><?php esc_html_e( 'Is this calculator financial or tax advice?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'No. It provides estimates for planning purposes only and is not financial, legal, or tax advice.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-rfaq-q-left">
+									<span class="dnth-rfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Are the numbers I enter saved or sent to a server?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-rfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-rfaq-answer">
+								<p><?php esc_html_e( 'No. All calculations happen locally in your browser with zero server storage.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-rfaq-item">
+							<summary>
+								<span class="dnth-rfaq-q-left">
+									<span class="dnth-rfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Is this calculator financial or tax advice?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-rfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-rfaq-answer">
+								<p><?php esc_html_e( 'No. It is a planning and estimation utility; consult a qualified accountant or financial advisor for formal tax or investment decisions.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-rfaq-item">
+							<summary>
+								<span class="dnth-rfaq-q-left">
+									<span class="dnth-rfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Can I get help planning a WordPress build or speed optimization project?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-rfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-rfaq-answer">
+								<p><?php esc_html_e( 'Yes. If you want a tailored WordPress website, performance tuning, or custom web tool scope, reach out via the contact page.', 'devnahian' ); ?></p>
+								<div class="dnth-rfaq-cta-box">
+									<span class="dnth-rfaq-cta-text"><?php esc_html_e( 'Planning a WordPress build, speed audit, or custom tool?', 'devnahian' ); ?></span>
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-rfaq-cta-btn">
+										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
+										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+									</a>
+								</div>
+							</div>
 						</details>
 					</div>
 				</div>
@@ -566,12 +782,27 @@ $schema_data = array(
 			var modeBtns = document.querySelectorAll('.dnth-roi-mode-btn');
 			var formRate = document.getElementById('dnth-form-rate');
 			var formRoi = document.getElementById('dnth-form-roi');
+			var copyBtn = document.getElementById('dnth-roi-copy');
+			var copyLabel = document.getElementById('dnth-roi-copy-label');
 			var resetBtn = document.getElementById('dnth-roi-reset');
 
 			var heroLabel = document.getElementById('dnth-res-hero-label');
 			var heroVal = document.getElementById('dnth-res-hero-val');
 			var heroSub = document.getElementById('dnth-res-hero-sub');
 			var metricsGrid = document.getElementById('dnth-res-metrics');
+			var faqDetails = document.querySelectorAll('#dnth-roi-faq details.dnth-rfaq-item');
+
+			faqDetails.forEach(function(detail) {
+				detail.addEventListener('toggle', function() {
+					if (detail.open) {
+						faqDetails.forEach(function(other) {
+							if (other !== detail && other.open) {
+								other.open = false;
+							}
+						});
+					}
+				});
+			});
 
 			var frIncome = document.getElementById('dnth-fr-income');
 			var frExpenses = document.getElementById('dnth-fr-expenses');
@@ -586,6 +817,7 @@ $schema_data = array(
 			var wrCost = document.getElementById('dnth-wr-cost');
 
 			var activeMode = 'rate';
+			var latestSummaryText = '';
 
 			function num(el) {
 				if (!el) return 0;
@@ -625,6 +857,15 @@ $schema_data = array(
 						'<div class="dnth-roi-mcard"><span>Annual Billable Hours</span><strong>' + totalHours.toLocaleString() + ' hrs</strong></div>'
 					].join('');
 				}
+
+				latestSummaryText = [
+					'Freelance Rate Estimate',
+					'Recommended Hourly Rate: ' + fmtMoney(hourly) + '/hr',
+					'Estimated Day Rate (8h): ' + fmtMoney(dayRate),
+					'Gross Revenue Needed / Yr: ' + fmtMoney(grossNeeded),
+					'Avg. Gross / Month: ' + fmtMoney(monthlyGross),
+					'Annual Billable Hours: ' + totalHours.toLocaleString() + ' hrs'
+				].join('\n');
 			}
 
 			function renderRoiMode() {
@@ -657,6 +898,15 @@ $schema_data = array(
 						'<div class="dnth-roi-mcard"><span>Est. Payback Period</span><strong>' + (paybackMonths > 0 ? paybackMonths.toFixed(1) + ' mos' : 'N/A') + '</strong></div>'
 					].join('');
 				}
+
+				latestSummaryText = [
+					'Website ROI Estimate',
+					'Added Monthly Revenue: +' + fmtMoney(extraMonthlyRev) + '/mo',
+					'Added Annual Revenue: +' + fmtMoney(extraAnnualRev),
+					'1st-Year Net After Cost: ' + fmtMoney(netFirstYear),
+					'Estimated 1st-Year ROI: ' + (cost > 0 ? roiPct.toFixed(0) + '%' : 'N/A'),
+					'Est. Payback Period: ' + (paybackMonths > 0 ? paybackMonths.toFixed(1) + ' mos' : 'N/A')
+				].join('\n');
 			}
 
 			function updateCalculator() {
@@ -677,6 +927,20 @@ $schema_data = array(
 					updateCalculator();
 				});
 			});
+
+			if (copyBtn) {
+				copyBtn.addEventListener('click', function() {
+					if (!latestSummaryText) return;
+					if (navigator.clipboard && navigator.clipboard.writeText) {
+						navigator.clipboard.writeText(latestSummaryText).then(function() {
+							if (copyLabel) copyLabel.textContent = 'Copied!';
+							setTimeout(function() {
+								if (copyLabel) copyLabel.textContent = 'Copy Summary';
+							}, 1500);
+						});
+					}
+				});
+			}
 
 			if (resetBtn) {
 				resetBtn.addEventListener('click', function() {

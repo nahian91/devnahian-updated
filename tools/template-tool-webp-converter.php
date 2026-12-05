@@ -1,12 +1,32 @@
 <?php
 /**
  * Template Name: Tool - Bulk Image to WebP Converter
- * Description: 10/10 client-side Bulk Image & Folder to WebP Converter with filename deduplication, per-item controls, rich SEO & Core Web Vitals guide, and JSON-LD schema.
+ * Description: 10/10 client-side Bulk Image to WebP & JPEG Converter with explicit Compress action gating the live lifetime counter, single-file ZIP export, nonce-protected AJAX sync, custom width & suffix, rich SEO guide, 5-item single-open FAQ with CTA, and JSON-LD schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
+
+$dnth_webp_counter_option = 'dnth_lifetime_webp_converted_count';
+
+add_action( 'wp_ajax_dnth_bump_webp_counter', 'dnth_ajax_bump_webp_counter' );
+add_action( 'wp_ajax_nopriv_dnth_bump_webp_counter', 'dnth_ajax_bump_webp_counter' );
+function dnth_ajax_bump_webp_counter() {
+	check_ajax_referer( 'dnth_webp_counter_nonce', 'nonce' );
+
+	$opt_name = 'dnth_lifetime_webp_converted_count';
+	$added    = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 0;
+	$current  = (int) get_option( $opt_name, 0 );
+
+	if ( $added > 0 && $added <= 200 ) {
+		$updated = $current + $added;
+		update_option( $opt_name, $updated, false );
+		wp_send_json_success( array( 'total' => $updated ) );
+	}
+
+	wp_send_json_success( array( 'total' => $current ) );
+}
 
 get_header();
 
@@ -26,6 +46,10 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	? (string) get_permalink( $tools_hub_page->ID )
 	: home_url( '/free-tools/' );
 
+$contact_page_url      = home_url( '/contact/' );
+$server_lifetime_count = (int) get_option( $dnth_webp_counter_option, 0 );
+$counter_nonce         = wp_create_nonce( 'dnth_webp_counter_nonce' );
+
 $schema_data = array(
 	'@context' => 'https://schema.org',
 	'@graph'   => array(
@@ -42,10 +66,12 @@ $schema_data = array(
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'Bulk PNG and JPG to WebP conversion',
-				'Drag and drop folder and subfolder scanning',
-				'Compression quality slider and presets',
-				'Optional max width resizing',
+				'Bulk PNG, JPG, and JPEG to WebP or JPEG conversion',
+				'Explicit Compress action with live post-conversion counter',
+				'Single-file ZIP batch download in browser',
+				'Quality slider with fast presets',
+				'Custom or preset maximum width resizing',
+				'Custom filename suffix and duplicate name protection',
 				'Zero server upload client-side privacy',
 			),
 		),
@@ -57,7 +83,7 @@ $schema_data = array(
 					'name'           => 'Are my images uploaded to a server when using this WebP converter?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. All image decoding, resizing, and WebP encoding run locally inside your browser using HTML5 Canvas. Your files never leave your device.',
+						'text'  => 'No. Every image is decoded, resized, and encoded locally inside your browser using HTML5 Canvas. Your files never leave your device.',
 					),
 				),
 				array(
@@ -70,18 +96,26 @@ $schema_data = array(
 				),
 				array(
 					'@type'          => 'Question',
-					'name'           => 'Can I drop an entire folder with subfolders into the converter?',
-					'acceptedAnswer' => array(
-						'@type' => 'Answer',
-						'text'  => 'Yes. Drag and drop a folder or click Select Folder to scan nested subfolders automatically and convert all supported images to WebP.',
-					),
-				),
-				array(
-					'@type'          => 'Question',
 					'name'           => 'What WebP quality setting is best for websites and WordPress?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
 						'text'  => 'A quality setting between 75% and 85% (such as 82% Recommended) offers a strong balance between visual clarity and small file size for most blog posts, landing pages, and product images.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Can I resize images to a custom width without distorting proportions?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Yes. When you set a max width (preset or custom pixel value), height scales proportionally so your image never stretches.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Can I request a custom WordPress optimization or tailored browser tool?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Yes. If you need custom WordPress speed optimization, bespoke client-side utilities, or dedicated web development support, get in touch through the contact page.',
 					),
 				),
 			),
@@ -100,15 +134,15 @@ $schema_data = array(
 		.dnth-pro10-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 22px;
-			padding: 28px;
-			box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+			border-radius: 24px;
+			padding: 30px;
+			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
 		}
 		.dnth-pro10-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 12px;
+			gap: 14px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
@@ -138,29 +172,95 @@ $schema_data = array(
 			color: #047857;
 		}
 
-		/* Controls */
-		.dnth-pro10-controls {
+		/* Live Marketing Counter Banner */
+		.dnth-webp-live-banner {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 18px;
+			gap: 16px;
 			flex-wrap: wrap;
-			background: #f8fafc;
-			border: 1px solid #e2e8f0;
-			border-radius: 16px;
-			padding: 16px 20px;
-			margin-bottom: 22px;
+			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 55%, #f5f3ff 100%);
+			border: 1px solid #bae6fd;
+			border-radius: 18px;
+			padding: 16px 22px;
+			margin-bottom: 20px;
 		}
-		.dnth-pro10-qwrap {
+		.dnth-webp-live-left {
 			display: flex;
 			align-items: center;
 			gap: 12px;
-			flex-wrap: wrap;
-			flex: 1;
-			min-width: 260px;
+		}
+		.dnth-webp-pulse {
+			width: 10px;
+			height: 10px;
+			border-radius: 999px;
+			background: #10b981;
+			box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.22);
+			flex-shrink: 0;
+		}
+		.dnth-webp-live-title {
+			margin: 0;
+			font-size: 14px;
+			font-weight: 800;
+			color: #0f172a;
+		}
+		.dnth-webp-live-sub {
+			margin: 2px 0 0;
+			font-size: 12.5px;
+			color: #475569;
+		}
+		.dnth-webp-live-stat {
+			display: inline-flex;
+			align-items: baseline;
+			gap: 8px;
+			background: #ffffff;
+			border: 1px solid #cbd5e1;
+			border-radius: 14px;
+			padding: 8px 16px;
+			box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+		}
+		.dnth-webp-live-num {
+			font-size: 22px;
+			font-weight: 800;
+			color: #0284c7;
+			font-variant-numeric: tabular-nums;
+		}
+		.dnth-webp-live-unit {
+			font-size: 12px;
+			font-weight: 800;
+			text-transform: uppercase;
+			color: #475569;
+			letter-spacing: 0.3px;
+		}
+
+		/* Controls Grid */
+		.dnth-pro10-controls {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+			gap: 16px;
+			background: #f8fafc;
+			border: 1px solid #e2e8f0;
+			border-radius: 18px;
+			padding: 18px 20px;
+			margin-bottom: 22px;
+		}
+		.dnth-pro10-cbox {
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 14px;
+			padding: 14px 16px;
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+		}
+		.dnth-pro10-qtop {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
 		}
 		.dnth-pro10-label {
-			font-size: 13.5px;
+			font-size: 13px;
 			font-weight: 800;
 			color: #0f172a;
 			white-space: nowrap;
@@ -174,12 +274,12 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-pro10-slider {
-			width: 145px;
+			width: 100%;
 			accent-color: #0284c7;
 			cursor: pointer;
 		}
 		.dnth-pro10-presets {
-			display: inline-flex;
+			display: flex;
 			align-items: center;
 			gap: 6px;
 			flex-wrap: wrap;
@@ -187,11 +287,11 @@ $schema_data = array(
 		.dnth-pro10-preset {
 			appearance: none;
 			border: 1px solid #cbd5e1;
-			background: #ffffff;
+			background: #f8fafc;
 			color: #475569;
-			padding: 5px 11px;
-			border-radius: 9px;
-			font-size: 12px;
+			padding: 5px 10px;
+			border-radius: 8px;
+			font-size: 11.5px;
 			font-weight: 700;
 			cursor: pointer;
 			transition: all 0.15s ease;
@@ -205,27 +305,41 @@ $schema_data = array(
 			border-color: #0f172a;
 			color: #ffffff;
 		}
-		.dnth-pro10-rwrap {
-			display: inline-flex;
+		.dnth-pro10-inline-pair {
+			display: flex;
 			align-items: center;
-			gap: 10px;
+			gap: 8px;
 		}
-		.dnth-pro10-select {
+		.dnth-pro10-select,
+		.dnth-pro10-num-input,
+		.dnth-pro10-text-input {
+			width: 100%;
 			height: 38px;
-			padding: 0 12px;
+			padding: 0 11px;
 			border-radius: 10px;
 			border: 1px solid #cbd5e1;
-			background: #ffffff;
+			background: #f8fafc;
 			color: #0f172a;
 			font-size: 13px;
 			font-weight: 600;
+		}
+		.dnth-pro10-select:focus,
+		.dnth-pro10-num-input:focus,
+		.dnth-pro10-text-input:focus {
+			outline: none;
+			background: #ffffff;
+			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+		}
+		.dnth-pro10-num-input {
+			max-width: 115px;
 		}
 
 		/* Dropzone */
 		.dnth-pro10-dropzone {
 			border: 2px dashed #7dd3fc;
 			border-radius: 20px;
-			padding: 44px 24px;
+			padding: 40px 24px;
 			text-align: center;
 			background: linear-gradient(180deg, #f0f9ff 0%, #ffffff 100%);
 			cursor: pointer;
@@ -260,18 +374,11 @@ $schema_data = array(
 			font-size: 0.94rem;
 			color: #475569;
 		}
-		.dnth-pro10-btn-row {
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			gap: 12px;
-			flex-wrap: wrap;
-		}
 		.dnth-pro10-btn-main {
 			display: inline-flex;
 			align-items: center;
 			gap: 8px;
-			padding: 11px 22px;
+			padding: 12px 24px;
 			border-radius: 12px;
 			border: none;
 			background: #0f172a;
@@ -284,29 +391,57 @@ $schema_data = array(
 		.dnth-pro10-btn-main:hover {
 			background: #0284c7;
 		}
-		.dnth-pro10-btn-folder {
+
+		/* Batch Action Strip (Explicit Compress Trigger) */
+		.dnth-pro10-batch-bar {
+			display: none;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			flex-wrap: wrap;
+			background: #f0f9ff;
+			border: 1px solid #bae6fd;
+			border-radius: 16px;
+			padding: 14px 20px;
+			margin-top: 20px;
+		}
+		.dnth-pro10-batch-bar.is-visible {
+			display: flex;
+		}
+		.dnth-pro10-batch-info {
+			font-size: 13.5px;
+			font-weight: 700;
+			color: #0f172a;
+		}
+		.dnth-pro10-compress-btn {
 			display: inline-flex;
 			align-items: center;
 			gap: 8px;
-			padding: 11px 20px;
-			border-radius: 12px;
-			border: 1.5px solid #0284c7;
-			background: #ffffff;
-			color: #0284c7;
-			font-size: 14px;
-			font-weight: 700;
-			cursor: pointer;
-			transition: all 0.16s ease;
-		}
-		.dnth-pro10-btn-folder:hover {
+			padding: 11px 22px;
+			border-radius: 11px;
+			border: none;
 			background: #0284c7;
 			color: #ffffff;
+			font-size: 14px;
+			font-weight: 800;
+			cursor: pointer;
+			box-shadow: 0 6px 16px rgba(2, 132, 199, 0.24);
+			transition: background 0.16s ease, transform 0.16s ease;
+		}
+		.dnth-pro10-compress-btn:hover {
+			background: #0369a1;
+			transform: translateY(-1px);
+		}
+		.dnth-pro10-compress-btn:disabled {
+			opacity: 0.65;
+			cursor: not-allowed;
+			transform: none;
 		}
 
 		/* Status */
 		.dnth-pro10-status {
 			display: none;
-			margin-top: 18px;
+			margin-top: 16px;
 			padding: 12px 18px;
 			border-radius: 12px;
 			background: #eff6ff;
@@ -331,7 +466,7 @@ $schema_data = array(
 			color: #ffffff;
 			border-radius: 16px;
 			padding: 16px 22px;
-			margin-top: 24px;
+			margin-top: 20px;
 		}
 		.dnth-pro10-summary.is-visible {
 			display: flex;
@@ -449,15 +584,6 @@ $schema_data = array(
 			font-weight: 600;
 			color: #64748b;
 		}
-		.dnth-pro10-folder-tag {
-			display: inline-block;
-			padding: 1px 7px;
-			border-radius: 6px;
-			background: #f1f5f9;
-			color: #334155;
-			font-size: 11px;
-			margin-right: 6px;
-		}
 		.dnth-pro10-row-right {
 			display: flex;
 			align-items: center;
@@ -485,7 +611,8 @@ $schema_data = array(
 			background: #dcfce7;
 			color: #15803d;
 		}
-		.dnth-pro10-saved-pill.is-flat {
+		.dnth-pro10-saved-pill.is-flat,
+		.dnth-pro10-saved-pill.is-pending {
 			background: #f1f5f9;
 			color: #475569;
 		}
@@ -597,28 +724,128 @@ $schema_data = array(
 			font-weight: 800;
 			color: #0f172a;
 		}
+
+		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
 		.dnth-faq-stack {
 			display: flex;
 			flex-direction: column;
-			gap: 10px;
+			gap: 12px;
 		}
 		.dnth-faq-box {
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 13px 16px;
+			border-radius: 14px;
 			background: #f8fafc;
+			overflow: hidden;
+			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+		}
+		.dnth-faq-box[open] {
+			background: #ffffff;
+			border-color: #7dd3fc;
+			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
 		}
 		.dnth-faq-box summary {
-			font-size: 14px;
-			font-weight: 700;
+			list-style: none;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			padding: 15px 18px;
+			font-size: 14.5px;
+			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
+			user-select: none;
 		}
-		.dnth-faq-box p {
-			margin: 8px 0 0;
-			font-size: 13.5px;
-			line-height: 1.65;
+		.dnth-faq-box summary::-webkit-details-marker {
+			display: none;
+		}
+		.dnth-faq-q-left {
+			display: flex;
+			align-items: center;
+			gap: 11px;
+		}
+		.dnth-faq-q-icon {
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
+			background: #e0f2fe;
+			color: #0284c7;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+		}
+		.dnth-faq-box[open] .dnth-faq-q-icon {
+			background: #0284c7;
+			color: #ffffff;
+		}
+		.dnth-faq-chevron {
+			width: 28px;
+			height: 28px;
+			border-radius: 8px;
+			background: #ffffff;
+			border: 1px solid #cbd5e1;
 			color: #475569;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+			transition: transform 0.2s ease, background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+		}
+		.dnth-faq-box[open] .dnth-faq-chevron {
+			transform: rotate(180deg);
+			background: #0f172a;
+			border-color: #0f172a;
+			color: #ffffff;
+		}
+		.dnth-faq-answer {
+			padding: 0 18px 16px 59px;
+		}
+		@media (max-width: 600px) {
+			.dnth-faq-answer {
+				padding: 0 16px 16px 18px;
+			}
+		}
+		.dnth-faq-answer p {
+			margin: 0;
+			font-size: 13.8px;
+			line-height: 1.68;
+			color: #475569;
+		}
+		.dnth-faq-cta-box {
+			margin-top: 14px;
+			padding: 15px 18px;
+			border-radius: 12px;
+			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
+			border: 1px solid #bae6fd;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			flex-wrap: wrap;
+		}
+		.dnth-faq-cta-text {
+			font-size: 13.5px;
+			font-weight: 700;
+			color: #0f172a;
+		}
+		.dnth-faq-cta-btn {
+			display: inline-flex;
+			align-items: center;
+			gap: 7px;
+			padding: 9px 16px;
+			border-radius: 10px;
+			background: #0284c7;
+			color: #ffffff;
+			font-size: 13px;
+			font-weight: 700;
+			text-decoration: none;
+			transition: background 0.16s ease, transform 0.16s ease;
+		}
+		.dnth-faq-cta-btn:hover {
+			background: #0369a1;
+			color: #ffffff;
+			transform: translateY(-1px);
 		}
 	</style>
 
@@ -636,7 +863,7 @@ $schema_data = array(
 				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
 			</nav>
 			<h1><?php echo esc_html( $display_title ); ?></h1>
-			<p><?php esc_html_e( 'Convert bulk images or entire folders from PNG, JPG, and JPEG to fast WebP format in your browser—built for speed, SEO, and privacy.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Bulk convert and compress PNG, JPG, and JPEG images to WebP or JPEG directly in your browser—built for speed, SEO, and privacy.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
@@ -645,18 +872,35 @@ $schema_data = array(
 			<div class="dnth-pro10-card">
 				<div class="dnth-pro10-topbar">
 					<div class="dnth-pro10-pill-row">
-						<span class="dnth-pro10-pill"><?php esc_html_e( 'Bulk + Folder Batch Ready', 'devnahian' ); ?></span>
+						<span class="dnth-pro10-pill"><?php esc_html_e( 'Bulk ZIP Export Ready', 'devnahian' ); ?></span>
 						<span class="dnth-pro10-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
 					</div>
 					<span class="dnth-pro10-meta"><?php esc_html_e( 'Ideal for WordPress, Core Web Vitals & Fast Load Times', 'devnahian' ); ?></span>
 				</div>
 
+				<!-- Live Lifetime Conversion Counter -->
+				<div class="dnth-webp-live-banner" aria-live="polite">
+					<div class="dnth-webp-live-left">
+						<span class="dnth-webp-pulse" aria-hidden="true"></span>
+						<div>
+							<p class="dnth-webp-live-title"><?php esc_html_e( 'Live Lifetime Images Compressed', 'devnahian' ); ?></p>
+							<p class="dnth-webp-live-sub"><?php esc_html_e( 'Updates only after you click Compress and conversion completes.', 'devnahian' ); ?></p>
+						</div>
+					</div>
+					<div class="dnth-webp-live-stat">
+						<span class="dnth-webp-live-num" id="dnth-lifetime-webp-count"><?php echo esc_html( number_format_i18n( $server_lifetime_count ) ); ?></span>
+						<span class="dnth-webp-live-unit"><?php esc_html_e( 'Total Compressed', 'devnahian' ); ?></span>
+					</div>
+				</div>
+
 				<!-- Controls -->
 				<div class="dnth-pro10-controls">
-					<div class="dnth-pro10-qwrap">
-						<span class="dnth-pro10-label"><?php esc_html_e( 'Quality:', 'devnahian' ); ?></span>
-						<span class="dnth-pro10-qbadge" id="dnth-webp-quality-label">82%</span>
-						<input type="range" id="dnth-webp-quality" class="dnth-pro10-slider" min="10" max="100" step="2" value="82" aria-label="<?php esc_attr_e( 'WebP Quality', 'devnahian' ); ?>" />
+					<div class="dnth-pro10-cbox">
+						<div class="dnth-pro10-qtop">
+							<span class="dnth-pro10-label"><?php esc_html_e( 'Compression Quality:', 'devnahian' ); ?></span>
+							<span class="dnth-pro10-qbadge" id="dnth-webp-quality-label">82%</span>
+						</div>
+						<input type="range" id="dnth-webp-quality" class="dnth-pro10-slider" min="10" max="100" step="2" value="82" aria-label="<?php esc_attr_e( 'Compression Quality', 'devnahian' ); ?>" />
 						<div class="dnth-pro10-presets">
 							<button type="button" class="dnth-pro10-preset" data-q="65"><?php esc_html_e( 'Small Size', 'devnahian' ); ?></button>
 							<button type="button" class="dnth-pro10-preset is-active" data-q="82"><?php esc_html_e( 'Recommended', 'devnahian' ); ?></button>
@@ -664,43 +908,63 @@ $schema_data = array(
 						</div>
 					</div>
 
-					<div class="dnth-pro10-rwrap">
-						<label for="dnth-webp-maxwidth" class="dnth-pro10-label"><?php esc_html_e( 'Max Width:', 'devnahian' ); ?></label>
-						<select id="dnth-webp-maxwidth" class="dnth-pro10-select">
-							<option value="0"><?php esc_html_e( 'Original Size', 'devnahian' ); ?></option>
-							<option value="1920">1920px (Hero / HD)</option>
-							<option value="1280">1280px (Blog Cover)</option>
-							<option value="800">800px (Content Card)</option>
+					<div class="dnth-pro10-cbox">
+						<label for="dnth-webp-format" class="dnth-pro10-label"><?php esc_html_e( 'Output Format:', 'devnahian' ); ?></label>
+						<select id="dnth-webp-format" class="dnth-pro10-select">
+							<option value="image/webp" data-ext="webp" selected><?php esc_html_e( 'WebP (.webp — Best for Web & SEO)', 'devnahian' ); ?></option>
+							<option value="image/jpeg" data-ext="jpg"><?php esc_html_e( 'JPEG (.jpg — Standard Photo)', 'devnahian' ); ?></option>
 						</select>
+
+						<label for="dnth-webp-suffix" class="dnth-pro10-label"><?php esc_html_e( 'Filename Suffix (Optional):', 'devnahian' ); ?></label>
+						<input type="text" id="dnth-webp-suffix" class="dnth-pro10-text-input" value="" placeholder="<?php esc_attr_e( 'e.g. -optimized or -web', 'devnahian' ); ?>" />
+					</div>
+
+					<div class="dnth-pro10-cbox">
+						<label for="dnth-webp-maxwidth" class="dnth-pro10-label"><?php esc_html_e( 'Max Width Resize:', 'devnahian' ); ?></label>
+						<select id="dnth-webp-maxwidth" class="dnth-pro10-select">
+							<option value="0"><?php esc_html_e( 'Original Width', 'devnahian' ); ?></option>
+							<option value="1920">1920px (Full HD / Banner)</option>
+							<option value="1280">1280px (Blog & Article Cover)</option>
+							<option value="800">800px (Inline & Card Image)</option>
+							<option value="custom"><?php esc_html_e( 'Custom Width (px)...', 'devnahian' ); ?></option>
+						</select>
+						<div class="dnth-pro10-inline-pair" id="dnth-custom-width-wrap" style="display:none;">
+							<input type="number" id="dnth-webp-custom-width" class="dnth-pro10-num-input" min="64" max="6000" step="10" value="1200" aria-label="<?php esc_attr_e( 'Custom max width in pixels', 'devnahian' ); ?>" />
+							<span class="dnth-pro10-meta"><?php esc_html_e( 'px (aspect ratio locked)', 'devnahian' ); ?></span>
+						</div>
 					</div>
 				</div>
 
 				<!-- Dropzone -->
-				<div class="dnth-pro10-dropzone" id="dnth-webp-dropzone" role="button" tabindex="0" aria-label="<?php esc_attr_e( 'Drop images or a folder here', 'devnahian' ); ?>">
-					<input type="file" id="dnth-webp-input" accept="image/png,image/jpeg,image/jpg,image/gif,image/bmp" multiple hidden />
-					<input type="file" id="dnth-folder-input" webkitdirectory directory multiple hidden />
+				<div class="dnth-pro10-dropzone" id="dnth-webp-dropzone" role="button" tabindex="0" aria-label="<?php esc_attr_e( 'Drop multiple images here', 'devnahian' ); ?>">
+					<input type="file" id="dnth-webp-input" accept="image/png,image/jpeg,image/jpg,image/gif,image/bmp,image/webp" multiple hidden />
 
 					<div class="dnth-pro10-dropicon">
 						<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-							<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
-							<line x1="12" y1="11" x2="12" y2="17"/>
-							<polyline points="9 14 12 11 15 14"/>
+							<rect x="3" y="3" width="18" height="18" rx="3"/>
+							<circle cx="8.5" cy="8.5" r="1.5"/>
+							<path d="m21 15-5-5L5 21"/>
 						</svg>
 					</div>
 
-					<h2><?php esc_html_e( 'Drop Images or an Entire Folder Here', 'devnahian' ); ?></h2>
-					<p><?php esc_html_e( 'Automatically scans subfolders, avoids duplicate filenames, and converts PNG, JPG, and JPEG files into WebP.', 'devnahian' ); ?></p>
+					<h2><?php esc_html_e( 'Drop Multiple Images Here to Queue', 'devnahian' ); ?></h2>
+					<p><?php esc_html_e( 'Select or drag up to 100 PNG, JPG, or JPEG images, then click Compress to process them locally in your browser.', 'devnahian' ); ?></p>
 
 					<div class="dnth-pro10-btn-row">
 						<button type="button" class="dnth-pro10-btn-main" id="dnth-webp-browse-btn">
 							<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
 							<span><?php esc_html_e( 'Select Images', 'devnahian' ); ?></span>
 						</button>
-						<button type="button" class="dnth-pro10-btn-folder" id="dnth-webp-folder-btn">
-							<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-							<span><?php esc_html_e( 'Select Folder', 'devnahian' ); ?></span>
-						</button>
 					</div>
+				</div>
+
+				<!-- Explicit Compress Trigger Bar -->
+				<div class="dnth-pro10-batch-bar" id="dnth-webp-batch-bar">
+					<span class="dnth-pro10-batch-info" id="dnth-webp-batch-info">0 image(s) queued</span>
+					<button type="button" class="dnth-pro10-compress-btn" id="dnth-webp-compress-btn">
+						<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+						<span><?php esc_html_e( 'Compress Images', 'devnahian' ); ?></span>
+					</button>
 				</div>
 
 				<!-- Status -->
@@ -710,15 +974,15 @@ $schema_data = array(
 				<div class="dnth-pro10-summary" id="dnth-webp-summary">
 					<div class="dnth-pro10-stats">
 						<div class="dnth-pro10-stat">
-							<span><?php esc_html_e( 'Converted', 'devnahian' ); ?></span>
+							<span><?php esc_html_e( 'Compressed', 'devnahian' ); ?></span>
 							<strong id="dnth-stat-count">0</strong>
 						</div>
 						<div class="dnth-pro10-stat">
-							<span><?php esc_html_e( 'Before', 'devnahian' ); ?></span>
+							<span><?php esc_html_e( 'Original Size', 'devnahian' ); ?></span>
 							<strong id="dnth-stat-orig">0 KB</strong>
 						</div>
 						<div class="dnth-pro10-stat">
-							<span><?php esc_html_e( 'After (WebP)', 'devnahian' ); ?></span>
+							<span><?php esc_html_e( 'Compressed Size', 'devnahian' ); ?></span>
 							<strong id="dnth-stat-new">0 KB</strong>
 						</div>
 						<div class="dnth-pro10-stat">
@@ -730,7 +994,7 @@ $schema_data = array(
 					<div class="dnth-pro10-summary-actions">
 						<button type="button" class="dnth-pro10-dl-all" id="dnth-webp-dl-all">
 							<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-							<span><?php esc_html_e( 'Download All WebP', 'devnahian' ); ?></span>
+							<span><?php esc_html_e( 'Download All (.ZIP)', 'devnahian' ); ?></span>
 						</button>
 						<button type="button" class="dnth-pro10-clear" id="dnth-webp-clear-all">
 							<?php esc_html_e( 'Clear All', 'devnahian' ); ?>
@@ -745,55 +1009,55 @@ $schema_data = array(
 			<!-- Rich SEO & Google Search Optimization Guide -->
 			<div class="dnth-seo-section">
 				<div class="dnth-seo-card">
-					<h2><?php esc_html_e( 'How to Use the Bulk Image to WebP Converter', 'devnahian' ); ?></h2>
-					<p><?php esc_html_e( 'Large, unoptimized PNG and JPEG images are one of the most common reasons websites load slowly on mobile and desktop. This browser-based WebP converter lets you compress single images, multiple files, or entire folders in three simple steps without uploading anything to a remote server.', 'devnahian' ); ?></p>
+					<h2><?php esc_html_e( 'How to Convert & Compress Images in Bulk for Faster Websites', 'devnahian' ); ?></h2>
+					<p><?php esc_html_e( 'Oversized PNG and JPEG files slow down page rendering, consume extra mobile bandwidth, and hurt user experience. This bulk image converter runs 100% inside your browser so you can optimize multiple images at once without uploading private or client media to external servers.', 'devnahian' ); ?></p>
 					<ol>
-						<li><strong><?php esc_html_e( 'Pick Quality & Optional Width:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Keep the Recommended 82% quality for a strong balance of clarity and file size, or choose a max display width such as 1280px for blog images or 1920px for wide banners.', 'devnahian' ); ?></li>
-						<li><strong><?php esc_html_e( 'Drop Files or an Entire Folder:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Drag and drop images or a folder directly onto the drop box—subfolders are scanned automatically and duplicate filenames are numbered cleanly so nothing gets overwritten.', 'devnahian' ); ?></li>
-						<li><strong><?php esc_html_e( 'Copy or Download WebP:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Download individual WebP files, copy a converted image directly to your clipboard, or click Download All WebP for batch savings.', 'devnahian' ); ?></li>
+						<li><strong><?php esc_html_e( 'Choose Quality, Format & Width:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Select WebP for modern web speed or JPEG for standard photo compatibility, pick a quality preset (82% Recommended), and optionally set a max width such as 1280px or a custom pixel width.', 'devnahian' ); ?></li>
+						<li><strong><?php esc_html_e( 'Queue Images & Click Compress:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Select or drop your PNG/JPG files, then click Compress Images to encode them locally and update the live lifetime counter once conversion finishes.', 'devnahian' ); ?></li>
+						<li><strong><?php esc_html_e( 'Copy Individual Images or Download ZIP:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Download single files, copy directly to clipboard where supported, or click Download All (.ZIP) to download a single archive.', 'devnahian' ); ?></li>
 					</ol>
 				</div>
 
 				<div class="dnth-seo-grid-2">
 					<div class="dnth-seo-card">
-						<h2><?php esc_html_e( 'Why WebP Matters for SEO & Core Web Vitals', 'devnahian' ); ?></h2>
-						<p><?php esc_html_e( 'Page speed directly shapes user engagement and search visibility. On many pages, a hero banner or featured image is the Largest Contentful Paint (LCP) element—the main metric measuring how quickly primary content appears on screen.', 'devnahian' ); ?></p>
-						<p><?php esc_html_e( 'Smaller WebP files travel faster over mobile networks, helping keep LCP well within Google’s 2.5-second good threshold while lowering bandwidth costs and bounce rates.', 'devnahian' ); ?></p>
-						<h3><?php esc_html_e( 'Best Practices After Converting to WebP', 'devnahian' ); ?></h3>
+						<h2><?php esc_html_e( 'Why WebP Optimization Helps SEO & Core Web Vitals', 'devnahian' ); ?></h2>
+						<p><?php esc_html_e( 'Fast-loading pages keep visitors engaged and reduce abandonment—especially on mobile connections. When a hero banner or featured photo is the Largest Contentful Paint (LCP) element on a page, cutting its byte weight helps the main visual appear sooner.', 'devnahian' ); ?></p>
+						<p><?php esc_html_e( 'Pair smaller WebP files with sensible dimensions so browsers do not download oversized images only to shrink them into a smaller container.', 'devnahian' ); ?></p>
+						<h3><?php esc_html_e( 'Checklist for WordPress & Web Publishing', 'devnahian' ); ?></h3>
 						<ul>
-							<li><?php esc_html_e( 'Always include explicit width and height attributes (or matching aspect ratio) in HTML/CSS to prevent Cumulative Layout Shift (CLS).', 'devnahian' ); ?></li>
-							<li><?php esc_html_e( 'Do not lazy-load above-the-fold hero or LCP images; keep eager loading or high priority on key initial visuals.', 'devnahian' ); ?></li>
-							<li><?php esc_html_e( 'Use descriptive file names and clear alt text so Google Images and search crawlers understand the context of each graphic.', 'devnahian' ); ?></li>
+							<li><?php esc_html_e( 'Name files descriptively before uploading (for example, wordpress-speed-checklist.webp instead of IMG_4821.png).', 'devnahian' ); ?></li>
+							<li><?php esc_html_e( 'Set explicit width and height attributes or aspect-ratio styling to avoid layout shifts (CLS).', 'devnahian' ); ?></li>
+							<li><?php esc_html_e( 'Add concise, descriptive alt text tailored to each image’s role on the page.', 'devnahian' ); ?></li>
 						</ul>
 					</div>
 
 					<div class="dnth-seo-card">
-						<h2><?php esc_html_e( 'Image Format Comparison: WebP vs. PNG vs. JPEG', 'devnahian' ); ?></h2>
-						<p><?php esc_html_e( 'Choosing the right format depends on whether you need photographic compression, crisp UI graphics, or transparency:', 'devnahian' ); ?></p>
+						<h2><?php esc_html_e( 'Format & Quality Guide for Web Projects', 'devnahian' ); ?></h2>
+						<p><?php esc_html_e( 'Different pages and graphics benefit from different balance points between file size and visual sharpness:', 'devnahian' ); ?></p>
 						<div class="dnth-seo-table-wrap">
 							<table class="dnth-seo-table">
 								<thead>
 									<tr>
-										<th><?php esc_html_e( 'Format', 'devnahian' ); ?></th>
-										<th><?php esc_html_e( 'Best Use Case', 'devnahian' ); ?></th>
-										<th><?php esc_html_e( 'Web Speed Note', 'devnahian' ); ?></th>
+										<th><?php esc_html_e( 'Setting / Format', 'devnahian' ); ?></th>
+										<th><?php esc_html_e( 'Best For', 'devnahian' ); ?></th>
+										<th><?php esc_html_e( 'Practical Trade-Off', 'devnahian' ); ?></th>
 									</tr>
 								</thead>
 								<tbody>
 									<tr>
-										<td><strong>WebP</strong></td>
-										<td><?php esc_html_e( 'Web photos, banners, UI & transparent graphics', 'devnahian' ); ?></td>
-										<td><?php esc_html_e( 'Much smaller than PNG/JPEG with wide browser support', 'devnahian' ); ?></td>
+										<td><strong>WebP @ 82%</strong></td>
+										<td><?php esc_html_e( 'Blog images, UI cards, banners & general web assets', 'devnahian' ); ?></td>
+										<td><?php esc_html_e( 'Strong size savings with crisp visual quality', 'devnahian' ); ?></td>
 									</tr>
 									<tr>
-										<td><strong>JPEG / JPG</strong></td>
-										<td><?php esc_html_e( 'Legacy fallbacks & standard camera photos', 'devnahian' ); ?></td>
-										<td><?php esc_html_e( 'Larger files than WebP at similar visual quality', 'devnahian' ); ?></td>
+										<td><strong>WebP @ 65%</strong></td>
+										<td><?php esc_html_e( 'Heavy image galleries & mobile-first pages', 'devnahian' ); ?></td>
+										<td><?php esc_html_e( 'Smallest file size; check fine gradients closely', 'devnahian' ); ?></td>
 									</tr>
 									<tr>
-										<td><strong>PNG</strong></td>
-										<td><?php esc_html_e( 'Source graphics or lossless diagrams', 'devnahian' ); ?></td>
-										<td><?php esc_html_e( 'Often heavy for photos; convert to WebP for faster pages', 'devnahian' ); ?></td>
+										<td><strong>WebP @ 94%</strong></td>
+										<td><?php esc_html_e( 'Detailed screenshots, diagrams & design showcases', 'devnahian' ); ?></td>
+										<td><?php esc_html_e( 'Higher fidelity with moderate size reduction', 'devnahian' ); ?></td>
 									</tr>
 								</tbody>
 							</table>
@@ -801,24 +1065,100 @@ $schema_data = array(
 					</div>
 				</div>
 
+				<!-- 5-Item Single-Open Accordion FAQ -->
 				<div class="dnth-seo-card">
 					<h2><?php esc_html_e( 'Frequently Asked Questions', 'devnahian' ); ?></h2>
-					<div class="dnth-faq-stack">
+					<div class="dnth-faq-stack" id="dnth-webp-faq">
 						<details class="dnth-faq-box" open>
-							<summary><?php esc_html_e( 'Are my images uploaded to a server when using this WebP converter?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'No. Every image is read, resized, and encoded into WebP locally inside your browser using HTML5 Canvas. Nothing is sent to or stored on any external server.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-faq-q-left">
+									<span class="dnth-faq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Are my images uploaded to a server when using this WebP converter?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-faq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-faq-answer">
+								<p><?php esc_html_e( 'No. Every image is decoded, resized, and encoded locally inside your browser using HTML5 Canvas. Nothing is uploaded to a remote server.', 'devnahian' ); ?></p>
+							</div>
 						</details>
+
 						<details class="dnth-faq-box">
-							<summary><?php esc_html_e( 'Why should I convert PNG and JPG images to WebP for SEO?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'Converting heavy PNG and JPEG files to WebP reduces image byte size significantly, helping pages load faster on mobile connections and supporting strong Largest Contentful Paint (LCP) scores.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-faq-q-left">
+									<span class="dnth-faq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Why should I convert PNG and JPG images to WebP for SEO?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-faq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-faq-answer">
+								<p><?php esc_html_e( 'WebP files are generally much lighter than PNG and JPEG at comparable visual quality, helping pages load faster on mobile networks and supporting healthier Core Web Vitals.', 'devnahian' ); ?></p>
+							</div>
 						</details>
+
 						<details class="dnth-faq-box">
-							<summary><?php esc_html_e( 'Can I drop an entire folder with subfolders into the converter?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'Yes. Drag and drop a folder directly onto the drop area—or click Select Folder—to scan nested subfolders and convert all supported images automatically.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-faq-q-left">
+									<span class="dnth-faq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/></svg>
+									</span>
+									<span><?php esc_html_e( 'What WebP quality setting is best for websites and WordPress?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-faq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-faq-answer">
+								<p><?php esc_html_e( 'A quality value around 80%–85% (82% Recommended) works well for most web pages, balancing sharp visuals with small byte size.', 'devnahian' ); ?></p>
+							</div>
 						</details>
+
 						<details class="dnth-faq-box">
-							<summary><?php esc_html_e( 'What WebP quality setting is best for websites and WordPress?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'For most websites, 75% to 85% quality (82% Recommended) provides clean visual detail while cutting file weight substantially. Use 94% for fine graphic details or 65% for maximum size savings.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-faq-q-left">
+									<span class="dnth-faq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3H3v18h18V3z"/><path d="M9 9h6v6H9z"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Can I resize images to a custom width without distorting proportions?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-faq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-faq-answer">
+								<p><?php esc_html_e( 'Yes. Choosing a preset width or entering a custom pixel width scales the height proportionally so your image never stretches.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-faq-box">
+							<summary>
+								<span class="dnth-faq-q-left">
+									<span class="dnth-faq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Can I request a custom WordPress optimization or tailored browser tool?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-faq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-faq-answer">
+								<p><?php esc_html_e( 'Yes. If you need custom WordPress speed optimization, bespoke client-side utilities, or dedicated web development support for your site, reach out directly.', 'devnahian' ); ?></p>
+								<div class="dnth-faq-cta-box">
+									<span class="dnth-faq-cta-text"><?php esc_html_e( 'Need custom WordPress speed tuning or a tailored tool?', 'devnahian' ); ?></span>
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
+										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
+										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+									</a>
+								</div>
+							</div>
 						</details>
 					</div>
 				</div>
@@ -832,13 +1172,18 @@ $schema_data = array(
 		(function() {
 			var dropzone = document.getElementById('dnth-webp-dropzone');
 			var fileInput = document.getElementById('dnth-webp-input');
-			var folderInput = document.getElementById('dnth-folder-input');
 			var browseBtn = document.getElementById('dnth-webp-browse-btn');
-			var folderBtn = document.getElementById('dnth-webp-folder-btn');
 			var qualityInput = document.getElementById('dnth-webp-quality');
 			var qualityLabel = document.getElementById('dnth-webp-quality-label');
 			var presetBtns = document.querySelectorAll('.dnth-pro10-preset');
+			var formatSelect = document.getElementById('dnth-webp-format');
+			var suffixInput = document.getElementById('dnth-webp-suffix');
 			var maxWidthSelect = document.getElementById('dnth-webp-maxwidth');
+			var customWidthWrap = document.getElementById('dnth-custom-width-wrap');
+			var customWidthInput = document.getElementById('dnth-webp-custom-width');
+			var batchBar = document.getElementById('dnth-webp-batch-bar');
+			var batchInfo = document.getElementById('dnth-webp-batch-info');
+			var compressBtn = document.getElementById('dnth-webp-compress-btn');
 			var statusBox = document.getElementById('dnth-pro10-status');
 			var summaryBar = document.getElementById('dnth-webp-summary');
 			var listWrap = document.getElementById('dnth-webp-list');
@@ -848,8 +1193,196 @@ $schema_data = array(
 			var statSaved = document.getElementById('dnth-stat-saved');
 			var dlAllBtn = document.getElementById('dnth-webp-dl-all');
 			var clearAllBtn = document.getElementById('dnth-webp-clear-all');
+			var lifetimeCountEl = document.getElementById('dnth-lifetime-webp-count');
+			var faqDetails = document.querySelectorAll('#dnth-webp-faq details.dnth-faq-box');
+
+			var MAX_BATCH_FILES = 100;
+			var isCompressing = false;
+
+			// Ensure only one FAQ item remains open at a time
+			faqDetails.forEach(function(detail) {
+				detail.addEventListener('toggle', function() {
+					if (detail.open) {
+						faqDetails.forEach(function(other) {
+							if (other !== detail && other.open) {
+								other.open = false;
+							}
+						});
+					}
+				});
+			});
 
 			var items = [];
+			var storageKey = 'dnth_lifetime_webp_converted_v1';
+			var ajaxUrl = <?php echo wp_json_encode( admin_url( 'admin-ajax.php' ) ); ?>;
+			var counterNonce = <?php echo wp_json_encode( $counter_nonce ); ?>;
+			var serverCount = <?php echo (int) $server_lifetime_count; ?>;
+
+			// Pure client-side ZIP builder (STORE method with CRC-32)
+			var crcTable = (function() {
+				var table = new Uint32Array(256);
+				for (var i = 0; i < 256; i++) {
+					var c = i;
+					for (var k = 0; k < 8; k++) {
+						c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+					}
+					table[i] = c >>> 0;
+				}
+				return table;
+			})();
+
+			function computeCrc32(bytes) {
+				var crc = 0xffffffff;
+				for (var i = 0; i < bytes.length; i++) {
+					crc = crcTable[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+				}
+				return (crc ^ 0xffffffff) >>> 0;
+			}
+
+			function buildZipBlob(entries) {
+				var encoder = new TextEncoder();
+				var localChunks = [];
+				var centralChunks = [];
+				var offset = 0;
+
+				entries.forEach(function(entry) {
+					var nameBytes = encoder.encode(entry.name);
+					var dataBytes = entry.bytes;
+					var crc = computeCrc32(dataBytes);
+					var size = dataBytes.length;
+
+					var localHdr = new Uint8Array(30 + nameBytes.length);
+					var lv = new DataView(localHdr.buffer);
+					lv.setUint32(0, 0x04034b50, true);
+					lv.setUint16(4, 20, true);
+					lv.setUint16(6, 0x0800, true);
+					lv.setUint16(8, 0, true);
+					lv.setUint16(10, 0, true);
+					lv.setUint16(12, 0, true);
+					lv.setUint32(14, crc, true);
+					lv.setUint32(18, size, true);
+					lv.setUint32(22, size, true);
+					lv.setUint16(26, nameBytes.length, true);
+					lv.setUint16(28, 0, true);
+					localHdr.set(nameBytes, 30);
+
+					localChunks.push(localHdr);
+					localChunks.push(dataBytes);
+
+					var centralHdr = new Uint8Array(46 + nameBytes.length);
+					var cv = new DataView(centralHdr.buffer);
+					cv.setUint32(0, 0x02014b50, true);
+					cv.setUint16(4, 20, true);
+					cv.setUint16(6, 20, true);
+					cv.setUint16(8, 0x0800, true);
+					cv.setUint16(10, 0, true);
+					cv.setUint16(12, 0, true);
+					cv.setUint16(14, 0, true);
+					cv.setUint32(16, crc, true);
+					cv.setUint32(20, size, true);
+					cv.setUint32(24, size, true);
+					cv.setUint16(28, nameBytes.length, true);
+					cv.setUint16(30, 0, true);
+					cv.setUint16(32, 0, true);
+					cv.setUint16(34, 0, true);
+					cv.setUint16(36, 0, true);
+					cv.setUint32(38, 0, true);
+					cv.setUint32(42, offset, true);
+					centralHdr.set(nameBytes, 46);
+
+					centralChunks.push(centralHdr);
+					offset += localHdr.length + dataBytes.length;
+				});
+
+				var centralSize = centralChunks.reduce(function(acc, arr) { return acc + arr.length; }, 0);
+				var eocd = new Uint8Array(22);
+				var ev = new DataView(eocd.buffer);
+				ev.setUint32(0, 0x06054b50, true);
+				ev.setUint16(4, 0, true);
+				ev.setUint16(6, 0, true);
+				ev.setUint16(8, entries.length, true);
+				ev.setUint16(10, entries.length, true);
+				ev.setUint32(12, centralSize, true);
+				ev.setUint32(16, offset, true);
+				ev.setUint16(20, 0, true);
+
+				return new Blob(localChunks.concat(centralChunks, [eocd]), { type: 'application/zip' });
+			}
+
+			function getLifetimeCount() {
+				var localVal = 0;
+				try {
+					localVal = parseInt(localStorage.getItem(storageKey) || '0', 10) || 0;
+				} catch (err) {
+					localVal = 0;
+				}
+				return Math.max(serverCount, localVal);
+			}
+
+			function setLifetimeDisplay(val) {
+				if (lifetimeCountEl) {
+					lifetimeCountEl.textContent = Number(val || 0).toLocaleString();
+				}
+			}
+
+			function incrementLifetimeCount(delta) {
+				var addNum = parseInt(delta, 10) || 0;
+				if (addNum <= 0) return;
+				var nextTotal = getLifetimeCount() + addNum;
+				serverCount = nextTotal;
+				try {
+					localStorage.setItem(storageKey, String(nextTotal));
+				} catch (err) {}
+				setLifetimeDisplay(nextTotal);
+
+				if (window.fetch && ajaxUrl) {
+					var body = new URLSearchParams();
+					body.append('action', 'dnth_bump_webp_counter');
+					body.append('nonce', counterNonce);
+					body.append('added', String(addNum));
+					fetch(ajaxUrl, {
+						method: 'POST',
+						credentials: 'same-origin',
+						headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+						body: body.toString()
+					}).then(function(res) {
+						return res.json();
+					}).then(function(data) {
+						if (data && data.success && data.data && typeof data.data.total === 'number') {
+							var synced = Math.max(nextTotal, data.data.total);
+							serverCount = synced;
+							try {
+								localStorage.setItem(storageKey, String(synced));
+							} catch (err) {}
+							setLifetimeDisplay(synced);
+						}
+					}).catch(function() {});
+				}
+			}
+
+			setLifetimeDisplay(getLifetimeCount());
+
+			function getSelectedMime() {
+				return formatSelect ? (formatSelect.value || 'image/webp') : 'image/webp';
+			}
+
+			function getSelectedExt() {
+				if (!formatSelect || !formatSelect.options || formatSelect.selectedIndex < 0) {
+					return 'webp';
+				}
+				var opt = formatSelect.options[formatSelect.selectedIndex];
+				return (opt && opt.getAttribute('data-ext')) ? opt.getAttribute('data-ext') : 'webp';
+			}
+
+			function getTargetMaxWidth() {
+				if (!maxWidthSelect) return 0;
+				if (maxWidthSelect.value === 'custom') {
+					var cw = customWidthInput ? parseInt(customWidthInput.value, 10) : 0;
+					return (!isNaN(cw) && cw >= 32) ? cw : 0;
+				}
+				var pw = parseInt(maxWidthSelect.value, 10);
+				return (!isNaN(pw) && pw > 0) ? pw : 0;
+			}
 
 			function escapeHtml(str) {
 				return String(str || '')
@@ -867,19 +1400,21 @@ $schema_data = array(
 				return parseFloat((bytes / Math.pow(k, i)).toFixed(i > 1 ? 2 : 1)) + ' ' + sizes[i];
 			}
 
-			function sanitizeBaseName(origName) {
-				var rawBase = String(origName || 'image').replace(/\.[^/.]+$/, '');
-				var clean = rawBase
+			function sanitizeSlugPart(raw) {
+				return String(raw || '')
 					.toLowerCase()
 					.replace(/[^a-z0-9-_]+/g, '-')
 					.replace(/-+/g, '-')
 					.replace(/^-+|-+$/g, '');
-				return clean || 'image';
 			}
 
 			function buildUniqueOutputName(origName, currentIndex, allItems) {
-				var base = sanitizeBaseName(origName);
-				var candidate = base + '.webp';
+				var rawBase = String(origName || 'image').replace(/\.[^/.]+$/, '');
+				var base = sanitizeSlugPart(rawBase) || 'image';
+				var suffix = suffixInput ? sanitizeSlugPart(suffixInput.value) : '';
+				var ext = getSelectedExt();
+				var stem = suffix ? (base + '-' + suffix) : base;
+				var candidate = stem + '.' + ext;
 				var used = {};
 
 				allItems.forEach(function(it, idx) {
@@ -893,10 +1428,10 @@ $schema_data = array(
 				}
 
 				var counter = 2;
-				while (used[(base + '-' + counter + '.webp').toLowerCase()]) {
+				while (used[(stem + '-' + counter + '.' + ext).toLowerCase()]) {
 					counter++;
 				}
-				return base + '-' + counter + '.webp';
+				return stem + '-' + counter + '.' + ext;
 			}
 
 			function isSupportedImage(file) {
@@ -904,7 +1439,7 @@ $schema_data = array(
 				if (file.type && /^image\/(png|jpeg|jpg|gif|bmp|webp)$/i.test(file.type)) {
 					return true;
 				}
-				return /\.(png|jpe?g|gif|bmp)$/i.test(file.name || '');
+				return /\.(png|jpe?g|gif|bmp|webp)$/i.test(file.name || '');
 			}
 
 			function showStatus(msg) {
@@ -927,7 +1462,8 @@ $schema_data = array(
 			function convertSingleEntry(entry, index) {
 				return new Promise(function(resolve) {
 					var quality = parseInt(qualityInput.value, 10) / 100;
-					var maxW = parseInt(maxWidthSelect.value, 10) || 0;
+					var maxW = getTargetMaxWidth();
+					var mime = getSelectedMime();
 
 					var targetW = entry.origWidth;
 					var targetH = entry.origHeight;
@@ -935,7 +1471,7 @@ $schema_data = array(
 					if (maxW > 0 && targetW > maxW) {
 						var ratio = maxW / targetW;
 						targetW = maxW;
-						targetH = Math.round(targetH * ratio);
+						targetH = Math.max(1, Math.round(targetH * ratio));
 					}
 
 					var canvas = document.createElement('canvas');
@@ -944,62 +1480,98 @@ $schema_data = array(
 					var ctx = canvas.getContext('2d');
 					ctx.imageSmoothingEnabled = true;
 					ctx.imageSmoothingQuality = 'high';
+
+					if (mime === 'image/jpeg') {
+						ctx.fillStyle = '#ffffff';
+						ctx.fillRect(0, 0, targetW, targetH);
+					}
+
 					ctx.drawImage(entry.img, 0, 0, targetW, targetH);
 
 					canvas.toBlob(function(blob) {
 						if (entry.blobUrl) {
 							URL.revokeObjectURL(entry.blobUrl);
 						}
-						entry.webpBlob = blob;
-						entry.webpSize = blob ? blob.size : 0;
+						entry.outBlob = blob;
+						entry.outSize = blob ? blob.size : 0;
 						entry.blobUrl = blob ? URL.createObjectURL(blob) : '';
 						entry.outWidth = targetW;
 						entry.outHeight = targetH;
 						entry.outName = buildUniqueOutputName(entry.file.name, index, items);
 						resolve();
-					}, 'image/webp', quality);
+					}, mime, quality);
 				});
 			}
 
 			function renderAll() {
 				if (!items.length) {
+					batchBar.classList.remove('is-visible');
 					summaryBar.classList.remove('is-visible');
 					listWrap.innerHTML = '';
 					return;
 				}
 
-				summaryBar.classList.add('is-visible');
+				batchBar.classList.add('is-visible');
+				var pendingCount = items.filter(function(it) { return !it.outBlob; }).length;
+				var doneItems = items.filter(function(it) { return !!it.outBlob; });
+
+				if (batchInfo) {
+					if (pendingCount > 0) {
+						batchInfo.textContent = items.length + ' image(s) in queue (' + pendingCount + ' ready to compress)';
+					} else {
+						batchInfo.textContent = items.length + ' image(s) compressed and ready';
+					}
+				}
+				if (compressBtn) {
+					compressBtn.disabled = isCompressing || pendingCount === 0;
+				}
+
+				if (!doneItems.length) {
+					summaryBar.classList.remove('is-visible');
+				} else {
+					summaryBar.classList.add('is-visible');
+				}
+
 				var totalOrig = 0;
 				var totalNew = 0;
 				var html = '';
 
 				items.forEach(function(item, idx) {
-					totalOrig += item.file.size;
-					totalNew += item.webpSize;
-					var diff = item.file.size - item.webpSize;
-					var pct = item.file.size > 0 ? Math.round((diff / item.file.size) * 100) : 0;
-					var badgeCls = pct > 0 ? '' : 'is-flat';
-					var badgeText = pct > 0 ? ('-' + pct + '% smaller') : 'Same size';
+					var isDone = !!item.outBlob;
+					if (isDone) {
+						totalOrig += item.file.size;
+						totalNew += item.outSize;
+					}
+
+					var diff = isDone ? (item.file.size - item.outSize) : 0;
+					var pct = (isDone && item.file.size > 0) ? Math.round((diff / item.file.size) * 100) : 0;
+					var badgeCls = !isDone ? 'is-pending' : (pct > 0 ? '' : 'is-flat');
+					var badgeText = !isDone ? 'Queued' : (pct > 0 ? ('-' + pct + '% smaller') : 'Same size');
 
 					html += '<div class="dnth-pro10-row">';
 					html += '<div class="dnth-pro10-row-left">';
-					html += '<img class="dnth-pro10-thumb" src="' + escapeHtml(item.blobUrl) + '" alt="" loading="lazy" />';
+					html += '<img class="dnth-pro10-thumb" src="' + escapeHtml(isDone ? item.blobUrl : item.previewUrl) + '" alt="" loading="lazy" />';
 					html += '<div>';
-					html += '<p class="dnth-pro10-name">' + escapeHtml(item.outName) + '</p>';
+					html += '<p class="dnth-pro10-name">' + escapeHtml(isDone ? item.outName : item.file.name) + '</p>';
 					html += '<div class="dnth-pro10-meta">';
-					if (item.folderPath) {
-						html += '<span class="dnth-pro10-folder-tag">' + escapeHtml(item.folderPath) + '</span>';
+					if (isDone) {
+						html += '<span>' + item.outWidth + ' &times; ' + item.outHeight + ' px • ' + escapeHtml(item.file.name) + '</span>';
+					} else {
+						html += '<span>' + item.origWidth + ' &times; ' + item.origHeight + ' px • ' + formatBytes(item.file.size) + '</span>';
 					}
-					html += '<span>' + item.outWidth + ' &times; ' + item.outHeight + ' px</span>';
 					html += '</div>';
 					html += '</div>';
 					html += '</div>';
 
 					html += '<div class="dnth-pro10-row-right">';
-					html += '<div class="dnth-pro10-sizes"><del>' + formatBytes(item.file.size) + '</del> &rarr; ' + formatBytes(item.webpSize) + '</div>';
+					if (isDone) {
+						html += '<div class="dnth-pro10-sizes"><del>' + formatBytes(item.file.size) + '</del> &rarr; ' + formatBytes(item.outSize) + '</div>';
+					}
 					html += '<span class="dnth-pro10-saved-pill ' + badgeCls + '">' + escapeHtml(badgeText) + '</span>';
-					html += '<button type="button" class="dnth-pro10-small-btn js-copy-webp" data-idx="' + idx + '">Copy</button>';
-					html += '<a class="dnth-pro10-dl-one" href="' + escapeHtml(item.blobUrl) + '" download="' + escapeHtml(item.outName) + '">Download</a>';
+					if (isDone) {
+						html += '<button type="button" class="dnth-pro10-small-btn js-copy-webp" data-idx="' + idx + '">Copy</button>';
+						html += '<a class="dnth-pro10-dl-one" href="' + escapeHtml(item.blobUrl) + '" download="' + escapeHtml(item.outName) + '">Download</a>';
+					}
 					html += '<button type="button" class="dnth-pro10-small-btn is-remove js-remove-webp" data-idx="' + idx + '" aria-label="Remove item">&times;</button>';
 					html += '</div>';
 					html += '</div>';
@@ -1010,123 +1582,127 @@ $schema_data = array(
 				var totalDiff = totalOrig - totalNew;
 				var totalPct = totalOrig > 0 ? Math.max(0, Math.round((totalDiff / totalOrig) * 100)) : 0;
 
-				statCount.textContent = items.length;
+				statCount.textContent = doneItems.length;
 				statOrig.textContent = formatBytes(totalOrig);
 				statNew.textContent = formatBytes(totalNew);
 				statSaved.textContent = totalPct + '% (' + formatBytes(Math.max(0, totalDiff)) + ')';
 			}
 
-			function reprocessAll() {
-				if (!items.length) return;
-				showStatus('Updating ' + items.length + ' image(s)...');
-				Promise.all(items.map(function(entry, idx) {
-					return convertSingleEntry(entry, idx);
+			function recompressAlreadyConverted() {
+				var convertedIndices = [];
+				items.forEach(function(it, idx) {
+					if (it.outBlob) convertedIndices.push(idx);
+				});
+				if (!convertedIndices.length || isCompressing) return;
+
+				isCompressing = true;
+				if (compressBtn) compressBtn.disabled = true;
+				showStatus('Updating ' + convertedIndices.length + ' compressed image(s)...');
+
+				Promise.all(convertedIndices.map(function(idx) {
+					return convertSingleEntry(items[idx], idx);
 				})).then(function() {
+					isCompressing = false;
 					showStatus('');
 					renderAll();
 				});
 			}
 
-			function processFileRecords(records) {
-				var valid = records.filter(function(rec) {
-					return isSupportedImage(rec.file);
+			function runCompressAction() {
+				if (isCompressing || !items.length) return;
+				var pendingIndices = [];
+				items.forEach(function(it, idx) {
+					if (!it.outBlob) pendingIndices.push(idx);
 				});
+				if (!pendingIndices.length) return;
 
-				if (!valid.length) {
-					showStatus('No supported PNG or JPG images found in selection.');
+				isCompressing = true;
+				if (compressBtn) compressBtn.disabled = true;
+				showStatus('Compressing ' + pendingIndices.length + ' image(s)...');
+
+				var newlyCompleted = 0;
+
+				Promise.all(pendingIndices.map(function(idx) {
+					return convertSingleEntry(items[idx], idx).then(function() {
+						if (items[idx] && items[idx].outBlob && !items[idx].counted) {
+							items[idx].counted = true;
+							newlyCompleted++;
+						}
+					});
+				})).then(function() {
+					isCompressing = false;
+					if (newlyCompleted > 0) {
+						incrementLifetimeCount(newlyCompleted);
+					}
+					showStatus('');
+					renderAll();
+				});
+			}
+
+			function queueFileList(fileList) {
+				var rawFiles = Array.prototype.slice.call(fileList || []).filter(isSupportedImage);
+
+				if (!rawFiles.length) {
+					showStatus('No supported image files found. Please select PNG, JPG, or JPEG images.');
 					setTimeout(function() { showStatus(''); }, 3000);
 					return;
 				}
 
-				showStatus('Converting ' + valid.length + ' image(s) to WebP...');
+				var slotsLeft = Math.max(0, MAX_BATCH_FILES - items.length);
+				var files = rawFiles.slice(0, slotsLeft);
+				var skipped = rawFiles.length - files.length;
 
-				var loaders = valid.map(function(rec) {
+				if (!files.length) {
+					showStatus('Batch limit reached (' + MAX_BATCH_FILES + ' images). Clear or remove items first.');
+					setTimeout(function() { showStatus(''); }, 3500);
+					return;
+				}
+
+				showStatus('Loading ' + files.length + ' image(s) into queue...');
+
+				var loaders = files.map(function(file) {
 					return new Promise(function(resolve) {
 						var reader = new FileReader();
 						reader.onload = function(ev) {
+							var dataUrl = ev.target.result;
 							var img = new Image();
 							img.onload = function() {
-								var entry = {
-									file: rec.file,
-									folderPath: rec.folderPath || '',
+								items.push({
+									file: file,
+									previewUrl: dataUrl,
 									img: img,
 									origWidth: img.naturalWidth || img.width,
 									origHeight: img.naturalHeight || img.height,
-									webpBlob: null,
-									webpSize: 0,
+									outBlob: null,
+									outSize: 0,
 									blobUrl: '',
 									outWidth: 0,
 									outHeight: 0,
-									outName: ''
-								};
-								items.push(entry);
-								var idx = items.length - 1;
-								convertSingleEntry(entry, idx).then(resolve);
+									outName: '',
+									counted: false
+								});
+								resolve();
 							};
 							img.onerror = function() { resolve(); };
-							img.src = ev.target.result;
+							img.src = dataUrl;
 						};
 						reader.onerror = function() { resolve(); };
-						reader.readAsDataURL(rec.file);
+						reader.readAsDataURL(file);
 					});
 				});
 
 				Promise.all(loaders).then(function() {
-					showStatus('');
+					if (skipped > 0) {
+						showStatus('Added ' + files.length + ' image(s) to queue (' + skipped + ' skipped due to ' + MAX_BATCH_FILES + '-image batch cap). Click Compress Images to process.');
+					} else {
+						showStatus(items.length + ' image(s) queued. Click "Compress Images" to convert.');
+					}
 					renderAll();
 				});
 			}
 
-			function handleFileList(fileList) {
-				var files = Array.prototype.slice.call(fileList || []);
-				var records = files.map(function(f) {
-					var rel = f.webkitRelativePath || '';
-					var folder = '';
-					if (rel && rel.indexOf('/') !== -1) {
-						folder = rel.substring(0, rel.lastIndexOf('/'));
-					}
-					return { file: f, folderPath: folder };
-				});
-				processFileRecords(records);
-			}
-
-			function readEntryRecursively(entry, pathPrefix) {
-				return new Promise(function(resolve) {
-					if (!entry) {
-						resolve([]);
-						return;
-					}
-					if (entry.isFile) {
-						entry.file(function(file) {
-							resolve([{ file: file, folderPath: pathPrefix }]);
-						}, function() {
-							resolve([]);
-						});
-					} else if (entry.isDirectory) {
-						var reader = entry.createReader();
-						var allEntries = [];
-						var readBatch = function() {
-							reader.readEntries(function(batch) {
-								if (!batch || !batch.length) {
-									var nextPrefix = pathPrefix ? (pathPrefix + '/' + entry.name) : entry.name;
-									Promise.all(allEntries.map(function(child) {
-										return readEntryRecursively(child, nextPrefix);
-									})).then(function(nested) {
-										resolve([].concat.apply([], nested));
-									});
-								} else {
-									allEntries = allEntries.concat(Array.prototype.slice.call(batch));
-									readBatch();
-								}
-							}, function() {
-								resolve([]);
-							});
-						};
-						readBatch();
-					} else {
-						resolve([]);
-					}
-				});
+			if (compressBtn) {
+				compressBtn.addEventListener('click', runCompressAction);
 			}
 
 			if (listWrap) {
@@ -1135,14 +1711,15 @@ $schema_data = array(
 					if (copyBtn) {
 						var cIdx = parseInt(copyBtn.getAttribute('data-idx'), 10);
 						var target = items[cIdx];
-						if (target && target.webpBlob && navigator.clipboard && window.ClipboardItem) {
+						if (target && target.outBlob && navigator.clipboard && window.ClipboardItem) {
+							var mime = target.outBlob.type || getSelectedMime();
 							navigator.clipboard.write([
-								new ClipboardItem({ 'image/webp': target.webpBlob })
+								new ClipboardItem( (function() { var obj = {}; obj[mime] = target.outBlob; return obj; })() )
 							]).then(function() {
 								copyBtn.textContent = 'Copied';
 								setTimeout(function() { copyBtn.textContent = 'Copy'; }, 1400);
 							}).catch(function() {
-								copyBtn.textContent = 'Saved';
+								copyBtn.textContent = 'Ready';
 								setTimeout(function() { copyBtn.textContent = 'Copy'; }, 1400);
 							});
 						}
@@ -1156,10 +1733,7 @@ $schema_data = array(
 							URL.revokeObjectURL(items[rIdx].blobUrl);
 						}
 						items.splice(rIdx, 1);
-						reprocessAll();
-						if (!items.length) {
-							renderAll();
-						}
+						renderAll();
 					}
 				});
 			}
@@ -1170,7 +1744,7 @@ $schema_data = array(
 					qualityInput.value = q;
 					qualityLabel.textContent = q + '%';
 					syncPresetButtons(q);
-					reprocessAll();
+					recompressAlreadyConverted();
 				});
 			});
 
@@ -1179,24 +1753,34 @@ $schema_data = array(
 					qualityLabel.textContent = qualityInput.value + '%';
 					syncPresetButtons(qualityInput.value);
 				});
-				qualityInput.addEventListener('change', reprocessAll);
+				qualityInput.addEventListener('change', recompressAlreadyConverted);
+			}
+
+			if (formatSelect) {
+				formatSelect.addEventListener('change', recompressAlreadyConverted);
+			}
+
+			if (suffixInput) {
+				suffixInput.addEventListener('input', recompressAlreadyConverted);
 			}
 
 			if (maxWidthSelect) {
-				maxWidthSelect.addEventListener('change', reprocessAll);
+				maxWidthSelect.addEventListener('change', function() {
+					if (customWidthWrap) {
+						customWidthWrap.style.display = (maxWidthSelect.value === 'custom') ? 'flex' : 'none';
+					}
+					recompressAlreadyConverted();
+				});
+			}
+
+			if (customWidthInput) {
+				customWidthInput.addEventListener('change', recompressAlreadyConverted);
 			}
 
 			if (browseBtn && fileInput) {
 				browseBtn.addEventListener('click', function(e) {
 					e.stopPropagation();
 					fileInput.click();
-				});
-			}
-
-			if (folderBtn && folderInput) {
-				folderBtn.addEventListener('click', function(e) {
-					e.stopPropagation();
-					folderInput.click();
 				});
 			}
 
@@ -1220,55 +1804,43 @@ $schema_data = array(
 				dropzone.addEventListener('drop', function(e) {
 					e.preventDefault();
 					dropzone.classList.remove('is-dragover');
-
-					var dt = e.dataTransfer;
-					if (dt && dt.items && dt.items.length && typeof dt.items[0].webkitGetAsEntry === 'function') {
-						showStatus('Scanning dropped files & folders...');
-						var entryPromises = [];
-						for (var i = 0; i < dt.items.length; i++) {
-							var entry = dt.items[i].webkitGetAsEntry();
-							if (entry) {
-								entryPromises.push(readEntryRecursively(entry, ''));
-							}
-						}
-						Promise.all(entryPromises).then(function(results) {
-							var flatRecords = [].concat.apply([], results);
-							processFileRecords(flatRecords);
-						});
-					} else if (dt && dt.files) {
-						handleFileList(dt.files);
+					if (e.dataTransfer && e.dataTransfer.files) {
+						queueFileList(e.dataTransfer.files);
 					}
 				});
 
 				fileInput.addEventListener('change', function() {
 					if (fileInput.files) {
-						handleFileList(fileInput.files);
+						queueFileList(fileInput.files);
 						fileInput.value = '';
-					}
-				});
-			}
-
-			if (folderInput) {
-				folderInput.addEventListener('change', function() {
-					if (folderInput.files) {
-						handleFileList(folderInput.files);
-						folderInput.value = '';
 					}
 				});
 			}
 
 			if (dlAllBtn) {
 				dlAllBtn.addEventListener('click', function() {
-					items.forEach(function(item, idx) {
-						if (!item.blobUrl) return;
-						setTimeout(function() {
-							var a = document.createElement('a');
-							a.href = item.blobUrl;
-							a.download = item.outName;
-							document.body.appendChild(a);
-							a.click();
-							document.body.removeChild(a);
-						}, idx * 180);
+					var readyItems = items.filter(function(it) { return !!it.outBlob; });
+					if (!readyItems.length) return;
+
+					showStatus('Building ZIP archive...');
+					Promise.all(readyItems.map(function(item) {
+						return item.outBlob.arrayBuffer().then(function(buf) {
+							return {
+								name: item.outName,
+								bytes: new Uint8Array(buf)
+							};
+						});
+					})).then(function(zipEntries) {
+						var zipBlob = buildZipBlob(zipEntries);
+						var zipUrl = URL.createObjectURL(zipBlob);
+						var a = document.createElement('a');
+						a.href = zipUrl;
+						a.download = 'compressed-images.zip';
+						document.body.appendChild(a);
+						a.click();
+						document.body.removeChild(a);
+						setTimeout(function() { URL.revokeObjectURL(zipUrl); }, 2000);
+						showStatus('');
 					});
 				});
 			}

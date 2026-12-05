@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - Text Case, Slug & Line Cleaner
- * Description: Client-side text case converter, SEO URL slug generator, and duplicate/whitespace line cleaner with live metrics, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side text case converter, SEO URL slug generator, and duplicate/whitespace line cleaner with live metrics, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
@@ -25,6 +25,8 @@ if ( ! ( $tools_hub_page instanceof WP_Post ) ) {
 $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hub_page->post_status )
 	? (string) get_permalink( $tools_hub_page->ID )
 	: home_url( '/free-tools/' );
+
+$contact_page_url = home_url( '/contact/' );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -81,6 +83,14 @@ $schema_data = array(
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
 						'text'  => 'No. All text conversions and cleaning operations execute locally in your browser.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Can I request a custom text utility or WordPress tool?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Yes. If you need custom content formatting rules, bulk text processing, or WordPress tools tailored to your workflow, reach out via the contact page.',
 					),
 				),
 			),
@@ -231,6 +241,7 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 8px;
+			flex-wrap: wrap;
 		}
 		.dnth-tc-mini-btn {
 			appearance: none;
@@ -327,28 +338,128 @@ $schema_data = array(
 		.dnth-tc-seo-card li + li {
 			margin-top: 8px;
 		}
+
+		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
 		.dnth-tcfaq-list {
 			display: flex;
 			flex-direction: column;
-			gap: 10px;
+			gap: 12px;
 		}
 		.dnth-tcfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 13px 16px;
+			border-radius: 14px;
 			background: #f8fafc;
+			overflow: hidden;
+			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+		}
+		.dnth-tcfaq-item[open] {
+			background: #ffffff;
+			border-color: #7dd3fc;
+			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
 		}
 		.dnth-tcfaq-item summary {
-			font-size: 14px;
-			font-weight: 700;
+			list-style: none;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			padding: 15px 18px;
+			font-size: 14.5px;
+			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
+			user-select: none;
 		}
-		.dnth-tcfaq-item p {
-			margin: 8px 0 0;
-			font-size: 13.5px;
-			line-height: 1.65;
+		.dnth-tcfaq-item summary::-webkit-details-marker {
+			display: none;
+		}
+		.dnth-tcfaq-q-left {
+			display: flex;
+			align-items: center;
+			gap: 11px;
+		}
+		.dnth-tcfaq-q-icon {
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
+			background: #ecfdf5;
+			color: #047857;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+		}
+		.dnth-tcfaq-item[open] .dnth-tcfaq-q-icon {
+			background: #0284c7;
+			color: #ffffff;
+		}
+		.dnth-tcfaq-chevron {
+			width: 28px;
+			height: 28px;
+			border-radius: 8px;
+			background: #ffffff;
+			border: 1px solid #cbd5e1;
 			color: #475569;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+			transition: transform 0.2s ease, background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+		}
+		.dnth-tcfaq-item[open] .dnth-tcfaq-chevron {
+			transform: rotate(180deg);
+			background: #0f172a;
+			border-color: #0f172a;
+			color: #ffffff;
+		}
+		.dnth-tcfaq-answer {
+			padding: 0 18px 16px 59px;
+		}
+		@media (max-width: 600px) {
+			.dnth-tcfaq-answer {
+				padding: 0 16px 16px 18px;
+			}
+		}
+		.dnth-tcfaq-answer p {
+			margin: 0;
+			font-size: 13.8px;
+			line-height: 1.68;
+			color: #475569;
+		}
+		.dnth-tcfaq-cta-box {
+			margin-top: 14px;
+			padding: 15px 18px;
+			border-radius: 12px;
+			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
+			border: 1px solid #bae6fd;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			flex-wrap: wrap;
+		}
+		.dnth-tcfaq-cta-text {
+			font-size: 13.5px;
+			font-weight: 700;
+			color: #0f172a;
+		}
+		.dnth-tcfaq-cta-btn {
+			display: inline-flex;
+			align-items: center;
+			gap: 7px;
+			padding: 9px 16px;
+			border-radius: 10px;
+			background: #0284c7;
+			color: #ffffff;
+			font-size: 13px;
+			font-weight: 700;
+			text-decoration: none;
+			transition: background 0.16s ease, transform 0.16s ease;
+		}
+		.dnth-tcfaq-cta-btn:hover {
+			background: #0369a1;
+			color: #ffffff;
+			transform: translateY(-1px);
 		}
 	</style>
 
@@ -422,6 +533,7 @@ $schema_data = array(
 							<h2><?php esc_html_e( 'Result Output', 'devnahian' ); ?></h2>
 							<div class="dnth-tc-pane-tools">
 								<button type="button" class="dnth-tc-mini-btn" id="dnth-tc-use-out"><?php esc_html_e( 'Use as Input', 'devnahian' ); ?></button>
+								<button type="button" class="dnth-tc-mini-btn" id="dnth-tc-dl-out"><?php esc_html_e( 'Download .TXT', 'devnahian' ); ?></button>
 								<button type="button" class="dnth-tc-mini-btn is-dark" id="dnth-tc-copy-out">
 									<span id="dnth-tc-copy-label"><?php esc_html_e( 'Copy Result', 'devnahian' ); ?></span>
 								</button>
@@ -444,7 +556,7 @@ $schema_data = array(
 						<ol>
 							<li><strong><?php esc_html_e( 'Paste or Type Your Text:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Add a headline, list of URLs, code identifiers, or raw notes into the left input box.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Pick a Case or Line Action:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Click SEO URL Slug for clean hyphenated paths, Title Case for headings, or Remove Duplicate Lines to tidy lists.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Chain or Copy Output:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Copy the result directly or click Use as Input to apply another step.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Chain, Download, or Copy Output:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Copy the result directly, download a .txt file, or click Use as Input to apply another step.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
 
@@ -458,20 +570,100 @@ $schema_data = array(
 					</div>
 				</div>
 
+				<!-- 5-Item Single-Open Accordion FAQ -->
 				<div class="dnth-tc-seo-card">
 					<h2><?php esc_html_e( 'Frequently Asked Questions', 'devnahian' ); ?></h2>
-					<div class="dnth-tcfaq-list">
+					<div class="dnth-tcfaq-list" id="dnth-tc-faq">
 						<details class="dnth-tcfaq-item" open>
-							<summary><?php esc_html_e( 'What makes a good SEO-friendly URL slug?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'A clean URL slug uses lowercase letters, separates words with hyphens, strips extra punctuation, and stays clear and concise.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-tcfaq-q-left">
+									<span class="dnth-tcfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+									</span>
+									<span><?php esc_html_e( 'What makes a good SEO-friendly URL slug?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-tcfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-tcfaq-answer">
+								<p><?php esc_html_e( 'A clean URL slug uses lowercase letters, separates words with hyphens, strips extra punctuation, and stays clear and concise.', 'devnahian' ); ?></p>
+							</div>
 						</details>
+
 						<details class="dnth-tcfaq-item">
-							<summary><?php esc_html_e( 'Can I apply multiple transformations in a row?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'Yes. Click Use as Input on the output pane to move the transformed text back into the input box and run another action.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-tcfaq-q-left">
+									<span class="dnth-tcfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Can I apply multiple transformations in a row?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-tcfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-tcfaq-answer">
+								<p><?php esc_html_e( 'Yes. Click Use as Input on the output pane to move the transformed text back into the input box and run another action.', 'devnahian' ); ?></p>
+							</div>
 						</details>
+
 						<details class="dnth-tcfaq-item">
-							<summary><?php esc_html_e( 'Is my pasted text sent to any server?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'No. Every conversion runs locally inside your browser with zero server storage.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-tcfaq-q-left">
+									<span class="dnth-tcfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Does line deduplication preserve original order?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-tcfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-tcfaq-answer">
+								<p><?php esc_html_e( 'Yes. Removing duplicate lines keeps the first occurrence of each unique line in its original order.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-tcfaq-item">
+							<summary>
+								<span class="dnth-tcfaq-q-left">
+									<span class="dnth-tcfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Is my pasted text sent to any server?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-tcfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-tcfaq-answer">
+								<p><?php esc_html_e( 'No. Every conversion runs locally inside your browser with zero server storage.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-tcfaq-item">
+							<summary>
+								<span class="dnth-tcfaq-q-left">
+									<span class="dnth-tcfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Can I request a custom text utility or WordPress tool?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-tcfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-tcfaq-answer">
+								<p><?php esc_html_e( 'Yes. If you need custom content formatting rules, bulk text processing, or WordPress tools tailored to your workflow, reach out via the contact page.', 'devnahian' ); ?></p>
+								<div class="dnth-tcfaq-cta-box">
+									<span class="dnth-tcfaq-cta-text"><?php esc_html_e( 'Need custom WordPress utilities or workflow automation?', 'devnahian' ); ?></span>
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-tcfaq-cta-btn">
+										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
+										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+									</a>
+								</div>
+							</div>
 						</details>
 					</div>
 				</div>
@@ -488,11 +680,25 @@ $schema_data = array(
 			var actionBtns = document.querySelectorAll('.dnth-tc-act-btn');
 			var clearInBtn = document.getElementById('dnth-tc-clear-in');
 			var useOutBtn = document.getElementById('dnth-tc-use-out');
+			var dlOutBtn = document.getElementById('dnth-tc-dl-out');
 			var copyOutBtn = document.getElementById('dnth-tc-copy-out');
 			var copyLabel = document.getElementById('dnth-tc-copy-label');
 			var inMetrics = document.getElementById('dnth-tc-in-metrics');
 			var outMetrics = document.getElementById('dnth-tc-out-metrics');
 			var lastActionEl = document.getElementById('dnth-tc-last-action');
+			var faqDetails = document.querySelectorAll('#dnth-tc-faq details.dnth-tcfaq-item');
+
+			faqDetails.forEach(function(detail) {
+				detail.addEventListener('toggle', function() {
+					if (detail.open) {
+						faqDetails.forEach(function(other) {
+							if (other !== detail && other.open) {
+								other.open = false;
+							}
+						});
+					}
+				});
+			});
 
 			function formatMetrics(str) {
 				var text = String(str || '');
@@ -654,6 +860,22 @@ $schema_data = array(
 					inputEl.value = outputEl.value;
 					if (lastActionEl) lastActionEl.textContent = 'Moved output to input';
 					updateMetrics();
+				});
+			}
+
+			if (dlOutBtn && outputEl) {
+				dlOutBtn.addEventListener('click', function() {
+					var val = outputEl.value;
+					if (!val) return;
+					var blob = new Blob([val], { type: 'text/plain;charset=utf-8' });
+					var url = URL.createObjectURL(blob);
+					var a = document.createElement('a');
+					a.href = url;
+					a.download = 'cleaned-text.txt';
+					document.body.appendChild(a);
+					a.click();
+					document.body.removeChild(a);
+					URL.revokeObjectURL(url);
 				});
 			}
 

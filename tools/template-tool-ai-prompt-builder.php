@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - AI Prompt Architect & Enhancer
- * Description: Client-side AI Prompt Architect & Enhancer that structures rough ideas into Role, Context, Task, Constraints, and Output Format prompts with theme-matched breadcrumb and SEO schema.
+ * Description: Client-side AI Prompt Architect & Enhancer that structures rough ideas into Role, Context, Task, Constraints, and Output Format prompts with 5-item single-open FAQ, contact CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
@@ -26,6 +26,8 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	? (string) get_permalink( $tools_hub_page->ID )
 	: home_url( '/free-tools/' );
 
+$contact_page_url = home_url( '/contact/' );
+
 $schema_data = array(
 	'@context' => 'https://schema.org',
 	'@graph'   => array(
@@ -44,7 +46,7 @@ $schema_data = array(
 			'featureList'         => array(
 				'Role, Context, Task, Constraints, and Format prompt builder',
 				'Use-case presets for coding, SEO content, and marketing',
-				'One-click copy and prompt completeness check',
+				'One-click copy and .txt download',
 				'Zero server upload browser-only tool',
 			),
 		),
@@ -81,6 +83,14 @@ $schema_data = array(
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
 						'text'  => 'Enabling the clarifying-questions constraint is helpful when a task has multiple valid directions, ambiguous requirements, or missing technical details.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Can I request a custom prompt workflow or browser tool for my team?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Yes. If you want custom WordPress tools, tailored internal utilities, or workflow support for your site or team, reach out via the contact page.',
 					),
 				),
 			),
@@ -422,28 +432,128 @@ $schema_data = array(
 		.dnth-prompt-seo-card li + li {
 			margin-top: 8px;
 		}
+
+		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
 		.dnth-pfaq-list {
 			display: flex;
 			flex-direction: column;
-			gap: 10px;
+			gap: 12px;
 		}
 		.dnth-pfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 13px 16px;
+			border-radius: 14px;
 			background: #f8fafc;
+			overflow: hidden;
+			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+		}
+		.dnth-pfaq-item[open] {
+			background: #ffffff;
+			border-color: #7dd3fc;
+			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
 		}
 		.dnth-pfaq-item summary {
-			font-size: 14px;
-			font-weight: 700;
+			list-style: none;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			padding: 15px 18px;
+			font-size: 14.5px;
+			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
+			user-select: none;
 		}
-		.dnth-pfaq-item p {
-			margin: 8px 0 0;
-			font-size: 13.5px;
-			line-height: 1.65;
+		.dnth-pfaq-item summary::-webkit-details-marker {
+			display: none;
+		}
+		.dnth-pfaq-q-left {
+			display: flex;
+			align-items: center;
+			gap: 11px;
+		}
+		.dnth-pfaq-q-icon {
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
+			background: #ede9fe;
+			color: #6d28d9;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+		}
+		.dnth-pfaq-item[open] .dnth-pfaq-q-icon {
+			background: #0284c7;
+			color: #ffffff;
+		}
+		.dnth-pfaq-chevron {
+			width: 28px;
+			height: 28px;
+			border-radius: 8px;
+			background: #ffffff;
+			border: 1px solid #cbd5e1;
 			color: #475569;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+			transition: transform 0.2s ease, background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+		}
+		.dnth-pfaq-item[open] .dnth-pfaq-chevron {
+			transform: rotate(180deg);
+			background: #0f172a;
+			border-color: #0f172a;
+			color: #ffffff;
+		}
+		.dnth-pfaq-answer {
+			padding: 0 18px 16px 59px;
+		}
+		@media (max-width: 600px) {
+			.dnth-pfaq-answer {
+				padding: 0 16px 16px 18px;
+			}
+		}
+		.dnth-pfaq-answer p {
+			margin: 0;
+			font-size: 13.8px;
+			line-height: 1.68;
+			color: #475569;
+		}
+		.dnth-pfaq-cta-box {
+			margin-top: 14px;
+			padding: 15px 18px;
+			border-radius: 12px;
+			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
+			border: 1px solid #bae6fd;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			flex-wrap: wrap;
+		}
+		.dnth-pfaq-cta-text {
+			font-size: 13.5px;
+			font-weight: 700;
+			color: #0f172a;
+		}
+		.dnth-pfaq-cta-btn {
+			display: inline-flex;
+			align-items: center;
+			gap: 7px;
+			padding: 9px 16px;
+			border-radius: 10px;
+			background: #0284c7;
+			color: #ffffff;
+			font-size: 13px;
+			font-weight: 700;
+			text-decoration: none;
+			transition: background 0.16s ease, transform 0.16s ease;
+		}
+		.dnth-pfaq-cta-btn:hover {
+			background: #0369a1;
+			color: #ffffff;
+			transform: translateY(-1px);
 		}
 	</style>
 
@@ -553,6 +663,7 @@ $schema_data = array(
 									<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
 									<span id="dnth-p-copy-label"><?php esc_html_e( 'Copy Prompt', 'devnahian' ); ?></span>
 								</button>
+								<button type="button" class="dnth-btn-reset" id="dnth-p-dl-btn"><?php esc_html_e( 'Download .TXT', 'devnahian' ); ?></button>
 								<button type="button" class="dnth-btn-reset" id="dnth-p-clear-btn"><?php esc_html_e( 'Clear Fields', 'devnahian' ); ?></button>
 							</div>
 						</div>
@@ -589,20 +700,100 @@ $schema_data = array(
 					</div>
 				</div>
 
+				<!-- 5-Item Single-Open Accordion FAQ -->
 				<div class="dnth-prompt-seo-card">
 					<h2><?php esc_html_e( 'Frequently Asked Questions', 'devnahian' ); ?></h2>
-					<div class="dnth-pfaq-list">
+					<div class="dnth-pfaq-list" id="dnth-prompt-faq">
 						<details class="dnth-pfaq-item" open>
-							<summary><?php esc_html_e( 'How does the AI Prompt Architect improve AI responses?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'Structuring a prompt around role, task, context, formatting, and constraints gives the AI clearer parameters so responses are more focused and easier to use.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-pfaq-q-left">
+									<span class="dnth-pfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+									</span>
+									<span><?php esc_html_e( 'How does the AI Prompt Architect improve AI responses?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-pfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-pfaq-answer">
+								<p><?php esc_html_e( 'Structuring a prompt around role, task, context, formatting, and constraints gives the AI clearer parameters so responses are more focused and easier to use.', 'devnahian' ); ?></p>
+							</div>
 						</details>
+
 						<details class="dnth-pfaq-item">
-							<summary><?php esc_html_e( 'Which AI models can I use the generated prompts with?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'You can paste the generated prompt directly into ChatGPT, Claude, Gemini, or any other chat interface that accepts plain text and Markdown.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-pfaq-q-left">
+									<span class="dnth-pfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Which AI models can I use the generated prompts with?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-pfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-pfaq-answer">
+								<p><?php esc_html_e( 'You can paste the generated prompt directly into ChatGPT, Claude, Gemini, or any other chat interface that accepts plain text and Markdown.', 'devnahian' ); ?></p>
+							</div>
 						</details>
+
 						<details class="dnth-pfaq-item">
-							<summary><?php esc_html_e( 'Are my prompts or project notes stored on this server?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'No. Prompt assembly, word counting, and copying happen completely in your browser with zero server logging.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-pfaq-q-left">
+									<span class="dnth-pfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Are my prompts or project notes saved on this server?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-pfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-pfaq-answer">
+								<p><?php esc_html_e( 'No. Prompt assembly, word counting, and copying happen completely in your browser with zero server logging.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-pfaq-item">
+							<summary>
+								<span class="dnth-pfaq-q-left">
+									<span class="dnth-pfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+									</span>
+									<span><?php esc_html_e( 'When should I ask the AI clarifying questions first?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-pfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-pfaq-answer">
+								<p><?php esc_html_e( 'Enabling the clarifying-questions constraint is helpful when a task has multiple valid directions, ambiguous requirements, or missing technical details.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-pfaq-item">
+							<summary>
+								<span class="dnth-pfaq-q-left">
+									<span class="dnth-pfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Can I request a custom prompt workflow or browser tool for my team?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-pfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-pfaq-answer">
+								<p><?php esc_html_e( 'Yes. If you want custom WordPress tools, tailored internal utilities, or workflow support for your site or team, reach out directly.', 'devnahian' ); ?></p>
+								<div class="dnth-pfaq-cta-box">
+									<span class="dnth-pfaq-cta-text"><?php esc_html_e( 'Need custom WordPress features or a tailored browser tool?', 'devnahian' ); ?></span>
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-pfaq-cta-btn">
+										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
+										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+									</a>
+								</div>
+							</div>
 						</details>
 					</div>
 				</div>
@@ -626,9 +817,23 @@ $schema_data = array(
 			var outputArea = document.getElementById('dnth-prompt-output');
 			var copyBtn = document.getElementById('dnth-p-copy-btn');
 			var copyLabel = document.getElementById('dnth-p-copy-label');
+			var dlBtn = document.getElementById('dnth-p-dl-btn');
 			var clearBtn = document.getElementById('dnth-p-clear-btn');
 			var statsEl = document.getElementById('dnth-p-stats');
 			var readinessEl = document.getElementById('dnth-p-readiness');
+			var faqDetails = document.querySelectorAll('#dnth-prompt-faq details.dnth-pfaq-item');
+
+			faqDetails.forEach(function(detail) {
+				detail.addEventListener('toggle', function() {
+					if (detail.open) {
+						faqDetails.forEach(function(other) {
+							if (other !== detail && other.open) {
+								other.open = false;
+							}
+						});
+					}
+				});
+			});
 
 			var presets = {
 				'wp-debug': {
@@ -798,6 +1003,22 @@ $schema_data = array(
 							if (copyLabel) copyLabel.textContent = 'Copy Prompt';
 						}, 1500);
 					}
+				});
+			}
+
+			if (dlBtn && outputArea) {
+				dlBtn.addEventListener('click', function() {
+					var text = outputArea.value;
+					if (!text) return;
+					var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+					var url = URL.createObjectURL(blob);
+					var a = document.createElement('a');
+					a.href = url;
+					a.download = 'structured-ai-prompt.txt';
+					document.body.appendChild(a);
+					a.click();
+					document.body.removeChild(a);
+					URL.revokeObjectURL(url);
 				});
 			}
 

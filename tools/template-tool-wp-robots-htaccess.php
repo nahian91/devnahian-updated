@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - WordPress robots.txt & .htaccess Builder
- * Description: Client-side WordPress robots.txt and Apache .htaccess snippet generator with presets, one-click copy/download, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side WordPress robots.txt and Apache .htaccess snippet generator with presets, one-click copy/download, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
@@ -26,7 +26,8 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	? (string) get_permalink( $tools_hub_page->ID )
 	: home_url( '/free-tools/' );
 
-$default_sitemap = trailingslashit( home_url( '/sitemap_index.xml' ) );
+$contact_page_url = home_url( '/contact/' );
+$default_sitemap  = trailingslashit( home_url( '/sitemap_index.xml' ) );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -83,6 +84,14 @@ $schema_data = array(
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
 						'text'  => 'Yes. Always keep a backup copy of your working .htaccess file so you can restore it immediately if a server rule conflicts with your hosting environment.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Can I get help with WordPress server setup or technical SEO?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Yes. If you need WordPress server tuning, redirect rules, or technical SEO support, reach out via the contact page.',
 					),
 				),
 			),
@@ -231,10 +240,31 @@ $schema_data = array(
 			flex-direction: column;
 			gap: 6px;
 		}
+		.dnth-wprh-field-top {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+		}
 		.dnth-wprh-field label.dnth-flabel {
 			font-size: 13px;
 			font-weight: 800;
 			color: #0f172a;
+		}
+		.dnth-wprh-mini-reset {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #475569;
+			padding: 3px 9px;
+			border-radius: 7px;
+			font-size: 11.5px;
+			font-weight: 700;
+			cursor: pointer;
+		}
+		.dnth-wprh-mini-reset:hover {
+			border-color: #0284c7;
+			color: #0284c7;
 		}
 		.dnth-wprh-input,
 		.dnth-wprh-textarea {
@@ -429,28 +459,128 @@ $schema_data = array(
 		.dnth-wprh-seo-card li + li {
 			margin-top: 8px;
 		}
+
+		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
 		.dnth-rhfaq-list {
 			display: flex;
 			flex-direction: column;
-			gap: 10px;
+			gap: 12px;
 		}
 		.dnth-rhfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 13px 16px;
+			border-radius: 14px;
 			background: #f8fafc;
+			overflow: hidden;
+			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+		}
+		.dnth-rhfaq-item[open] {
+			background: #ffffff;
+			border-color: #7dd3fc;
+			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
 		}
 		.dnth-rhfaq-item summary {
-			font-size: 14px;
-			font-weight: 700;
+			list-style: none;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			padding: 15px 18px;
+			font-size: 14.5px;
+			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
+			user-select: none;
 		}
-		.dnth-rhfaq-item p {
-			margin: 8px 0 0;
-			font-size: 13.5px;
-			line-height: 1.65;
+		.dnth-rhfaq-item summary::-webkit-details-marker {
+			display: none;
+		}
+		.dnth-rhfaq-q-left {
+			display: flex;
+			align-items: center;
+			gap: 11px;
+		}
+		.dnth-rhfaq-q-icon {
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
+			background: #eef2ff;
+			color: #3730a3;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+		}
+		.dnth-rhfaq-item[open] .dnth-rhfaq-q-icon {
+			background: #0284c7;
+			color: #ffffff;
+		}
+		.dnth-rhfaq-chevron {
+			width: 28px;
+			height: 28px;
+			border-radius: 8px;
+			background: #ffffff;
+			border: 1px solid #cbd5e1;
 			color: #475569;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+			transition: transform 0.2s ease, background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+		}
+		.dnth-rhfaq-item[open] .dnth-rhfaq-chevron {
+			transform: rotate(180deg);
+			background: #0f172a;
+			border-color: #0f172a;
+			color: #ffffff;
+		}
+		.dnth-rhfaq-answer {
+			padding: 0 18px 16px 59px;
+		}
+		@media (max-width: 600px) {
+			.dnth-rhfaq-answer {
+				padding: 0 16px 16px 18px;
+			}
+		}
+		.dnth-rhfaq-answer p {
+			margin: 0;
+			font-size: 13.8px;
+			line-height: 1.68;
+			color: #475569;
+		}
+		.dnth-rhfaq-cta-box {
+			margin-top: 14px;
+			padding: 15px 18px;
+			border-radius: 12px;
+			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
+			border: 1px solid #bae6fd;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			flex-wrap: wrap;
+		}
+		.dnth-rhfaq-cta-text {
+			font-size: 13.5px;
+			font-weight: 700;
+			color: #0f172a;
+		}
+		.dnth-rhfaq-cta-btn {
+			display: inline-flex;
+			align-items: center;
+			gap: 7px;
+			padding: 9px 16px;
+			border-radius: 10px;
+			background: #0284c7;
+			color: #ffffff;
+			font-size: 13px;
+			font-weight: 700;
+			text-decoration: none;
+			transition: background 0.16s ease, transform 0.16s ease;
+		}
+		.dnth-rhfaq-cta-btn:hover {
+			background: #0369a1;
+			color: #ffffff;
+			transform: translateY(-1px);
 		}
 	</style>
 
@@ -502,7 +632,10 @@ $schema_data = array(
 					<!-- robots.txt Controls -->
 					<div class="dnth-wprh-form" id="dnth-panel-robots">
 						<div class="dnth-wprh-field">
-							<label for="dnth-rob-sitemap" class="dnth-flabel"><?php esc_html_e( 'XML Sitemap URL', 'devnahian' ); ?></label>
+							<div class="dnth-wprh-field-top">
+								<label for="dnth-rob-sitemap" class="dnth-flabel"><?php esc_html_e( 'XML Sitemap URL', 'devnahian' ); ?></label>
+								<button type="button" class="dnth-wprh-mini-reset" id="dnth-rob-reset-sitemap"><?php esc_html_e( 'Reset Sitemap', 'devnahian' ); ?></button>
+							</div>
 							<input type="url" id="dnth-rob-sitemap" class="dnth-wprh-input" value="<?php echo esc_attr( $default_sitemap ); ?>" placeholder="https://example.com/sitemap_index.xml" />
 						</div>
 
@@ -601,20 +734,100 @@ $schema_data = array(
 					</div>
 				</div>
 
+				<!-- 5-Item Single-Open Accordion FAQ -->
 				<div class="dnth-wprh-seo-card">
 					<h2><?php esc_html_e( 'Frequently Asked Questions', 'devnahian' ); ?></h2>
-					<div class="dnth-rhfaq-list">
+					<div class="dnth-rhfaq-list" id="dnth-wprh-faq">
 						<details class="dnth-rhfaq-item" open>
-							<summary><?php esc_html_e( 'Where are robots.txt and .htaccess placed in WordPress?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'Both files belong in the root directory of your WordPress installation alongside wp-config.php and wp-content.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-rhfaq-q-left">
+									<span class="dnth-rhfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Where are robots.txt and .htaccess placed in WordPress?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-rhfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-rhfaq-answer">
+								<p><?php esc_html_e( 'Both files belong in the root directory of your WordPress installation alongside wp-config.php and wp-content.', 'devnahian' ); ?></p>
+							</div>
 						</details>
+
 						<details class="dnth-rhfaq-item">
-							<summary><?php esc_html_e( 'Does robots.txt block pages from being indexed by Google?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'robots.txt prevents crawling, not necessarily indexing if external links point to the URL. Use noindex tags or headers when you want a page excluded from search results.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-rhfaq-q-left">
+									<span class="dnth-rhfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Does robots.txt block pages from being indexed by Google?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-rhfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-rhfaq-answer">
+								<p><?php esc_html_e( 'robots.txt prevents crawling, not necessarily indexing if external links point to the URL. Use noindex tags or headers when you want a page excluded from search results.', 'devnahian' ); ?></p>
+							</div>
 						</details>
+
 						<details class="dnth-rhfaq-item">
-							<summary><?php esc_html_e( 'Will .htaccess work if my WordPress host uses Nginx?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'No. .htaccess is an Apache configuration file; Nginx uses its own server configuration blocks.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-rhfaq-q-left">
+									<span class="dnth-rhfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Will .htaccess work if my WordPress host uses Nginx?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-rhfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-rhfaq-answer">
+								<p><?php esc_html_e( 'No. .htaccess is an Apache configuration file; Nginx uses its own server configuration blocks.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-rhfaq-item">
+							<summary>
+								<span class="dnth-rhfaq-q-left">
+									<span class="dnth-rhfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Should I back up my existing .htaccess file before editing it?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-rhfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-rhfaq-answer">
+								<p><?php esc_html_e( 'Yes. Always keep a backup copy of your working .htaccess file so you can restore it immediately if a server rule conflicts with your hosting environment.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-rhfaq-item">
+							<summary>
+								<span class="dnth-rhfaq-q-left">
+									<span class="dnth-rhfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Can I get help with WordPress server setup or technical SEO?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-rhfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-rhfaq-answer">
+								<p><?php esc_html_e( 'Yes. If you need WordPress server tuning, redirect rules, or technical SEO support, reach out via the contact page.', 'devnahian' ); ?></p>
+								<div class="dnth-rhfaq-cta-box">
+									<span class="dnth-rhfaq-cta-text"><?php esc_html_e( 'Need WordPress server tuning, SEO setup, or a custom tool?', 'devnahian' ); ?></span>
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-rhfaq-cta-btn">
+										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
+										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+									</a>
+								</div>
+							</div>
 						</details>
 					</div>
 				</div>
@@ -638,8 +851,23 @@ $schema_data = array(
 			var fileBadge = document.getElementById('dnth-wprh-file-badge');
 			var recBtn = document.getElementById('dnth-preset-recommended');
 			var minBtn = document.getElementById('dnth-preset-minimal');
+			var faqDetails = document.querySelectorAll('#dnth-wprh-faq details.dnth-rhfaq-item');
 
+			faqDetails.forEach(function(detail) {
+				detail.addEventListener('toggle', function() {
+					if (detail.open) {
+						faqDetails.forEach(function(other) {
+							if (other !== detail && other.open) {
+								other.open = false;
+							}
+						});
+					}
+				});
+			});
+
+			var defaultSitemapUrl = <?php echo wp_json_encode( $default_sitemap ); ?>;
 			var robSitemap = document.getElementById('dnth-rob-sitemap');
+			var robResetSitemapBtn = document.getElementById('dnth-rob-reset-sitemap');
 			var robWpAdmin = document.getElementById('dnth-rob-wpadmin');
 			var robReadme = document.getElementById('dnth-rob-readme');
 			var robSearch = document.getElementById('dnth-rob-search');
@@ -807,6 +1035,13 @@ $schema_data = array(
 					updateOutput();
 				});
 			});
+
+			if (robResetSitemapBtn && robSitemap) {
+				robResetSitemapBtn.addEventListener('click', function() {
+					robSitemap.value = defaultSitemapUrl;
+					updateOutput();
+				});
+			}
 
 			if (recBtn) {
 				recBtn.addEventListener('click', function() { applyPreset(true); });

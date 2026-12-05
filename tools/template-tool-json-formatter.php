@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - JSON Formatter, Validator & Minifier
- * Description: Client-side JSON formatter, syntax validator, and minifier with indentation options, sample payload, copy/download actions, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side JSON formatter, syntax validator, and minifier with indentation & key-sorting options, sample payload, copy/download actions, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
@@ -26,6 +26,8 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	? (string) get_permalink( $tools_hub_page->ID )
 	: home_url( '/free-tools/' );
 
+$contact_page_url = home_url( '/contact/' );
+
 $schema_data = array(
 	'@context' => 'https://schema.org',
 	'@graph'   => array(
@@ -43,7 +45,7 @@ $schema_data = array(
 			),
 			'featureList'         => array(
 				'JSON beautifier with 2-space, 4-space, and tab indentation',
-				'One-click JSON minifier for compact payloads',
+				'One-click JSON minifier and alphabetical key sorting',
 				'Real-time JSON syntax validation and error reporting',
 				'Zero server upload browser-only developer tool',
 			),
@@ -81,6 +83,14 @@ $schema_data = array(
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
 						'text'  => 'No. All JSON validation, formatting, and minification occur locally in your browser.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Can I get help with custom WordPress APIs or developer tools?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Yes. If you need custom WordPress endpoints, theme development, or tailored browser utilities, reach out via the contact page.',
 					),
 				),
 			),
@@ -185,6 +195,25 @@ $schema_data = array(
 			background: #0284c7;
 			border-color: #0284c7;
 			color: #ffffff;
+		}
+		.dnth-jf-toolbar-right {
+			display: flex;
+			align-items: center;
+			gap: 14px;
+			flex-wrap: wrap;
+		}
+		.dnth-jf-check {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			font-size: 12.5px;
+			font-weight: 700;
+			color: #334155;
+			cursor: pointer;
+		}
+		.dnth-jf-check input {
+			accent-color: #0284c7;
+			cursor: pointer;
 		}
 		.dnth-jf-indent-wrap {
 			display: inline-flex;
@@ -366,28 +395,128 @@ $schema_data = array(
 		.dnth-jf-seo-card li + li {
 			margin-top: 8px;
 		}
+
+		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
 		.dnth-jfaq-list {
 			display: flex;
 			flex-direction: column;
-			gap: 10px;
+			gap: 12px;
 		}
 		.dnth-jfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 13px 16px;
+			border-radius: 14px;
 			background: #f8fafc;
+			overflow: hidden;
+			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+		}
+		.dnth-jfaq-item[open] {
+			background: #ffffff;
+			border-color: #7dd3fc;
+			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
 		}
 		.dnth-jfaq-item summary {
-			font-size: 14px;
-			font-weight: 700;
+			list-style: none;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			padding: 15px 18px;
+			font-size: 14.5px;
+			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
+			user-select: none;
 		}
-		.dnth-jfaq-item p {
-			margin: 8px 0 0;
-			font-size: 13.5px;
-			line-height: 1.65;
+		.dnth-jfaq-item summary::-webkit-details-marker {
+			display: none;
+		}
+		.dnth-jfaq-q-left {
+			display: flex;
+			align-items: center;
+			gap: 11px;
+		}
+		.dnth-jfaq-q-icon {
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
+			background: #e0f2fe;
+			color: #0284c7;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+		}
+		.dnth-jfaq-item[open] .dnth-jfaq-q-icon {
+			background: #0284c7;
+			color: #ffffff;
+		}
+		.dnth-jfaq-chevron {
+			width: 28px;
+			height: 28px;
+			border-radius: 8px;
+			background: #ffffff;
+			border: 1px solid #cbd5e1;
 			color: #475569;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+			transition: transform 0.2s ease, background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+		}
+		.dnth-jfaq-item[open] .dnth-jfaq-chevron {
+			transform: rotate(180deg);
+			background: #0f172a;
+			border-color: #0f172a;
+			color: #ffffff;
+		}
+		.dnth-jfaq-answer {
+			padding: 0 18px 16px 59px;
+		}
+		@media (max-width: 600px) {
+			.dnth-jfaq-answer {
+				padding: 0 16px 16px 18px;
+			}
+		}
+		.dnth-jfaq-answer p {
+			margin: 0;
+			font-size: 13.8px;
+			line-height: 1.68;
+			color: #475569;
+		}
+		.dnth-jfaq-cta-box {
+			margin-top: 14px;
+			padding: 15px 18px;
+			border-radius: 12px;
+			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
+			border: 1px solid #bae6fd;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			flex-wrap: wrap;
+		}
+		.dnth-jfaq-cta-text {
+			font-size: 13.5px;
+			font-weight: 700;
+			color: #0f172a;
+		}
+		.dnth-jfaq-cta-btn {
+			display: inline-flex;
+			align-items: center;
+			gap: 7px;
+			padding: 9px 16px;
+			border-radius: 10px;
+			background: #0284c7;
+			color: #ffffff;
+			font-size: 13px;
+			font-weight: 700;
+			text-decoration: none;
+			transition: background 0.16s ease, transform 0.16s ease;
+		}
+		.dnth-jfaq-cta-btn:hover {
+			background: #0369a1;
+			color: #ffffff;
+			transform: translateY(-1px);
 		}
 	</style>
 
@@ -428,13 +557,20 @@ $schema_data = array(
 						<button type="button" class="dnth-jf-btn" id="dnth-jf-sample"><?php esc_html_e( 'Load Sample', 'devnahian' ); ?></button>
 					</div>
 
-					<div class="dnth-jf-indent-wrap">
-						<label for="dnth-jf-indent"><?php esc_html_e( 'Indent:', 'devnahian' ); ?></label>
-						<select id="dnth-jf-indent" class="dnth-jf-select">
-							<option value="2" selected><?php esc_html_e( '2 Spaces', 'devnahian' ); ?></option>
-							<option value="4"><?php esc_html_e( '4 Spaces', 'devnahian' ); ?></option>
-							<option value="tab"><?php esc_html_e( 'Tab', 'devnahian' ); ?></option>
-						</select>
+					<div class="dnth-jf-toolbar-right">
+						<label class="dnth-jf-check">
+							<input type="checkbox" id="dnth-jf-sort-keys" />
+							<span><?php esc_html_e( 'Sort Keys (A–Z)', 'devnahian' ); ?></span>
+						</label>
+
+						<div class="dnth-jf-indent-wrap">
+							<label for="dnth-jf-indent"><?php esc_html_e( 'Indent:', 'devnahian' ); ?></label>
+							<select id="dnth-jf-indent" class="dnth-jf-select">
+								<option value="2" selected><?php esc_html_e( '2 Spaces', 'devnahian' ); ?></option>
+								<option value="4"><?php esc_html_e( '4 Spaces', 'devnahian' ); ?></option>
+								<option value="tab"><?php esc_html_e( 'Tab', 'devnahian' ); ?></option>
+							</select>
+						</div>
 					</div>
 				</div>
 
@@ -506,20 +642,100 @@ $schema_data = array(
 					</div>
 				</div>
 
+				<!-- 5-Item Single-Open Accordion FAQ -->
 				<div class="dnth-jf-seo-card">
 					<h2><?php esc_html_e( 'Frequently Asked Questions', 'devnahian' ); ?></h2>
-					<div class="dnth-jfaq-list">
+					<div class="dnth-jfaq-list" id="dnth-json-faq">
 						<details class="dnth-jfaq-item" open>
-							<summary><?php esc_html_e( 'How does this JSON formatter and validator work?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'It validates and formats your input locally in your browser using JavaScript without sending any data to a remote server.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-jfaq-q-left">
+									<span class="dnth-jfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+									</span>
+									<span><?php esc_html_e( 'How does this JSON formatter and validator work?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-jfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-jfaq-answer">
+								<p><?php esc_html_e( 'It validates and formats your input locally in your browser using JavaScript without sending any data to a remote server.', 'devnahian' ); ?></p>
+							</div>
 						</details>
+
 						<details class="dnth-jfaq-item">
-							<summary><?php esc_html_e( 'Why is standard JSON strict about quotes and commas?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'Standard JSON follows RFC 8259 rules, requiring double quotes for keys and strings and disallowing trailing commas.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-jfaq-q-left">
+									<span class="dnth-jfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Why is standard JSON strict about quotes and commas?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-jfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-jfaq-answer">
+								<p><?php esc_html_e( 'Standard JSON follows RFC 8259 rules, requiring double quotes for keys and strings and disallowing trailing commas.', 'devnahian' ); ?></p>
+							</div>
 						</details>
+
 						<details class="dnth-jfaq-item">
-							<summary><?php esc_html_e( 'Is my JSON payload stored or logged on this website?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'No. Everything happens client-side in your browser with zero server storage.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-jfaq-q-left">
+									<span class="dnth-jfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="14" y2="12"/><line x1="4" y1="18" x2="18" y2="18"/></svg>
+									</span>
+									<span><?php esc_html_e( 'When should I minify JSON instead of beautifying it?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-jfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-jfaq-answer">
+								<p><?php esc_html_e( 'Beautifying makes JSON easier for humans to read and debug, while minifying removes extra whitespace to reduce payload size during API responses or configuration storage.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-jfaq-item">
+							<summary>
+								<span class="dnth-jfaq-q-left">
+									<span class="dnth-jfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Is my JSON payload stored or logged on this website?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-jfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-jfaq-answer">
+								<p><?php esc_html_e( 'No. Everything happens client-side in your browser with zero server storage.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-jfaq-item">
+							<summary>
+								<span class="dnth-jfaq-q-left">
+									<span class="dnth-jfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Can I get help with custom WordPress APIs or developer tools?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-jfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-jfaq-answer">
+								<p><?php esc_html_e( 'Yes. If you need custom WordPress endpoints, theme development, or tailored browser utilities, reach out via the contact page.', 'devnahian' ); ?></p>
+								<div class="dnth-jfaq-cta-box">
+									<span class="dnth-jfaq-cta-text"><?php esc_html_e( 'Need custom WordPress APIs or a tailored developer tool?', 'devnahian' ); ?></span>
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-jfaq-cta-btn">
+										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
+										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+									</a>
+								</div>
+							</div>
 						</details>
 					</div>
 				</div>
@@ -536,6 +752,7 @@ $schema_data = array(
 			var beautifyBtn = document.getElementById('dnth-jf-beautify');
 			var minifyBtn = document.getElementById('dnth-jf-minify');
 			var sampleBtn = document.getElementById('dnth-jf-sample');
+			var sortKeysEl = document.getElementById('dnth-jf-sort-keys');
 			var indentEl = document.getElementById('dnth-jf-indent');
 			var clearBtn = document.getElementById('dnth-jf-clear');
 			var useOutBtn = document.getElementById('dnth-jf-use-out');
@@ -549,6 +766,19 @@ $schema_data = array(
 			var inSizeEl = document.getElementById('dnth-jf-in-size');
 			var outSizeEl = document.getElementById('dnth-jf-out-size');
 			var diffLabel = document.getElementById('dnth-jf-diff-label');
+			var faqDetails = document.querySelectorAll('#dnth-json-faq details.dnth-jfaq-item');
+
+			faqDetails.forEach(function(detail) {
+				detail.addEventListener('toggle', function() {
+					if (detail.open) {
+						faqDetails.forEach(function(other) {
+							if (other !== detail && other.open) {
+								other.open = false;
+							}
+						});
+					}
+				});
+			});
 
 			var samplePayload = {
 				id: 104,
@@ -560,6 +790,20 @@ $schema_data = array(
 				},
 				tags: ['wordpress', 'json', 'developer']
 			};
+
+			function sortObjectKeys(val) {
+				if (Array.isArray(val)) {
+					return val.map(sortObjectKeys);
+				}
+				if (val !== null && typeof val === 'object') {
+					var sorted = {};
+					Object.keys(val).sort().forEach(function(k) {
+						sorted[k] = sortObjectKeys(val[k]);
+					});
+					return sorted;
+				}
+				return val;
+			}
 
 			function formatBytes(bytes) {
 				if (!bytes || bytes <= 0) return '0 B';
@@ -625,6 +869,9 @@ $schema_data = array(
 
 				try {
 					var parsed = JSON.parse(raw);
+					if (sortKeysEl && sortKeysEl.checked) {
+						parsed = sortObjectKeys(parsed);
+					}
 					var kind = Array.isArray(parsed) ? 'Root: Array (' + parsed.length + ' items)' : (parsed !== null && typeof parsed === 'object' ? 'Root: Object (' + Object.keys(parsed).length + ' keys)' : 'Root: ' + typeof parsed);
 					var formatted = mode === 'minify'
 						? JSON.stringify(parsed)
@@ -652,6 +899,9 @@ $schema_data = array(
 					inputEl.value = JSON.stringify(samplePayload, null, 2);
 					runTransform('beautify');
 				});
+			}
+			if (sortKeysEl) {
+				sortKeysEl.addEventListener('change', function() { runTransform('beautify'); });
 			}
 			if (indentEl) {
 				indentEl.addEventListener('change', function() { runTransform('beautify'); });

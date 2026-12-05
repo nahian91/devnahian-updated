@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - JSON-LD Schema Markup Generator
- * Description: Client-side JSON-LD structured data generator for FAQPage, Article, LocalBusiness, and Product schemas with live validation, copy/download tools, and theme-matched breadcrumb.
+ * Description: Client-side JSON-LD structured data generator for FAQPage, Article, LocalBusiness, and Product schemas with live validation, copy/download tools, 5-item single-open FAQ with CTA, and theme-matched breadcrumb.
  *
  * @package devnahian
  */
@@ -25,6 +25,8 @@ if ( ! ( $tools_hub_page instanceof WP_Post ) ) {
 $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hub_page->post_status )
 	? (string) get_permalink( $tools_hub_page->ID )
 	: home_url( '/free-tools/' );
+
+$contact_page_url = home_url( '/contact/' );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -81,6 +83,14 @@ $schema_data = array(
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
 						'text'  => 'No. All JSON-LD generation and validation run locally in your browser with no server storage.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Can I get help with custom schema markup or WordPress SEO setup?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Yes. If you need custom structured data, WordPress template integration, or technical SEO support, reach out via the contact page.',
 					),
 				),
 			),
@@ -455,28 +465,128 @@ $schema_data = array(
 		.dnth-schema-seo-card li + li {
 			margin-top: 8px;
 		}
+
+		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
 		.dnth-sfaq-list {
 			display: flex;
 			flex-direction: column;
-			gap: 10px;
+			gap: 12px;
 		}
 		.dnth-sfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 13px 16px;
+			border-radius: 14px;
 			background: #f8fafc;
+			overflow: hidden;
+			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+		}
+		.dnth-sfaq-item[open] {
+			background: #ffffff;
+			border-color: #7dd3fc;
+			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
 		}
 		.dnth-sfaq-item summary {
-			font-size: 14px;
-			font-weight: 700;
+			list-style: none;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			padding: 15px 18px;
+			font-size: 14.5px;
+			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
+			user-select: none;
 		}
-		.dnth-sfaq-item p {
-			margin: 8px 0 0;
-			font-size: 13.5px;
-			line-height: 1.65;
+		.dnth-sfaq-item summary::-webkit-details-marker {
+			display: none;
+		}
+		.dnth-sfaq-q-left {
+			display: flex;
+			align-items: center;
+			gap: 11px;
+		}
+		.dnth-sfaq-q-icon {
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
+			background: #eef2ff;
+			color: #3730a3;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+		}
+		.dnth-sfaq-item[open] .dnth-sfaq-q-icon {
+			background: #0284c7;
+			color: #ffffff;
+		}
+		.dnth-sfaq-chevron {
+			width: 28px;
+			height: 28px;
+			border-radius: 8px;
+			background: #ffffff;
+			border: 1px solid #cbd5e1;
 			color: #475569;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+			transition: transform 0.2s ease, background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+		}
+		.dnth-sfaq-item[open] .dnth-sfaq-chevron {
+			transform: rotate(180deg);
+			background: #0f172a;
+			border-color: #0f172a;
+			color: #ffffff;
+		}
+		.dnth-sfaq-answer {
+			padding: 0 18px 16px 59px;
+		}
+		@media (max-width: 600px) {
+			.dnth-sfaq-answer {
+				padding: 0 16px 16px 18px;
+			}
+		}
+		.dnth-sfaq-answer p {
+			margin: 0;
+			font-size: 13.8px;
+			line-height: 1.68;
+			color: #475569;
+		}
+		.dnth-sfaq-cta-box {
+			margin-top: 14px;
+			padding: 15px 18px;
+			border-radius: 12px;
+			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
+			border: 1px solid #bae6fd;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			flex-wrap: wrap;
+		}
+		.dnth-sfaq-cta-text {
+			font-size: 13.5px;
+			font-weight: 700;
+			color: #0f172a;
+		}
+		.dnth-sfaq-cta-btn {
+			display: inline-flex;
+			align-items: center;
+			gap: 7px;
+			padding: 9px 16px;
+			border-radius: 10px;
+			background: #0284c7;
+			color: #ffffff;
+			font-size: 13px;
+			font-weight: 700;
+			text-decoration: none;
+			transition: background 0.16s ease, transform 0.16s ease;
+		}
+		.dnth-sfaq-cta-btn:hover {
+			background: #0369a1;
+			color: #ffffff;
+			transform: translateY(-1px);
 		}
 	</style>
 
@@ -622,6 +732,9 @@ $schema_data = array(
 								<button type="button" class="dnth-sbtn-copy" id="dnth-s-copy-btn">
 									<span id="dnth-s-copy-label"><?php esc_html_e( 'Copy Script Tag', 'devnahian' ); ?></span>
 								</button>
+								<button type="button" class="dnth-sbtn-secondary" id="dnth-s-copy-json-btn">
+									<span id="dnth-s-copy-json-label"><?php esc_html_e( 'Copy Raw JSON', 'devnahian' ); ?></span>
+								</button>
 								<button type="button" class="dnth-sbtn-secondary" id="dnth-s-dl-btn"><?php esc_html_e( 'Download .JSON', 'devnahian' ); ?></button>
 							</div>
 						</div>
@@ -658,20 +771,100 @@ $schema_data = array(
 					</div>
 				</div>
 
+				<!-- 5-Item Single-Open Accordion FAQ -->
 				<div class="dnth-schema-seo-card">
 					<h2><?php esc_html_e( 'Frequently Asked Questions', 'devnahian' ); ?></h2>
-					<div class="dnth-sfaq-list">
+					<div class="dnth-sfaq-list" id="dnth-schema-faq">
 						<details class="dnth-sfaq-item" open>
-							<summary><?php esc_html_e( 'Where should I paste generated JSON-LD schema on a website?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'You can place the script type="application/ld+json" tag inside the head or body of the target page, or output it through your theme template or SEO setup.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-sfaq-q-left">
+									<span class="dnth-sfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Where should I paste generated JSON-LD schema on a website?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-sfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-sfaq-answer">
+								<p><?php esc_html_e( 'You can place the script type="application/ld+json" tag inside the head or body of the target page, or output it through your theme template or SEO setup.', 'devnahian' ); ?></p>
+							</div>
 						</details>
+
 						<details class="dnth-sfaq-item">
-							<summary><?php esc_html_e( 'Does JSON-LD schema guarantee rich results in Google Search?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'No. Valid JSON-LD makes your page eligible for rich result features, while Google determines when and how rich snippets appear.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-sfaq-q-left">
+									<span class="dnth-sfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Does JSON-LD schema guarantee rich results in Google Search?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-sfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-sfaq-answer">
+								<p><?php esc_html_e( 'No. Valid JSON-LD makes your page eligible for rich result features, while Google determines when and how rich snippets appear.', 'devnahian' ); ?></p>
+							</div>
 						</details>
+
 						<details class="dnth-sfaq-item">
-							<summary><?php esc_html_e( 'Are my inputs saved on this server?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'No. Everything runs locally in your browser with zero server storage.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-sfaq-q-left">
+									<span class="dnth-sfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+									</span>
+									<span><?php esc_html_e( 'How do I test my generated JSON-LD code before publishing?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-sfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-sfaq-answer">
+								<p><?php esc_html_e( 'Paste your code into Google’s Rich Results Test and the Schema.org validator to check for syntax issues or missing recommended properties.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-sfaq-item">
+							<summary>
+								<span class="dnth-sfaq-q-left">
+									<span class="dnth-sfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Are my business or product details stored on this website?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-sfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-sfaq-answer">
+								<p><?php esc_html_e( 'No. Everything runs locally in your browser with zero server storage.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-sfaq-item">
+							<summary>
+								<span class="dnth-sfaq-q-left">
+									<span class="dnth-sfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Can I get help with custom schema markup or WordPress SEO setup?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-sfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-sfaq-answer">
+								<p><?php esc_html_e( 'Yes. If you need custom structured data, WordPress template integration, or technical SEO support, reach out via the contact page.', 'devnahian' ); ?></p>
+								<div class="dnth-sfaq-cta-box">
+									<span class="dnth-sfaq-cta-text"><?php esc_html_e( 'Need custom WordPress schema, SEO setup, or a tailored tool?', 'devnahian' ); ?></span>
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-sfaq-cta-btn">
+										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
+										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+									</a>
+								</div>
+							</div>
 						</details>
 					</div>
 				</div>
@@ -690,9 +883,24 @@ $schema_data = array(
 			var outputArea = document.getElementById('dnth-schema-output');
 			var copyBtn = document.getElementById('dnth-s-copy-btn');
 			var copyLabel = document.getElementById('dnth-s-copy-label');
+			var copyJsonBtn = document.getElementById('dnth-s-copy-json-btn');
+			var copyJsonLabel = document.getElementById('dnth-s-copy-json-label');
 			var dlBtn = document.getElementById('dnth-s-dl-btn');
 			var byteInfo = document.getElementById('dnth-s-byte-info');
 			var validBadge = document.getElementById('dnth-s-valid-badge');
+			var faqDetails = document.querySelectorAll('#dnth-schema-faq details.dnth-sfaq-item');
+
+			faqDetails.forEach(function(detail) {
+				detail.addEventListener('toggle', function() {
+					if (detail.open) {
+						faqDetails.forEach(function(other) {
+							if (other !== detail && other.open) {
+								other.open = false;
+							}
+						});
+					}
+				});
+			});
 
 			var currentType = 'FAQPage';
 			var faqItems = [
@@ -828,14 +1036,19 @@ $schema_data = array(
 				return prdObj;
 			}
 
-			function validateOutputText(rawText) {
+			function extractJsonCandidate(rawText) {
 				var trimmed = String(rawText || '').trim();
-				var jsonCandidate = trimmed;
 				var openMatch = trimmed.match(/^<script[^>]*>/i);
 				var closeMatch = trimmed.match(/<\/script>$/i);
 				if (openMatch && closeMatch) {
-					jsonCandidate = trimmed.slice(openMatch[0].length, trimmed.length - closeMatch[0].length).trim();
+					return trimmed.slice(openMatch[0].length, trimmed.length - closeMatch[0].length).trim();
 				}
+				return trimmed;
+			}
+
+			function validateOutputText(rawText) {
+				var trimmed = String(rawText || '').trim();
+				var jsonCandidate = extractJsonCandidate(trimmed);
 
 				try {
 					JSON.parse(jsonCandidate);
@@ -864,6 +1077,24 @@ $schema_data = array(
 					outputArea.value = wrapped;
 				}
 				validateOutputText(wrapped);
+			}
+
+			function copyToClipboard(text, onDone) {
+				if (!text) return;
+				if (navigator.clipboard && navigator.clipboard.writeText) {
+					navigator.clipboard.writeText(text).then(onDone).catch(onDone);
+				} else {
+					var ta = document.createElement('textarea');
+					ta.value = text;
+					ta.setAttribute('readonly', '');
+					ta.style.position = 'absolute';
+					ta.style.left = '-9999px';
+					document.body.appendChild(ta);
+					ta.select();
+					document.execCommand('copy');
+					document.body.removeChild(ta);
+					onDone();
+				}
 			}
 
 			typeBtns.forEach(function(btn) {
@@ -928,35 +1159,30 @@ $schema_data = array(
 
 			if (copyBtn && outputArea) {
 				copyBtn.addEventListener('click', function() {
-					var val = outputArea.value;
-					if (!val) return;
-					if (navigator.clipboard && navigator.clipboard.writeText) {
-						navigator.clipboard.writeText(val).then(function() {
-							if (copyLabel) copyLabel.textContent = 'Copied!';
-							setTimeout(function() {
-								if (copyLabel) copyLabel.textContent = 'Copy Script Tag';
-							}, 1500);
-						});
-					} else {
-						outputArea.select();
-						document.execCommand('copy');
+					copyToClipboard(outputArea.value, function() {
 						if (copyLabel) copyLabel.textContent = 'Copied!';
 						setTimeout(function() {
 							if (copyLabel) copyLabel.textContent = 'Copy Script Tag';
 						}, 1500);
-					}
+					});
+				});
+			}
+
+			if (copyJsonBtn && outputArea) {
+				copyJsonBtn.addEventListener('click', function() {
+					var rawJson = extractJsonCandidate(outputArea.value);
+					copyToClipboard(rawJson, function() {
+						if (copyJsonLabel) copyJsonLabel.textContent = 'Copied!';
+						setTimeout(function() {
+							if (copyJsonLabel) copyJsonLabel.textContent = 'Copy Raw JSON';
+						}, 1500);
+					});
 				});
 			}
 
 			if (dlBtn && outputArea) {
 				dlBtn.addEventListener('click', function() {
-					var raw = outputArea.value.trim();
-					var cleanJson = raw;
-					var openM = raw.match(/^<script[^>]*>/i);
-					var closeM = raw.match(/<\/script>$/i);
-					if (openM && closeM) {
-						cleanJson = raw.slice(openM[0].length, raw.length - closeM[0].length).trim();
-					}
+					var cleanJson = extractJsonCandidate(outputArea.value);
 					var blob = new Blob([cleanJson], { type: 'application/json' });
 					var url = URL.createObjectURL(blob);
 					var a = document.createElement('a');

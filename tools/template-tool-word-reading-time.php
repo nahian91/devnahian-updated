@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - Word, Character & Reading Time Counter
- * Description: Client-side word counter, character counter, reading and speaking time estimator, and keyword frequency checker with theme-matched breadcrumb and SEO schema.
+ * Description: Client-side word counter, character counter, reading and speaking time estimator, and keyword frequency checker with 5-item single-open FAQ, contact CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
@@ -25,6 +25,8 @@ if ( ! ( $tools_hub_page instanceof WP_Post ) ) {
 $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hub_page->post_status )
 	? (string) get_permalink( $tools_hub_page->ID )
 	: home_url( '/free-tools/' );
+
+$contact_page_url = home_url( '/contact/' );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -71,7 +73,7 @@ $schema_data = array(
 					'@type'          => 'Question',
 					'name'           => 'Why check top keyword frequency in a draft?',
 					'acceptedAnswer' => array(
-					'@type' => 'Answer',
+						'@type' => 'Answer',
 						'text'  => 'Checking frequent terms helps spot repetitive phrasing early so you can vary vocabulary naturally.',
 					),
 				),
@@ -81,6 +83,14 @@ $schema_data = array(
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
 						'text'  => 'No. Every count and keyword calculation runs locally inside your browser.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Can I request a custom writing or WordPress utility?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Yes. If you need custom content tools, WordPress features, or tailored web development support, reach out via the contact page.',
 					),
 				),
 			),
@@ -382,28 +392,128 @@ $schema_data = array(
 		.dnth-wc-seo-card li + li {
 			margin-top: 8px;
 		}
+
+		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
 		.dnth-wfaq-list {
 			display: flex;
 			flex-direction: column;
-			gap: 10px;
+			gap: 12px;
 		}
 		.dnth-wfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 13px 16px;
+			border-radius: 14px;
 			background: #f8fafc;
+			overflow: hidden;
+			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+		}
+		.dnth-wfaq-item[open] {
+			background: #ffffff;
+			border-color: #7dd3fc;
+			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
 		}
 		.dnth-wfaq-item summary {
-			font-size: 14px;
-			font-weight: 700;
+			list-style: none;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			padding: 15px 18px;
+			font-size: 14.5px;
+			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
+			user-select: none;
 		}
-		.dnth-wfaq-item p {
-			margin: 8px 0 0;
-			font-size: 13.5px;
-			line-height: 1.65;
+		.dnth-wfaq-item summary::-webkit-details-marker {
+			display: none;
+		}
+		.dnth-wfaq-q-left {
+			display: flex;
+			align-items: center;
+			gap: 11px;
+		}
+		.dnth-wfaq-q-icon {
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
+			background: #eff6ff;
+			color: #1d4ed8;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+		}
+		.dnth-wfaq-item[open] .dnth-wfaq-q-icon {
+			background: #0284c7;
+			color: #ffffff;
+		}
+		.dnth-wfaq-chevron {
+			width: 28px;
+			height: 28px;
+			border-radius: 8px;
+			background: #ffffff;
+			border: 1px solid #cbd5e1;
 			color: #475569;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+			transition: transform 0.2s ease, background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+		}
+		.dnth-wfaq-item[open] .dnth-wfaq-chevron {
+			transform: rotate(180deg);
+			background: #0f172a;
+			border-color: #0f172a;
+			color: #ffffff;
+		}
+		.dnth-wfaq-answer {
+			padding: 0 18px 16px 59px;
+		}
+		@media (max-width: 600px) {
+			.dnth-wfaq-answer {
+				padding: 0 16px 16px 18px;
+			}
+		}
+		.dnth-wfaq-answer p {
+			margin: 0;
+			font-size: 13.8px;
+			line-height: 1.68;
+			color: #475569;
+		}
+		.dnth-wfaq-cta-box {
+			margin-top: 14px;
+			padding: 15px 18px;
+			border-radius: 12px;
+			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
+			border: 1px solid #bae6fd;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			flex-wrap: wrap;
+		}
+		.dnth-wfaq-cta-text {
+			font-size: 13.5px;
+			font-weight: 700;
+			color: #0f172a;
+		}
+		.dnth-wfaq-cta-btn {
+			display: inline-flex;
+			align-items: center;
+			gap: 7px;
+			padding: 9px 16px;
+			border-radius: 10px;
+			background: #0284c7;
+			color: #ffffff;
+			font-size: 13px;
+			font-weight: 700;
+			text-decoration: none;
+			transition: background 0.16s ease, transform 0.16s ease;
+		}
+		.dnth-wfaq-cta-btn:hover {
+			background: #0369a1;
+			color: #ffffff;
+			transform: translateY(-1px);
 		}
 	</style>
 
@@ -463,6 +573,7 @@ $schema_data = array(
 							<h2><?php esc_html_e( 'Your Text', 'devnahian' ); ?></h2>
 							<div class="dnth-wc-btns">
 								<button type="button" class="dnth-wc-btn" id="dnth-wc-clean-spaces"><?php esc_html_e( 'Trim Spaces', 'devnahian' ); ?></button>
+								<button type="button" class="dnth-wc-btn" id="dnth-wc-reset"><?php esc_html_e( 'Reset Sample', 'devnahian' ); ?></button>
 								<button type="button" class="dnth-wc-btn" id="dnth-wc-clear"><?php esc_html_e( 'Clear', 'devnahian' ); ?></button>
 								<button type="button" class="dnth-wc-btn is-dark" id="dnth-wc-copy">
 									<span id="dnth-wc-copy-label"><?php esc_html_e( 'Copy Text', 'devnahian' ); ?></span>
@@ -523,20 +634,100 @@ $schema_data = array(
 					</div>
 				</div>
 
+				<!-- 5-Item Single-Open Accordion FAQ -->
 				<div class="dnth-wc-seo-card">
 					<h2><?php esc_html_e( 'Frequently Asked Questions', 'devnahian' ); ?></h2>
-					<div class="dnth-wfaq-list">
+					<div class="dnth-wfaq-list" id="dnth-wc-faq">
 						<details class="dnth-wfaq-item" open>
-							<summary><?php esc_html_e( 'How is reading time calculated in this counter?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'It estimates reading time from your word count at roughly 225 words per minute, showing 1 min for short non-empty drafts.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-wfaq-q-left">
+									<span class="dnth-wfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+									</span>
+									<span><?php esc_html_e( 'How is reading time calculated in this counter?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-wfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-wfaq-answer">
+								<p><?php esc_html_e( 'It estimates reading time from your word count at roughly 225 words per minute, showing 1 min for short non-empty drafts.', 'devnahian' ); ?></p>
+							</div>
 						</details>
+
 						<details class="dnth-wfaq-item">
-							<summary><?php esc_html_e( 'Does the tool count characters with and without spaces separately?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'Yes. Both total characters and characters excluding whitespace are displayed.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-wfaq-q-left">
+									<span class="dnth-wfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Does the tool count characters with and without spaces separately?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-wfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-wfaq-answer">
+								<p><?php esc_html_e( 'Yes. Both total characters and characters excluding whitespace are displayed.', 'devnahian' ); ?></p>
+							</div>
 						</details>
+
 						<details class="dnth-wfaq-item">
-							<summary><?php esc_html_e( 'Is my text sent to or saved on a server?', 'devnahian' ); ?></summary>
-							<p><?php esc_html_e( 'No. All counting and word-frequency analysis run locally inside your browser.', 'devnahian' ); ?></p>
+							<summary>
+								<span class="dnth-wfaq-q-left">
+									<span class="dnth-wfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Why check top keyword frequency in a draft?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-wfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-wfaq-answer">
+								<p><?php esc_html_e( 'Checking frequent terms helps spot repetitive phrasing early so you can vary vocabulary naturally.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-wfaq-item">
+							<summary>
+								<span class="dnth-wfaq-q-left">
+									<span class="dnth-wfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Is my text sent to or saved on a server?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-wfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-wfaq-answer">
+								<p><?php esc_html_e( 'No. All counting and word-frequency analysis run locally inside your browser.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-wfaq-item">
+							<summary>
+								<span class="dnth-wfaq-q-left">
+									<span class="dnth-wfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Can I request a custom writing or WordPress utility?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-wfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-wfaq-answer">
+								<p><?php esc_html_e( 'Yes. If you need custom content tools, WordPress features, or tailored web development support, reach out via the contact page.', 'devnahian' ); ?></p>
+								<div class="dnth-wfaq-cta-box">
+									<span class="dnth-wfaq-cta-text"><?php esc_html_e( 'Need custom WordPress tools or editorial utilities?', 'devnahian' ); ?></span>
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
+										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
+										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+									</a>
+								</div>
+							</div>
 						</details>
 					</div>
 				</div>
@@ -560,9 +751,25 @@ $schema_data = array(
 			var kwListEl = document.getElementById('dnth-wc-kw-list');
 
 			var cleanSpacesBtn = document.getElementById('dnth-wc-clean-spaces');
+			var resetBtn = document.getElementById('dnth-wc-reset');
 			var clearBtn = document.getElementById('dnth-wc-clear');
 			var copyBtn = document.getElementById('dnth-wc-copy');
 			var copyLabel = document.getElementById('dnth-wc-copy-label');
+			var faqDetails = document.querySelectorAll('#dnth-wc-faq details.dnth-wfaq-item');
+
+			faqDetails.forEach(function(detail) {
+				detail.addEventListener('toggle', function() {
+					if (detail.open) {
+						faqDetails.forEach(function(other) {
+							if (other !== detail && other.open) {
+								other.open = false;
+							}
+						});
+					}
+				});
+			});
+
+			var sampleText = 'Fast client-side tools help creators, writers, and developers work without waiting on slow server uploads. Keep paragraphs focused, check reading length before publishing, and edit with clarity.';
 
 			function formatMinutes(words, wpm) {
 				if (!words) return '0 min';
@@ -640,6 +847,13 @@ $schema_data = array(
 						.replace(/[ \t]+/g, ' ')
 						.replace(/\n{3,}/g, '\n\n')
 						.trim();
+					updateCounts();
+				});
+			}
+
+			if (resetBtn && inputEl) {
+				resetBtn.addEventListener('click', function() {
+					inputEl.value = sampleText;
 					updateCounts();
 				});
 			}
