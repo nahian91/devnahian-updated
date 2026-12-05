@@ -5,7 +5,8 @@
  * Bot/Prefetch Filtering, Site-Timezone Midnight Reset (12:00 AM BD Time),
  * Post Milestones (+N Today) + Today Top 20 Cards with Overall Rank & Movement Sign,
  * Leaderboard with Period Top 20, Category Filter, Post Search Box & 7-Day Trending List,
- * and Pages & CPT Views (excluding lessons, sorted by Today Views).
+ * Pages & CPT Views (excluding lessons, sorted by Today Views),
+ * and Last-Tab 30-Day Daily Views with Total, Post & Page/CPT Day-over-Day Comparison.
  *
  * @package devnahian
  */
@@ -261,6 +262,25 @@ function devnahian_rest_record_accurate_view( WP_REST_Request $request ) {
 		}
 		update_option( 'dnth_today_page_views', $page_daily, false );
 
+		$page_history = get_option( 'dnth_daily_page_view_log', array() );
+		if ( ! is_array( $page_history ) ) {
+			$page_history = array();
+		}
+		if ( ! isset( $page_history[ $today_date ] ) || ! is_array( $page_history[ $today_date ] ) ) {
+			$page_history[ $today_date ] = array();
+		}
+		$page_history[ $today_date ][ $post_id ] = absint( $page_history[ $today_date ][ $post_id ] ?? 0 ) + 1;
+
+		if ( count( $page_history ) > 35 ) {
+			$cutoff_key = devnahian_analytics_date_key( '-35 days' );
+			foreach ( array_keys( $page_history ) as $log_date ) {
+				if ( (string) $log_date < $cutoff_key ) {
+					unset( $page_history[ $log_date ] );
+				}
+			}
+		}
+		update_option( 'dnth_daily_page_view_log', $page_history, false );
+
 		return new WP_REST_Response( array( 'counted' => true, 'type' => $post_type ), 200 );
 	}
 
@@ -371,6 +391,137 @@ function devnahian_get_window_post_views( $days, $offset_days = 0 ) {
 	}
 
 	return $totals;
+}
+
+/**
+ * Build last 30 days (plus 1 prior reference day for Day 30 comparison) per-day breakdown
+ * for Total Views, Post Views, and Page/CPT Views.
+ *
+ * @return array<int,array<string,mixed>> Rows ordered from most recent day (Today) to 30 days ago.
+ */
+function devnahian_get_last_30_days_comparison_rows() {
+	$post_history = get_option( 'dnth_daily_post_view_log', array() );
+	if ( ! is_array( $post_history ) ) {
+		$post_history = array();
+	}
+
+	$today_str = devnahian_analytics_date_key( 'now' );
+	$today_opt = get_option( 'dnth_today_post_views', array() );
+	if ( is_array( $today_opt ) && ( $today_opt['date'] ?? '' ) === $today_str ) {
+		$opt_views = absint( $today_opt['views'] ?? 0 );
+		$log_views = 0;
+		if ( ! empty( $post_history[ $today_str ] ) && is_array( $post_history[ $today_str ] ) ) {
+			foreach ( $post_history[ $today_str ] as $c ) {
+				$log_views += absint( $c );
+			}
+		}
+		if ( $opt_views > $log_views && ! empty( $today_opt['post_ids'] ) && is_array( $today_opt['post_ids'] ) ) {
+			$post_history[ $today_str ] = $today_opt['post_ids'];
+		}
+	}
+
+	$page_history = get_option( 'dnth_daily_page_view_log', array() );
+	if ( ! is_array( $page_history ) ) {
+		$page_history = array();
+	}
+
+	$page_today_opt = get_option( 'dnth_today_page_views', array() );
+	if ( is_array( $page_today_opt ) && ( $page_today_opt['date'] ?? '' ) === $today_str && ! empty( $page_today_opt['page_ids'] ) && is_array( $page_today_opt['page_ids'] ) ) {
+		if ( empty( $page_history[ $today_str ] ) ) {
+			$page_history[ $today_str ] = $page_today_opt['page_ids'];
+		}
+	}
+
+	// Fetch 31 days (offset 0..30) so day offset 29 can compare against day offset 30.
+	$day_totals = array();
+	for ( $offset = 0; $offset <= 30; $offset++ ) {
+		$date_key = devnahian_analytics_date_key( '-' . $offset . ' days' );
+
+		$p_views = 0;
+		if ( ! empty( $post_history[ $date_key ] ) && is_array( $post_history[ $date_key ] ) ) {
+			foreach ( $post_history[ $date_key ] as $cnt ) {
+				$p_views += absint( $cnt );
+			}
+		}
+
+		$pg_views = 0;
+		if ( ! empty( $page_history[ $date_key ] ) && is_array( $page_history[ $date_key ] ) ) {
+			foreach ( $page_history[ $date_key ] as $cnt ) {
+				$pg_views += absint( $cnt );
+			}
+		}
+
+		$day_totals[ $offset ] = array(
+			'date_key'   => $date_key,
+			'post_views' => $p_views,
+			'page_views' => $pg_views,
+			'total_view' => $p_views + $pg_views,
+		);
+	}
+
+	$rows = array();
+	for ( $i = 0; $i < 30; $i++ ) {
+		$curr = $day_totals[ $i ];
+		$prev = $day_totals[ $i + 1 ];
+
+		$total_curr = (int) $curr['total_view'];
+		$total_prev = (int) $prev['total_view'];
+		$total_diff = $total_curr - $total_prev;
+
+		$post_curr = (int) $curr['post_views'];
+		$post_prev = (int) $prev['post_views'];
+		$post_diff = $post_curr - $post_prev;
+
+		$page_curr = (int) $curr['page_views'];
+		$page_prev = (int) $prev['page_views'];
+		$page_diff = $page_curr - $page_prev;
+
+		$pct_change = null;
+		if ( $total_prev > 0 ) {
+			$pct_change = round( ( $total_diff / $total_prev ) * 100, 1 );
+		} elseif ( $total_curr > 0 ) {
+			$pct_change = 100.0;
+		}
+
+		$rows[] = array(
+			'day_num'     => $i + 1,
+			'date_key'    => (string) $curr['date_key'],
+			'is_today'    => ( 0 === $i ),
+			'total_views' => $total_curr,
+			'total_diff'  => $total_diff,
+			'post_views'  => $post_curr,
+			'post_diff'   => $post_diff,
+			'page_views'  => $page_curr,
+			'page_diff'   => $page_diff,
+			'prev_total'  => $total_prev,
+			'pct_change'  => $pct_change,
+		);
+	}
+
+	return $rows;
+}
+
+/**
+ * Render day-over-day comparison delta badge for a metric.
+ *
+ * @param int $diff Difference vs previous day.
+ * @return string HTML markup.
+ */
+function devnahian_render_day_diff_badge( $diff ) {
+	$diff = (int) $diff;
+	if ( $diff > 0 ) {
+		return sprintf(
+			'<span class="dnth-day-delta is-up">&#9650; +%s</span>',
+			esc_html( number_format_i18n( $diff ) )
+		);
+	}
+	if ( $diff < 0 ) {
+		return sprintf(
+			'<span class="dnth-day-delta is-down">&#9660; %s</span>',
+			esc_html( number_format_i18n( $diff ) )
+		);
+	}
+	return '<span class="dnth-day-delta is-flat">&#8212; 0</span>';
 }
 
 /**
@@ -1151,6 +1302,11 @@ function devnahian_render_post_analytics_page() {
 			'compare' => __( 'Ordered by Today Views • Pages & Custom Post Types (lessons excluded)', 'devnahian' ),
 			'empty'   => __( 'No published pages or custom post types found.', 'devnahian' ),
 		),
+		'days30'      => array(
+			'label'   => __( '30-Day Daily Views', 'devnahian' ),
+			'compare' => __( 'Per-day Total Views, Post Views & Page/CPT Views compared against previous day', 'devnahian' ),
+			'empty'   => __( 'No daily view data recorded yet.', 'devnahian' ),
+		),
 	);
 
 	if ( ! isset( $allowed_tabs[ $active_period ] ) ) {
@@ -1319,6 +1475,19 @@ function devnahian_render_post_analytics_page() {
 	$pages_rows = array();
 	if ( 'pages' === $active_period ) {
 		$pages_rows = devnahian_get_page_views_rows();
+	}
+
+	$days30_rows = array();
+	$sum_30d_all = 0;
+	$sum_30d_pst = 0;
+	$sum_30d_pg  = 0;
+	if ( 'days30' === $active_period ) {
+		$days30_rows = devnahian_get_last_30_days_comparison_rows();
+		foreach ( $days30_rows as $d_row ) {
+			$sum_30d_all += (int) $d_row['total_views'];
+			$sum_30d_pst += (int) $d_row['post_views'];
+			$sum_30d_pg  += (int) $d_row['page_views'];
+		}
 	}
 
 	$base_url = admin_url( 'edit.php?page=devnahian-post-analytics' );
@@ -2328,6 +2497,80 @@ function devnahian_render_post_analytics_page() {
 				border-color: #0f172a;
 				color: #ffffff;
 			}
+
+			/* Last Tab: 30-Day Daily Comparison Styles */
+			.dnth-30d-summary {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+				gap: 14px;
+				margin-bottom: 20px;
+			}
+			.dnth-30d-sum-card {
+				background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
+				border: 1px solid #e2e8f0;
+				border-radius: 14px;
+				padding: 16px 18px;
+			}
+			.dnth-30d-sum-card span {
+				display: block;
+				font-size: 12px;
+				font-weight: 700;
+				color: #64748b;
+				margin-bottom: 6px;
+			}
+			.dnth-30d-sum-card strong {
+				display: block;
+				font-size: 26px;
+				font-weight: 800;
+				color: #0f172a;
+				line-height: 1.1;
+			}
+			.dnth-day-metric {
+				display: inline-flex;
+				align-items: center;
+				gap: 7px;
+				flex-wrap: wrap;
+			}
+			.dnth-day-num {
+				font-size: 14px;
+				font-weight: 800;
+				color: #0f172a;
+			}
+			.dnth-day-delta {
+				display: inline-flex;
+				align-items: center;
+				gap: 3px;
+				padding: 2px 8px;
+				border-radius: 999px;
+				font-size: 11px;
+				font-weight: 800;
+			}
+			.dnth-day-delta.is-up {
+				background: #dcfce7;
+				color: #15803d;
+				border: 1px solid #86efac;
+			}
+			.dnth-day-delta.is-down {
+				background: #fee2e2;
+				color: #b91c1c;
+				border: 1px solid #fca5a5;
+			}
+			.dnth-day-delta.is-flat {
+				background: #f1f5f9;
+				color: #475569;
+				border: 1px solid #cbd5e1;
+			}
+			.dnth-today-pill-tag {
+				display: inline-flex;
+				align-items: center;
+				padding: 2px 8px;
+				border-radius: 999px;
+				font-size: 10.5px;
+				font-weight: 800;
+				background: #e0f2fe;
+				color: #0369a1;
+				margin-left: 6px;
+			}
 		</style>
 
 		<!-- Main Tabs -->
@@ -2745,6 +2988,95 @@ function devnahian_render_post_analytics_page() {
 					</table>
 				<?php else : ?>
 					<p><?php echo esc_html( $allowed_tabs['pages']['empty'] ); ?></p>
+				<?php endif; ?>
+
+			<?php elseif ( 'days30' === $active_period ) : ?>
+				<div class="dnth-30d-summary">
+					<div class="dnth-30d-sum-card">
+						<span><?php esc_html_e( '30-Day Total Views (All)', 'devnahian' ); ?></span>
+						<strong><?php echo esc_html( number_format_i18n( $sum_30d_all ) ); ?></strong>
+					</div>
+					<div class="dnth-30d-sum-card">
+						<span><?php esc_html_e( '30-Day Post Views', 'devnahian' ); ?></span>
+						<strong><?php echo esc_html( number_format_i18n( $sum_30d_pst ) ); ?></strong>
+					</div>
+					<div class="dnth-30d-sum-card">
+						<span><?php esc_html_e( '30-Day Page & CPT Views', 'devnahian' ); ?></span>
+						<strong><?php echo esc_html( number_format_i18n( $sum_30d_pg ) ); ?></strong>
+					</div>
+				</div>
+
+				<?php if ( ! empty( $days30_rows ) ) : ?>
+					<table class="wp-list-table widefat fixed striped">
+						<thead>
+							<tr>
+								<th style="width:190px;"><?php esc_html_e( 'Date', 'devnahian' ); ?></th>
+								<th><?php esc_html_e( 'Total Views (vs Prev Day)', 'devnahian' ); ?></th>
+								<th><?php esc_html_e( 'Post Views (vs Prev Day)', 'devnahian' ); ?></th>
+								<th><?php esc_html_e( 'Page & CPT Views (vs Prev Day)', 'devnahian' ); ?></th>
+								<th style="width:140px;"><?php esc_html_e( 'Total % Change', 'devnahian' ); ?></th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php foreach ( $days30_rows as $d_item ) : ?>
+								<?php
+								$d_key      = (string) $d_item['date_key'];
+								$d_ts       = strtotime( $d_key );
+								$d_label    = false !== $d_ts
+									? date_i18n( get_option( 'date_format' ), $d_ts )
+									: $d_key;
+								$is_today   = ! empty( $d_item['is_today'] );
+								$pct_val    = $d_item['pct_change'];
+								$t_diff     = (int) $d_item['total_diff'];
+								$pct_cls    = $t_diff > 0 ? 'is-up' : ( $t_diff < 0 ? 'is-down' : 'is-flat' );
+								?>
+								<tr>
+									<td>
+										<strong><?php echo esc_html( $d_label ); ?></strong>
+										<?php if ( $is_today ) : ?>
+											<span class="dnth-today-pill-tag"><?php esc_html_e( 'Today', 'devnahian' ); ?></span>
+										<?php endif; ?>
+										<div class="row-actions">
+											<span class="description"><?php echo esc_html( $d_key ); ?></span>
+										</div>
+									</td>
+									<td>
+										<div class="dnth-day-metric">
+											<span class="dnth-day-num"><?php echo esc_html( number_format_i18n( (int) $d_item['total_views'] ) ); ?></span>
+											<?php echo wp_kses_post( devnahian_render_day_diff_badge( (int) $d_item['total_diff'] ) ); ?>
+										</div>
+									</td>
+									<td>
+										<div class="dnth-day-metric">
+											<span class="dnth-day-num"><?php echo esc_html( number_format_i18n( (int) $d_item['post_views'] ) ); ?></span>
+											<?php echo wp_kses_post( devnahian_render_day_diff_badge( (int) $d_item['post_diff'] ) ); ?>
+										</div>
+									</td>
+									<td>
+										<div class="dnth-day-metric">
+											<span class="dnth-day-num"><?php echo esc_html( number_format_i18n( (int) $d_item['page_views'] ) ); ?></span>
+											<?php echo wp_kses_post( devnahian_render_day_diff_badge( (int) $d_item['page_diff'] ) ); ?>
+										</div>
+									</td>
+									<td>
+										<?php if ( null === $pct_val ) : ?>
+											<span class="dnth-day-delta is-flat">&#8212;</span>
+										<?php else : ?>
+											<?php
+											$pct_prefix = (float) $pct_val > 0 ? '+' : '';
+											$pct_sign   = (float) $pct_val > 0 ? '&#9650; ' : ( (float) $pct_val < 0 ? '&#9660; ' : '' );
+											?>
+											<span class="dnth-day-delta <?php echo esc_attr( $pct_cls ); ?>">
+												<?php echo wp_kses_post( $pct_sign ); ?><?php echo esc_html( $pct_prefix . number_format_i18n( (float) $pct_val, 1 ) . '%' ); ?>
+											</span>
+										<?php endif; ?>
+									</td>
+								</tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
+				<?php else : ?>
+					<p><?php echo esc_html( $allowed_tabs['days30']['empty'] ); ?></p>
 				<?php endif; ?>
 
 			<?php else : ?>
