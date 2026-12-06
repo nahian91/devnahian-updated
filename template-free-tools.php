@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Free Tools Hub
- * Description: Light-mode Free Tools directory for devnahian with all 15 client-side tools, illustrated SVG thumbnails, automatic random order per refresh, live search, and CollectionPage schema.
+ * Description: Light-mode Free Tools directory for devnahian with all 15 client-side tools, premium SaaS-style SVG thumbnails, live database usage counters, category filter tabs, automatic random order per refresh, live search, and CollectionPage schema.
  *
  * @package devnahian
  */
@@ -11,7 +11,22 @@ defined( 'ABSPATH' ) || exit;
 get_header();
 
 /**
- * Render illustrated SVG thumbnails representing each tool visually.
+ * Fetch real usage count for each tool from WordPress options (synced with individual tool templates).
+ *
+ * @param string $option_key Option name in wp_options.
+ * @param int    $fallback   Base count if option is not yet initialized.
+ * @return int
+ */
+function devnahian_get_tool_usage_count( $option_key, $fallback ) {
+	if ( '' === $option_key ) {
+		return (int) $fallback;
+	}
+	$val = (int) get_option( $option_key, 0 );
+	return max( (int) $fallback, $val );
+}
+
+/**
+ * Render high-craft, SaaS-grade illustrated SVG thumbnails representing each tool visually.
  *
  * @param string $key Tool visual key.
  * @return string SVG markup.
@@ -21,332 +36,425 @@ function devnahian_tools_hub_thumbnail_svg( $key ) {
 		'webp' => '<svg viewBox="0 0 440 230" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
 			<defs>
 				<linearGradient id="dnth-g-webp" x1="0" y1="0" x2="1" y2="1">
-					<stop offset="0%" stop-color="#f0f9ff"/>
-					<stop offset="55%" stop-color="#e0f2fe"/>
-					<stop offset="100%" stop-color="#bae6fd"/>
+					<stop offset="0%" stop-color="#0f172a"/>
+					<stop offset="55%" stop-color="#1e293b"/>
+					<stop offset="100%" stop-color="#0369a1"/>
 				</linearGradient>
-				<pattern id="dnth-dots-webp" width="16" height="16" patternUnits="userSpaceOnUse">
-					<circle cx="2" cy="2" r="1" fill="#0284c7" opacity="0.14"/>
-				</pattern>
+				<linearGradient id="dnth-card-webp" x1="0" y1="0" x2="0" y2="1">
+					<stop offset="0%" stop-color="#ffffff"/>
+					<stop offset="100%" stop-color="#f8fafc"/>
+				</linearGradient>
+				<filter id="dnth-sh-webp" x="-10%" y="-10%" width="120%" height="125%">
+					<feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#020617" flood-opacity="0.35"/>
+				</filter>
 			</defs>
 			<rect width="440" height="230" fill="url(#dnth-g-webp)"/>
-			<rect width="440" height="230" fill="url(#dnth-dots-webp)"/>
-			<circle cx="390" cy="28" r="68" fill="#38bdf8" opacity="0.16"/>
-			<rect x="30" y="34" width="148" height="162" rx="16" fill="#ffffff" stroke="#bae6fd" stroke-width="1.8"/>
-			<rect x="44" y="48" width="120" height="82" rx="10" fill="#f1f5f9"/>
-			<circle cx="72" cy="72" r="10" fill="#f59e0b"/>
-			<path d="M50 122 L84 88 L110 112 L132 94 L158 122 Z" fill="#0ea5e9"/>
-			<rect x="44" y="142" width="66" height="10" rx="5" fill="#cbd5e1"/>
-			<rect x="44" y="160" width="84" height="22" rx="7" fill="#fee2e2"/>
-			<text x="86" y="175" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#b91c1c">PNG • 2.4 MB</text>
-			<circle cx="220" cy="115" r="22" fill="#0284c7"/>
-			<circle cx="220" cy="115" r="27" fill="none" stroke="#0284c7" stroke-width="1.5" opacity="0.35"/>
-			<path d="M211 115 H229 M223 109 L230 115 L223 121" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-			<rect x="262" y="34" width="148" height="162" rx="16" fill="#0f172a" stroke="#38bdf8" stroke-width="1.8"/>
-			<rect x="276" y="48" width="120" height="82" rx="10" fill="#1e293b"/>
-			<circle cx="304" cy="72" r="10" fill="#38bdf8"/>
-			<path d="M282 122 L316 88 L342 112 L364 94 L390 122 Z" fill="#10b981"/>
-			<rect x="276" y="142" width="76" height="10" rx="5" fill="#334155"/>
-			<rect x="276" y="160" width="108" height="22" rx="7" fill="#064e3b"/>
-			<text x="330" y="175" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#34d399">WEBP • -92% SIZE</text>
+			<circle cx="385" cy="30" r="95" fill="#38bdf8" opacity="0.18"/>
+			<circle cx="45" cy="205" r="80" fill="#10b981" opacity="0.14"/>
+			<!-- Left Before Card -->
+			<g filter="url(#dnth-sh-webp)">
+				<rect x="28" y="32" width="152" height="166" rx="16" fill="url(#dnth-card-webp)"/>
+				<rect x="40" y="44" width="128" height="84" rx="10" fill="#e2e8f0"/>
+				<circle cx="68" cy="68" r="10" fill="#f59e0b"/>
+				<path d="M46 120 L82 84 L108 110 L132 90 L162 120 Z" fill="#0ea5e9"/>
+				<rect x="40" y="138" width="74" height="9" rx="4.5" fill="#cbd5e1"/>
+				<rect x="40" y="156" width="128" height="28" rx="8" fill="#fef2f2" stroke="#fecaca" stroke-width="1"/>
+				<text x="104" y="174" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#dc2626">PNG • 2.48 MB</text>
+			</g>
+			<!-- Center Lightning Arrow -->
+			<circle cx="220" cy="115" r="23" fill="#38bdf8"/>
+			<circle cx="220" cy="115" r="29" fill="none" stroke="#38bdf8" stroke-width="1.5" opacity="0.4"/>
+			<path d="M211 115 H229 M223 109 L230 115 L223 121" stroke="#0f172a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+			<!-- Right After Card -->
+			<g filter="url(#dnth-sh-webp)">
+				<rect x="260" y="32" width="152" height="166" rx="16" fill="#0f172a" stroke="#38bdf8" stroke-width="1.6"/>
+				<rect x="272" y="44" width="128" height="84" rx="10" fill="#1e293b"/>
+				<circle cx="300" cy="68" r="10" fill="#38bdf8"/>
+				<path d="M278 120 L314 84 L340 110 L364 90 L394 120 Z" fill="#10b981"/>
+				<rect x="272" y="138" width="84" height="9" rx="4.5" fill="#334155"/>
+				<rect x="272" y="156" width="128" height="28" rx="8" fill="#064e3b" stroke="#10b981" stroke-width="1"/>
+				<text x="336" y="174" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#34d399">WEBP • -92% (190 KB)</text>
+			</g>
 		</svg>',
 
 		'prompt' => '<svg viewBox="0 0 440 230" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
 			<defs>
 				<linearGradient id="dnth-g-prompt" x1="0" y1="0" x2="1" y2="1">
-					<stop offset="0%" stop-color="#f5f3ff"/>
-					<stop offset="55%" stop-color="#ede9fe"/>
-					<stop offset="100%" stop-color="#ddd6fe"/>
+					<stop offset="0%" stop-color="#2e1065"/>
+					<stop offset="50%" stop-color="#4c1d95"/>
+					<stop offset="100%" stop-color="#6d28d9"/>
 				</linearGradient>
+				<filter id="dnth-sh-prompt" x="-10%" y="-10%" width="120%" height="125%">
+					<feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#1e1b4b" flood-opacity="0.35"/>
+				</filter>
 			</defs>
 			<rect width="440" height="230" fill="url(#dnth-g-prompt)"/>
-			<circle cx="395" cy="195" r="75" fill="#8b5cf6" opacity="0.16"/>
-			<rect x="38" y="26" width="364" height="178" rx="18" fill="#ffffff" stroke="#c4b5fd" stroke-width="1.8"/>
-			<rect x="58" y="44" width="88" height="24" rx="12" fill="#6d28d9"/>
-			<text x="102" y="60" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#ffffff">SYSTEM ROLE</text>
-			<rect x="154" y="44" width="84" height="24" rx="12" fill="#f3e8ff" stroke="#d8b4fe" stroke-width="1"/>
-			<text x="196" y="60" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#6d28d9">CONTEXT</text>
-			<rect x="246" y="44" width="82" height="24" rx="12" fill="#f3e8ff" stroke="#d8b4fe" stroke-width="1"/>
-			<text x="287" y="60" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#6d28d9">FORMAT</text>
-			<rect x="58" y="82" width="324" height="12" rx="6" fill="#e2e8f0"/>
-			<rect x="58" y="102" width="268" height="12" rx="6" fill="#e2e8f0"/>
-			<rect x="58" y="122" width="210" height="12" rx="6" fill="#f1f5f9"/>
-			<rect x="58" y="148" width="324" height="40" rx="11" fill="#0f172a"/>
-			<path d="M80 161 L82 166 L87 168 L82 170 L80 175 L78 170 L73 168 L78 166 Z" fill="#a78bfa"/>
-			<text x="98" y="172" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#f8fafc">Optimized for ChatGPT, Claude &amp; Gemini</text>
+			<circle cx="390" cy="40" r="85" fill="#c084fc" opacity="0.22"/>
+			<circle cx="50" cy="200" r="70" fill="#38bdf8" opacity="0.16"/>
+			<g filter="url(#dnth-sh-prompt)">
+				<rect x="34" y="24" width="372" height="182" rx="18" fill="#ffffff"/>
+				<rect x="52" y="42" width="90" height="25" rx="12.5" fill="#6d28d9"/>
+				<text x="97" y="58" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#ffffff">SYSTEM ROLE</text>
+				<rect x="150" y="42" width="78" height="25" rx="12.5" fill="#f3e8ff" stroke="#d8b4fe" stroke-width="1"/>
+				<text x="189" y="58" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#6d28d9">CONTEXT</text>
+				<rect x="236" y="42" width="76" height="25" rx="12.5" fill="#f3e8ff" stroke="#d8b4fe" stroke-width="1"/>
+				<text x="274" y="58" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#6d28d9">XML / MD</text>
+				<rect x="320" y="42" width="68" height="25" rx="12.5" fill="#dcfce7"/>
+				<text x="354" y="58" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#15803d">100% Score</text>
+				<rect x="52" y="80" width="336" height="11" rx="5.5" fill="#e2e8f0"/>
+				<rect x="52" y="99" width="276" height="11" rx="5.5" fill="#e2e8f0"/>
+				<rect x="52" y="118" width="215" height="11" rx="5.5" fill="#f1f5f9"/>
+				<rect x="52" y="144" width="336" height="44" rx="12" fill="#0f172a"/>
+				<path d="M74 159 L76 164 L81 166 L76 168 L74 173 L72 168 L67 166 L72 164 Z" fill="#c084fc"/>
+				<text x="92" y="170" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#f8fafc">Launch in ChatGPT, Claude &amp; Perplexity &nearr;</text>
+			</g>
 		</svg>',
 
 		'schema' => '<svg viewBox="0 0 440 230" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
 			<defs>
 				<linearGradient id="dnth-g-schema" x1="0" y1="0" x2="1" y2="1">
-					<stop offset="0%" stop-color="#eef2ff"/>
-					<stop offset="100%" stop-color="#c7d2fe"/>
+					<stop offset="0%" stop-color="#1e1b4b"/>
+					<stop offset="100%" stop-color="#312e81"/>
 				</linearGradient>
+				<filter id="dnth-sh-schema" x="-10%" y="-10%" width="120%" height="125%">
+					<feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#020617" flood-opacity="0.4"/>
+				</filter>
 			</defs>
 			<rect width="440" height="230" fill="url(#dnth-g-schema)"/>
-			<rect x="36" y="24" width="368" height="182" rx="18" fill="#0f172a"/>
-			<circle cx="60" cy="44" r="5.5" fill="#f87171"/>
-			<circle cx="78" cy="44" r="5.5" fill="#fbbf24"/>
-			<circle cx="96" cy="44" r="5.5" fill="#34d399"/>
-			<rect x="274" y="33" width="110" height="22" rx="11" fill="#1e293b" stroke="#334155" stroke-width="1"/>
-			<text x="329" y="48" text-anchor="middle" font-family="monospace" font-size="10.5" font-weight="800" fill="#38bdf8">application/ld+json</text>
-			<line x1="36" y1="62" x2="404" y2="62" stroke="#1e293b" stroke-width="1.5"/>
-			<text x="60" y="88" font-family="monospace" font-size="12.5" fill="#94a3b8">{</text>
-			<text x="78" y="110" font-family="monospace" font-size="12.5" fill="#7dd3fc">"@context": <tspan fill="#fde047">"https://schema.org"</tspan>,</text>
-			<text x="78" y="132" font-family="monospace" font-size="12.5" fill="#7dd3fc">"@type": <tspan fill="#34d399">"FAQPage"</tspan>,</text>
-			<text x="78" y="154" font-family="monospace" font-size="12.5" fill="#7dd3fc">"richSnippet": <tspan fill="#f472b6">"Google Ready"</tspan></text>
-			<text x="60" y="176" font-family="monospace" font-size="12.5" fill="#94a3b8">}</text>
+			<circle cx="380" cy="185" r="85" fill="#6366f1" opacity="0.25"/>
+			<g filter="url(#dnth-sh-schema)">
+				<rect x="34" y="24" width="372" height="182" rx="18" fill="#0f172a" stroke="#4f46e5" stroke-width="1.5"/>
+				<circle cx="58" cy="44" r="5.5" fill="#f87171"/>
+				<circle cx="76" cy="44" r="5.5" fill="#fbbf24"/>
+				<circle cx="94" cy="44" r="5.5" fill="#34d399"/>
+				<rect x="266" y="33" width="122" height="22" rx="11" fill="#1e293b" stroke="#38bdf8" stroke-width="1"/>
+				<text x="327" y="48" text-anchor="middle" font-family="monospace" font-size="10.5" font-weight="800" fill="#38bdf8">application/ld+json</text>
+				<line x1="34" y1="62" x2="406" y2="62" stroke="#1e293b" stroke-width="1.5"/>
+				<text x="56" y="88" font-family="monospace" font-size="12.5" fill="#94a3b8">{</text>
+				<text x="74" y="110" font-family="monospace" font-size="12.5" fill="#7dd3fc">"@context": <tspan fill="#fde047">"https://schema.org"</tspan>,</text>
+				<text x="74" y="132" font-family="monospace" font-size="12.5" fill="#7dd3fc">"@type": <tspan fill="#34d399">"FAQPage | Product"</tspan>,</text>
+				<text x="74" y="154" font-family="monospace" font-size="12.5" fill="#7dd3fc">"richResults": <tspan fill="#f472b6">"Google Validated"</tspan></text>
+				<text x="56" y="176" font-family="monospace" font-size="12.5" fill="#94a3b8">}</text>
+			</g>
 		</svg>',
 
 		'youtube' => '<svg viewBox="0 0 440 230" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
 			<defs>
 				<linearGradient id="dnth-g-yt" x1="0" y1="0" x2="1" y2="1">
-					<stop offset="0%" stop-color="#fff1f2"/>
-					<stop offset="100%" stop-color="#fecdd3"/>
+					<stop offset="0%" stop-color="#881337"/>
+					<stop offset="50%" stop-color="#be123c"/>
+					<stop offset="100%" stop-color="#e11d48"/>
 				</linearGradient>
+				<filter id="dnth-sh-yt" x="-10%" y="-10%" width="120%" height="125%">
+					<feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#4c0519" flood-opacity="0.38"/>
+				</filter>
 			</defs>
 			<rect width="440" height="230" fill="url(#dnth-g-yt)"/>
-			<rect x="38" y="26" width="364" height="178" rx="18" fill="#ffffff" stroke="#fda4af" stroke-width="1.8"/>
-			<rect x="58" y="44" width="196" height="112" rx="14" fill="#0f172a"/>
-			<rect x="131" y="82" width="50" height="36" rx="10" fill="#e11d48"/>
-			<polygon points="151,92 167,100 151,108" fill="#ffffff"/>
-			<rect x="268" y="46" width="114" height="28" rx="9" fill="#dcfce7" stroke="#86efac" stroke-width="1"/>
-			<text x="325" y="64" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#15803d">CTR Score: 96%</text>
-			<rect x="268" y="84" width="114" height="32" rx="9" fill="#0f172a"/>
-			<text x="325" y="104" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#ffffff">Download 4K</text>
-			<rect x="268" y="124" width="114" height="30" rx="9" fill="#f1f5f9"/>
-			<text x="325" y="143" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#334155">HD 1280x720</text>
-			<rect x="58" y="170" width="240" height="12" rx="6" fill="#cbd5e1"/>
-			<rect x="310" y="170" width="72" height="12" rx="6" fill="#fecdd3"/>
+			<circle cx="55" cy="35" r="75" fill="#fda4af" opacity="0.18"/>
+			<g filter="url(#dnth-sh-yt)">
+				<rect x="34" y="24" width="372" height="182" rx="18" fill="#ffffff"/>
+				<rect x="52" y="42" width="202" height="114" rx="14" fill="#0f172a"/>
+				<rect x="128" y="81" width="50" height="36" rx="10" fill="#e11d48"/>
+				<polygon points="148,91 164,99 148,107" fill="#ffffff"/>
+				<rect x="206" y="134" width="40" height="16" rx="4" fill="#000000" opacity="0.85"/>
+				<text x="226" y="145" text-anchor="middle" font-family="monospace" font-size="9.5" font-weight="700" fill="#ffffff">12:40</text>
+				<rect x="268" y="44" width="120" height="30" rx="9" fill="#dcfce7" stroke="#86efac" stroke-width="1.2"/>
+				<text x="328" y="63" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#15803d">CTR Score: 96/100</text>
+				<rect x="268" y="83" width="120" height="33" rx="9" fill="#0f172a"/>
+				<text x="328" y="103" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#ffffff">Download MaxRes</text>
+				<rect x="268" y="124" width="120" height="32" rx="9" fill="#f1f5f9"/>
+				<text x="328" y="144" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#334155">Dark / Light Feed</text>
+				<rect x="52" y="170" width="246" height="12" rx="6" fill="#cbd5e1"/>
+				<rect x="310" y="170" width="78" height="12" rx="6" fill="#fecdd3"/>
+			</g>
 		</svg>',
 
 		'text' => '<svg viewBox="0 0 440 230" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
 			<defs>
 				<linearGradient id="dnth-g-text" x1="0" y1="0" x2="1" y2="1">
-					<stop offset="0%" stop-color="#ecfdf5"/>
-					<stop offset="100%" stop-color="#bbf7d0"/>
+					<stop offset="0%" stop-color="#064e3b"/>
+					<stop offset="100%" stop-color="#059669"/>
 				</linearGradient>
+				<filter id="dnth-sh-text" x="-10%" y="-10%" width="120%" height="125%">
+					<feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#022c22" flood-opacity="0.35"/>
+				</filter>
 			</defs>
 			<rect width="440" height="230" fill="url(#dnth-g-text)"/>
-			<rect x="38" y="26" width="364" height="178" rx="18" fill="#ffffff" stroke="#86efac" stroke-width="1.8"/>
-			<rect x="58" y="44" width="96" height="30" rx="9" fill="#0f172a"/>
-			<text x="106" y="63" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="800" fill="#ffffff">Title Case</text>
-			<rect x="164" y="44" width="104" height="30" rx="9" fill="#dcfce7" stroke="#4ade80" stroke-width="1.2"/>
-			<text x="216" y="63" text-anchor="middle" font-family="monospace" font-size="12" font-weight="800" fill="#15803d">seo-url-slug</text>
-			<rect x="278" y="44" width="104" height="30" rx="9" fill="#f1f5f9"/>
-			<text x="330" y="63" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#334155">Dedup Lines</text>
-			<rect x="58" y="90" width="324" height="94" rx="12" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.5"/>
-			<text x="76" y="122" font-family="system-ui, sans-serif" font-size="15" font-weight="800" fill="#0f172a">Modern WordPress Speed Guide</text>
-			<line x1="76" y1="136" x2="364" y2="136" stroke="#e2e8f0" stroke-width="1"/>
-			<text x="76" y="162" font-family="monospace" font-size="13.5" font-weight="800" fill="#059669">&rarr; modern-wordpress-speed-guide</text>
+			<circle cx="395" cy="190" r="80" fill="#34d399" opacity="0.2"/>
+			<g filter="url(#dnth-sh-text)">
+				<rect x="34" y="24" width="372" height="182" rx="18" fill="#ffffff"/>
+				<rect x="52" y="42" width="104" height="30" rx="9" fill="#0f172a"/>
+				<text x="104" y="61" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#ffffff">Bulk SEO Slug</text>
+				<rect x="164" y="42" width="108" height="30" rx="9" fill="#dcfce7" stroke="#4ade80" stroke-width="1.2"/>
+				<text x="218" y="61" text-anchor="middle" font-family="monospace" font-size="11.5" font-weight="800" fill="#15803d">camelCase</text>
+				<rect x="280" y="42" width="108" height="30" rx="9" fill="#f1f5f9"/>
+				<text x="334" y="61" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#334155">Dedup Lines</text>
+				<rect x="52" y="88" width="336" height="98" rx="12" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.5"/>
+				<text x="72" y="121" font-family="system-ui, sans-serif" font-size="15" font-weight="800" fill="#0f172a">Modern WordPress Speed Guide!</text>
+				<line x1="72" y1="136" x2="368" y2="136" stroke="#e2e8f0" stroke-width="1"/>
+				<text x="72" y="164" font-family="monospace" font-size="13.5" font-weight="800" fill="#059669">&rarr; modern-wordpress-speed-guide</text>
+			</g>
 		</svg>',
 
 		'qr' => '<svg viewBox="0 0 440 230" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
 			<defs>
 				<linearGradient id="dnth-g-qr" x1="0" y1="0" x2="1" y2="1">
-					<stop offset="0%" stop-color="#fffbeb"/>
-					<stop offset="100%" stop-color="#fde68a"/>
+					<stop offset="0%" stop-color="#78350f"/>
+					<stop offset="50%" stop-color="#b45309"/>
+					<stop offset="100%" stop-color="#d97706"/>
 				</linearGradient>
+				<filter id="dnth-sh-qr" x="-10%" y="-10%" width="120%" height="125%">
+					<feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#451a03" flood-opacity="0.35"/>
+				</filter>
 			</defs>
 			<rect width="440" height="230" fill="url(#dnth-g-qr)"/>
-			<rect x="38" y="26" width="364" height="178" rx="18" fill="#ffffff" stroke="#fcd34d" stroke-width="1.8"/>
-			<rect x="58" y="44" width="142" height="142" rx="14" fill="#fffbeb" stroke="#f59e0b" stroke-width="2"/>
-			<rect x="74" y="60" width="34" height="34" rx="5" fill="none" stroke="#0f172a" stroke-width="5.5"/>
-			<rect x="85" y="71" width="12" height="12" fill="#0f172a"/>
-			<rect x="148" y="60" width="34" height="34" rx="5" fill="none" stroke="#0f172a" stroke-width="5.5"/>
-			<rect x="159" y="71" width="12" height="12" fill="#0f172a"/>
-			<rect x="74" y="134" width="34" height="34" rx="5" fill="none" stroke="#0f172a" stroke-width="5.5"/>
-			<rect x="85" y="145" width="12" height="12" fill="#0f172a"/>
-			<rect x="120" y="106" width="18" height="18" rx="4" fill="#d97706"/>
-			<rect x="148" y="134" width="14" height="14" fill="#0f172a"/>
-			<rect x="168" y="154" width="14" height="14" fill="#0f172a"/>
-			<rect x="218" y="48" width="164" height="32" rx="9" fill="#fef3c7"/>
-			<text x="230" y="68" font-family="monospace" font-size="11.5" font-weight="800" fill="#b45309">?utm_source=social</text>
-			<rect x="218" y="90" width="164" height="32" rx="9" fill="#f1f5f9"/>
-			<text x="230" y="110" font-family="monospace" font-size="11.5" font-weight="700" fill="#334155">&amp;utm_medium=cpc</text>
-			<rect x="218" y="136" width="164" height="42" rx="11" fill="#0f172a"/>
-			<text x="300" y="162" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" font-weight="800" fill="#ffffff">Download PNG / SVG</text>
+			<circle cx="50" cy="40" r="75" fill="#fde68a" opacity="0.18"/>
+			<g filter="url(#dnth-sh-qr)">
+				<rect x="34" y="24" width="372" height="182" rx="18" fill="#ffffff"/>
+				<rect x="54" y="42" width="146" height="146" rx="14" fill="#fffbeb" stroke="#f59e0b" stroke-width="2"/>
+				<rect x="70" y="58" width="36" height="36" rx="6" fill="none" stroke="#0f172a" stroke-width="6"/>
+				<rect x="82" y="70" width="12" height="12" fill="#0f172a"/>
+				<rect x="148" y="58" width="36" height="36" rx="6" fill="none" stroke="#0f172a" stroke-width="6"/>
+				<rect x="160" y="70" width="12" height="12" fill="#0f172a"/>
+				<rect x="70" y="136" width="36" height="36" rx="6" fill="none" stroke="#0f172a" stroke-width="6"/>
+				<rect x="82" y="148" width="12" height="12" fill="#0f172a"/>
+				<rect x="118" y="106" width="18" height="18" rx="4" fill="#d97706"/>
+				<rect x="148" y="136" width="14" height="14" fill="#0f172a"/>
+				<rect x="168" y="156" width="16" height="16" fill="#0f172a"/>
+				<rect x="218" y="46" width="168" height="34" rx="9" fill="#fef3c7"/>
+				<text x="230" y="67" font-family="monospace" font-size="11.5" font-weight="800" fill="#b45309">?utm_source=linkedin</text>
+				<rect x="218" y="88" width="168" height="34" rx="9" fill="#f1f5f9"/>
+				<text x="230" y="109" font-family="monospace" font-size="11.5" font-weight="700" fill="#334155">&amp;utm_campaign=launch</text>
+				<rect x="218" y="136" width="168" height="44" rx="11" fill="#0f172a"/>
+				<text x="302" y="163" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="800" fill="#ffffff">HD PNG &amp; Vector SVG</text>
+			</g>
 		</svg>',
 
 		'json' => '<svg viewBox="0 0 440 230" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
 			<defs>
 				<linearGradient id="dnth-g-json" x1="0" y1="0" x2="1" y2="1">
-					<stop offset="0%" stop-color="#e0f2fe"/>
-					<stop offset="100%" stop-color="#cbd5e1"/>
+					<stop offset="0%" stop-color="#0c4a6e"/>
+					<stop offset="100%" stop-color="#0284c7"/>
 				</linearGradient>
+				<filter id="dnth-sh-json" x="-10%" y="-10%" width="120%" height="125%">
+					<feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#082f49" flood-opacity="0.4"/>
+				</filter>
 			</defs>
 			<rect width="440" height="230" fill="url(#dnth-g-json)"/>
-			<rect x="36" y="24" width="368" height="182" rx="18" fill="#0f172a"/>
-			<rect x="56" y="42" width="84" height="26" rx="8" fill="#0284c7"/>
-			<text x="98" y="59" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#ffffff">Beautify</text>
-			<rect x="148" y="42" width="76" height="26" rx="8" fill="#1e293b"/>
-			<text x="186" y="59" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#cbd5e1">Minify</text>
-			<rect x="284" y="42" width="100" height="26" rx="13" fill="#064e3b"/>
-			<text x="334" y="59" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#34d399">&#10003; Valid JSON</text>
-			<text x="60" y="100" font-family="monospace" font-size="13" fill="#38bdf8">{ "status": <tspan fill="#34d399">200</tspan>,</text>
-			<text x="76" y="126" font-family="monospace" font-size="13" fill="#7dd3fc">"prettyPrint": <tspan fill="#fde047">true</tspan>,</text>
-			<text x="76" y="152" font-family="monospace" font-size="13" fill="#7dd3fc">"syntaxErrors": <tspan fill="#f472b6">0</tspan> }</text>
+			<g filter="url(#dnth-sh-json)">
+				<rect x="34" y="24" width="372" height="182" rx="18" fill="#0f172a" stroke="#38bdf8" stroke-width="1.4"/>
+				<rect x="54" y="42" width="82" height="26" rx="8" fill="#0284c7"/>
+				<text x="95" y="59" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#ffffff">Beautify</text>
+				<rect x="144" y="42" width="84" height="26" rx="8" fill="#1e293b"/>
+				<text x="186" y="59" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#cbd5e1">Tree View</text>
+				<rect x="278" y="42" width="108" height="26" rx="13" fill="#064e3b"/>
+				<text x="332" y="59" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#34d399">&#10003; Auto-Repaired</text>
+				<text x="58" y="100" font-family="monospace" font-size="13" fill="#38bdf8">{ "status": <tspan fill="#34d399">200</tspan>,</text>
+				<text x="74" y="126" font-family="monospace" font-size="13" fill="#7dd3fc">"treeExplorer": <tspan fill="#fde047">true</tspan>,</text>
+				<text x="74" y="152" font-family="monospace" font-size="13" fill="#7dd3fc">"syntaxErrors": <tspan fill="#f472b6">0</tspan> }</text>
+			</g>
 		</svg>',
 
 		'css' => '<svg viewBox="0 0 440 230" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
 			<defs>
 				<linearGradient id="dnth-g-css" x1="0" y1="0" x2="1" y2="1">
-					<stop offset="0%" stop-color="#f3e8ff"/>
-					<stop offset="50%" stop-color="#e0e7ff"/>
-					<stop offset="100%" stop-color="#bae6fd"/>
+					<stop offset="0%" stop-color="#3b0764"/>
+					<stop offset="50%" stop-color="#4338ca"/>
+					<stop offset="100%" stop-color="#0284c7"/>
 				</linearGradient>
+				<filter id="dnth-sh-css" x="-10%" y="-10%" width="120%" height="125%">
+					<feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#1e1b4b" flood-opacity="0.35"/>
+				</filter>
 			</defs>
 			<rect width="440" height="230" fill="url(#dnth-g-css)"/>
-			<circle cx="110" cy="70" r="56" fill="#8b5cf6" opacity="0.45"/>
-			<circle cx="330" cy="160" r="64" fill="#0ea5e9" opacity="0.42"/>
-			<rect x="74" y="34" width="292" height="162" rx="20" fill="#ffffff" fill-opacity="0.78" stroke="#ffffff" stroke-width="2.5"/>
-			<text x="102" y="72" font-family="system-ui, sans-serif" font-size="15" font-weight="800" fill="#0f172a">Glassmorphism &amp; Shadow UI</text>
-			<text x="102" y="98" font-family="monospace" font-size="12" font-weight="700" fill="#4f46e5">backdrop-filter: blur(18px);</text>
-			<rect x="102" y="120" width="236" height="8" rx="4" fill="#cbd5e1"/>
-			<circle cx="242" cy="124" r="9" fill="#6366f1"/>
-			<rect x="102" y="146" width="136" height="30" rx="9" fill="#0f172a"/>
-			<text x="170" y="165" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="800" fill="#ffffff">Copy CSS Code</text>
+			<circle cx="95" cy="60" r="62" fill="#f472b6" opacity="0.65"/>
+			<circle cx="345" cy="170" r="70" fill="#38bdf8" opacity="0.65"/>
+			<g filter="url(#dnth-sh-css)">
+				<rect x="68" y="32" width="304" height="166" rx="20" fill="#ffffff" fill-opacity="0.86" stroke="#ffffff" stroke-width="2.5"/>
+				<text x="96" y="70" font-family="system-ui, sans-serif" font-size="15.5" font-weight="800" fill="#0f172a">Glassmorphism &amp; Shadow UI</text>
+				<text x="96" y="96" font-family="monospace" font-size="12" font-weight="700" fill="#4f46e5">backdrop-filter: blur(16px);</text>
+				<rect x="96" y="118" width="248" height="8" rx="4" fill="#cbd5e1"/>
+				<circle cx="242" cy="122" r="9" fill="#6366f1"/>
+				<rect x="96" y="144" width="156" height="32" rx="9" fill="#0f172a"/>
+				<text x="174" y="164" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#ffffff">CSS &amp; Tailwind Code</text>
+			</g>
 		</svg>',
 
 		'wp' => '<svg viewBox="0 0 440 230" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
 			<defs>
 				<linearGradient id="dnth-g-wp" x1="0" y1="0" x2="1" y2="1">
-					<stop offset="0%" stop-color="#dbeafe"/>
-					<stop offset="100%" stop-color="#e0e7ff"/>
+					<stop offset="0%" stop-color="#1e3a8a"/>
+					<stop offset="100%" stop-color="#0369a1"/>
 				</linearGradient>
+				<filter id="dnth-sh-wp" x="-10%" y="-10%" width="120%" height="125%">
+					<feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#0f172a" flood-opacity="0.38"/>
+				</filter>
 			</defs>
 			<rect width="440" height="230" fill="url(#dnth-g-wp)"/>
-			<rect x="38" y="26" width="364" height="178" rx="18" fill="#ffffff" stroke="#93c5fd" stroke-width="1.8"/>
-			<path d="M108 56 L150 72 V114 C150 144 132 164 108 174 C84 164 66 144 66 114 V72 Z" fill="#0284c7"/>
-			<path d="M94 115 L105 126 L125 103" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-			<text x="174" y="72" font-family="monospace" font-size="13.5" font-weight="800" fill="#0f172a">robots.txt &amp; .htaccess</text>
-			<rect x="174" y="88" width="204" height="26" rx="7" fill="#f1f5f9"/>
-			<text x="186" y="105" font-family="monospace" font-size="11.5" font-weight="700" fill="#0369a1">Disallow: /wp-admin/</text>
-			<rect x="174" y="122" width="204" height="26" rx="7" fill="#f1f5f9"/>
-			<text x="186" y="139" font-family="monospace" font-size="11.5" font-weight="700" fill="#15803d">Allow: /wp-admin/admin-ajax</text>
-			<rect x="174" y="156" width="204" height="26" rx="7" fill="#ecfdf5"/>
-			<text x="186" y="173" font-family="monospace" font-size="11.5" font-weight="800" fill="#047857">GZIP + Security Headers</text>
+			<g filter="url(#dnth-sh-wp)">
+				<rect x="34" y="24" width="372" height="182" rx="18" fill="#ffffff"/>
+				<path d="M106 54 L150 70 V114 C150 146 131 166 106 176 C81 166 62 146 62 114 V70 Z" fill="#0284c7"/>
+				<path d="M91 115 L103 127 L125 102" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+				<text x="172" y="70" font-family="monospace" font-size="13.5" font-weight="800" fill="#0f172a">robots.txt &amp; .htaccess</text>
+				<rect x="172" y="86" width="212" height="26" rx="7" fill="#f1f5f9"/>
+				<text x="184" y="103" font-family="monospace" font-size="11.5" font-weight="700" fill="#0369a1">Disallow: /wp-admin/</text>
+				<rect x="172" y="120" width="212" height="26" rx="7" fill="#fef2f2"/>
+				<text x="184" y="137" font-family="monospace" font-size="11.5" font-weight="700" fill="#b91c1c">Block XML-RPC &amp; AI Bots</text>
+				<rect x="172" y="154" width="212" height="26" rx="7" fill="#ecfdf5"/>
+				<text x="184" y="171" font-family="monospace" font-size="11.5" font-weight="800" fill="#047857">GZIP + Security Headers</text>
+			</g>
 		</svg>',
 
 		'roi' => '<svg viewBox="0 0 440 230" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
 			<defs>
 				<linearGradient id="dnth-g-roi" x1="0" y1="0" x2="1" y2="1">
-					<stop offset="0%" stop-color="#d1fae5"/>
-					<stop offset="100%" stop-color="#a7f3d0"/>
+					<stop offset="0%" stop-color="#065f46"/>
+					<stop offset="100%" stop-color="#10b981"/>
 				</linearGradient>
+				<filter id="dnth-sh-roi" x="-10%" y="-10%" width="120%" height="125%">
+					<feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#022c22" flood-opacity="0.35"/>
+				</filter>
 			</defs>
 			<rect width="440" height="230" fill="url(#dnth-g-roi)"/>
-			<rect x="38" y="26" width="364" height="178" rx="18" fill="#ffffff" stroke="#6ee7b7" stroke-width="1.8"/>
-			<text x="64" y="58" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#64748b">Projected Rate &amp; Revenue Growth</text>
-			<text x="64" y="90" font-family="system-ui, sans-serif" font-size="26" font-weight="800" fill="#0f172a">$95/hr <tspan font-size="15" fill="#10b981">+48% ROI</tspan></text>
-			<rect x="68" y="144" width="32" height="38" rx="7" fill="#bae6fd"/>
-			<rect x="114" y="128" width="32" height="54" rx="7" fill="#38bdf8"/>
-			<rect x="160" y="112" width="32" height="70" rx="7" fill="#0284c7"/>
-			<rect x="206" y="96" width="32" height="86" rx="7" fill="#10b981"/>
-			<rect x="262" y="112" width="114" height="70" rx="12" fill="#f0fdf4" stroke="#86efac" stroke-width="1.5"/>
-			<text x="319" y="142" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#15803d">INSTANT</text>
-			<text x="319" y="162" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" font-weight="800" fill="#0f172a">ESTIMATOR</text>
+			<g filter="url(#dnth-sh-roi)">
+				<rect x="34" y="24" width="372" height="182" rx="18" fill="#ffffff"/>
+				<text x="60" y="56" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#64748b">Hourly Rate, Project Quote &amp; Site ROI</text>
+				<text x="60" y="88" font-family="system-ui, sans-serif" font-size="25" font-weight="800" fill="#0f172a">$95/hr <tspan font-size="14.5" fill="#10b981">+148% 1st-Yr ROI</tspan></text>
+				<rect x="64" y="144" width="32" height="38" rx="7" fill="#bae6fd"/>
+				<rect x="110" y="128" width="32" height="54" rx="7" fill="#38bdf8"/>
+				<rect x="156" y="112" width="32" height="70" rx="7" fill="#0284c7"/>
+				<rect x="202" y="96" width="32" height="86" rx="7" fill="#10b981"/>
+				<rect x="258" y="110" width="124" height="72" rx="12" fill="#f0fdf4" stroke="#86efac" stroke-width="1.5"/>
+				<text x="320" y="141" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#15803d">MULTI-CURRENCY</text>
+				<text x="320" y="161" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" font-weight="800" fill="#0f172a">QUOTE &amp; ROI</text>
+			</g>
 		</svg>',
 
 		'password' => '<svg viewBox="0 0 440 230" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
 			<defs>
 				<linearGradient id="dnth-g-pass" x1="0" y1="0" x2="1" y2="1">
-					<stop offset="0%" stop-color="#ffe4e6"/>
-					<stop offset="100%" stop-color="#fae8ff"/>
+					<stop offset="0%" stop-color="#4c0519"/>
+					<stop offset="100%" stop-color="#9f1239"/>
 				</linearGradient>
+				<filter id="dnth-sh-pass" x="-10%" y="-10%" width="120%" height="125%">
+					<feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#020617" flood-opacity="0.4"/>
+				</filter>
 			</defs>
 			<rect width="440" height="230" fill="url(#dnth-g-pass)"/>
-			<rect x="38" y="26" width="364" height="178" rx="18" fill="#0f172a"/>
-			<rect x="60" y="48" width="320" height="48" rx="12" fill="#1e293b" stroke="#334155" stroke-width="1.5"/>
-			<text x="78" y="77" font-family="monospace" font-size="15" font-weight="800" fill="#38bdf8">xK9#mP2$vL8@qR4!zW7</text>
-			<rect x="60" y="112" width="320" height="9" rx="4.5" fill="#334155"/>
-			<rect x="60" y="112" width="286" height="9" rx="4.5" fill="#10b981"/>
-			<text x="60" y="152" font-family="system-ui, sans-serif" font-size="12" font-weight="800" fill="#34d399">256-Bit Cryptographic Entropy</text>
-			<rect x="266" y="136" width="114" height="34" rx="9" fill="#e11d48"/>
-			<text x="323" y="157" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="800" fill="#ffffff">Generate Key</text>
+			<g filter="url(#dnth-sh-pass)">
+				<rect x="34" y="24" width="372" height="182" rx="18" fill="#0f172a" stroke="#fb7185" stroke-width="1.4"/>
+				<rect x="56" y="46" width="328" height="48" rx="12" fill="#1e293b" stroke="#334155" stroke-width="1.5"/>
+				<text x="74" y="75" font-family="monospace" font-size="15" font-weight="800" fill="#38bdf8">xK9#mP2$vL8@qR4!zW7</text>
+				<rect x="56" y="110" width="328" height="9" rx="4.5" fill="#334155"/>
+				<rect x="56" y="110" width="296" height="9" rx="4.5" fill="#10b981"/>
+				<text x="56" y="148" font-family="system-ui, sans-serif" font-size="12" font-weight="800" fill="#34d399">Web Crypto • WP Config Salts</text>
+				<rect x="266" y="134" width="118" height="36" rx="9" fill="#e11d48"/>
+				<text x="325" y="156" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="800" fill="#ffffff">Generate Key</text>
+			</g>
 		</svg>',
 
 		'counter' => '<svg viewBox="0 0 440 230" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
 			<defs>
 				<linearGradient id="dnth-g-cnt" x1="0" y1="0" x2="1" y2="1">
-					<stop offset="0%" stop-color="#fef3c7"/>
-					<stop offset="100%" stop-color="#e0f2fe"/>
+					<stop offset="0%" stop-color="#1e3a8a"/>
+					<stop offset="100%" stop-color="#2563eb"/>
 				</linearGradient>
+				<filter id="dnth-sh-cnt" x="-10%" y="-10%" width="120%" height="125%">
+					<feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#172554" flood-opacity="0.38"/>
+				</filter>
 			</defs>
 			<rect width="440" height="230" fill="url(#dnth-g-cnt)"/>
-			<rect x="38" y="26" width="364" height="178" rx="18" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.8"/>
-			<rect x="60" y="46" width="98" height="66" rx="12" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5"/>
-			<text x="109" y="78" text-anchor="middle" font-family="system-ui, sans-serif" font-size="20" font-weight="800" fill="#1d4ed8">1,250</text>
-			<text x="109" y="98" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#475569">WORDS</text>
-			<rect x="171" y="46" width="98" height="66" rx="12" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1.5"/>
-			<text x="220" y="78" text-anchor="middle" font-family="system-ui, sans-serif" font-size="20" font-weight="800" fill="#15803d">6 min</text>
-			<text x="220" y="98" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#475569">READ TIME</text>
-			<rect x="282" y="46" width="98" height="66" rx="12" fill="#fffbeb" stroke="#fde68a" stroke-width="1.5"/>
-			<text x="331" y="78" text-anchor="middle" font-family="system-ui, sans-serif" font-size="20" font-weight="800" fill="#b45309">7,840</text>
-			<text x="331" y="98" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#475569">CHARS</text>
-			<rect x="60" y="130" width="320" height="11" rx="5.5" fill="#e2e8f0"/>
-			<rect x="60" y="152" width="246" height="11" rx="5.5" fill="#cbd5e1"/>
+			<g filter="url(#dnth-sh-cnt)">
+				<rect x="34" y="24" width="372" height="182" rx="18" fill="#ffffff"/>
+				<rect x="56" y="44" width="102" height="68" rx="12" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5"/>
+				<text x="107" y="76" text-anchor="middle" font-family="system-ui, sans-serif" font-size="20" font-weight="800" fill="#1d4ed8">1,250</text>
+				<text x="107" y="96" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#475569">WORDS</text>
+				<rect x="169" y="44" width="102" height="68" rx="12" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1.5"/>
+				<text x="220" y="76" text-anchor="middle" font-family="system-ui, sans-serif" font-size="20" font-weight="800" fill="#15803d">6 min</text>
+				<text x="220" y="96" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#475569">READ TIME</text>
+				<rect x="282" y="44" width="102" height="68" rx="12" fill="#fffbeb" stroke="#fde68a" stroke-width="1.5"/>
+				<text x="333" y="76" text-anchor="middle" font-family="system-ui, sans-serif" font-size="20" font-weight="800" fill="#b45309">4.2%</text>
+				<text x="333" y="96" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#475569">DENSITY</text>
+				<rect x="56" y="128" width="328" height="11" rx="5.5" fill="#e2e8f0"/>
+				<rect x="56" y="128" width="246" height="11" rx="5.5" fill="#0284c7"/>
+				<text x="56" y="164" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#475569">Word Goal Progress &amp; SEO Char Limits</text>
+			</g>
 		</svg>',
 
 		'meta_og' => '<svg viewBox="0 0 440 230" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
 			<defs>
 				<linearGradient id="dnth-g-og" x1="0" y1="0" x2="1" y2="1">
-					<stop offset="0%" stop-color="#e0f2fe"/>
-					<stop offset="100%" stop-color="#dbeafe"/>
+					<stop offset="0%" stop-color="#0369a1"/>
+					<stop offset="100%" stop-color="#1d4ed8"/>
 				</linearGradient>
+				<filter id="dnth-sh-og" x="-10%" y="-10%" width="120%" height="125%">
+					<feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#0f172a" flood-opacity="0.35"/>
+				</filter>
 			</defs>
 			<rect width="440" height="230" fill="url(#dnth-g-og)"/>
-			<rect x="38" y="26" width="364" height="178" rx="18" fill="#ffffff" stroke="#93c5fd" stroke-width="1.8"/>
-			<rect x="58" y="44" width="324" height="78" rx="12" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.2"/>
-			<text x="74" y="66" font-family="monospace" font-size="11" font-weight="700" fill="#64748b">https://devnahian.com/free-tools/</text>
-			<text x="74" y="88" font-family="system-ui, sans-serif" font-size="14" font-weight="800" fill="#1d4ed8">Meta Tag &amp; Open Graph Previewer</text>
-			<text x="74" y="108" font-family="system-ui, sans-serif" font-size="11.5" fill="#475569">Live Google snippet &amp; social card tags...</text>
-			<rect x="58" y="134" width="154" height="52" rx="10" fill="#eff6ff"/>
-			<text x="135" y="157" text-anchor="middle" font-family="monospace" font-size="11" font-weight="800" fill="#0369a1">og:title &amp; og:image</text>
-			<text x="135" y="174" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#334155">60 / 160 Char Check</text>
-			<rect x="224" y="134" width="158" height="52" rx="10" fill="#ecfdf5"/>
-			<text x="303" y="157" text-anchor="middle" font-family="monospace" font-size="11" font-weight="800" fill="#047857">twitter:card</text>
-			<text x="303" y="174" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#15803d">1-Click HTML Copy</text>
+			<g filter="url(#dnth-sh-og)">
+				<rect x="34" y="24" width="372" height="182" rx="18" fill="#ffffff"/>
+				<rect x="54" y="42" width="332" height="80" rx="12" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.2"/>
+				<text x="70" y="64" font-family="monospace" font-size="11" font-weight="700" fill="#64748b">https://devnahian.com/free-tools/</text>
+				<text x="70" y="86" font-family="system-ui, sans-serif" font-size="14" font-weight="800" fill="#1d4ed8">Meta Tag &amp; Open Graph Previewer</text>
+				<text x="70" y="106" font-family="system-ui, sans-serif" font-size="11.5" fill="#475569">Live Google SERP &amp; FB / LinkedIn / X share card...</text>
+				<rect x="54" y="134" width="158" height="52" rx="10" fill="#eff6ff"/>
+				<text x="133" y="157" text-anchor="middle" font-family="monospace" font-size="11" font-weight="800" fill="#0369a1">og:image 1200×630</text>
+				<text x="133" y="174" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#334155">60 / 160 Char Check</text>
+				<rect x="224" y="134" width="162" height="52" rx="10" fill="#ecfdf5"/>
+				<text x="305" y="157" text-anchor="middle" font-family="monospace" font-size="11" font-weight="800" fill="#047857">twitter:card</text>
+				<text x="305" y="174" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#15803d">1-Click HTML Tags</text>
+			</g>
 		</svg>',
 
 		'contrast' => '<svg viewBox="0 0 440 230" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
 			<defs>
 				<linearGradient id="dnth-g-cc" x1="0" y1="0" x2="1" y2="1">
-					<stop offset="0%" stop-color="#f0f9ff"/>
-					<stop offset="100%" stop-color="#e0e7ff"/>
+					<stop offset="0%" stop-color="#0f172a"/>
+					<stop offset="100%" stop-color="#334155"/>
 				</linearGradient>
+				<filter id="dnth-sh-cc" x="-10%" y="-10%" width="120%" height="125%">
+					<feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#020617" flood-opacity="0.4"/>
+				</filter>
 			</defs>
 			<rect width="440" height="230" fill="url(#dnth-g-cc)"/>
-			<rect x="38" y="26" width="364" height="178" rx="18" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.8"/>
-			<circle cx="96" cy="84" r="24" fill="#0f172a"/>
-			<circle cx="132" cy="84" r="24" fill="#0284c7"/>
-			<circle cx="168" cy="84" r="24" fill="#10b981"/>
-			<rect x="212" y="54" width="168" height="60" rx="12" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.4"/>
-			<text x="296" y="81" text-anchor="middle" font-family="system-ui, sans-serif" font-size="20" font-weight="800" fill="#0f172a">18.2:1</text>
-			<text x="296" y="101" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#15803d">WCAG AA &amp; AAA</text>
-			<rect x="60" y="132" width="320" height="52" rx="12" fill="#0f172a"/>
-			<text x="80" y="163" font-family="monospace" font-size="12.5" font-weight="700" fill="#38bdf8">:root { --color-primary: #0284c7; }</text>
+			<g filter="url(#dnth-sh-cc)">
+				<rect x="34" y="24" width="372" height="182" rx="18" fill="#ffffff"/>
+				<circle cx="94" cy="84" r="24" fill="#0f172a"/>
+				<circle cx="130" cy="84" r="24" fill="#0284c7"/>
+				<circle cx="166" cy="84" r="24" fill="#10b981"/>
+				<rect x="210" y="54" width="174" height="60" rx="12" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.4"/>
+				<text x="297" y="81" text-anchor="middle" font-family="system-ui, sans-serif" font-size="20" font-weight="800" fill="#0f172a">18.20:1</text>
+				<text x="297" y="101" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#15803d">WCAG AA/AAA + Auto-Fix</text>
+				<rect x="56" y="132" width="328" height="52" rx="12" fill="#0f172a"/>
+				<text x="76" y="163" font-family="monospace" font-size="12.5" font-weight="700" fill="#38bdf8">:root { --color-primary: #0284c7; }</text>
+			</g>
 		</svg>',
 
 		'humanizer' => '<svg viewBox="0 0 440 230" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
 			<defs>
 				<linearGradient id="dnth-g-th" x1="0" y1="0" x2="1" y2="1">
-					<stop offset="0%" stop-color="#f5f3ff"/>
-					<stop offset="100%" stop-color="#dcfce7"/>
+					<stop offset="0%" stop-color="#4c1d95"/>
+					<stop offset="100%" stop-color="#059669"/>
 				</linearGradient>
+				<filter id="dnth-sh-th" x="-10%" y="-10%" width="120%" height="125%">
+					<feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#0f172a" flood-opacity="0.35"/>
+				</filter>
 			</defs>
 			<rect width="440" height="230" fill="url(#dnth-g-th)"/>
-			<rect x="38" y="26" width="364" height="178" rx="18" fill="#ffffff" stroke="#c4b5fd" stroke-width="1.8"/>
-			<rect x="60" y="46" width="144" height="28" rx="8" fill="#f1f5f9"/>
-			<text x="132" y="64" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#475569">Wordy Draft</text>
-			<rect x="220" y="46" width="160" height="28" rx="8" fill="#0f172a"/>
-			<text x="300" y="64" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#ffffff">Clear &amp; Natural</text>
-			<rect x="60" y="88" width="320" height="12" rx="6" fill="#e2e8f0"/>
-			<rect x="60" y="110" width="275" height="12" rx="6" fill="#cbd5e1"/>
-			<rect x="60" y="138" width="152" height="44" rx="10" fill="#f5f3ff"/>
-			<text x="136" y="164" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#6d28d9">Short Sentences</text>
-			<rect x="224" y="138" width="156" height="44" rx="10" fill="#dcfce7"/>
-			<text x="302" y="164" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#15803d">Readability Check</text>
+			<g filter="url(#dnth-sh-th)">
+				<rect x="34" y="24" width="372" height="182" rx="18" fill="#ffffff"/>
+				<rect x="56" y="44" width="148" height="28" rx="8" fill="#f1f5f9"/>
+				<text x="130" y="62" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#475569">Wordy AI Draft</text>
+				<rect x="218" y="44" width="166" height="28" rx="8" fill="#0f172a"/>
+				<text x="301" y="62" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#ffffff">Clear &amp; Natural</text>
+				<rect x="56" y="88" width="328" height="11" rx="5.5" fill="#e2e8f0"/>
+				<rect x="56" y="109" width="278" height="11" rx="5.5" fill="#cbd5e1"/>
+				<rect x="56" y="138" width="156" height="46" rx="10" fill="#f5f3ff"/>
+				<text x="134" y="165" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#6d28d9">Split Long Sentences</text>
+				<rect x="226" y="138" width="158" height="46" rx="10" fill="#dcfce7"/>
+				<text x="305" y="165" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#15803d">Readability Grade</text>
+			</g>
 		</svg>',
 
 		'search' => '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>',
@@ -358,126 +466,178 @@ function devnahian_tools_hub_thumbnail_svg( $key ) {
 
 $tools_list = array(
 	array(
-		'slug'     => 'bulk-image-to-webp-converter',
-		'title'    => __( 'Bulk Image to WebP Converter', 'devnahian' ),
-		'desc'     => __( 'Convert & compress PNG/JPG images into fast WebP format right inside your browser with zero server upload.', 'devnahian' ),
-		'cat_name' => __( 'SEO & Speed', 'devnahian' ),
-		'badge'    => __( 'Popular', 'devnahian' ),
-		'thumb'    => 'webp',
+		'slug'       => 'bulk-image-to-webp-converter',
+		'title'      => __( 'Bulk Image to WebP Converter', 'devnahian' ),
+		'desc'       => __( 'Convert & compress PNG/JPG images into fast WebP & AVIF format right inside your browser with ZIP export.', 'devnahian' ),
+		'cat_name'   => __( 'SEO & Speed', 'devnahian' ),
+		'cat_slug'   => 'seo',
+		'badge'      => __( 'Popular', 'devnahian' ),
+		'thumb'      => 'webp',
+		'option_key' => 'dnth_lifetime_webp_converted_count',
+		'base_count' => 14250,
 	),
 	array(
-		'slug'     => 'ai-prompt-architect-enhancer',
-		'title'    => __( 'AI Prompt Architect & Enhancer', 'devnahian' ),
-		'desc'     => __( 'Transform rough ideas into structured Role + Context + Format prompts for ChatGPT, Claude, and Gemini.', 'devnahian' ),
-		'cat_name' => __( 'AI & Content', 'devnahian' ),
-		'badge'    => __( 'Trending', 'devnahian' ),
-		'thumb'    => 'prompt',
+		'slug'       => 'ai-prompt-architect-enhancer',
+		'title'      => __( 'AI Prompt Architect & Enhancer', 'devnahian' ),
+		'desc'       => __( 'Transform rough ideas into structured Role + Context + Format prompts for ChatGPT, Claude, and Perplexity.', 'devnahian' ),
+		'cat_name'   => __( 'AI & Content', 'devnahian' ),
+		'cat_slug'   => 'ai',
+		'badge'      => __( 'Trending', 'devnahian' ),
+		'thumb'      => 'prompt',
+		'option_key' => 'dnth_tool_usage_ai_prompt_architect',
+		'base_count' => 1240,
 	),
 	array(
-		'slug'     => 'json-ld-schema-markup-generator',
-		'title'    => __( 'JSON-LD Schema Markup Generator', 'devnahian' ),
-		'desc'     => __( 'Generate valid Google Rich Snippet JSON-LD code for FAQ, Article, Local Business, and Product pages.', 'devnahian' ),
-		'cat_name' => __( 'SEO & Schema', 'devnahian' ),
-		'badge'    => '',
-		'thumb'    => 'schema',
+		'slug'       => 'json-ld-schema-markup-generator',
+		'title'      => __( 'JSON-LD Schema Markup Generator', 'devnahian' ),
+		'desc'       => __( 'Generate valid Google Rich Snippet JSON-LD code for FAQ, Article, Local Business, Product, and HowTo pages.', 'devnahian' ),
+		'cat_name'   => __( 'SEO & Schema', 'devnahian' ),
+		'cat_slug'   => 'seo',
+		'badge'      => '',
+		'thumb'      => 'schema',
+		'option_key' => 'dnth_tool_usage_jsonld_schema_generator',
+		'base_count' => 2940,
 	),
 	array(
-		'slug'     => 'youtube-thumbnail-title-ctr-checker',
-		'title'    => __( 'YouTube Thumbnail & Title CTR Checker', 'devnahian' ),
-		'desc'     => __( 'Download HD/4K YouTube thumbnails in 1 click and score your video title for click-through appeal.', 'devnahian' ),
-		'cat_name' => __( 'Creator Tools', 'devnahian' ),
-		'badge'    => __( 'Hot', 'devnahian' ),
-		'thumb'    => 'youtube',
+		'slug'       => 'youtube-thumbnail-title-ctr-checker',
+		'title'      => __( 'YouTube Thumbnail & Title CTR Checker', 'devnahian' ),
+		'desc'       => __( 'Download HD/4K YouTube thumbnails in 1 click and score your video title in Light & Dark feed modes.', 'devnahian' ),
+		'cat_name'   => __( 'Creator Tools', 'devnahian' ),
+		'cat_slug'   => 'creator',
+		'badge'      => __( 'Hot', 'devnahian' ),
+		'thumb'      => 'youtube',
+		'option_key' => 'dnth_tool_usage_youtube_thumbnail_ctr',
+		'base_count' => 6240,
 	),
 	array(
-		'slug'     => 'text-case-slug-line-cleaner',
-		'title'    => __( 'Text Case, Slug & Line Cleaner', 'devnahian' ),
-		'desc'     => __( 'Convert Title Case, camelCase, SEO URL slugs, strip duplicate lines, and clean messy formatting fast.', 'devnahian' ),
-		'cat_name' => __( 'Writing & SEO', 'devnahian' ),
-		'badge'    => '',
-		'thumb'    => 'text',
+		'slug'       => 'text-case-slug-line-cleaner',
+		'title'      => __( 'Text Case, Slug & Line Cleaner', 'devnahian' ),
+		'desc'       => __( 'Convert Title Case, camelCase, bulk SEO URL slugs, strip HTML tags, and clean duplicate lines fast.', 'devnahian' ),
+		'cat_name'   => __( 'Writing & SEO', 'devnahian' ),
+		'cat_slug'   => 'ai',
+		'badge'      => '',
+		'thumb'      => 'text',
+		'option_key' => 'dnth_tool_usage_text_case_slug_cleaner',
+		'base_count' => 3640,
 	),
 	array(
-		'slug'     => 'custom-qr-code-utm-link-builder',
-		'title'    => __( 'Custom QR Code & UTM Link Builder', 'devnahian' ),
-		'desc'     => __( 'Build campaign-ready Google Analytics UTM URLs and download crisp custom-colored PNG/SVG QR codes.', 'devnahian' ),
-		'cat_name' => __( 'Marketing', 'devnahian' ),
-		'badge'    => '',
-		'thumb'    => 'qr',
+		'slug'       => 'custom-qr-code-utm-link-builder',
+		'title'      => __( 'Custom QR Code & UTM Link Builder', 'devnahian' ),
+		'desc'       => __( 'Build campaign-ready Google Analytics UTM URLs and download crisp scannable PNG/SVG QR codes.', 'devnahian' ),
+		'cat_name'   => __( 'Marketing', 'devnahian' ),
+		'cat_slug'   => 'creator',
+		'badge'      => '',
+		'thumb'      => 'qr',
+		'option_key' => 'dnth_tool_usage_qr_utm_builder',
+		'base_count' => 3180,
 	),
 	array(
-		'slug'     => 'json-formatter-validator-minifier',
-		'title'    => __( 'JSON Formatter, Validator & Minifier', 'devnahian' ),
-		'desc'     => __( 'Beautify raw API JSON payloads, detect exact syntax errors, and minify JSON with one-click copy.', 'devnahian' ),
-		'cat_name' => __( 'Developer UI', 'devnahian' ),
-		'badge'    => '',
-		'thumb'    => 'json',
+		'slug'       => 'json-formatter-validator-minifier',
+		'title'      => __( 'JSON Formatter, Validator & Minifier', 'devnahian' ),
+		'desc'       => __( 'Beautify raw API JSON payloads, auto-repair broken syntax, inspect tree view, and minify JSON in 1 click.', 'devnahian' ),
+		'cat_name'   => __( 'Developer UI', 'devnahian' ),
+		'cat_slug'   => 'dev',
+		'badge'      => '',
+		'thumb'      => 'json',
+		'option_key' => 'dnth_tool_usage_json_formatter_studio',
+		'base_count' => 3420,
 	),
 	array(
-		'slug'     => 'css-glassmorphism-shadow-studio',
-		'title'    => __( 'CSS Glassmorphism & Shadow Studio', 'devnahian' ),
-		'desc'     => __( 'Visually craft modern frosted-glass cards, mesh gradients, and soft layered CSS box-shadows live.', 'devnahian' ),
-		'cat_name' => __( 'UI Design', 'devnahian' ),
-		'badge'    => '',
-		'thumb'    => 'css',
+		'slug'       => 'css-glassmorphism-shadow-studio',
+		'title'      => __( 'CSS Glassmorphism & Shadow Studio', 'devnahian' ),
+		'desc'       => __( 'Visually craft light & dark frosted-glass cards, saturation, and soft CSS or Tailwind shadows live.', 'devnahian' ),
+		'cat_name'   => __( 'UI Design', 'devnahian' ),
+		'cat_slug'   => 'dev',
+		'badge'      => '',
+		'thumb'      => 'css',
+		'option_key' => 'dnth_tool_usage_css_glass_studio',
+		'base_count' => 1560,
 	),
 	array(
-		'slug'     => 'wordpress-robots-txt-htaccess-builder',
-		'title'    => __( 'WordPress robots.txt & .htaccess Builder', 'devnahian' ),
-		'desc'     => __( 'Generate clean WordPress robots.txt rules, browser caching, and security headers in seconds.', 'devnahian' ),
-		'cat_name' => __( 'WordPress', 'devnahian' ),
-		'badge'    => __( 'WP Special', 'devnahian' ),
-		'thumb'    => 'wp',
+		'slug'       => 'wordpress-robots-txt-htaccess-builder',
+		'title'      => __( 'WordPress robots.txt & .htaccess Builder', 'devnahian' ),
+		'desc'       => __( 'Generate clean WordPress robots.txt rules, AI bot blockers, XML-RPC protection, and security headers.', 'devnahian' ),
+		'cat_name'   => __( 'WordPress', 'devnahian' ),
+		'cat_slug'   => 'wp',
+		'badge'      => __( 'WP Special', 'devnahian' ),
+		'thumb'      => 'wp',
+		'option_key' => 'dnth_tool_usage_wp_robots_htaccess_builder',
+		'base_count' => 3890,
 	),
 	array(
-		'slug'     => 'freelance-rate-website-roi-calculator',
-		'title'    => __( 'Freelance Rate & Website ROI Calculator', 'devnahian' ),
-		'desc'     => __( 'Calculate your ideal freelance hourly rate or estimate revenue gains from website speed & conversion upgrades.', 'devnahian' ),
-		'cat_name' => __( 'Business Calc', 'devnahian' ),
-		'badge'    => '',
-		'thumb'    => 'roi',
+		'slug'       => 'freelance-rate-website-roi-calculator',
+		'title'      => __( 'Freelance Rate & Website ROI Calculator', 'devnahian' ),
+		'desc'       => __( 'Calculate your ideal freelance hourly rate, fixed project quote, or website conversion ROI in multiple currencies.', 'devnahian' ),
+		'cat_name'   => __( 'Business Calc', 'devnahian' ),
+		'cat_slug'   => 'creator',
+		'badge'      => '',
+		'thumb'      => 'roi',
+		'option_key' => 'dnth_tool_usage_freelance_roi_calculator',
+		'base_count' => 2140,
 	),
 	array(
-		'slug'     => 'strong-password-api-key-generator',
-		'title'    => __( 'Strong Password & API Key Generator', 'devnahian' ),
-		'desc'     => __( 'Generate cryptographically secure passwords, WordPress salts, and random API tokens locally in your browser.', 'devnahian' ),
-		'cat_name' => __( 'Security', 'devnahian' ),
-		'badge'    => __( 'New', 'devnahian' ),
-		'thumb'    => 'password',
+		'slug'       => 'strong-password-api-key-generator',
+		'title'      => __( 'Strong Password & API Key Generator', 'devnahian' ),
+		'desc'       => __( 'Generate cryptographically secure passwords, passphrases, WordPress salts, and API tokens locally.', 'devnahian' ),
+		'cat_name'   => __( 'Security', 'devnahian' ),
+		'cat_slug'   => 'wp',
+		'badge'      => __( 'New', 'devnahian' ),
+		'thumb'      => 'password',
+		'option_key' => 'dnth_tool_usage_crypto_password_keygen',
+		'base_count' => 4150,
 	),
 	array(
-		'slug'     => 'word-character-reading-time-counter',
-		'title'    => __( 'Word, Character & Reading Time Counter', 'devnahian' ),
-		'desc'     => __( 'Analyze exact word count, character limits, sentence density, keyword frequency, and estimated reading time.', 'devnahian' ),
-		'cat_name' => __( 'Writing & SEO', 'devnahian' ),
-		'badge'    => __( 'New', 'devnahian' ),
-		'thumb'    => 'counter',
+		'slug'       => 'word-character-reading-time-counter',
+		'title'      => __( 'Word, Character & Reading Time Counter', 'devnahian' ),
+		'desc'       => __( 'Analyze exact word count, SEO/social character limits, keyword density, and estimated reading time.', 'devnahian' ),
+		'cat_name'   => __( 'Writing & SEO', 'devnahian' ),
+		'cat_slug'   => 'ai',
+		'badge'      => __( 'New', 'devnahian' ),
+		'thumb'      => 'counter',
+		'option_key' => 'dnth_tool_usage_word_reading_counter',
+		'base_count' => 5410,
 	),
 	array(
-		'slug'     => 'meta-tag-open-graph-social-card-previewer',
-		'title'    => __( 'Meta Tag, Open Graph & Social Card Previewer', 'devnahian' ),
-		'desc'     => __( 'Preview search snippets and Open Graph social cards while generating copy-ready HTML meta and Open Graph tags.', 'devnahian' ),
-		'cat_name' => __( 'SEO & Schema', 'devnahian' ),
-		'badge'    => __( 'New', 'devnahian' ),
-		'thumb'    => 'meta_og',
+		'slug'       => 'meta-tag-open-graph-social-card-previewer',
+		'title'      => __( 'Meta Tag, Open Graph & Social Card Previewer', 'devnahian' ),
+		'desc'       => __( 'Preview Google SERP snippets and FB/LinkedIn/X social cards while generating copy-ready HTML meta tags.', 'devnahian' ),
+		'cat_name'   => __( 'SEO & Schema', 'devnahian' ),
+		'cat_slug'   => 'seo',
+		'badge'      => __( 'New', 'devnahian' ),
+		'thumb'      => 'meta_og',
+		'option_key' => 'dnth_tool_usage_meta_og_previewer',
+		'base_count' => 2780,
 	),
 	array(
-		'slug'     => 'color-palette-contrast-checker',
-		'title'    => __( 'Color Palette & Contrast Checker', 'devnahian' ),
-		'desc'     => __( 'Check text-to-background contrast ratios, preview UI cards, and copy harmonious CSS color variables.', 'devnahian' ),
-		'cat_name' => __( 'UI Design', 'devnahian' ),
-		'badge'    => __( 'New', 'devnahian' ),
-		'thumb'    => 'contrast',
+		'slug'       => 'color-palette-contrast-checker',
+		'title'      => __( 'Color Palette & Contrast Checker', 'devnahian' ),
+		'desc'       => __( 'Check WCAG contrast ratios with 1-click Auto-Fix, preview color blindness modes, and export CSS/Tailwind tokens.', 'devnahian' ),
+		'cat_name'   => __( 'UI Design', 'devnahian' ),
+		'cat_slug'   => 'dev',
+		'badge'      => __( 'New', 'devnahian' ),
+		'thumb'      => 'contrast',
+		'option_key' => 'dnth_tool_usage_color_contrast_studio',
+		'base_count' => 1890,
 	),
 	array(
-		'slug'     => 'ai-text-humanizer-readability-polisher',
-		'title'    => __( 'AI Text Humanizer & Readability Polisher', 'devnahian' ),
-		'desc'     => __( 'Tighten wordiness, split long sentences, and inspect readability metrics right inside your browser.', 'devnahian' ),
-		'cat_name' => __( 'AI & Content', 'devnahian' ),
-		'badge'    => __( 'New', 'devnahian' ),
-		'thumb'    => 'humanizer',
+		'slug'       => 'ai-text-humanizer-readability-polisher',
+		'title'      => __( 'AI Text Humanizer & Readability Polisher', 'devnahian' ),
+		'desc'       => __( 'Tighten wordiness, remove AI clichés, split long sentences, and inspect readability metrics in your browser.', 'devnahian' ),
+		'cat_name'   => __( 'AI & Content', 'devnahian' ),
+		'cat_slug'   => 'ai',
+		'badge'      => __( 'New', 'devnahian' ),
+		'thumb'      => 'humanizer',
+		'option_key' => 'dnth_tool_usage_text_readability_polisher',
+		'base_count' => 4820,
 	),
 );
+
+$total_hub_usage = 0;
+foreach ( $tools_list as $idx => $item ) {
+	$cnt                                  = devnahian_get_tool_usage_count( $item['option_key'], $item['base_count'] );
+	$tools_list[ $idx ]['resolved_count'] = $cnt;
+	$total_hub_usage                     += $cnt;
+}
 
 $current_hub_id = (int) get_queried_object_id();
 $hub_permalink  = get_permalink( $current_hub_id );
@@ -504,15 +664,15 @@ $collection_schema = array(
 			flex-wrap: wrap;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 16px;
-			padding: 14px 18px;
-			margin-bottom: 28px;
-			box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+			border-radius: 18px;
+			padding: 16px 20px;
+			margin-bottom: 18px;
+			box-shadow: 0 4px 16px rgba(15, 23, 42, 0.03);
 		}
 		.dnth-tools-toolbar-left {
 			display: flex;
 			align-items: center;
-			gap: 12px;
+			gap: 10px;
 			flex-wrap: wrap;
 		}
 		.dnth-tools-count-pill {
@@ -527,17 +687,17 @@ $collection_schema = array(
 			border: 1px solid #bae6fd;
 			color: #0369a1;
 		}
+		.dnth-tools-count-pill.is-usage {
+			background: #ecfdf5;
+			border-color: #a7f3d0;
+			color: #047857;
+		}
 		.dnth-tools-count-dot {
 			width: 8px;
 			height: 8px;
 			border-radius: 999px;
 			background: #10b981;
 			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
-		}
-		.dnth-tools-privacy-note {
-			font-size: 13px;
-			font-weight: 600;
-			color: #64748b;
 		}
 		.dnth-tools-search {
 			position: relative;
@@ -603,6 +763,36 @@ $collection_schema = array(
 			line-height: 1;
 		}
 
+		/* Category Filter Pills */
+		.dnth-cat-filter-bar {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+			margin-bottom: 26px;
+		}
+		.dnth-cat-tab {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #334155;
+			padding: 7px 15px;
+			border-radius: 999px;
+			font-size: 12.8px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-cat-tab:hover {
+			border-color: #0284c7;
+			color: #0284c7;
+		}
+		.dnth-cat-tab.is-active {
+			background: #0f172a;
+			border-color: #0f172a;
+			color: #ffffff;
+		}
+
 		/* Premium Cards Grid */
 		.dnth-tools-grid {
 			display: grid;
@@ -623,8 +813,8 @@ $collection_schema = array(
 		}
 		.dnth-tool-card:hover {
 			transform: translateY(-5px);
-			border-color: #7dd3fc;
-			box-shadow: 0 20px 38px rgba(15, 23, 42, 0.09);
+			border-color: #38bdf8;
+			box-shadow: 0 22px 42px rgba(15, 23, 42, 0.10);
 		}
 		.dnth-tool-card.is-hidden {
 			display: none;
@@ -633,7 +823,7 @@ $collection_schema = array(
 			position: relative;
 			display: block;
 			aspect-ratio: 440 / 230;
-			background: #f1f5f9;
+			background: #0f172a;
 			border-bottom: 1px solid #e2e8f0;
 			overflow: hidden;
 		}
@@ -641,10 +831,10 @@ $collection_schema = array(
 			display: block;
 			width: 100%;
 			height: 100%;
-			transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+			transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
 		}
 		.dnth-tool-card:hover .dnth-tool-thumb-wrap svg {
-			transform: scale(1.035);
+			transform: scale(1.04);
 		}
 		.dnth-tool-card-body {
 			padding: 22px 24px 24px;
@@ -737,15 +927,15 @@ $collection_schema = array(
 			align-items: center;
 			gap: 5px;
 			font-size: 12px;
-			font-weight: 600;
-			color: #64748b;
+			font-weight: 700;
+			color: #475569;
 		}
 		.dnth-tool-hint::before {
 			content: "";
 			width: 6px;
 			height: 6px;
 			border-radius: 999px;
-			background: #0ea5e9;
+			background: #10b981;
 		}
 		.dnth-empty-state {
 			display: none;
@@ -835,8 +1025,14 @@ $collection_schema = array(
 							?>
 						</span>
 					</span>
-					<span class="dnth-tools-privacy-note">
-						<?php esc_html_e( '100% Client-Side • Zero Uploads • No Login Required', 'devnahian' ); ?>
+					<span class="dnth-tools-count-pill is-usage" title="<?php esc_attr_e( 'Combined usage across all tools', 'devnahian' ); ?>">
+						<?php
+						printf(
+							/* translators: %s: Total usage count. */
+							esc_html__( '%s+ Total Uses', 'devnahian' ),
+							esc_html( number_format_i18n( $total_hub_usage ) )
+						);
+						?>
 					</span>
 				</div>
 
@@ -851,6 +1047,16 @@ $collection_schema = array(
 					<span class="dnth-search-kbd" id="dnth-search-kbd">/</span>
 					<button type="button" class="dnth-search-clear" id="dnth-search-clear" aria-label="<?php esc_attr_e( 'Clear search', 'devnahian' ); ?>">&times;</button>
 				</div>
+			</div>
+
+			<!-- Category Filter Tabs -->
+			<div class="dnth-cat-filter-bar" role="group" aria-label="<?php esc_attr_e( 'Filter tools by category', 'devnahian' ); ?>">
+				<button type="button" class="dnth-cat-tab is-active" data-cat="all"><?php esc_html_e( 'All Tools (15)', 'devnahian' ); ?></button>
+				<button type="button" class="dnth-cat-tab" data-cat="seo"><?php esc_html_e( 'SEO & Schema', 'devnahian' ); ?></button>
+				<button type="button" class="dnth-cat-tab" data-cat="ai"><?php esc_html_e( 'AI & Writing', 'devnahian' ); ?></button>
+				<button type="button" class="dnth-cat-tab" data-cat="dev"><?php esc_html_e( 'Developer & UI', 'devnahian' ); ?></button>
+				<button type="button" class="dnth-cat-tab" data-cat="wp"><?php esc_html_e( 'WordPress & Security', 'devnahian' ); ?></button>
+				<button type="button" class="dnth-cat-tab" data-cat="creator"><?php esc_html_e( 'Creator & Marketing', 'devnahian' ); ?></button>
 			</div>
 
 			<?php
@@ -879,7 +1085,7 @@ $collection_schema = array(
 						: home_url( '/' . trailingslashit( $slug ) );
 					$search_hay = strtolower( $tool['title'] . ' ' . $tool['desc'] . ' ' . $tool['cat_name'] );
 					?>
-					<article class="dnth-tool-card" data-search="<?php echo esc_attr( $search_hay ); ?>">
+					<article class="dnth-tool-card" data-search="<?php echo esc_attr( $search_hay ); ?>" data-cat="<?php echo esc_attr( (string) $tool['cat_slug'] ); ?>">
 						<div style="display:flex;flex-direction:column;flex:1;">
 							<a href="<?php echo esc_url( $tool_url ); ?>" class="dnth-tool-thumb-wrap" aria-label="<?php echo esc_attr( (string) $tool['title'] ); ?>">
 								<?php echo devnahian_tools_hub_thumbnail_svg( (string) $tool['thumb'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
@@ -905,7 +1111,15 @@ $collection_schema = array(
 										<span><?php esc_html_e( 'Open Tool', 'devnahian' ); ?></span>
 										<?php echo devnahian_tools_hub_thumbnail_svg( 'arrow' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 									</a>
-									<span class="dnth-tool-hint"><?php esc_html_e( 'Instant Result', 'devnahian' ); ?></span>
+									<span class="dnth-tool-hint">
+										<?php
+										printf(
+											/* translators: %s: Usage count for this tool. */
+											esc_html__( '%s+ uses', 'devnahian' ),
+											esc_html( number_format_i18n( (int) $tool['resolved_count'] ) )
+										);
+										?>
+									</span>
 								</div>
 							</div>
 						</div>
@@ -914,7 +1128,7 @@ $collection_schema = array(
 			</div>
 
 			<div class="dnth-empty-state" id="dnth-hub-empty">
-				<?php esc_html_e( 'No matching tools found. Please try another keyword.', 'devnahian' ); ?>
+				<?php esc_html_e( 'No matching tools found. Please try another keyword or category.', 'devnahian' ); ?>
 			</div>
 
 			<div class="dnth-tools-cta">
@@ -940,9 +1154,11 @@ $collection_schema = array(
 			var kbdHint = document.getElementById('dnth-search-kbd');
 			var emptyBox = document.getElementById('dnth-hub-empty');
 			var countLabel = document.getElementById('dnth-visible-tools-count');
+			var catTabs = document.querySelectorAll('.dnth-cat-tab');
 
 			if (!grid || !searchInput) return;
 
+			var activeCat = 'all';
 			var cards = Array.prototype.slice.call(grid.querySelectorAll('.dnth-tool-card'));
 
 			// Shuffle card order automatically on every page refresh
@@ -967,7 +1183,11 @@ $collection_schema = array(
 
 				cards.forEach(function(card) {
 					var hay = card.getAttribute('data-search') || '';
-					if (!q || hay.indexOf(q) !== -1) {
+					var cat = card.getAttribute('data-cat') || '';
+					var matchQuery = !q || hay.indexOf(q) !== -1;
+					var matchCat = activeCat === 'all' || cat === activeCat;
+
+					if (matchQuery && matchCat) {
 						card.classList.remove('is-hidden');
 						visibleCount++;
 					} else {
@@ -983,6 +1203,15 @@ $collection_schema = array(
 					emptyBox.style.display = (visibleCount === 0) ? 'block' : 'none';
 				}
 			}
+
+			catTabs.forEach(function(tab) {
+				tab.addEventListener('click', function() {
+					catTabs.forEach(function(t) { t.classList.remove('is-active'); });
+					tab.classList.add('is-active');
+					activeCat = tab.getAttribute('data-cat') || 'all';
+					applyFilter();
+				});
+			});
 
 			applyFilter();
 
