@@ -1,0 +1,944 @@
+<?php
+/**
+ * Template Name: Tool - Gutenberg theme.json & Block Style Generator
+ * Description: Client-side Gutenberg theme.json palette/layout generator and register_block_style PHP snippet builder with one-click copy and file download, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ *
+ * @package devnahian
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+$dnth_gtj_slug   = 'gutenberg_theme_json_block_style';
+$dnth_gtj_option = 'dnth_tool_usage_' . $dnth_gtj_slug;
+$dnth_gtj_base   = 2320;
+
+if ( false === get_option( $dnth_gtj_option ) ) {
+	add_option( $dnth_gtj_option, $dnth_gtj_base, '', 'no' );
+}
+
+if ( isset( $_POST['dnth_bump_gtj_usage'] ) && '1' === $_POST['dnth_bump_gtj_usage'] ) {
+	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_gtj_usage_nonce' ) ) {
+		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
+		$current = (int) get_option( $dnth_gtj_option, $dnth_gtj_base );
+		if ( $current < $dnth_gtj_base ) {
+			$current = $dnth_gtj_base;
+		}
+		if ( $added > 0 && $added <= 50 ) {
+			$updated = $current + $added;
+			update_option( $dnth_gtj_option, $updated, false );
+			wp_send_json_success( array( 'total' => $updated ) );
+		}
+		wp_send_json_success( array( 'total' => $current ) );
+	}
+	wp_send_json_error();
+}
+
+get_header();
+
+$current_page_id = (int) get_queried_object_id();
+$page_title      = get_the_title( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'Gutenberg theme.json & Block Style Generator', 'devnahian' );
+$page_permalink  = get_permalink( $current_page_id );
+if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
+	$page_permalink = home_url( '/' );
+}
+
+$tools_hub_page = get_page_by_path( 'free-tools' );
+if ( ! ( $tools_hub_page instanceof WP_Post ) ) {
+	$tools_hub_page = get_page_by_path( 'tools' );
+}
+$tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hub_page->post_status )
+	? (string) get_permalink( $tools_hub_page->ID )
+	: home_url( '/free-tools/' );
+
+$contact_page_url = home_url( '/contact/' );
+$server_gtj_count = max( $dnth_gtj_base, (int) get_option( $dnth_gtj_option, $dnth_gtj_base ) );
+$gtj_usage_nonce  = wp_create_nonce( 'dnth_gtj_usage_nonce' );
+
+$schema_data = array(
+	'@context' => 'https://schema.org',
+	'@graph'   => array(
+		array(
+			'@type'               => 'SoftwareApplication',
+			'name'                => $display_title,
+			'url'                 => $page_permalink,
+			'applicationCategory' => 'DeveloperApplication',
+			'operatingSystem'     => 'Any (Web Browser)',
+			'isAccessibleForFree' => true,
+			'offers'              => array(
+				'@type'         => 'Offer',
+				'price'         => '0',
+				'priceCurrency' => 'USD',
+			),
+			'featureList'         => array(
+				'Generates WordPress theme.json color palette and layout content/wide widths',
+				'Builds register_block_style PHP and inline style snippets for Gutenberg blocks',
+				'One-click copy and JSON or PHP file download',
+				'Zero server upload browser-only Gutenberg configuration generator',
+			),
+		),
+		array(
+			'@type'      => 'FAQPage',
+			'mainEntity' => array(
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Where does theme.json go in a WordPress theme?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Place theme.json in the root directory of your theme or child theme so WordPress reads its editor settings, color palette, and layout sizes.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'How does register_block_style appear in the Gutenberg editor?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Once registered in PHP and loaded in your theme or plugin, the style appears under the Styles panel for the targeted block (such as core/group or core/button).',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Can I switch between generating theme.json and a block style snippet?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Yes. Use the mode toggle at the top of the workspace to generate either theme.json or a register_block_style PHP snippet.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Are my colors, widths, or snippet values saved on this server?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'No. All code generation happens locally inside your browser; only an anonymous usage counter increments when you copy or download.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Can I request custom block themes or Gutenberg development?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Yes. If you need custom Gutenberg blocks, block theme architecture, or WordPress development, reach out via the contact page.',
+					),
+				),
+			),
+		),
+	),
+);
+?>
+
+<main id="primary" class="site-main">
+	<style>
+		.dnth-gtj-wrap {
+			padding: 36px 0 88px;
+			background: #f8fafc;
+			color: #0f172a;
+		}
+		.dnth-gtj-card {
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 24px;
+			padding: 30px;
+			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+		}
+		@media (max-width: 640px) {
+			.dnth-gtj-card {
+				padding: 18px;
+			}
+		}
+		.dnth-gtj-topbar {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			flex-wrap: wrap;
+			padding-bottom: 18px;
+			margin-bottom: 22px;
+			border-bottom: 1px solid #f1f5f9;
+		}
+		.dnth-gtj-pills {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+		.dnth-gtj-pill {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			padding: 5px 12px;
+			border-radius: 999px;
+			font-size: 12px;
+			font-weight: 700;
+			background: #f5f3ff;
+			border: 1px solid #ddd6fe;
+			color: #5b21b6;
+		}
+		.dnth-gtj-pill.is-green {
+			background: #ecfdf5;
+			border-color: #a7f3d0;
+			color: #047857;
+		}
+		.dnth-gtj-dot {
+			width: 8px;
+			height: 8px;
+			border-radius: 999px;
+			background: #10b981;
+			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+		}
+		.dnth-gtj-note {
+			font-size: 12.5px;
+			font-weight: 600;
+			color: #64748b;
+		}
+
+		/* Mode Bar */
+		.dnth-gtj-bar {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			flex-wrap: wrap;
+			background: #f8fafc;
+			border: 1px solid #e2e8f0;
+			border-radius: 16px;
+			padding: 14px 18px;
+			margin-bottom: 22px;
+		}
+		.dnth-gtj-modes {
+			display: inline-flex;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+		.dnth-gtj-mode-btn {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			padding: 7px 15px;
+			border-radius: 999px;
+			font-size: 12.5px;
+			font-weight: 800;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-gtj-mode-btn:hover {
+			border-color: #0284c7;
+			color: #0284c7;
+		}
+		.dnth-gtj-mode-btn.is-active {
+			background: #0f172a;
+			border-color: #0f172a;
+			color: #ffffff;
+		}
+
+		/* Grid */
+		.dnth-gtj-grid {
+			display: grid;
+			grid-template-columns: 1.05fr 1fr;
+			gap: 24px;
+			align-items: start;
+		}
+		@media (max-width: 960px) {
+			.dnth-gtj-grid {
+				grid-template-columns: 1fr;
+			}
+		}
+		.dnth-gtj-panel {
+			background: #f8fafc;
+			border: 1px solid #e2e8f0;
+			border-radius: 18px;
+			padding: 20px;
+			display: flex;
+			flex-direction: column;
+			gap: 14px;
+		}
+		.dnth-gtj-panel h2 {
+			margin: 0;
+			font-size: 1.06rem;
+			font-weight: 800;
+			color: #0f172a;
+		}
+		.dnth-gtj-row-2 {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 12px;
+		}
+		@media (max-width: 560px) {
+			.dnth-gtj-row-2 {
+				grid-template-columns: 1fr;
+			}
+		}
+		.dnth-gtj-field {
+			display: flex;
+			flex-direction: column;
+			gap: 6px;
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 12px;
+			padding: 12px 14px;
+		}
+		.dnth-gtj-field label {
+			font-size: 12.5px;
+			font-weight: 800;
+			color: #0f172a;
+		}
+		.dnth-gtj-input,
+		.dnth-gtj-select {
+			width: 100%;
+			height: 36px;
+			padding: 0 10px;
+			border-radius: 9px;
+			border: 1px solid #cbd5e1;
+			background: #f8fafc;
+			color: #0f172a;
+			font-size: 13px;
+			font-weight: 700;
+		}
+		.dnth-gtj-color {
+			width: 100%;
+			height: 36px;
+			border: 1px solid #cbd5e1;
+			border-radius: 8px;
+			padding: 2px;
+			background: #ffffff;
+			cursor: pointer;
+		}
+		.dnth-gtj-input:focus,
+		.dnth-gtj-select:focus,
+		.dnth-gtj-code:focus {
+			outline: none;
+			border-color: #0284c7;
+			background: #ffffff;
+		}
+		.dnth-gtj-out-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
+		}
+		.dnth-gtj-btns {
+			display: inline-flex;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+		.dnth-gtj-btn {
+			padding: 8px 14px;
+			border-radius: 10px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+		}
+		.dnth-gtj-btn:hover {
+			border-color: #0284c7;
+			color: #0284c7;
+		}
+		.dnth-gtj-btn.is-dark {
+			background: #0f172a;
+			border-color: #0f172a;
+			color: #ffffff;
+		}
+		.dnth-gtj-btn.is-dark:hover {
+			background: #0284c7;
+			border-color: #0284c7;
+		}
+		.dnth-gtj-btn.is-copied {
+			background: #15803d;
+			border-color: #15803d;
+		}
+		.dnth-gtj-code {
+			width: 100%;
+			min-height: 340px;
+			padding: 14px;
+			border-radius: 13px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			font-size: 12.2px;
+			line-height: 1.62;
+			resize: vertical;
+		}
+
+		/* SEO & FAQ */
+		.dnth-gtj-seo {
+			margin-top: 36px;
+			display: flex;
+			flex-direction: column;
+			gap: 24px;
+		}
+		.dnth-gtj-seo-grid {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+			gap: 22px;
+		}
+		.dnth-gtj-seo-card {
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 18px;
+			padding: 26px 28px;
+			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+		}
+		.dnth-gtj-seo-card h2 {
+			margin: 0 0 12px;
+			font-size: 1.22rem;
+			font-weight: 800;
+			color: #0f172a;
+		}
+		.dnth-gtj-seo-card p,
+		.dnth-gtj-seo-card li {
+			font-size: 0.95rem;
+			line-height: 1.7;
+			color: #475569;
+		}
+		.dnth-gtj-seo-card p {
+			margin: 0 0 12px;
+		}
+		.dnth-gtj-seo-card ol,
+		.dnth-gtj-seo-card ul {
+			margin: 0;
+			padding-left: 20px;
+		}
+		.dnth-gtj-seo-card li + li {
+			margin-top: 8px;
+		}
+
+		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		.dnth-gbfaq-list {
+			display: flex;
+			flex-direction: column;
+			gap: 12px;
+		}
+		.dnth-gbfaq-item {
+			border: 1px solid #e2e8f0;
+			border-radius: 14px;
+			background: #f8fafc;
+			overflow: hidden;
+			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+		}
+		.dnth-gbfaq-item[open] {
+			background: #ffffff;
+			border-color: #7dd3fc;
+			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+		}
+		.dnth-gbfaq-item summary {
+			list-style: none;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			padding: 15px 18px;
+			font-size: 14.5px;
+			font-weight: 800;
+			color: #0f172a;
+			cursor: pointer;
+			user-select: none;
+		}
+		.dnth-gbfaq-item summary::-webkit-details-marker {
+			display: none;
+		}
+		.dnth-gbfaq-q-left {
+			display: flex;
+			align-items: center;
+			gap: 11px;
+		}
+		.dnth-gbfaq-q-icon {
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
+			background: #f5f3ff;
+			color: #5b21b6;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+		}
+		.dnth-gbfaq-item[open] .dnth-gbfaq-q-icon {
+			background: #0284c7;
+			color: #ffffff;
+		}
+		.dnth-gbfaq-chevron {
+			width: 28px;
+			height: 28px;
+			border-radius: 8px;
+			background: #ffffff;
+			border: 1px solid #cbd5e1;
+			color: #475569;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+			transition: transform 0.2s ease, background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+		}
+		.dnth-gbfaq-item[open] .dnth-gbfaq-chevron {
+			transform: rotate(180deg);
+			background: #0f172a;
+			border-color: #0f172a;
+			color: #ffffff;
+		}
+		.dnth-gbfaq-answer {
+			padding: 0 18px 16px 59px;
+		}
+		@media (max-width: 600px) {
+			.dnth-gbfaq-answer {
+				padding: 0 16px 16px 18px;
+			}
+		}
+		.dnth-gbfaq-answer p {
+			margin: 0;
+			font-size: 13.8px;
+			line-height: 1.68;
+			color: #475569;
+		}
+		.dnth-gbfaq-cta-box {
+			margin-top: 14px;
+			padding: 15px 18px;
+			border-radius: 12px;
+			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
+			border: 1px solid #bae6fd;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			flex-wrap: wrap;
+		}
+		.dnth-gbfaq-cta-text {
+			font-size: 13.5px;
+			font-weight: 700;
+			color: #0f172a;
+		}
+		.dnth-gbfaq-cta-btn {
+			display: inline-flex;
+			align-items: center;
+			gap: 7px;
+			padding: 9px 16px;
+			border-radius: 10px;
+			background: #0284c7;
+			color: #ffffff;
+			font-size: 13px;
+			font-weight: 700;
+			text-decoration: none;
+			transition: background 0.16s ease, transform 0.16s ease;
+		}
+		.dnth-gbfaq-cta-btn:hover {
+			background: #0369a1;
+			color: #ffffff;
+			transform: translateY(-1px);
+		}
+	</style>
+
+	<!-- Theme-Matched Hero & Breadcrumb -->
+	<section class="dnth-projects-hero" aria-label="<?php esc_attr_e( 'Tool header and breadcrumb', 'devnahian' ); ?>">
+		<div class="dnth-container dnth-projects-hero-inner">
+			<nav class="dnth-breadcrumb" aria-label="<?php esc_attr_e( 'Breadcrumb', 'devnahian' ); ?>">
+				<a href="<?php echo esc_url( home_url( '/' ) ); ?>">
+					<svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+					<span><?php esc_html_e( 'Home', 'devnahian' ); ?></span>
+				</a>
+				<span class="dnth-breadcrumb-sep" aria-hidden="true">/</span>
+				<a href="<?php echo esc_url( $tools_hub_url ); ?>"><?php esc_html_e( 'Free Tools', 'devnahian' ); ?></a>
+				<span class="dnth-breadcrumb-sep" aria-hidden="true">/</span>
+				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
+			</nav>
+			<h1><?php echo esc_html( $display_title ); ?></h1>
+			<p><?php esc_html_e( 'Generate WordPress theme.json settings or Gutenberg register_block_style PHP snippets locally in your browser.', 'devnahian' ); ?></p>
+		</div>
+	</section>
+
+	<section class="dnth-gtj-wrap">
+		<div class="dnth-container">
+			<div class="dnth-gtj-card">
+				<div class="dnth-gtj-topbar">
+					<div class="dnth-gtj-pills">
+						<span class="dnth-gtj-pill"><?php esc_html_e( 'Gutenberg & theme.json', 'devnahian' ); ?></span>
+						<span class="dnth-gtj-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-gtj-pill is-green" title="<?php esc_attr_e( 'Total Gutenberg snippets generated', 'devnahian' ); ?>">
+							<span class="dnth-gtj-dot" aria-hidden="true"></span>
+							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-gtj-usage-num"><?php echo esc_html( number_format_i18n( $server_gtj_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
+						</span>
+					</div>
+					<span class="dnth-gtj-note"><?php esc_html_e( 'Schema v3 theme.json & block style helper', 'devnahian' ); ?></span>
+				</div>
+
+				<!-- Mode Bar -->
+				<div class="dnth-gtj-bar">
+					<div class="dnth-gtj-modes" role="group" aria-label="<?php esc_attr_e( 'Generator mode', 'devnahian' ); ?>">
+						<button type="button" class="dnth-gtj-mode-btn is-active" data-gmode="themejson">theme.json</button>
+						<button type="button" class="dnth-gtj-mode-btn" data-gmode="blockstyle">Block Style (PHP)</button>
+					</div>
+					<span class="dnth-gtj-note" id="dnth-t-mode-hint"><?php esc_html_e( 'Generates color palette & layout widths', 'devnahian' ); ?></span>
+				</div>
+
+				<!-- Workspace -->
+				<div class="dnth-gtj-grid">
+					<div class="dnth-gtj-panel" id="dnth-t-panel-json">
+						<h2><?php esc_html_e( 'theme.json Settings', 'devnahian' ); ?></h2>
+
+						<div class="dnth-gtj-row-2">
+							<div class="dnth-gtj-field">
+								<label for="dnth-t-content-w"><?php esc_html_e( 'Content Width (px)', 'devnahian' ); ?></label>
+								<input type="text" id="dnth-t-content-w" class="dnth-gtj-input" value="780px" />
+							</div>
+							<div class="dnth-gtj-field">
+								<label for="dnth-t-wide-w"><?php esc_html_e( 'Wide Width (px)', 'devnahian' ); ?></label>
+								<input type="text" id="dnth-t-wide-w" class="dnth-gtj-input" value="1240px" />
+							</div>
+						</div>
+
+						<div class="dnth-gtj-row-2">
+							<div class="dnth-gtj-field">
+								<label for="dnth-t-primary"><?php esc_html_e( 'Primary Color', 'devnahian' ); ?></label>
+								<input type="color" id="dnth-t-primary" class="dnth-gtj-color" value="#0284c7" />
+							</div>
+							<div class="dnth-gtj-field">
+								<label for="dnth-t-accent"><?php esc_html_e( 'Accent Color', 'devnahian' ); ?></label>
+								<input type="color" id="dnth-t-accent" class="dnth-gtj-color" value="#0f172a" />
+							</div>
+						</div>
+					</div>
+
+					<div class="dnth-gtj-panel" id="dnth-t-panel-style" style="display:none;">
+						<h2><?php esc_html_e( 'Block Style Settings', 'devnahian' ); ?></h2>
+
+						<div class="dnth-gtj-row-2">
+							<div class="dnth-gtj-field">
+								<label for="dnth-t-block-name"><?php esc_html_e( 'Target Block', 'devnahian' ); ?></label>
+								<select id="dnth-t-block-name" class="dnth-gtj-select">
+									<option value="core/group" selected>core/group</option>
+									<option value="core/button">core/button</option>
+									<option value="core/paragraph">core/paragraph</option>
+								</select>
+							</div>
+							<div class="dnth-gtj-field">
+								<label for="dnth-t-style-label"><?php esc_html_e( 'Style Label', 'devnahian' ); ?></label>
+								<input type="text" id="dnth-t-style-label" class="dnth-gtj-input" value="Soft Card" />
+							</div>
+						</div>
+
+						<div class="dnth-gtj-field">
+							<label for="dnth-t-style-slug"><?php esc_html_e( 'Style Slug', 'devnahian' ); ?></label>
+							<input type="text" id="dnth-t-style-slug" class="dnth-gtj-input" value="soft-card" />
+						</div>
+					</div>
+
+					<div class="dnth-gtj-panel">
+						<div class="dnth-gtj-out-head">
+							<h2 id="dnth-t-out-title"><?php esc_html_e( 'Generated theme.json', 'devnahian' ); ?></h2>
+							<div class="dnth-gtj-btns">
+								<button type="button" class="dnth-gtj-btn" id="dnth-t-dl-btn"><?php esc_html_e( 'Download', 'devnahian' ); ?></button>
+								<button type="button" class="dnth-gtj-btn is-dark" id="dnth-t-copy-btn">
+									<span id="dnth-t-copy-label"><?php esc_html_e( 'Copy Code', 'devnahian' ); ?></span>
+								</button>
+							</div>
+						</div>
+						<textarea id="dnth-t-output" class="dnth-gtj-code" aria-label="<?php esc_attr_e( 'Generated Gutenberg code', 'devnahian' ); ?>"></textarea>
+					</div>
+				</div>
+			</div>
+
+			<!-- SEO & FAQ -->
+			<div class="dnth-gtj-seo">
+				<div class="dnth-gtj-seo-grid">
+					<div class="dnth-gtj-seo-card">
+						<h2><?php esc_html_e( 'How to Use theme.json & Block Styles', 'devnahian' ); ?></h2>
+						<ol>
+							<li><strong><?php esc_html_e( 'Pick theme.json or Block Style:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Configure layout widths and colors for theme.json, or choose a block and style label for register_block_style.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Place in Theme or Plugin:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Save theme.json at the theme root or add the PHP snippet to functions.php / a custom plugin.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Test in the Block Editor:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Open the editor to verify your color presets, widths, or block style option.', 'devnahian' ); ?></li>
+						</ol>
+					</div>
+
+					<div class="dnth-gtj-seo-card">
+						<h2><?php esc_html_e( 'Gutenberg Configuration Tips', 'devnahian' ); ?></h2>
+						<ul>
+							<li><strong><?php esc_html_e( 'Keep Slugs Lowercase & Hyphenated:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Use clean slugs like soft-card so generated CSS class names remain predictable.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Centralize Palette Tokens:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Defining core colors in theme.json keeps editor swatches aligned with your design system.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Test Front & Editor Views:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Always confirm styles render cleanly on both the live post and the block canvas.', 'devnahian' ); ?></li>
+						</ul>
+					</div>
+				</div>
+
+				<!-- 5-Item Single-Open Accordion FAQ -->
+				<div class="dnth-gtj-seo-card">
+					<h2><?php esc_html_e( 'Frequently Asked Questions', 'devnahian' ); ?></h2>
+					<div class="dnth-gbfaq-list" id="dnth-gtj-faq">
+						<details class="dnth-gbfaq-item" open>
+							<summary>
+								<span class="dnth-gbfaq-q-left">
+									<span class="dnth-gbfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Where does theme.json go in a WordPress theme?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-gbfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-gbfaq-answer">
+								<p><?php esc_html_e( 'Place theme.json in the root folder of your theme or child theme.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-gbfaq-item">
+							<summary>
+								<span class="dnth-gbfaq-q-left">
+									<span class="dnth-gbfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/></svg>
+									</span>
+									<span><?php esc_html_e( 'How does register_block_style appear in the Gutenberg editor?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-gbfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-gbfaq-answer">
+								<p><?php esc_html_e( 'It adds a selectable style variation under the Styles panel for that block in the editor.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-gbfaq-item">
+							<summary>
+								<span class="dnth-gbfaq-q-left">
+									<span class="dnth-gbfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Can I switch between generating theme.json and a block style snippet?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-gbfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-gbfaq-answer">
+								<p><?php esc_html_e( 'Yes. Toggle between theme.json and Block Style (PHP) anytime above the editor.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-gbfaq-item">
+							<summary>
+								<span class="dnth-gbfaq-q-left">
+									<span class="dnth-gbfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Are my colors, widths, or snippet values saved on this server?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-gbfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-gbfaq-answer">
+								<p><?php esc_html_e( 'No. Generation runs locally in your browser; only an anonymous usage counter increments on copy or download.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-gbfaq-item">
+							<summary>
+								<span class="dnth-gbfaq-q-left">
+									<span class="dnth-gbfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Can I request custom block themes or Gutenberg development?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-gbfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-gbfaq-answer">
+								<p><?php esc_html_e( 'Yes. If you need custom Gutenberg blocks, block theme architecture, or WordPress development, reach out via the contact page.', 'devnahian' ); ?></p>
+								<div class="dnth-gbfaq-cta-box">
+									<span class="dnth-gbfaq-cta-text"><?php esc_html_e( 'Need custom Gutenberg blocks or theme development?', 'devnahian' ); ?></span>
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
+										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
+										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+									</a>
+								</div>
+							</div>
+						</details>
+					</div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<script type="application/ld+json"><?php echo wp_json_encode( $schema_data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ); ?></script>
+
+	<script>
+		(function() {
+			var modeBtns = document.querySelectorAll('.dnth-gtj-mode-btn');
+			var panelJson = document.getElementById('dnth-t-panel-json');
+			var panelStyle = document.getElementById('dnth-t-panel-style');
+			var hintEl = document.getElementById('dnth-t-mode-hint');
+			var outTitle = document.getElementById('dnth-t-out-title');
+			var outEl = document.getElementById('dnth-t-output');
+			var copyBtn = document.getElementById('dnth-t-copy-btn');
+			var copyLabel = document.getElementById('dnth-t-copy-label');
+			var dlBtn = document.getElementById('dnth-t-dl-btn');
+
+			var contentW = document.getElementById('dnth-t-content-w');
+			var wideW = document.getElementById('dnth-t-wide-w');
+			var priEl = document.getElementById('dnth-t-primary');
+			var accEl = document.getElementById('dnth-t-accent');
+
+			var blockNameEl = document.getElementById('dnth-t-block-name');
+			var styleLabelEl = document.getElementById('dnth-t-style-label');
+			var styleSlugEl = document.getElementById('dnth-t-style-slug');
+
+			var usageNumEl = document.getElementById('dnth-gtj-usage-num');
+			var faqDetails = document.querySelectorAll('#dnth-gtj-faq details.dnth-gbfaq-item');
+
+			var mode = 'themejson';
+			var tracked = false;
+			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
+			var trackNonce = <?php echo wp_json_encode( $gtj_usage_nonce ); ?>;
+
+			function bumpUsage() {
+				if (tracked) return;
+				tracked = true;
+				var fd = new URLSearchParams();
+				fd.append('dnth_bump_gtj_usage', '1');
+				fd.append('nonce', trackNonce);
+				fd.append('added', '1');
+				fetch(trackUrl, {
+					method: 'POST',
+					credentials: 'same-origin',
+					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+					body: fd.toString()
+				}).then(function(r) { return r.json(); }).then(function(d) {
+					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
+						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
+					}
+				}).catch(function() {});
+			}
+
+			faqDetails.forEach(function(detail) {
+				detail.addEventListener('toggle', function() {
+					if (detail.open) {
+						faqDetails.forEach(function(other) {
+							if (other !== detail && other.open) other.open = false;
+						});
+					}
+				});
+			});
+
+			function escPhp(s) {
+				return String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+			}
+
+			function sanitizeSlug(s) {
+				return String(s || 'custom-style').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'custom-style';
+			}
+
+			function buildGutenbergOutput() {
+				if (!outEl) return;
+				if (mode === 'blockstyle') {
+					if (outTitle) outTitle.textContent = 'Generated Block Style PHP';
+					if (hintEl) hintEl.textContent = 'Registers a block style variation via register_block_style';
+					var bName = (blockNameEl ? blockNameEl.value : 'core/group') || 'core/group';
+					var sLabel = escPhp((styleLabelEl ? styleLabelEl.value.trim() : '') || 'Soft Card');
+					var sSlug = sanitizeSlug(styleSlugEl ? styleSlugEl.value : 'soft-card');
+
+					outEl.value = [
+						'<?php',
+						"add_action( 'init', function() {",
+						"  register_block_style( '" + escPhp(bName) + "', array(",
+						"    'name'  => '" + escPhp(sSlug) + "',",
+						"    'label' => __( '" + sLabel + "', 'devnahian' ),",
+						'  ) );',
+						'} );'
+					].join('\n');
+				} else {
+					if (outTitle) outTitle.textContent = 'Generated theme.json';
+					if (hintEl) hintEl.textContent = 'Generates color palette & layout widths';
+					var cw = (contentW ? contentW.value.trim() : '') || '780px';
+					var ww = (wideW ? wideW.value.trim() : '') || '1240px';
+					var pCol = (priEl ? priEl.value : '') || '#0284c7';
+					var aCol = (accEl ? accEl.value : '') || '#0f172a';
+
+					outEl.value = JSON.stringify({
+						$schema: 'https://schemas.wp.org/wp/6.6/theme.json',
+						version: 3,
+						settings: {
+							color: {
+								palette: [
+									{ slug: 'primary', color: pCol, name: 'Primary' },
+									{ slug: 'accent', color: aCol, name: 'Accent' }
+								]
+							},
+							layout: {
+								contentSize: cw,
+								wideSize: ww
+							}
+						}
+					}, null, 2);
+				}
+			}
+
+			modeBtns.forEach(function(btn) {
+				btn.addEventListener('click', function() {
+					mode = btn.getAttribute('data-gmode') || 'themejson';
+					modeBtns.forEach(function(b) { b.classList.remove('is-active'); });
+					btn.classList.add('is-active');
+					if (panelJson) panelJson.style.display = mode === 'themejson' ? '' : 'none';
+					if (panelStyle) panelStyle.style.display = mode === 'blockstyle' ? '' : 'none';
+					buildGutenbergOutput();
+				});
+			});
+
+			[contentW, wideW, priEl, accEl, blockNameEl, styleLabelEl, styleSlugEl].forEach(function(el) {
+				if (!el) return;
+				el.addEventListener('input', buildGutenbergOutput);
+				el.addEventListener('change', buildGutenbergOutput);
+			});
+
+			if (copyBtn && outEl) {
+				copyBtn.addEventListener('click', function() {
+					if (!outEl.value) return;
+					bumpUsage();
+					var done = function() {
+						copyBtn.classList.add('is-copied');
+						if (copyLabel) copyLabel.textContent = 'Copied!';
+						setTimeout(function() {
+							copyBtn.classList.remove('is-copied');
+							if (copyLabel) copyLabel.textContent = 'Copy Code';
+						}, 1500);
+					};
+					if (navigator.clipboard && navigator.clipboard.writeText) {
+						navigator.clipboard.writeText(outEl.value).then(done).catch(function() {
+							outEl.select();
+							try { document.execCommand('copy'); } catch (e) {}
+							done();
+						});
+					} else {
+						outEl.select();
+						try { document.execCommand('copy'); } catch (e) {}
+						done();
+					}
+				});
+			}
+
+			if (dlBtn && outEl) {
+				dlBtn.addEventListener('click', function() {
+					if (!outEl.value) return;
+					bumpUsage();
+					var fname = mode === 'blockstyle' ? 'gutenberg-block-style.php' : 'theme.json';
+					var blob = new Blob([outEl.value], { type: 'text/plain;charset=utf-8' });
+					var u = URL.createObjectURL(blob);
+					var a = document.createElement('a');
+					a.href = u;
+					a.download = fname;
+					document.body.appendChild(a);
+					a.click();
+					document.body.removeChild(a);
+					URL.revokeObjectURL(u);
+				});
+			}
+
+			buildGutenbergOutput();
+		})();
+	</script>
+</main><!-- #main -->
+
+<?php
+get_footer();
