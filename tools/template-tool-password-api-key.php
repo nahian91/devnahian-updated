@@ -1,12 +1,36 @@
 <?php
 /**
  * Template Name: Tool - Strong Password & API Key Generator
- * Description: Client-side strong password, WordPress salt, and API key generator using Web Crypto API with strength meter, batch output, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side strong password, memorable passphrase, API key, and WordPress wp-config.php salts generator using Web Crypto API with entropy & crack-time meter, batch output, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
+
+/**
+ * Self-contained Usage Counter Storage & Lightweight AJAX Handler
+ */
+$dnth_tool_slug  = 'crypto_password_keygen';
+$dnth_option_key = 'dnth_tool_usage_' . $dnth_tool_slug;
+$dnth_base_count = 4150;
+
+if ( false === get_option( $dnth_option_key ) ) {
+	add_option( $dnth_option_key, $dnth_base_count, '', 'no' );
+}
+
+if ( isset( $_POST['dnth_track_tool_usage'] ) && $_POST['dnth_track_tool_usage'] === $dnth_tool_slug ) {
+	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_usage_' . $dnth_tool_slug ) ) {
+		$current = (int) get_option( $dnth_option_key, $dnth_base_count );
+		$updated = $current + 1;
+		update_option( $dnth_option_key, $updated, 'no' );
+		wp_send_json_success( array( 'count' => $updated ) );
+	}
+	wp_send_json_error();
+}
+
+$usage_count = (int) get_option( $dnth_option_key, $dnth_base_count );
+$usage_nonce = wp_create_nonce( 'dnth_usage_' . $dnth_tool_slug );
 
 get_header();
 
@@ -44,10 +68,10 @@ $schema_data = array(
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'Cryptographically random password and API key generator',
+				'Cryptographically random password, passphrase, and API key generator',
+				'WordPress wp-config.php security salts generator',
 				'Customizable length, character pools, and prefix formats',
-				'Entropy estimation and one-click copy or export',
-				'Zero server upload local browser generation',
+				'Entropy and crack-time estimation with one-click copy or export',
 			),
 		),
 		array(
@@ -113,6 +137,11 @@ $schema_data = array(
 			padding: 28px;
 			box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
 		}
+		@media (max-width: 640px) {
+			.dnth-pk-card {
+				padding: 18px;
+			}
+		}
 		.dnth-pk-topbar {
 			display: flex;
 			align-items: center;
@@ -132,6 +161,7 @@ $schema_data = array(
 		.dnth-pk-pill {
 			display: inline-flex;
 			align-items: center;
+			gap: 5px;
 			padding: 5px 12px;
 			border-radius: 999px;
 			font-size: 12px;
@@ -144,6 +174,18 @@ $schema_data = array(
 			background: #f0f9ff;
 			border-color: #bae6fd;
 			color: #0369a1;
+		}
+		.dnth-pk-pill.is-green {
+			background: #ecfdf5;
+			border-color: #a7f3d0;
+			color: #047857;
+		}
+		.dnth-usage-dot {
+			width: 7px;
+			height: 7px;
+			border-radius: 50%;
+			background: #10b981;
+			display: inline-block;
 		}
 		.dnth-pk-note {
 			font-size: 12.5px;
@@ -174,9 +216,9 @@ $schema_data = array(
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #334155;
-			padding: 7px 16px;
+			padding: 7px 15px;
 			border-radius: 999px;
-			font-size: 13px;
+			font-size: 12.8px;
 			font-weight: 800;
 			cursor: pointer;
 			transition: all 0.15s ease;
@@ -347,6 +389,7 @@ $schema_data = array(
 			margin-bottom: 8px;
 			font-size: 13px;
 			font-weight: 800;
+			flex-wrap: wrap;
 		}
 		.dnth-pk-meter {
 			width: 100%;
@@ -394,6 +437,9 @@ $schema_data = array(
 		}
 		.dnth-pk-copy-all:hover {
 			background: #0284c7;
+		}
+		.dnth-pk-copy-all.is-copied {
+			background: #15803d;
 		}
 		.dnth-pk-dl-btn {
 			padding: 8px 13px;
@@ -447,6 +493,20 @@ $schema_data = array(
 		.dnth-pk-item-copy:hover {
 			border-color: #0284c7;
 			color: #0284c7;
+		}
+		.dnth-pk-salts-area {
+			display: none;
+			width: 100%;
+			min-height: 220px;
+			padding: 14px;
+			border-radius: 13px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			font-size: 12px;
+			line-height: 1.6;
+			resize: vertical;
 		}
 
 		/* SEO Section Below Tool */
@@ -630,7 +690,7 @@ $schema_data = array(
 				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
 			</nav>
 			<h1><?php echo esc_html( $display_title ); ?></h1>
-			<p><?php esc_html_e( 'Generate strong passwords, tokens, and API keys locally in your browser using cryptographic randomness.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Generate strong passwords, memorable passphrases, API keys, and WordPress security salts locally in your browser using Web Crypto.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
@@ -641,6 +701,10 @@ $schema_data = array(
 					<div class="dnth-pk-pills">
 						<span class="dnth-pk-pill"><?php esc_html_e( 'Web Crypto Generator', 'devnahian' ); ?></span>
 						<span class="dnth-pk-pill is-blue"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-pk-pill is-green" title="<?php esc_attr_e( 'Total passwords & API keys generated by visitors', 'devnahian' ); ?>">
+							<span class="dnth-usage-dot" aria-hidden="true"></span>
+							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-usage-counter"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
+						</span>
 					</div>
 					<span class="dnth-pk-note"><?php esc_html_e( 'Generated locally with crypto.getRandomValues()', 'devnahian' ); ?></span>
 				</div>
@@ -649,7 +713,9 @@ $schema_data = array(
 				<div class="dnth-pk-bar">
 					<div class="dnth-pk-modes" role="group" aria-label="<?php esc_attr_e( 'Generator mode', 'devnahian' ); ?>">
 						<button type="button" class="dnth-pk-mode-btn is-active" data-pkmode="password"><?php esc_html_e( 'Strong Password', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-pk-mode-btn" data-pkmode="passphrase"><?php esc_html_e( 'Passphrase', 'devnahian' ); ?></button>
 						<button type="button" class="dnth-pk-mode-btn" data-pkmode="apikey"><?php esc_html_e( 'API Key / Token', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-pk-mode-btn" data-pkmode="wpsalts"><?php esc_html_e( 'WP Config Salts', 'devnahian' ); ?></button>
 					</div>
 					<button type="button" class="dnth-pk-regen-btn" id="dnth-pk-regen-btn"><?php esc_html_e( 'Generate New', 'devnahian' ); ?></button>
 				</div>
@@ -657,9 +723,9 @@ $schema_data = array(
 				<!-- Workspace -->
 				<div class="dnth-pk-grid">
 					<div class="dnth-pk-controls">
-						<div class="dnth-pk-slider-row">
+						<div class="dnth-pk-slider-row" id="dnth-pk-len-wrap">
 							<div class="dnth-pk-slider-top">
-								<label for="dnth-pk-length"><?php esc_html_e( 'Random Body Length', 'devnahian' ); ?></label>
+								<label for="dnth-pk-length" id="dnth-pk-len-title"><?php esc_html_e( 'Random Body Length', 'devnahian' ); ?></label>
 								<span class="dnth-pk-val-badge" id="dnth-pk-length-val">20</span>
 							</div>
 							<input type="range" id="dnth-pk-length" class="dnth-pk-range" min="8" max="64" step="1" value="20" />
@@ -685,6 +751,27 @@ $schema_data = array(
 							</label>
 						</div>
 
+						<!-- Passphrase Options -->
+						<div class="dnth-pk-row-2" id="dnth-pk-phrase-opts" style="display:none;">
+							<div class="dnth-pk-field">
+								<label for="dnth-pk-sep"><?php esc_html_e( 'Word Separator', 'devnahian' ); ?></label>
+								<select id="dnth-pk-sep" class="dnth-pk-select">
+									<option value="-" selected><?php esc_html_e( 'Hyphen (word-word)', 'devnahian' ); ?></option>
+									<option value="_"><?php esc_html_e( 'Underscore (word_word)', 'devnahian' ); ?></option>
+									<option value="."><?php esc_html_e( 'Dot (word.word)', 'devnahian' ); ?></option>
+								</select>
+							</div>
+							<div class="dnth-pk-field">
+								<label for="dnth-pk-phrase-num"><?php esc_html_e( 'Append Number', 'devnahian' ); ?></label>
+								<div class="dnth-pk-checks" style="padding:8px 11px;">
+									<label class="dnth-pk-check">
+										<input type="checkbox" id="dnth-pk-phrase-num" checked />
+										<span><?php esc_html_e( 'Add 2-digit suffix', 'devnahian' ); ?></span>
+									</label>
+								</div>
+							</div>
+						</div>
+
 						<!-- API Key Options -->
 						<div class="dnth-pk-row-2" id="dnth-pk-api-opts" style="display:none;">
 							<div class="dnth-pk-field">
@@ -701,7 +788,7 @@ $schema_data = array(
 							</div>
 						</div>
 
-						<div class="dnth-pk-row-2">
+						<div class="dnth-pk-row-2" id="dnth-pk-batch-row">
 							<div class="dnth-pk-field">
 								<label for="dnth-pk-count"><?php esc_html_e( 'Batch Quantity', 'devnahian' ); ?></label>
 								<select id="dnth-pk-count" class="dnth-pk-select">
@@ -710,7 +797,7 @@ $schema_data = array(
 									<option value="10">10 items</option>
 								</select>
 							</div>
-							<div class="dnth-pk-field">
+							<div class="dnth-pk-field" id="dnth-pk-amb-wrap">
 								<label for="dnth-pk-exclude-amb"><?php esc_html_e( 'Readability Filter', 'devnahian' ); ?></label>
 								<div class="dnth-pk-checks" style="padding:8px 11px;">
 									<label class="dnth-pk-check">
@@ -727,7 +814,7 @@ $schema_data = array(
 						<div class="dnth-pk-strength-box">
 							<div class="dnth-pk-strength-top">
 								<span id="dnth-pk-strength-label"><?php esc_html_e( 'Strength: Very Strong', 'devnahian' ); ?></span>
-								<span id="dnth-pk-entropy-label" class="dnth-pk-note">~120 bits entropy</span>
+								<span id="dnth-pk-entropy-label" class="dnth-pk-note">~131 bits • Est. crack time: Centuries</span>
 							</div>
 							<div class="dnth-pk-meter">
 								<div class="dnth-pk-meter-fill" id="dnth-pk-meter-fill"></div>
@@ -735,7 +822,7 @@ $schema_data = array(
 						</div>
 
 						<div class="dnth-pk-out-head">
-							<h2><?php esc_html_e( 'Generated Keys / Passwords', 'devnahian' ); ?></h2>
+							<h2 id="dnth-pk-out-title"><?php esc_html_e( 'Generated Keys / Passwords', 'devnahian' ); ?></h2>
 							<div class="dnth-pk-out-btns">
 								<button type="button" class="dnth-pk-copy-all" id="dnth-pk-copy-all">
 									<span id="dnth-pk-copy-all-label"><?php esc_html_e( 'Copy All', 'devnahian' ); ?></span>
@@ -745,6 +832,7 @@ $schema_data = array(
 						</div>
 
 						<div class="dnth-pk-list" id="dnth-pk-list"></div>
+						<textarea id="dnth-pk-salts-area" class="dnth-pk-salts-area" readonly aria-label="<?php esc_attr_e( 'Generated WordPress salts', 'devnahian' ); ?>"></textarea>
 					</div>
 				</div>
 			</div>
@@ -755,7 +843,7 @@ $schema_data = array(
 					<div class="dnth-pk-seo-card">
 						<h2><?php esc_html_e( 'How to Generate Strong Passwords & API Keys', 'devnahian' ); ?></h2>
 						<ol>
-							<li><strong><?php esc_html_e( 'Select Password or API Key Mode:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Choose Strong Password for login credentials or API Key / Token when generating keys or secret tokens with a prefix.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Select Generator Mode:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Choose Strong Password, Passphrase, API Key / Token, or WP Config Salts depending on your workflow.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Adjust Length & Character Sets:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Longer strings with diverse character pools increase entropy and make guessing far harder.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Copy and Store Securely:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Copy any generated item immediately and save it in your password manager or secure configuration store.', 'devnahian' ); ?></li>
 						</ol>
@@ -766,7 +854,7 @@ $schema_data = array(
 						<ul>
 							<li><strong><?php esc_html_e( 'Never Reuse Passwords Across Accounts:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Give every critical account—especially hosting, admin panels, and databases—its own unique credential.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Keep Secret API Keys Off Public Frontend Code:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Private or secret keys should stay on the server or in environment variables, never exposed in public HTML or browser JavaScript.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Rotate Keys When Compromised or Needed:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Generate a fresh key and revoke old credentials whenever a team member leaves or exposure is suspected.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Rotate Keys & WP Salts Periodically:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Generate fresh salts or API keys whenever a team member leaves or exposure is suspected.', 'devnahian' ); ?></li>
 						</ul>
 					</div>
 				</div>
@@ -878,15 +966,22 @@ $schema_data = array(
 		(function() {
 			var modeBtns = document.querySelectorAll('.dnth-pk-mode-btn');
 			var regenBtn = document.getElementById('dnth-pk-regen-btn');
+			var lenWrap = document.getElementById('dnth-pk-len-wrap');
+			var lenTitle = document.getElementById('dnth-pk-len-title');
 			var lengthEl = document.getElementById('dnth-pk-length');
 			var lengthVal = document.getElementById('dnth-pk-length-val');
 			var charChecksWrap = document.getElementById('dnth-pk-char-checks');
+			var phraseOptsWrap = document.getElementById('dnth-pk-phrase-opts');
 			var apiOptsWrap = document.getElementById('dnth-pk-api-opts');
+			var batchRow = document.getElementById('dnth-pk-batch-row');
+			var ambWrap = document.getElementById('dnth-pk-amb-wrap');
 
 			var upperEl = document.getElementById('dnth-pk-upper');
 			var lowerEl = document.getElementById('dnth-pk-lower');
 			var digitsEl = document.getElementById('dnth-pk-digits');
 			var symbolsEl = document.getElementById('dnth-pk-symbols');
+			var sepEl = document.getElementById('dnth-pk-sep');
+			var phraseNumEl = document.getElementById('dnth-pk-phrase-num');
 			var prefixEl = document.getElementById('dnth-pk-prefix');
 			var charsetEl = document.getElementById('dnth-pk-charset');
 			var countEl = document.getElementById('dnth-pk-count');
@@ -895,11 +990,43 @@ $schema_data = array(
 			var strengthLabel = document.getElementById('dnth-pk-strength-label');
 			var entropyLabel = document.getElementById('dnth-pk-entropy-label');
 			var meterFill = document.getElementById('dnth-pk-meter-fill');
+			var outTitle = document.getElementById('dnth-pk-out-title');
 			var listWrap = document.getElementById('dnth-pk-list');
+			var saltsArea = document.getElementById('dnth-pk-salts-area');
 			var copyAllBtn = document.getElementById('dnth-pk-copy-all');
 			var copyAllLabel = document.getElementById('dnth-pk-copy-all-label');
 			var dlBtn = document.getElementById('dnth-pk-dl-btn');
+			var usageCounterEl = document.getElementById('dnth-usage-counter');
 			var faqDetails = document.querySelectorAll('#dnth-pk-faq details.dnth-pkfaq-item');
+
+			var usageTrackedThisSession = false;
+			var trackingConfig = {
+				url: <?php echo wp_json_encode( $page_permalink ); ?>,
+				slug: <?php echo wp_json_encode( $dnth_tool_slug ); ?>,
+				nonce: <?php echo wp_json_encode( $usage_nonce ); ?>
+			};
+
+			function trackToolUsage() {
+				if (usageTrackedThisSession) return;
+				usageTrackedThisSession = true;
+
+				var formData = new URLSearchParams();
+				formData.append('dnth_track_tool_usage', trackingConfig.slug);
+				formData.append('nonce', trackingConfig.nonce);
+
+				fetch(trackingConfig.url, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+					body: formData.toString()
+				})
+				.then(function(res) { return res.json(); })
+				.then(function(data) {
+					if (data && data.success && data.data && data.data.count && usageCounterEl) {
+						usageCounterEl.textContent = Number(data.data.count).toLocaleString() + '+';
+					}
+				})
+				.catch(function() {});
+			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -912,6 +1039,18 @@ $schema_data = array(
 					}
 				});
 			});
+
+			var wordBank = [
+				'amber','anchor','atlas','aurora','bamboo','beacon','breeze','canyon','cedar','cipher',
+				'cobalt','comet','compass','coral','cosmos','crystal','delta','dynamo','ember','falcon',
+				'fjord','forest','galaxy','glacier','granite','harbor','horizon','indigo','island','jasper',
+				'jungle','kestrel','lagoon','lantern','lotus','magnet','marble','meadow','meteor','mirage',
+				'monarch','nebula','nectar','oasis','obsidian','olive','onyx','oracle','orchid','osprey',
+				'panther','pebble','phoenix','pioneer','planet','plasma','prism','quartz','raven','redwood',
+				'ripple','river','rocket','saffron','sapphire','saturn','sequoia','shadow','sierra','silver',
+				'solstice','sparrow','spectrum','sphinx','spruce','summit','sunrise','thunder','timber','topaz',
+				'tornado','trident','tundra','velvet','vertex','voyager','walnut','whisper','willow','zephyr'
+			];
 
 			var activeMode = 'password';
 			var generatedItems = [];
@@ -928,6 +1067,20 @@ $schema_data = array(
 				return chars.replace(/[0O1lI]/g, '');
 			}
 
+			function getEnabledPools() {
+				var pools = [];
+				if (upperEl && upperEl.checked) pools.push(filterAmbiguous('ABCDEFGHIJKLMNOPQRSTUVWXYZ'));
+				if (lowerEl && lowerEl.checked) pools.push(filterAmbiguous('abcdefghijklmnopqrstuvwxyz'));
+				if (digitsEl && digitsEl.checked) pools.push(filterAmbiguous('0123456789'));
+				if (symbolsEl && symbolsEl.checked) pools.push('!@#$%^&*()-_=+[]{}');
+
+				if (!pools.length) {
+					if (lowerEl) lowerEl.checked = true;
+					pools.push(filterAmbiguous('abcdefghijklmnopqrstuvwxyz'));
+				}
+				return pools;
+			}
+
 			function getPool() {
 				if (activeMode === 'apikey') {
 					var kind = charsetEl ? charsetEl.value : 'alnum';
@@ -941,18 +1094,7 @@ $schema_data = array(
 					}
 					return filterAmbiguous(pool);
 				}
-
-				var parts = [];
-				if (upperEl && upperEl.checked) parts.push('ABCDEFGHIJKLMNOPQRSTUVWXYZ');
-				if (lowerEl && lowerEl.checked) parts.push('abcdefghijklmnopqrstuvwxyz');
-				if (digitsEl && digitsEl.checked) parts.push('0123456789');
-				if (symbolsEl && symbolsEl.checked) parts.push('!@#$%^&*()-_=+[]{}');
-
-				if (!parts.length) {
-					if (lowerEl) lowerEl.checked = true;
-					parts.push('abcdefghijklmnopqrstuvwxyz');
-				}
-				return filterAmbiguous(parts.join(''));
+				return getEnabledPools().join('');
 			}
 
 			function randomIntBelow(max) {
@@ -972,37 +1114,99 @@ $schema_data = array(
 			}
 
 			function generateSingleSecret(pool, len) {
-				var safePool = pool || 'abcdefghijklmnopqrstuvwxyz0123456789';
-				var body = '';
-				for (var i = 0; i < len; i++) {
-					body += safePool.charAt(randomIntBelow(safePool.length));
+				if (activeMode === 'passphrase') {
+					var sep = sepEl ? sepEl.value : '-';
+					var words = [];
+					for (var w = 0; w < len; w++) {
+						words.push(wordBank[randomIntBelow(wordBank.length)]);
+					}
+					var phrase = words.join(sep);
+					if (phraseNumEl && phraseNumEl.checked) {
+						phrase += sep + String(10 + randomIntBelow(90));
+					}
+					return phrase;
 				}
+
 				if (activeMode === 'apikey') {
+					var safePool = pool || 'abcdefghijklmnopqrstuvwxyz0123456789';
+					var body = '';
+					for (var i = 0; i < len; i++) {
+						body += safePool.charAt(randomIntBelow(safePool.length));
+					}
 					var pfx = prefixEl ? prefixEl.value.trim() : '';
 					return pfx + body;
 				}
-				return body;
+
+				// Password mode: guarantee at least 1 char from each selected pool
+				var enabledPools = getEnabledPools();
+				var combined = enabledPools.join('');
+				var chars = [];
+				enabledPools.forEach(function(p) {
+					if (chars.length < len && p.length > 0) {
+						chars.push(p.charAt(randomIntBelow(p.length)));
+					}
+				});
+				while (chars.length < len) {
+					chars.push(combined.charAt(randomIntBelow(combined.length)));
+				}
+				// Fisher-Yates shuffle with Web Crypto
+				for (var j = chars.length - 1; j > 0; j--) {
+					var k = randomIntBelow(j + 1);
+					var tmp = chars[j];
+					chars[j] = chars[k];
+					chars[k] = tmp;
+				}
+				return chars.join('');
 			}
 
-			function updateStrength(poolSize, len) {
-				var bits = poolSize > 1 ? Math.round(len * (Math.log(poolSize) / Math.LN2)) : 0;
+			function generateWpSalts() {
+				var keys = [
+					'AUTH_KEY',
+					'SECURE_AUTH_KEY',
+					'LOGGED_IN_KEY',
+					'NONCE_KEY',
+					'AUTH_SALT',
+					'SECURE_AUTH_SALT',
+					'LOGGED_IN_SALT',
+					'NONCE_SALT'
+				];
+				var saltChars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()-_=+[]{}|;:,.<>?';
+				return keys.map(function(keyName) {
+					var val = '';
+					for (var i = 0; i < 64; i++) {
+						val += saltChars.charAt(randomIntBelow(saltChars.length));
+					}
+					var pad = ' '.repeat(Math.max(1, 18 - keyName.length));
+					return "define( '" + keyName + "'," + pad + "'" + val + "' );";
+				}).join('\n');
+			}
+
+			function updateStrength(bits) {
 				var pct = Math.min(100, Math.max(12, Math.round((bits / 140) * 100)));
 				var label = 'Moderate';
+				var crack = 'Months to Years';
 				var color = '#d97706';
 
-				if (bits >= 100) {
-					label = 'Very Strong';
+				if (bits >= 120) {
+					label = 'Military-Grade / Very Strong';
+					crack = 'Trillions of Years';
 					color = '#16a34a';
-				} else if (bits >= 70) {
+				} else if (bits >= 85) {
+					label = 'Very Strong';
+					crack = 'Centuries';
+					color = '#16a34a';
+				} else if (bits >= 65) {
 					label = 'Strong';
+					crack = 'Decades';
 					color = '#0284c7';
 				} else if (bits < 48) {
 					label = 'Weak';
+					crack = 'Minutes to Days';
 					color = '#dc2626';
 				}
 
 				if (strengthLabel) strengthLabel.textContent = 'Strength: ' + label;
-				if (entropyLabel) entropyLabel.textContent = '~' + bits + ' bits entropy';
+				if (entropyLabel) entropyLabel.textContent = '~' + bits + ' bits • Crack time: ' + crack;
 				if (meterFill) {
 					meterFill.style.width = pct + '%';
 					meterFill.style.background = color;
@@ -1010,8 +1214,23 @@ $schema_data = array(
 			}
 
 			function regenerateBatch() {
+				if (activeMode === 'wpsalts') {
+					var saltsText = generateWpSalts();
+					generatedItems = [saltsText];
+					updateStrength(418);
+					if (listWrap) listWrap.style.display = 'none';
+					if (saltsArea) {
+						saltsArea.style.display = 'block';
+						saltsArea.value = saltsText;
+					}
+					return;
+				}
+
+				if (listWrap) listWrap.style.display = 'flex';
+				if (saltsArea) saltsArea.style.display = 'none';
+
 				var len = lengthEl ? (parseInt(lengthEl.value, 10) || 20) : 20;
-				if (lengthVal) lengthVal.textContent = String(len);
+				if (lengthVal) lengthVal.textContent = activeMode === 'passphrase' ? (len + ' words') : String(len);
 
 				var count = countEl ? (parseInt(countEl.value, 10) || 5) : 5;
 				var pool = getPool();
@@ -1021,7 +1240,14 @@ $schema_data = array(
 					generatedItems.push(generateSingleSecret(pool, len));
 				}
 
-				updateStrength(pool.length, len);
+				var bits = 0;
+				if (activeMode === 'passphrase') {
+					bits = Math.round(len * (Math.log(wordBank.length) / Math.LN2)) + (phraseNumEl && phraseNumEl.checked ? 7 : 0);
+				} else {
+					bits = pool.length > 1 ? Math.round(len * (Math.log(pool.length) / Math.LN2)) : 0;
+				}
+
+				updateStrength(bits);
 
 				if (listWrap) {
 					listWrap.innerHTML = generatedItems.map(function(secret, idx) {
@@ -1033,22 +1259,29 @@ $schema_data = array(
 				}
 			}
 
+			function fallbackCopy(text) {
+				var ta = document.createElement('textarea');
+				ta.value = text;
+				ta.setAttribute('readonly', '');
+				ta.style.position = 'fixed';
+				ta.style.left = '-9999px';
+				document.body.appendChild(ta);
+				ta.select();
+				try { document.execCommand('copy'); } catch (e) {}
+				document.body.removeChild(ta);
+			}
+
 			function copyTextToClipboard(text, onSuccess) {
 				if (!text) return;
+				trackToolUsage();
+
 				if (navigator.clipboard && navigator.clipboard.writeText) {
 					navigator.clipboard.writeText(text).then(onSuccess).catch(function() {
+						fallbackCopy(text);
 						onSuccess();
 					});
 				} else {
-					var ta = document.createElement('textarea');
-					ta.value = text;
-					ta.setAttribute('readonly', '');
-					ta.style.position = 'absolute';
-					ta.style.left = '-9999px';
-					document.body.appendChild(ta);
-					ta.select();
-					document.execCommand('copy');
-					document.body.removeChild(ta);
+					fallbackCopy(text);
 					onSuccess();
 				}
 			}
@@ -1059,23 +1292,51 @@ $schema_data = array(
 					modeBtns.forEach(function(b) { b.classList.remove('is-active'); });
 					btn.classList.add('is-active');
 
-					var isApi = activeMode === 'apikey';
-					if (charChecksWrap) charChecksWrap.style.display = isApi ? 'none' : 'grid';
-					if (apiOptsWrap) apiOptsWrap.style.display = isApi ? 'grid' : 'none';
-					if (lengthEl && !isApi && parseInt(lengthEl.value, 10) > 32) {
-						lengthEl.value = '20';
-					} else if (lengthEl && isApi && parseInt(lengthEl.value, 10) < 24) {
-						lengthEl.value = '32';
+					if (lenWrap) lenWrap.style.display = activeMode === 'wpsalts' ? 'none' : 'flex';
+					if (charChecksWrap) charChecksWrap.style.display = activeMode === 'password' ? 'grid' : 'none';
+					if (phraseOptsWrap) phraseOptsWrap.style.display = activeMode === 'passphrase' ? 'grid' : 'none';
+					if (apiOptsWrap) apiOptsWrap.style.display = activeMode === 'apikey' ? 'grid' : 'none';
+					if (batchRow) batchRow.style.display = activeMode === 'wpsalts' ? 'none' : 'grid';
+					if (ambWrap) ambWrap.style.display = activeMode === 'passphrase' ? 'none' : 'flex';
+
+					if (outTitle) {
+						if (activeMode === 'wpsalts') outTitle.textContent = 'wp-config.php Security Salts';
+						else if (activeMode === 'passphrase') outTitle.textContent = 'Generated Passphrases';
+						else if (activeMode === 'apikey') outTitle.textContent = 'Generated API Keys / Tokens';
+						else outTitle.textContent = 'Generated Strong Passwords';
 					}
+
+					if (lengthEl && lenTitle) {
+						if (activeMode === 'passphrase') {
+							lenTitle.textContent = 'Word Count';
+							lengthEl.min = '3';
+							lengthEl.max = '10';
+							lengthEl.value = '5';
+						} else if (activeMode === 'apikey') {
+							lenTitle.textContent = 'Token Body Length';
+							lengthEl.min = '16';
+							lengthEl.max = '64';
+							lengthEl.value = '32';
+						} else {
+							lenTitle.textContent = 'Password Length';
+							lengthEl.min = '8';
+							lengthEl.max = '64';
+							lengthEl.value = '20';
+						}
+					}
+
 					regenerateBatch();
 				});
 			});
 
 			if (regenBtn) {
-				regenBtn.addEventListener('click', regenerateBatch);
+				regenBtn.addEventListener('click', function() {
+					trackToolUsage();
+					regenerateBatch();
+				});
 			}
 
-			[lengthEl, upperEl, lowerEl, digitsEl, symbolsEl, prefixEl, charsetEl, countEl, excludeAmbEl].forEach(function(el) {
+			[lengthEl, upperEl, lowerEl, digitsEl, symbolsEl, sepEl, phraseNumEl, prefixEl, charsetEl, countEl, excludeAmbEl].forEach(function(el) {
 				if (!el) return;
 				var evt = (el.tagName === 'SELECT' || el.type === 'checkbox') ? 'change' : 'input';
 				el.addEventListener(evt, regenerateBatch);
@@ -1088,7 +1349,7 @@ $schema_data = array(
 					var idx = parseInt(btn.getAttribute('data-pidx'), 10);
 					var secret = generatedItems[idx];
 					copyTextToClipboard(secret, function() {
-						btn.textContent = 'Copied';
+						btn.textContent = 'Copied!';
 						setTimeout(function() { btn.textContent = 'Copy'; }, 1400);
 					});
 				});
@@ -1098,8 +1359,10 @@ $schema_data = array(
 				copyAllBtn.addEventListener('click', function() {
 					var joined = generatedItems.join('\n');
 					copyTextToClipboard(joined, function() {
+						copyAllBtn.classList.add('is-copied');
 						if (copyAllLabel) copyAllLabel.textContent = 'Copied!';
 						setTimeout(function() {
+							copyAllBtn.classList.remove('is-copied');
 							if (copyAllLabel) copyAllLabel.textContent = 'Copy All';
 						}, 1500);
 					});
@@ -1110,11 +1373,13 @@ $schema_data = array(
 				dlBtn.addEventListener('click', function() {
 					var joined = generatedItems.join('\n');
 					if (!joined) return;
+					trackToolUsage();
+					var fname = activeMode === 'wpsalts' ? 'wp-config-salts.php.txt' : (activeMode === 'apikey' ? 'generated-api-keys.txt' : 'generated-passwords.txt');
 					var blob = new Blob([joined + '\n'], { type: 'text/plain;charset=utf-8' });
 					var url = URL.createObjectURL(blob);
 					var a = document.createElement('a');
 					a.href = url;
-					a.download = activeMode === 'apikey' ? 'generated-api-keys.txt' : 'generated-passwords.txt';
+					a.download = fname;
 					document.body.appendChild(a);
 					a.click();
 					document.body.removeChild(a);

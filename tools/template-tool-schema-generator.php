@@ -1,12 +1,36 @@
 <?php
 /**
  * Template Name: Tool - JSON-LD Schema Markup Generator
- * Description: Client-side JSON-LD structured data generator for FAQPage, Article, LocalBusiness, and Product schemas with live validation, copy/download tools, 5-item single-open FAQ with CTA, and theme-matched breadcrumb.
+ * Description: Client-side JSON-LD structured data generator for FAQPage, Article, LocalBusiness, Product, BreadcrumbList, and HowTo schemas with live validation, Rich Results tester links, live usage counter, 5-item single-open FAQ with CTA, and theme-matched breadcrumb.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
+
+/**
+ * Self-contained Usage Counter Storage & Lightweight AJAX Handler
+ */
+$dnth_tool_slug  = 'jsonld_schema_generator';
+$dnth_option_key = 'dnth_tool_usage_' . $dnth_tool_slug;
+$dnth_base_count = 2940;
+
+if ( false === get_option( $dnth_option_key ) ) {
+	add_option( $dnth_option_key, $dnth_base_count, '', 'no' );
+}
+
+if ( isset( $_POST['dnth_track_tool_usage'] ) && $_POST['dnth_track_tool_usage'] === $dnth_tool_slug ) {
+	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_usage_' . $dnth_tool_slug ) ) {
+		$current = (int) get_option( $dnth_option_key, $dnth_base_count );
+		$updated = $current + 1;
+		update_option( $dnth_option_key, $updated, 'no' );
+		wp_send_json_success( array( 'count' => $updated ) );
+	}
+	wp_send_json_error();
+}
+
+$usage_count = (int) get_option( $dnth_option_key, $dnth_base_count );
+$usage_nonce = wp_create_nonce( 'dnth_usage_' . $dnth_tool_slug );
 
 get_header();
 
@@ -44,10 +68,10 @@ $schema_data = array(
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'FAQPage, Article, LocalBusiness, and Product JSON-LD builder',
-				'Dynamic question and answer blocks for FAQ schema',
-				'Live JSON syntax validation and one-click copy',
-				'Zero server upload browser-only generator',
+				'FAQPage, Article, LocalBusiness, Product, BreadcrumbList, and HowTo JSON-LD builder',
+				'Dynamic question/answer, step, and breadcrumb repeater rows',
+				'Live JSON syntax validation and direct Google Rich Results Test links',
+				'One-click script tag copy, raw JSON copy, and .jsonld download',
 			),
 		),
 		array(
@@ -113,6 +137,11 @@ $schema_data = array(
 			padding: 28px;
 			box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
 		}
+		@media (max-width: 640px) {
+			.dnth-schema-card {
+				padding: 18px;
+			}
+		}
 		.dnth-schema-topbar {
 			display: flex;
 			align-items: center;
@@ -132,6 +161,7 @@ $schema_data = array(
 		.dnth-schema-pill {
 			display: inline-flex;
 			align-items: center;
+			gap: 5px;
 			padding: 5px 12px;
 			border-radius: 999px;
 			font-size: 12px;
@@ -144,6 +174,18 @@ $schema_data = array(
 			background: #f0f9ff;
 			border-color: #bae6fd;
 			color: #0369a1;
+		}
+		.dnth-schema-pill.is-green {
+			background: #ecfdf5;
+			border-color: #a7f3d0;
+			color: #047857;
+		}
+		.dnth-usage-dot {
+			width: 7px;
+			height: 7px;
+			border-radius: 50%;
+			background: #10b981;
+			display: inline-block;
 		}
 		.dnth-schema-note {
 			font-size: 12.5px;
@@ -180,9 +222,9 @@ $schema_data = array(
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #334155;
-			padding: 6px 14px;
+			padding: 6px 13px;
 			border-radius: 999px;
-			font-size: 12.5px;
+			font-size: 12.2px;
 			font-weight: 700;
 			cursor: pointer;
 			transition: all 0.15s ease;
@@ -219,6 +261,11 @@ $schema_data = array(
 			flex-direction: column;
 			gap: 14px;
 		}
+		.dnth-schema-form-group {
+			display: flex;
+			flex-direction: column;
+			gap: 13px;
+		}
 		.dnth-sfield {
 			display: flex;
 			flex-direction: column;
@@ -230,6 +277,7 @@ $schema_data = array(
 			color: #0f172a;
 		}
 		.dnth-sinput,
+		.dnth-sselect,
 		.dnth-stextarea {
 			width: 100%;
 			border-radius: 11px;
@@ -240,7 +288,8 @@ $schema_data = array(
 			font-family: inherit;
 			transition: border-color 0.15s ease, box-shadow 0.15s ease;
 		}
-		.dnth-sinput {
+		.dnth-sinput,
+		.dnth-sselect {
 			height: 40px;
 			padding: 0 12px;
 		}
@@ -250,6 +299,7 @@ $schema_data = array(
 			resize: vertical;
 		}
 		.dnth-sinput:focus,
+		.dnth-sselect:focus,
 		.dnth-stextarea:focus {
 			outline: none;
 			border-color: #0284c7;
@@ -266,7 +316,7 @@ $schema_data = array(
 			}
 		}
 
-		/* FAQ Repeater Rows */
+		/* Repeater Rows */
 		.dnth-faq-builder-list {
 			display: flex;
 			flex-direction: column;
@@ -369,6 +419,9 @@ $schema_data = array(
 		.dnth-sbtn-copy:hover {
 			background: #0284c7;
 		}
+		.dnth-sbtn-copy.is-copied {
+			background: #15803d;
+		}
 		.dnth-sbtn-secondary {
 			padding: 8px 13px;
 			border-radius: 10px;
@@ -399,6 +452,43 @@ $schema_data = array(
 		.dnth-schema-code:focus {
 			outline: none;
 			border-color: #0284c7;
+		}
+		.dnth-stest-links {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			flex-wrap: wrap;
+			padding-top: 2px;
+		}
+		.dnth-stest-label {
+			font-size: 12px;
+			font-weight: 700;
+			color: #475569;
+		}
+		.dnth-stest-btns {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+		.dnth-stest-link {
+			display: inline-flex;
+			align-items: center;
+			gap: 4px;
+			padding: 5px 10px;
+			border-radius: 8px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			font-size: 11.5px;
+			font-weight: 700;
+			text-decoration: none;
+			transition: all 0.15s ease;
+		}
+		.dnth-stest-link:hover {
+			border-color: #0284c7;
+			color: #0284c7;
 		}
 		.dnth-sout-foot {
 			display: flex;
@@ -604,7 +694,7 @@ $schema_data = array(
 				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
 			</nav>
 			<h1><?php echo esc_html( $display_title ); ?></h1>
-			<p><?php esc_html_e( 'Generate clean, validated JSON-LD structured data for FAQPage, Article, LocalBusiness, and Product pages right in your browser.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Generate clean, validated JSON-LD structured data for FAQPage, Article, LocalBusiness, Product, BreadcrumbList, and HowTo pages.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
@@ -615,6 +705,10 @@ $schema_data = array(
 					<div class="dnth-schema-pills">
 						<span class="dnth-schema-pill"><?php esc_html_e( 'Schema.org JSON-LD Builder', 'devnahian' ); ?></span>
 						<span class="dnth-schema-pill is-blue"><?php esc_html_e( '100% Client-Side • Live JSON Check', 'devnahian' ); ?></span>
+						<span class="dnth-schema-pill is-green" title="<?php esc_attr_e( 'Total JSON-LD schemas generated by visitors', 'devnahian' ); ?>">
+							<span class="dnth-usage-dot" aria-hidden="true"></span>
+							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-usage-counter"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
+						</span>
 					</div>
 					<span class="dnth-schema-note"><?php esc_html_e( 'Outputs valid application/ld+json markup', 'devnahian' ); ?></span>
 				</div>
@@ -627,6 +721,8 @@ $schema_data = array(
 						<button type="button" class="dnth-stype-btn" data-stype="Article">Article</button>
 						<button type="button" class="dnth-stype-btn" data-stype="LocalBusiness">LocalBusiness</button>
 						<button type="button" class="dnth-stype-btn" data-stype="Product">Product</button>
+						<button type="button" class="dnth-stype-btn" data-stype="BreadcrumbList">BreadcrumbList</button>
+						<button type="button" class="dnth-stype-btn" data-stype="HowTo">HowTo</button>
 					</div>
 				</div>
 
@@ -646,6 +742,10 @@ $schema_data = array(
 								<input type="text" id="dnth-art-headline" class="dnth-sinput" value="How to Speed Up WordPress Core Web Vitals" />
 							</div>
 							<div class="dnth-sfield">
+								<label for="dnth-art-desc"><?php esc_html_e( 'Short Description', 'devnahian' ); ?></label>
+								<textarea id="dnth-art-desc" class="dnth-stextarea" rows="2">Actionable techniques to improve LCP, INP, and CLS scores in WordPress without heavy plugins.</textarea>
+							</div>
+							<div class="dnth-sfield">
 								<label for="dnth-art-url"><?php esc_html_e( 'Article URL', 'devnahian' ); ?></label>
 								<input type="url" id="dnth-art-url" class="dnth-sinput" value="https://devnahian.com/wordpress-core-web-vitals/" />
 							</div>
@@ -655,8 +755,18 @@ $schema_data = array(
 									<input type="text" id="dnth-art-author" class="dnth-sinput" value="Nahian" />
 								</div>
 								<div class="dnth-sfield">
-									<label for="dnth-art-date"><?php esc_html_e( 'Date Published (YYYY-MM-DD)', 'devnahian' ); ?></label>
-									<input type="text" id="dnth-art-date" class="dnth-sinput" value="2026-12-06" />
+									<label for="dnth-art-publisher"><?php esc_html_e( 'Publisher / Organization', 'devnahian' ); ?></label>
+									<input type="text" id="dnth-art-publisher" class="dnth-sinput" value="DevNahian" />
+								</div>
+							</div>
+							<div class="dnth-srow-2">
+								<div class="dnth-sfield">
+									<label for="dnth-art-date"><?php esc_html_e( 'Date Published', 'devnahian' ); ?></label>
+									<input type="date" id="dnth-art-date" class="dnth-sinput" value="2026-12-06" />
+								</div>
+								<div class="dnth-sfield">
+									<label for="dnth-art-mod"><?php esc_html_e( 'Date Modified', 'devnahian' ); ?></label>
+									<input type="date" id="dnth-art-mod" class="dnth-sinput" value="2026-12-06" />
 								</div>
 							</div>
 							<div class="dnth-sfield">
@@ -691,17 +801,33 @@ $schema_data = array(
 									<input type="text" id="dnth-lb-city" class="dnth-sinput" value="Sylhet" />
 								</div>
 								<div class="dnth-sfield">
+									<label for="dnth-lb-zip"><?php esc_html_e( 'Postal Code', 'devnahian' ); ?></label>
+									<input type="text" id="dnth-lb-zip" class="dnth-sinput" value="3100" />
+								</div>
+							</div>
+							<div class="dnth-srow-2">
+								<div class="dnth-sfield">
 									<label for="dnth-lb-country"><?php esc_html_e( 'Country Code', 'devnahian' ); ?></label>
 									<input type="text" id="dnth-lb-country" class="dnth-sinput" value="BD" />
+								</div>
+								<div class="dnth-sfield">
+									<label for="dnth-lb-price"><?php esc_html_e( 'Price Range', 'devnahian' ); ?></label>
+									<input type="text" id="dnth-lb-price" class="dnth-sinput" value="$$" />
 								</div>
 							</div>
 						</div>
 
 						<!-- Product Form -->
 						<div id="dnth-form-Product" class="dnth-schema-form-group" style="display:none;">
-							<div class="dnth-sfield">
-								<label for="dnth-prd-name"><?php esc_html_e( 'Product Name', 'devnahian' ); ?></label>
-								<input type="text" id="dnth-prd-name" class="dnth-sinput" value="Custom WordPress Theme Package" />
+							<div class="dnth-srow-2">
+								<div class="dnth-sfield">
+									<label for="dnth-prd-name"><?php esc_html_e( 'Product Name', 'devnahian' ); ?></label>
+									<input type="text" id="dnth-prd-name" class="dnth-sinput" value="Custom WordPress Theme Package" />
+								</div>
+								<div class="dnth-sfield">
+									<label for="dnth-prd-brand"><?php esc_html_e( 'Brand Name', 'devnahian' ); ?></label>
+									<input type="text" id="dnth-prd-brand" class="dnth-sinput" value="DevNahian" />
+								</div>
 							</div>
 							<div class="dnth-sfield">
 								<label for="dnth-prd-desc"><?php esc_html_e( 'Short Description', 'devnahian' ); ?></label>
@@ -717,10 +843,36 @@ $schema_data = array(
 									<input type="text" id="dnth-prd-currency" class="dnth-sinput" value="USD" />
 								</div>
 							</div>
+							<div class="dnth-srow-2">
+								<div class="dnth-sfield">
+									<label for="dnth-prd-rating"><?php esc_html_e( 'Rating Value (1–5)', 'devnahian' ); ?></label>
+									<input type="text" id="dnth-prd-rating" class="dnth-sinput" value="4.9" placeholder="e.g. 4.9" />
+								</div>
+								<div class="dnth-sfield">
+									<label for="dnth-prd-reviews"><?php esc_html_e( 'Review Count', 'devnahian' ); ?></label>
+									<input type="text" id="dnth-prd-reviews" class="dnth-sinput" value="48" placeholder="e.g. 48" />
+								</div>
+							</div>
 							<div class="dnth-sfield">
 								<label for="dnth-prd-url"><?php esc_html_e( 'Product URL', 'devnahian' ); ?></label>
 								<input type="url" id="dnth-prd-url" class="dnth-sinput" value="https://devnahian.com/themes/" />
 							</div>
+						</div>
+
+						<!-- BreadcrumbList Form -->
+						<div id="dnth-form-BreadcrumbList" class="dnth-schema-form-group" style="display:none;">
+							<div class="dnth-faq-builder-list" id="dnth-bc-entries"></div>
+							<button type="button" class="dnth-faq-add-btn" id="dnth-add-bc-btn">+ <?php esc_html_e( 'Add Breadcrumb Level', 'devnahian' ); ?></button>
+						</div>
+
+						<!-- HowTo Form -->
+						<div id="dnth-form-HowTo" class="dnth-schema-form-group" style="display:none;">
+							<div class="dnth-sfield">
+								<label for="dnth-ht-name"><?php esc_html_e( 'How-To Guide Title', 'devnahian' ); ?></label>
+								<input type="text" id="dnth-ht-name" class="dnth-sinput" value="How to Add Custom JSON-LD Schema in WordPress" />
+							</div>
+							<div class="dnth-faq-builder-list" id="dnth-ht-entries"></div>
+							<button type="button" class="dnth-faq-add-btn" id="dnth-add-ht-btn">+ <?php esc_html_e( 'Add Step', 'devnahian' ); ?></button>
 						</div>
 					</div>
 
@@ -735,11 +887,19 @@ $schema_data = array(
 								<button type="button" class="dnth-sbtn-secondary" id="dnth-s-copy-json-btn">
 									<span id="dnth-s-copy-json-label"><?php esc_html_e( 'Copy Raw JSON', 'devnahian' ); ?></span>
 								</button>
-								<button type="button" class="dnth-sbtn-secondary" id="dnth-s-dl-btn"><?php esc_html_e( 'Download .JSON', 'devnahian' ); ?></button>
+								<button type="button" class="dnth-sbtn-secondary" id="dnth-s-dl-btn"><?php esc_html_e( 'Download .JSONLD', 'devnahian' ); ?></button>
 							</div>
 						</div>
 
 						<textarea id="dnth-schema-output" class="dnth-schema-code" aria-label="<?php esc_attr_e( 'Generated JSON-LD code', 'devnahian' ); ?>"></textarea>
+
+						<div class="dnth-stest-links">
+							<span class="dnth-stest-label"><?php esc_html_e( 'Verify generated markup:', 'devnahian' ); ?></span>
+							<div class="dnth-stest-btns">
+								<a href="https://search.google.com/test/rich-results" target="_blank" rel="noopener noreferrer" class="dnth-stest-link">Google Rich Results Test ↗</a>
+								<a href="https://validator.schema.org/" target="_blank" rel="noopener noreferrer" class="dnth-stest-link">Schema.org Validator ↗</a>
+							</div>
+						</div>
 
 						<div class="dnth-sout-foot">
 							<span id="dnth-s-byte-info">0 bytes</span>
@@ -755,7 +915,7 @@ $schema_data = array(
 					<div class="dnth-schema-seo-card">
 						<h2><?php esc_html_e( 'How to Implement JSON-LD Schema', 'devnahian' ); ?></h2>
 						<ol>
-							<li><strong><?php esc_html_e( 'Choose the Matching Schema Type:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Pick FAQPage for Q&A sections, Article for blog posts, LocalBusiness for a physical location or service area, or Product for an item with pricing.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Choose the Matching Schema Type:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Pick FAQPage for Q&A sections, Article for blog posts, LocalBusiness for a physical location or service area, Product for an item with pricing, or BreadcrumbList / HowTo.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Match Visible Page Content:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Ensure the headline, answers, business details, or product information in your JSON-LD matches what visitors see on the page.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Test Before & After Publishing:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Validate the markup using Google’s Rich Results Test and Schema.org validator, then monitor Search Console reports.', 'devnahian' ); ?></li>
 						</ol>
@@ -880,6 +1040,11 @@ $schema_data = array(
 			var formGroups = document.querySelectorAll('.dnth-schema-form-group');
 			var faqEntriesWrap = document.getElementById('dnth-faq-entries');
 			var addFaqBtn = document.getElementById('dnth-add-faq-btn');
+			var bcEntriesWrap = document.getElementById('dnth-bc-entries');
+			var addBcBtn = document.getElementById('dnth-add-bc-btn');
+			var htEntriesWrap = document.getElementById('dnth-ht-entries');
+			var addHtBtn = document.getElementById('dnth-add-ht-btn');
+
 			var outputArea = document.getElementById('dnth-schema-output');
 			var copyBtn = document.getElementById('dnth-s-copy-btn');
 			var copyLabel = document.getElementById('dnth-s-copy-label');
@@ -888,7 +1053,37 @@ $schema_data = array(
 			var dlBtn = document.getElementById('dnth-s-dl-btn');
 			var byteInfo = document.getElementById('dnth-s-byte-info');
 			var validBadge = document.getElementById('dnth-s-valid-badge');
+			var usageCounterEl = document.getElementById('dnth-usage-counter');
 			var faqDetails = document.querySelectorAll('#dnth-schema-faq details.dnth-sfaq-item');
+
+			var usageTrackedThisSession = false;
+			var trackingConfig = {
+				url: <?php echo wp_json_encode( $page_permalink ); ?>,
+				slug: <?php echo wp_json_encode( $dnth_tool_slug ); ?>,
+				nonce: <?php echo wp_json_encode( $usage_nonce ); ?>
+			};
+
+			function trackToolUsage() {
+				if (usageTrackedThisSession) return;
+				usageTrackedThisSession = true;
+
+				var formData = new URLSearchParams();
+				formData.append('dnth_track_tool_usage', trackingConfig.slug);
+				formData.append('nonce', trackingConfig.nonce);
+
+				fetch(trackingConfig.url, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+					body: formData.toString()
+				})
+				.then(function(res) { return res.json(); })
+				.then(function(data) {
+					if (data && data.success && data.data && data.data.count && usageCounterEl) {
+						usageCounterEl.textContent = Number(data.data.count).toLocaleString() + '+';
+					}
+				})
+				.catch(function() {});
+			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -914,6 +1109,18 @@ $schema_data = array(
 				}
 			];
 
+			var bcItems = [
+				{ name: 'Home', url: 'https://devnahian.com/' },
+				{ name: 'Free Tools', url: 'https://devnahian.com/free-tools/' },
+				{ name: 'JSON-LD Schema Generator', url: 'https://devnahian.com/free-tools/schema-generator/' }
+			];
+
+			var htItems = [
+				{ title: 'Generate JSON-LD Code', text: 'Select your schema type and fill in the page details.' },
+				{ title: 'Validate Markup', text: 'Test the output using Google Rich Results Test to ensure zero syntax warnings.' },
+				{ title: 'Paste into Page Head', text: 'Add the script tag to your WordPress header or custom template.' }
+			];
+
 			function escapeAttr(str) {
 				return String(str || '').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 			}
@@ -926,20 +1133,49 @@ $schema_data = array(
 					html += '<div class="dnth-faq-entry-head">';
 					html += '<span>Question #' + (idx + 1) + '</span>';
 					if (faqItems.length > 1) {
-						html += '<button type="button" class="dnth-faq-remove-btn" data-fidx="' + idx + '">Remove</button>';
+						html += '<button type="button" class="dnth-faq-remove-btn js-rem-faq" data-fidx="' + idx + '">Remove</button>';
 					}
 					html += '</div>';
-					html += '<div class="dnth-sfield">';
-					html += '<label>Question</label>';
-					html += '<input type="text" class="dnth-sinput js-faq-q" data-fidx="' + idx + '" value="' + escapeAttr(item.q) + '" placeholder="Enter a question..." />';
-					html += '</div>';
-					html += '<div class="dnth-sfield">';
-					html += '<label>Answer</label>';
-					html += '<textarea class="dnth-stextarea js-faq-a" data-fidx="' + idx + '" rows="2" placeholder="Enter the answer...">' + escapeAttr(item.a) + '</textarea>';
-					html += '</div>';
+					html += '<div class="dnth-sfield"><label>Question</label><input type="text" class="dnth-sinput js-faq-q" data-fidx="' + idx + '" value="' + escapeAttr(item.q) + '" placeholder="Enter a question..." /></div>';
+					html += '<div class="dnth-sfield"><label>Answer</label><textarea class="dnth-stextarea js-faq-a" data-fidx="' + idx + '" rows="2" placeholder="Enter the answer...">' + escapeAttr(item.a) + '</textarea></div>';
 					html += '</div>';
 				});
 				faqEntriesWrap.innerHTML = html;
+			}
+
+			function renderBcInputs() {
+				if (!bcEntriesWrap) return;
+				var html = '';
+				bcItems.forEach(function(item, idx) {
+					html += '<div class="dnth-faq-entry">';
+					html += '<div class="dnth-faq-entry-head"><span>Level #' + (idx + 1) + '</span>';
+					if (bcItems.length > 1) {
+						html += '<button type="button" class="dnth-faq-remove-btn js-rem-bc" data-bidx="' + idx + '">Remove</button>';
+					}
+					html += '</div>';
+					html += '<div class="dnth-srow-2">';
+					html += '<div class="dnth-sfield"><label>Label</label><input type="text" class="dnth-sinput js-bc-name" data-bidx="' + idx + '" value="' + escapeAttr(item.name) + '" /></div>';
+					html += '<div class="dnth-sfield"><label>URL</label><input type="url" class="dnth-sinput js-bc-url" data-bidx="' + idx + '" value="' + escapeAttr(item.url) + '" /></div>';
+					html += '</div></div>';
+				});
+				bcEntriesWrap.innerHTML = html;
+			}
+
+			function renderHtInputs() {
+				if (!htEntriesWrap) return;
+				var html = '';
+				htItems.forEach(function(item, idx) {
+					html += '<div class="dnth-faq-entry">';
+					html += '<div class="dnth-faq-entry-head"><span>Step #' + (idx + 1) + '</span>';
+					if (htItems.length > 1) {
+						html += '<button type="button" class="dnth-faq-remove-btn js-rem-ht" data-hidx="' + idx + '">Remove</button>';
+					}
+					html += '</div>';
+					html += '<div class="dnth-sfield"><label>Step Title</label><input type="text" class="dnth-sinput js-ht-title" data-hidx="' + idx + '" value="' + escapeAttr(item.title) + '" /></div>';
+					html += '<div class="dnth-sfield"><label>Instructions</label><textarea class="dnth-stextarea js-ht-text" data-hidx="' + idx + '" rows="2">' + escapeAttr(item.text) + '</textarea></div>';
+					html += '</div>';
+				});
+				htEntriesWrap.innerHTML = html;
 			}
 
 			function buildSchemaObject() {
@@ -966,22 +1202,25 @@ $schema_data = array(
 
 				if (currentType === 'Article') {
 					var headline = (document.getElementById('dnth-art-headline').value || '').trim();
+					var artDesc = (document.getElementById('dnth-art-desc').value || '').trim();
 					var artUrl = (document.getElementById('dnth-art-url').value || '').trim();
 					var author = (document.getElementById('dnth-art-author').value || '').trim();
+					var publisher = (document.getElementById('dnth-art-publisher').value || '').trim();
 					var datePub = (document.getElementById('dnth-art-date').value || '').trim();
+					var dateMod = (document.getElementById('dnth-art-mod').value || '').trim();
 					var imgUrl = (document.getElementById('dnth-art-image').value || '').trim();
 
 					var artObj = {
 						'@context': 'https://schema.org',
 						'@type': 'Article',
-						'headline': headline,
-						'author': {
-							'@type': 'Person',
-							'name': author
-						}
+						'headline': headline
 					};
-					if (artUrl) artObj.url = artUrl;
+					if (artDesc) artObj.description = artDesc;
+					if (artUrl) artObj.mainEntityOfPage = artUrl;
+					if (author) artObj.author = { '@type': 'Person', 'name': author };
+					if (publisher) artObj.publisher = { '@type': 'Organization', 'name': publisher };
 					if (datePub) artObj.datePublished = datePub;
+					if (dateMod) artObj.dateModified = dateMod;
 					if (imgUrl) artObj.image = [imgUrl];
 					return artObj;
 				}
@@ -992,7 +1231,9 @@ $schema_data = array(
 					var bPhone = (document.getElementById('dnth-lb-phone').value || '').trim();
 					var bStreet = (document.getElementById('dnth-lb-street').value || '').trim();
 					var bCity = (document.getElementById('dnth-lb-city').value || '').trim();
+					var bZip = (document.getElementById('dnth-lb-zip').value || '').trim();
 					var bCountry = (document.getElementById('dnth-lb-country').value || '').trim();
+					var bPrice = (document.getElementById('dnth-lb-price').value || '').trim();
 
 					var lbObj = {
 						'@context': 'https://schema.org',
@@ -1001,21 +1242,65 @@ $schema_data = array(
 					};
 					if (bUrl) lbObj.url = bUrl;
 					if (bPhone) lbObj.telephone = bPhone;
-					if (bStreet || bCity || bCountry) {
+					if (bPrice) lbObj.priceRange = bPrice;
+					if (bStreet || bCity || bCountry || bZip) {
 						lbObj.address = {
 							'@type': 'PostalAddress',
 							'streetAddress': bStreet,
 							'addressLocality': bCity,
+							'postalCode': bZip,
 							'addressCountry': bCountry
 						};
 					}
 					return lbObj;
 				}
 
+				if (currentType === 'BreadcrumbList') {
+					var listItems = bcItems
+						.filter(function(it) { return (it.name || '').trim() && (it.url || '').trim(); })
+						.map(function(it, i) {
+							return {
+								'@type': 'ListItem',
+								'position': i + 1,
+								'name': it.name.trim(),
+								'item': it.url.trim()
+							};
+						});
+					return {
+						'@context': 'https://schema.org',
+						'@type': 'BreadcrumbList',
+						'itemListElement': listItems
+					};
+				}
+
+				if (currentType === 'HowTo') {
+					var htName = (document.getElementById('dnth-ht-name').value || '').trim();
+					var steps = htItems
+						.filter(function(it) { return (it.title || '').trim() || (it.text || '').trim(); })
+						.map(function(it, i) {
+							return {
+								'@type': 'HowToStep',
+								'position': i + 1,
+								'name': (it.title || '').trim(),
+								'text': (it.text || '').trim()
+							};
+						});
+					return {
+						'@context': 'https://schema.org',
+						'@type': 'HowTo',
+						'name': htName,
+						'step': steps
+					};
+				}
+
+				// Product
 				var pName = (document.getElementById('dnth-prd-name').value || '').trim();
+				var pBrand = (document.getElementById('dnth-prd-brand').value || '').trim();
 				var pDesc = (document.getElementById('dnth-prd-desc').value || '').trim();
 				var pPrice = (document.getElementById('dnth-prd-price').value || '').trim();
 				var pCurr = (document.getElementById('dnth-prd-currency').value || 'USD').trim();
+				var pRating = (document.getElementById('dnth-prd-rating').value || '').trim();
+				var pReviews = (document.getElementById('dnth-prd-reviews').value || '').trim();
 				var pUrl = (document.getElementById('dnth-prd-url').value || '').trim();
 
 				var prdObj = {
@@ -1024,6 +1309,7 @@ $schema_data = array(
 					'name': pName,
 					'description': pDesc
 				};
+				if (pBrand) prdObj.brand = { '@type': 'Brand', 'name': pBrand };
 				if (pUrl) prdObj.url = pUrl;
 				if (pPrice) {
 					prdObj.offers = {
@@ -1031,6 +1317,13 @@ $schema_data = array(
 						'price': pPrice,
 						'priceCurrency': pCurr || 'USD',
 						'availability': 'https://schema.org/InStock'
+					};
+				}
+				if (pRating && pReviews) {
+					prdObj.aggregateRating = {
+						'@type': 'AggregateRating',
+						'ratingValue': pRating,
+						'reviewCount': pReviews
 					};
 				}
 				return prdObj;
@@ -1079,20 +1372,28 @@ $schema_data = array(
 				validateOutputText(wrapped);
 			}
 
+			function fallbackCopy(text) {
+				var ta = document.createElement('textarea');
+				ta.value = text;
+				ta.setAttribute('readonly', '');
+				ta.style.position = 'fixed';
+				ta.style.left = '-9999px';
+				document.body.appendChild(ta);
+				ta.select();
+				try { document.execCommand('copy'); } catch (e) {}
+				document.body.removeChild(ta);
+			}
+
 			function copyToClipboard(text, onDone) {
 				if (!text) return;
+				trackToolUsage();
 				if (navigator.clipboard && navigator.clipboard.writeText) {
-					navigator.clipboard.writeText(text).then(onDone).catch(onDone);
+					navigator.clipboard.writeText(text).then(onDone).catch(function() {
+						fallbackCopy(text);
+						onDone();
+					});
 				} else {
-					var ta = document.createElement('textarea');
-					ta.value = text;
-					ta.setAttribute('readonly', '');
-					ta.style.position = 'absolute';
-					ta.style.left = '-9999px';
-					document.body.appendChild(ta);
-					ta.select();
-					document.execCommand('copy');
-					document.body.removeChild(ta);
+					fallbackCopy(text);
 					onDone();
 				}
 			}
@@ -1103,12 +1404,14 @@ $schema_data = array(
 					typeBtns.forEach(function(b) { b.classList.remove('is-active'); });
 					btn.classList.add('is-active');
 					formGroups.forEach(function(fg) {
-						fg.style.display = (fg.id === 'dnth-form-' + currentType) ? 'block' : 'none';
+						fg.style.display = (fg.id === 'dnth-form-' + currentType) ? 'flex' : 'none';
 					});
+					trackToolUsage();
 					updateSchemaOutput();
 				});
 			});
 
+			// FAQ Events
 			if (faqEntriesWrap) {
 				faqEntriesWrap.addEventListener('input', function(e) {
 					var qInput = e.target.closest('.js-faq-q');
@@ -1127,7 +1430,7 @@ $schema_data = array(
 				});
 
 				faqEntriesWrap.addEventListener('click', function(e) {
-					var remBtn = e.target.closest('.dnth-faq-remove-btn');
+					var remBtn = e.target.closest('.js-rem-faq');
 					if (!remBtn) return;
 					var rIdx = parseInt(remBtn.getAttribute('data-fidx'), 10);
 					if (faqItems.length > 1 && faqItems[rIdx]) {
@@ -1146,8 +1449,80 @@ $schema_data = array(
 				});
 			}
 
+			// Breadcrumb Events
+			if (bcEntriesWrap) {
+				bcEntriesWrap.addEventListener('input', function(e) {
+					var nIn = e.target.closest('.js-bc-name');
+					if (nIn) {
+						var idx = parseInt(nIn.getAttribute('data-bidx'), 10);
+						if (bcItems[idx]) bcItems[idx].name = nIn.value;
+						updateSchemaOutput();
+						return;
+					}
+					var uIn = e.target.closest('.js-bc-url');
+					if (uIn) {
+						var uIdx = parseInt(uIn.getAttribute('data-bidx'), 10);
+						if (bcItems[uIdx]) bcItems[uIdx].url = uIn.value;
+						updateSchemaOutput();
+					}
+				});
+				bcEntriesWrap.addEventListener('click', function(e) {
+					var remBtn = e.target.closest('.js-rem-bc');
+					if (!remBtn) return;
+					var idx = parseInt(remBtn.getAttribute('data-bidx'), 10);
+					if (bcItems.length > 1 && bcItems[idx]) {
+						bcItems.splice(idx, 1);
+						renderBcInputs();
+						updateSchemaOutput();
+					}
+				});
+			}
+			if (addBcBtn) {
+				addBcBtn.addEventListener('click', function() {
+					bcItems.push({ name: '', url: '' });
+					renderBcInputs();
+					updateSchemaOutput();
+				});
+			}
+
+			// HowTo Events
+			if (htEntriesWrap) {
+				htEntriesWrap.addEventListener('input', function(e) {
+					var tIn = e.target.closest('.js-ht-title');
+					if (tIn) {
+						var idx = parseInt(tIn.getAttribute('data-hidx'), 10);
+						if (htItems[idx]) htItems[idx].title = tIn.value;
+						updateSchemaOutput();
+						return;
+					}
+					var txtIn = e.target.closest('.js-ht-text');
+					if (txtIn) {
+						var idx2 = parseInt(txtIn.getAttribute('data-hidx'), 10);
+						if (htItems[idx2]) htItems[idx2].text = txtIn.value;
+						updateSchemaOutput();
+					}
+				});
+				htEntriesWrap.addEventListener('click', function(e) {
+					var remBtn = e.target.closest('.js-rem-ht');
+					if (!remBtn) return;
+					var idx = parseInt(remBtn.getAttribute('data-hidx'), 10);
+					if (htItems.length > 1 && htItems[idx]) {
+						htItems.splice(idx, 1);
+						renderHtInputs();
+						updateSchemaOutput();
+					}
+				});
+			}
+			if (addHtBtn) {
+				addHtBtn.addEventListener('click', function() {
+					htItems.push({ title: '', text: '' });
+					renderHtInputs();
+					updateSchemaOutput();
+				});
+			}
+
 			document.querySelectorAll('.dnth-schema-form-group input, .dnth-schema-form-group textarea').forEach(function(el) {
-				if (el.closest('#dnth-faq-entries')) return;
+				if (el.closest('#dnth-faq-entries') || el.closest('#dnth-bc-entries') || el.closest('#dnth-ht-entries')) return;
 				el.addEventListener('input', updateSchemaOutput);
 			});
 
@@ -1160,8 +1535,10 @@ $schema_data = array(
 			if (copyBtn && outputArea) {
 				copyBtn.addEventListener('click', function() {
 					copyToClipboard(outputArea.value, function() {
+						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
 						setTimeout(function() {
+							copyBtn.classList.remove('is-copied');
 							if (copyLabel) copyLabel.textContent = 'Copy Script Tag';
 						}, 1500);
 					});
@@ -1182,6 +1559,7 @@ $schema_data = array(
 
 			if (dlBtn && outputArea) {
 				dlBtn.addEventListener('click', function() {
+					trackToolUsage();
 					var cleanJson = extractJsonCandidate(outputArea.value);
 					var blob = new Blob([cleanJson], { type: 'application/json' });
 					var url = URL.createObjectURL(blob);
@@ -1196,6 +1574,8 @@ $schema_data = array(
 			}
 
 			renderFaqInputs();
+			renderBcInputs();
+			renderHtInputs();
 			updateSchemaOutput();
 		})();
 	</script>

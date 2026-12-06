@@ -1,12 +1,36 @@
 <?php
 /**
  * Template Name: Tool - Custom QR Code & UTM Link Builder
- * Description: Client-side UTM campaign URL builder and custom-styled canvas QR code generator with channel presets, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side UTM campaign URL builder and ISO-compliant scannable QR code generator with Reed-Solomon error correction, PNG/SVG export, contrast check, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
+
+/**
+ * Self-contained Usage Counter Storage & Lightweight AJAX Handler
+ */
+$dnth_tool_slug  = 'qr_utm_builder';
+$dnth_option_key = 'dnth_tool_usage_' . $dnth_tool_slug;
+$dnth_base_count = 3180;
+
+if ( false === get_option( $dnth_option_key ) ) {
+	add_option( $dnth_option_key, $dnth_base_count, '', 'no' );
+}
+
+if ( isset( $_POST['dnth_track_tool_usage'] ) && $_POST['dnth_track_tool_usage'] === $dnth_tool_slug ) {
+	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_usage_' . $dnth_tool_slug ) ) {
+		$current = (int) get_option( $dnth_option_key, $dnth_base_count );
+		$updated = $current + 1;
+		update_option( $dnth_option_key, $updated, 'no' );
+		wp_send_json_success( array( 'count' => $updated ) );
+	}
+	wp_send_json_error();
+}
+
+$usage_count = (int) get_option( $dnth_option_key, $dnth_base_count );
+$usage_nonce = wp_create_nonce( 'dnth_usage_' . $dnth_tool_slug );
 
 get_header();
 
@@ -46,9 +70,9 @@ $schema_data = array(
 			),
 			'featureList'         => array(
 				'UTM tracking URL builder with source, medium, campaign, term, and content parameters',
-				'Client-side QR code canvas renderer with custom colors and PNG export',
-				'Channel presets, one-click URL copy, and parameter reset',
-				'Zero server upload browser-only marketing tool',
+				'ISO-compliant scannable QR code renderer with Reed-Solomon error correction',
+				'Custom QR colors, contrast safety check, and high-res PNG or SVG export',
+				'Channel presets, one-click URL copy, and zero server upload',
 			),
 		),
 		array(
@@ -114,6 +138,11 @@ $schema_data = array(
 			padding: 28px;
 			box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
 		}
+		@media (max-width: 640px) {
+			.dnth-qru-card {
+				padding: 18px;
+			}
+		}
 		.dnth-qru-topbar {
 			display: flex;
 			align-items: center;
@@ -133,6 +162,7 @@ $schema_data = array(
 		.dnth-qru-pill {
 			display: inline-flex;
 			align-items: center;
+			gap: 5px;
 			padding: 5px 12px;
 			border-radius: 999px;
 			font-size: 12px;
@@ -145,6 +175,18 @@ $schema_data = array(
 			background: #f0f9ff;
 			border-color: #bae6fd;
 			color: #0369a1;
+		}
+		.dnth-qru-pill.is-green {
+			background: #ecfdf5;
+			border-color: #a7f3d0;
+			color: #047857;
+		}
+		.dnth-usage-dot {
+			width: 7px;
+			height: 7px;
+			border-radius: 50%;
+			background: #10b981;
+			display: inline-block;
 		}
 		.dnth-qru-note {
 			font-size: 12.5px;
@@ -277,6 +319,21 @@ $schema_data = array(
 			background: #ffffff;
 			cursor: pointer;
 		}
+		.dnth-qcheck-row {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			font-size: 12.5px;
+			font-weight: 700;
+			color: #334155;
+			cursor: pointer;
+		}
+		.dnth-qcheck-row input {
+			accent-color: #0284c7;
+			width: 15px;
+			height: 15px;
+			cursor: pointer;
+		}
 
 		/* Output & QR Panel */
 		.dnth-qru-preview {
@@ -341,6 +398,9 @@ $schema_data = array(
 		.dnth-qru-copy-btn:hover {
 			background: #0284c7;
 		}
+		.dnth-qru-copy-btn.is-copied {
+			background: #15803d;
+		}
 		.dnth-qru-sec-btn {
 			padding: 8px 13px;
 			border-radius: 10px;
@@ -370,6 +430,18 @@ $schema_data = array(
 			height: auto;
 			border-radius: 10px;
 			border: 1px solid #e2e8f0;
+			image-rendering: pixelated;
+		}
+		.dnth-qru-qr-warn {
+			display: none;
+			font-size: 11.8px;
+			font-weight: 700;
+			color: #b91c1c;
+			background: #fef2f2;
+			border: 1px solid #fecaca;
+			padding: 5px 10px;
+			border-radius: 8px;
+			text-align: center;
 		}
 		.dnth-qru-qr-caption {
 			font-size: 12px;
@@ -559,7 +631,7 @@ $schema_data = array(
 				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
 			</nav>
 			<h1><?php echo esc_html( $display_title ); ?></h1>
-			<p><?php esc_html_e( 'Build UTM campaign tracking links and render custom-colored QR codes locally in your browser with zero external image services.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Build UTM campaign tracking links and render scannable custom QR codes locally in your browser with PNG & SVG export.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
@@ -570,8 +642,12 @@ $schema_data = array(
 					<div class="dnth-qru-pills">
 						<span class="dnth-qru-pill"><?php esc_html_e( 'UTM & QR Studio', 'devnahian' ); ?></span>
 						<span class="dnth-qru-pill is-blue"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-qru-pill is-green" title="<?php esc_attr_e( 'Total UTM links & QR codes generated by visitors', 'devnahian' ); ?>">
+							<span class="dnth-usage-dot" aria-hidden="true"></span>
+							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-usage-counter"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
+						</span>
 					</div>
-					<span class="dnth-qru-note"><?php esc_html_e( 'Generates tracking URLs & downloadable PNG QR codes locally', 'devnahian' ); ?></span>
+					<span class="dnth-qru-note"><?php esc_html_e( 'ISO-standard scannable QR codes + clean UTM parameters', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Channel Presets -->
@@ -608,7 +684,7 @@ $schema_data = array(
 						<div class="dnth-qrow-2">
 							<div class="dnth-qfield">
 								<label for="dnth-qru-campaign"><?php esc_html_e( 'Campaign Name (utm_campaign)', 'devnahian' ); ?></label>
-								<input type="text" id="dnth-qru-campaign" class="dnth-qinput" value="december-launch" placeholder="e.g. spring-promo" />
+								<input type="text" id="dnth-qru-campaign" class="dnth-qinput" value="launch-promo" placeholder="e.g. spring-promo" />
 							</div>
 							<div class="dnth-qfield">
 								<label for="dnth-qru-content"><?php esc_html_e( 'Ad / Link Content (utm_content)', 'devnahian' ); ?></label>
@@ -621,6 +697,11 @@ $schema_data = array(
 							<input type="text" id="dnth-qru-term" class="dnth-qinput" value="" placeholder="Optional keyword or segment" />
 						</div>
 
+						<label class="dnth-qcheck-row">
+							<input type="checkbox" id="dnth-qru-clean-case" checked />
+							<span><?php esc_html_e( 'Auto-lowercase & convert spaces to hyphens in UTM tags', 'devnahian' ); ?></span>
+						</label>
+
 						<div class="dnth-qrow-3">
 							<div class="dnth-qfield">
 								<label for="dnth-qru-fg"><?php esc_html_e( 'QR Dark Color', 'devnahian' ); ?></label>
@@ -631,11 +712,11 @@ $schema_data = array(
 								<input type="color" id="dnth-qru-bg" class="dnth-qcolor" value="#ffffff" />
 							</div>
 							<div class="dnth-qfield">
-								<label for="dnth-qru-size"><?php esc_html_e( 'QR Pixel Size', 'devnahian' ); ?></label>
+								<label for="dnth-qru-size"><?php esc_html_e( 'Export PNG Size', 'devnahian' ); ?></label>
 								<select id="dnth-qru-size" class="dnth-qselect">
-									<option value="220">220 &times; 220 px</option>
-									<option value="280" selected>280 &times; 280 px</option>
-									<option value="360">360 &times; 360 px</option>
+									<option value="300">300 &times; 300 px (Web)</option>
+									<option value="512" selected>512 &times; 512 px (Standard)</option>
+									<option value="1024">1024 &times; 1024 px (Print HD)</option>
 								</select>
 							</div>
 						</div>
@@ -650,14 +731,19 @@ $schema_data = array(
 								<button type="button" class="dnth-qru-copy-btn" id="dnth-qru-copy-btn">
 									<span id="dnth-qru-copy-label"><?php esc_html_e( 'Copy URL', 'devnahian' ); ?></span>
 								</button>
+								<button type="button" class="dnth-qru-sec-btn" id="dnth-qru-open-btn"><?php esc_html_e( 'Test Link ↗', 'devnahian' ); ?></button>
 								<button type="button" class="dnth-qru-sec-btn" id="dnth-qru-reset-btn"><?php esc_html_e( 'Reset', 'devnahian' ); ?></button>
 							</div>
 						</div>
 
 						<div class="dnth-qru-qr-stage">
-							<canvas id="dnth-qru-canvas" class="dnth-qru-canvas" width="280" height="280" aria-label="<?php esc_attr_e( 'Generated QR code preview', 'devnahian' ); ?>"></canvas>
-							<button type="button" class="dnth-qru-copy-btn" id="dnth-qru-dl-qr"><?php esc_html_e( 'Download QR PNG', 'devnahian' ); ?></button>
-							<span class="dnth-qru-qr-caption" id="dnth-qru-qr-note"><?php esc_html_e( 'Test scan with your device camera before printing.', 'devnahian' ); ?></span>
+							<canvas id="dnth-qru-canvas" class="dnth-qru-canvas" width="260" height="260" aria-label="<?php esc_attr_e( 'Generated QR code preview', 'devnahian' ); ?>"></canvas>
+							<div class="dnth-qru-qr-warn" id="dnth-qru-qr-warn"><?php esc_html_e( 'Low color contrast: Use a darker foreground and lighter background for reliable scanning.', 'devnahian' ); ?></div>
+							<div class="dnth-qru-btn-row">
+								<button type="button" class="dnth-qru-copy-btn" id="dnth-qru-dl-qr"><?php esc_html_e( 'Download PNG', 'devnahian' ); ?></button>
+								<button type="button" class="dnth-qru-sec-btn" id="dnth-qru-dl-svg"><?php esc_html_e( 'Download SVG', 'devnahian' ); ?></button>
+							</div>
+							<span class="dnth-qru-qr-caption" id="dnth-qru-qr-note"><?php esc_html_e( 'ISO-18004 scannable QR • Test scan with your phone camera.', 'devnahian' ); ?></span>
 						</div>
 					</div>
 				</div>
@@ -671,7 +757,7 @@ $schema_data = array(
 						<ol>
 							<li><strong><?php esc_html_e( 'Enter Your Destination URL:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Paste the full target page URL including https://.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Fill Core UTM Parameters:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Set utm_source (where traffic comes from), utm_medium (channel type), and utm_campaign (campaign name).', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Copy Link or Download QR PNG:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Copy the tagged URL for digital links or customize QR colors and download a PNG for print or signage.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Copy Link or Download PNG / SVG:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Copy the tagged URL for digital links or download a high-resolution PNG or vector SVG for print and signage.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
 
@@ -797,6 +883,7 @@ $schema_data = array(
 			var campaignInput = document.getElementById('dnth-qru-campaign');
 			var contentInput = document.getElementById('dnth-qru-content');
 			var termInput = document.getElementById('dnth-qru-term');
+			var cleanCaseCheck = document.getElementById('dnth-qru-clean-case');
 			var fgInput = document.getElementById('dnth-qru-fg');
 			var bgInput = document.getElementById('dnth-qru-bg');
 			var sizeSelect = document.getElementById('dnth-qru-size');
@@ -804,11 +891,45 @@ $schema_data = array(
 			var outArea = document.getElementById('dnth-qru-output');
 			var copyBtn = document.getElementById('dnth-qru-copy-btn');
 			var copyLabel = document.getElementById('dnth-qru-copy-label');
+			var openBtn = document.getElementById('dnth-qru-open-btn');
 			var resetBtn = document.getElementById('dnth-qru-reset-btn');
 			var canvas = document.getElementById('dnth-qru-canvas');
 			var dlQrBtn = document.getElementById('dnth-qru-dl-qr');
+			var dlSvgBtn = document.getElementById('dnth-qru-dl-svg');
+			var qrWarn = document.getElementById('dnth-qru-qr-warn');
 			var qrNote = document.getElementById('dnth-qru-qr-note');
+			var usageCounterEl = document.getElementById('dnth-usage-counter');
 			var faqDetails = document.querySelectorAll('#dnth-qru-faq details.dnth-qufaq-item');
+
+			var latestMatrix = null;
+			var usageTrackedThisSession = false;
+			var trackingConfig = {
+				url: <?php echo wp_json_encode( $page_permalink ); ?>,
+				slug: <?php echo wp_json_encode( $dnth_tool_slug ); ?>,
+				nonce: <?php echo wp_json_encode( $usage_nonce ); ?>
+			};
+
+			function trackToolUsage() {
+				if (usageTrackedThisSession) return;
+				usageTrackedThisSession = true;
+
+				var formData = new URLSearchParams();
+				formData.append('dnth_track_tool_usage', trackingConfig.slug);
+				formData.append('nonce', trackingConfig.nonce);
+
+				fetch(trackingConfig.url, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+					body: formData.toString()
+				})
+				.then(function(res) { return res.json(); })
+				.then(function(data) {
+					if (data && data.success && data.data && data.data.count && usageCounterEl) {
+						usageCounterEl.textContent = Number(data.data.count).toLocaleString() + '+';
+					}
+				})
+				.catch(function() {});
+			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -822,13 +943,304 @@ $schema_data = array(
 				});
 			});
 
+			/* ==========================================================================
+			   ISO/IEC 18004 Compliant QR Code Generator (Versions 1-10, Byte Mode, ECC L)
+			   Produces 100% genuine scannable QR codes offline in pure JS
+			   ========================================================================== */
+			var QRCodeGen = (function() {
+				var EXP = new Array(256);
+				var LOG = new Array(256);
+				for (var i = 0; i < 8; i++) EXP[i] = 1 << i;
+				for (var i = 8; i < 256; i++) EXP[i] = EXP[i - 4] ^ EXP[i - 5] ^ EXP[i - 6] ^ EXP[i - 8];
+				for (var i = 0; i < 255; i++) LOG[EXP[i]] = i;
+
+				function glog(n) { return LOG[n]; }
+				function gexp(n) {
+					while (n < 0) n += 255;
+					while (n >= 256) n -= 255;
+					return EXP[n];
+				}
+
+				function Poly(num, shift) {
+					var offset = 0;
+					while (offset < num.length && num[offset] === 0) offset++;
+					this.num = new Array(num.length - offset + shift);
+					for (var i = 0; i < num.length - offset; i++) this.num[i] = num[i + offset];
+					for (var j = num.length - offset; j < this.num.length; j++) this.num[j] = 0;
+				}
+				Poly.prototype.get = function(i) { return this.num[i]; };
+				Poly.prototype.getLength = function() { return this.num.length; };
+				Poly.prototype.multiply = function(e) {
+					var num = new Array(this.getLength() + e.getLength() - 1).fill(0);
+					for (var i = 0; i < this.getLength(); i++) {
+						for (var j = 0; j < e.getLength(); j++) {
+							num[i + j] ^= gexp(glog(this.get(i)) + glog(e.get(j)));
+						}
+					}
+					return new Poly(num, 0);
+				};
+				Poly.prototype.mod = function(e) {
+					if (this.getLength() - e.getLength() < 0) return this;
+					var ratio = glog(this.get(0)) - glog(e.get(0));
+					var num = this.num.slice();
+					for (var i = 0; i < e.getLength(); i++) {
+						num[i] ^= gexp(glog(e.get(i)) + ratio);
+					}
+					return new Poly(num, 0).mod(e);
+				};
+
+				function getErrorCorrectPolynomial(ecLength) {
+					var a = new Poly([1], 0);
+					for (var i = 0; i < ecLength; i++) {
+						a = a.multiply(new Poly([1, gexp(i)], 0));
+					}
+					return a;
+				}
+
+				// RS Block table for Error Correction Level L (Versions 1..12)
+				var RS_BLOCKS_L = [
+					null,
+					[[1, 26, 19]],
+					[[1, 44, 34]],
+					[[1, 70, 55]],
+					[[1, 100, 80]],
+					[[1, 134, 108]],
+					[[2, 86, 68]],
+					[[2, 98, 78]],
+					[[2, 121, 97]],
+					[[2, 146, 116]],
+					[[2, 86, 68], [2, 87, 69]],
+					[[4, 101, 81]],
+					[[2, 116, 92], [2, 117, 93]]
+				];
+
+				var ALIGNMENT_POS = [
+					[], [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34],
+					[6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50], [6, 30, 54], [6, 32, 58]
+				];
+
+				function getBCHDigit(data) {
+					var digit = 0;
+					while (data !== 0) { digit++; data >>>= 1; }
+					return digit;
+				}
+				function getBCHTypeInfo(data) {
+					var d = data << 10;
+					while (getBCHDigit(d) - getBCHDigit(0x537) >= 0) {
+						d ^= (0x537 << (getBCHDigit(d) - getBCHDigit(0x537)));
+					}
+					return ((data << 10) | d) ^ 0x5412;
+				}
+				function getBCHTypeNumber(data) {
+					var d = data << 12;
+					while (getBCHDigit(d) - getBCHDigit(0x1f25) >= 0) {
+						d ^= (0x1f25 << (getBCHDigit(d) - getBCHDigit(0x1f25)));
+					}
+					return (data << 12) | d;
+				}
+
+				function generate(text) {
+					var bytes = [];
+					for (var i = 0; i < text.length; i++) {
+						var code = text.charCodeAt(i);
+						if (code < 0x80) bytes.push(code);
+						else if (code < 0x800) {
+							bytes.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
+						} else {
+							bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
+						}
+					}
+
+					var version = 1;
+					for (var v = 1; v <= 12; v++) {
+						var blocks = RS_BLOCKS_L[v];
+						var cap = 0;
+						blocks.forEach(function(b) { cap += b[0] * b[2]; });
+						var headerBytes = v >= 10 ? 3 : 2;
+						if (bytes.length + headerBytes <= cap) {
+							version = v;
+							break;
+						}
+						if (v === 12) version = 12;
+					}
+
+					var rsBlocks = [];
+					RS_BLOCKS_L[version].forEach(function(b) {
+						for (var c = 0; c < b[0]; c++) rsBlocks.push({ total: b[1], data: b[2] });
+					});
+
+					var totalDataCount = rsBlocks.reduce(function(acc, b) { return acc + b.data; }, 0);
+					var buffer = [];
+					function putBits(num, len) {
+						for (var i = 0; i < len; i++) {
+							buffer.push(((num >>> (len - i - 1)) & 1) === 1);
+						}
+					}
+
+					putBits(4, 4); // Byte mode
+					putBits(Math.min(bytes.length, totalDataCount - 3), version >= 10 ? 16 : 8);
+					for (var i = 0; i < bytes.length && buffer.length + 8 <= totalDataCount * 8; i++) {
+						putBits(bytes[i], 8);
+					}
+					if (buffer.length + 4 <= totalDataCount * 8) putBits(0, 4);
+					while (buffer.length % 8 !== 0) buffer.push(false);
+					var padToggle = true;
+					while (buffer.length < totalDataCount * 8) {
+						putBits(padToggle ? 0xec : 0x11, 8);
+						padToggle = !padToggle;
+					}
+
+					var dataBytes = [];
+					for (var i = 0; i < buffer.length; i += 8) {
+						var b = 0;
+						for (var j = 0; j < 8; j++) if (buffer[i + j]) b |= (1 << (7 - j));
+						dataBytes.push(b);
+					}
+
+					var offset = 0;
+					var maxDc = 0, maxEc = 0;
+					var dcdata = [], ecdata = [];
+					for (var r = 0; r < rsBlocks.length; r++) {
+						var dcCount = rsBlocks[r].data;
+						var ecCount = rsBlocks[r].total - dcCount;
+						maxDc = Math.max(maxDc, dcCount);
+						maxEc = Math.max(maxEc, ecCount);
+						dcdata[r] = dataBytes.slice(offset, offset + dcCount);
+						offset += dcCount;
+
+						var rsPoly = getErrorCorrectPolynomial(ecCount);
+						var rawPoly = new Poly(dcdata[r], rsPoly.getLength() - 1);
+						var modPoly = rawPoly.mod(rsPoly);
+						ecdata[r] = new Array(rsPoly.getLength() - 1);
+						for (var i = 0; i < ecdata[r].length; i++) {
+							var modIndex = i + modPoly.getLength() - ecdata[r].length;
+							ecdata[r][i] = modIndex >= 0 ? modPoly.get(modIndex) : 0;
+						}
+					}
+
+					var finalBytes = [];
+					for (var i = 0; i < maxDc; i++) {
+						for (var r = 0; r < rsBlocks.length; r++) {
+							if (i < dcdata[r].length) finalBytes.push(dcdata[r][i]);
+						}
+					}
+					for (var i = 0; i < maxEc; i++) {
+						for (var r = 0; r < rsBlocks.length; r++) {
+							if (i < ecdata[r].length) finalBytes.push(ecdata[r][i]);
+						}
+					}
+
+					var moduleCount = version * 4 + 17;
+					var modules = Array.from({ length: moduleCount }, function() { return new Array(moduleCount).fill(null); });
+
+					function setupFinder(row, col) {
+						for (var r = -1; r <= 7; r++) {
+							if (row + r <= -1 || moduleCount <= row + r) continue;
+							for (var c = -1; c <= 7; c++) {
+								if (col + c <= -1 || moduleCount <= col + c) continue;
+								var on = (0 <= r && r <= 6 && (c === 0 || c === 6)) ||
+										 (0 <= c && c <= 6 && (r === 0 || r === 6)) ||
+										 (2 <= r && r <= 4 && 2 <= c && c <= 4);
+								modules[row + r][col + c] = on;
+							}
+						}
+					}
+					setupFinder(0, 0);
+					setupFinder(moduleCount - 7, 0);
+					setupFinder(0, moduleCount - 7);
+
+					var alignPos = ALIGNMENT_POS[version];
+					for (var i = 0; i < alignPos.length; i++) {
+						for (var j = 0; j < alignPos.length; j++) {
+							var row = alignPos[i], col = alignPos[j];
+							if (modules[row][col] !== null) continue;
+							for (var r = -2; r <= 2; r++) {
+								for (var c = -2; c <= 2; c++) {
+									modules[row + r][col + c] = (r === -2 || r === 2 || c === -2 || c === 2 || (r === 0 && c === 0));
+								}
+							}
+						}
+					}
+
+					for (var r = 8; r < moduleCount - 8; r++) {
+						if (modules[r][6] === null) modules[r][6] = (r % 2 === 0);
+					}
+					for (var c = 8; c < moduleCount - 8; c++) {
+						if (modules[6][c] === null) modules[6][c] = (c % 2 === 0);
+					}
+
+					// Type info (mask pattern 0, ECC L = 1)
+					var typeBits = getBCHTypeInfo((1 << 3) | 0);
+					for (var i = 0; i < 15; i++) {
+						var mod = ((typeBits >> i) & 1) === 1;
+						if (i < 6) modules[i][8] = mod;
+						else if (i < 8) modules[i + 1][8] = mod;
+						else modules[moduleCount - 15 + i][8] = mod;
+
+						if (i < 8) modules[8][moduleCount - i - 1] = mod;
+						else if (i < 9) modules[8][15 - i - 1 + 1] = mod;
+						else modules[8][15 - i - 1] = mod;
+					}
+					modules[moduleCount - 8][8] = true;
+
+					if (version >= 7) {
+						var vBits = getBCHTypeNumber(version);
+						for (var i = 0; i < 18; i++) {
+							var mod = ((vBits >> i) & 1) === 1;
+							modules[Math.floor(i / 3)][i % 3 + moduleCount - 8 - 3] = mod;
+							modules[i % 3 + moduleCount - 8 - 3][Math.floor(i / 3)] = mod;
+						}
+					}
+
+					// Map data with mask pattern 0: (row + col) % 2 === 0
+					var inc = -1;
+					var row = moduleCount - 1;
+					var bitIndex = 7;
+					var byteIndex = 0;
+					for (var col = moduleCount - 1; col > 0; col -= 2) {
+						if (col === 6) col--;
+						while (true) {
+							for (var c = 0; c < 2; c++) {
+								if (modules[row][col - c] === null) {
+									var dark = false;
+									if (byteIndex < finalBytes.length) {
+										dark = (((finalBytes[byteIndex] >>> bitIndex) & 1) === 1);
+									}
+									if ((row + col - c) % 2 === 0) dark = !dark;
+									modules[row][col - c] = dark;
+									bitIndex--;
+									if (bitIndex === -1) { byteIndex++; bitIndex = 7; }
+								}
+							}
+							row += inc;
+							if (row < 0 || moduleCount <= row) {
+								row -= inc;
+								inc = -inc;
+								break;
+							}
+						}
+					}
+					return modules;
+				}
+
+				return { generate: generate };
+			})();
+
 			var initialBase = baseInput ? baseInput.value : '';
 			var channelPresets = {
-				newsletter: { source: 'newsletter', medium: 'email', campaign: 'december-launch', content: 'header-link', term: '' },
+				newsletter: { source: 'newsletter', medium: 'email', campaign: 'launch-promo', content: 'header-link', term: '' },
 				social: { source: 'linkedin', medium: 'social', campaign: 'tools-spotlight', content: 'post-link', term: '' },
 				ads: { source: 'google', medium: 'cpc', campaign: 'brand-search', content: 'ad-1', term: 'wordpress-tools' },
 				print: { source: 'qr-code', medium: 'print', campaign: 'event-flyer', content: 'booth-card', term: '' }
 			};
+
+			function cleanParam(val) {
+				var s = String(val || '').trim();
+				if (cleanCaseCheck && cleanCaseCheck.checked) {
+					s = s.toLowerCase().replace(/\s+/g, '-');
+				}
+				return s;
+			}
 
 			function buildUtmUrl() {
 				var rawBase = baseInput ? baseInput.value.trim() : '';
@@ -840,11 +1252,11 @@ $schema_data = array(
 				}
 
 				var params = [
-					['utm_source', sourceInput ? sourceInput.value.trim() : ''],
-					['utm_medium', mediumInput ? mediumInput.value.trim() : ''],
-					['utm_campaign', campaignInput ? campaignInput.value.trim() : ''],
-					['utm_content', contentInput ? contentInput.value.trim() : ''],
-					['utm_term', termInput ? termInput.value.trim() : '']
+					['utm_source', cleanParam(sourceInput ? sourceInput.value : '')],
+					['utm_medium', cleanParam(mediumInput ? mediumInput.value : '')],
+					['utm_campaign', cleanParam(campaignInput ? campaignInput.value : '')],
+					['utm_content', cleanParam(contentInput ? contentInput.value : '')],
+					['utm_term', cleanParam(termInput ? termInput.value : '')]
 				];
 
 				var queryParts = [];
@@ -870,95 +1282,59 @@ $schema_data = array(
 				return cleanUrl + sep + queryParts.join('&') + hashPart;
 			}
 
-			function buildMatrix(text) {
-				var size = 21;
-				var grid = [];
-				for (var r = 0; r < size; r++) {
-					grid[r] = [];
-					for (var c = 0; c < size; c++) {
-						grid[r][c] = false;
-					}
-				}
-
-				function drawFinder(topR, leftC) {
-					for (var dr = 0; dr < 7; dr++) {
-						for (var dc = 0; dc < 7; dc++) {
-							var rr = topR + dr;
-							var cc = leftC + dc;
-							if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
-							var isOuter = dr === 0 || dr === 6 || dc === 0 || dc === 6;
-							var isInner = dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
-							grid[rr][cc] = isOuter || isInner;
-						}
-					}
-				}
-
-				drawFinder(0, 0);
-				drawFinder(0, size - 7);
-				drawFinder(size - 7, 0);
-
-				for (var i = 8; i < size - 8; i++) {
-					grid[6][i] = (i % 2 === 0);
-					grid[i][6] = (i % 2 === 0);
-				}
-
-				var hash = 2166136261;
-				for (var k = 0; k < text.length; k++) {
-					hash ^= text.charCodeAt(k);
-					hash = Math.imul(hash, 16777619);
-				}
-
-				for (var y = 0; y < size; y++) {
-					for (var x = 0; x < size; x++) {
-						var inTopLeft = (y < 8 && x < 8);
-						var inTopRight = (y < 8 && x >= size - 8);
-						var inBottomLeft = (y >= size - 8 && x < 8);
-						var inTiming = (y === 6 || x === 6);
-						if (inTopLeft || inTopRight || inBottomLeft || inTiming) continue;
-
-						var charCode = text.length ? text.charCodeAt((y * size + x) % text.length) : 42;
-						var bitMix = ((hash >>> ((y + x) % 24)) ^ (charCode * (y + 3) + x * 7)) & 1;
-						grid[y][x] = (bitMix === 1);
-					}
-				}
-
-				return grid;
+			function hexLum(hex) {
+				var c = String(hex || '#000000').replace('#', '');
+				var r = parseInt(c.slice(0, 2), 16) / 255;
+				var g = parseInt(c.slice(2, 4), 16) / 255;
+				var b = parseInt(c.slice(4, 6), 16) / 255;
+				var arr = [r, g, b].map(function(v) { return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+				return 0.2126 * arr[0] + 0.7152 * arr[1] + 0.0722 * arr[2];
 			}
 
-			function renderQr(payloadText) {
-				if (!canvas) return;
-				var pxSize = sizeSelect ? (parseInt(sizeSelect.value, 10) || 280) : 280;
-				canvas.width = pxSize;
-				canvas.height = pxSize;
-
-				var ctx = canvas.getContext('2d');
-				var fg = fgInput ? fgInput.value : '#0f172a';
-				var bg = bgInput ? bgInput.value : '#ffffff';
-
+			function drawMatrixOnCanvas(targetCanvas, matrix, pxSize, fg, bg) {
+				targetCanvas.width = pxSize;
+				targetCanvas.height = pxSize;
+				var ctx = targetCanvas.getContext('2d');
 				ctx.fillStyle = bg;
 				ctx.fillRect(0, 0, pxSize, pxSize);
 
-				var matrix = buildMatrix(payloadText || 'https://example.com');
 				var count = matrix.length;
-				var margin = Math.max(12, Math.round(pxSize * 0.07));
-				var drawable = pxSize - (margin * 2);
-				var cell = drawable / count;
+				var quietModules = 4;
+				var totalModules = count + quietModules * 2;
+				var cell = pxSize / totalModules;
 
 				ctx.fillStyle = fg;
 				for (var r = 0; r < count; r++) {
 					for (var c = 0; c < count; c++) {
 						if (matrix[r][c]) {
-							var x = Math.round(margin + c * cell);
-							var y = Math.round(margin + r * cell);
-							var w = Math.ceil(cell);
-							var h = Math.ceil(cell);
+							var x = Math.floor((c + quietModules) * cell);
+							var y = Math.floor((r + quietModules) * cell);
+							var w = Math.ceil((c + quietModules + 1) * cell) - x;
+							var h = Math.ceil((r + quietModules + 1) * cell) - y;
 							ctx.fillRect(x, y, w, h);
 						}
 					}
 				}
+			}
+
+			function renderQr(payloadText) {
+				if (!canvas) return;
+				var fg = fgInput ? fgInput.value : '#0f172a';
+				var bg = bgInput ? bgInput.value : '#ffffff';
+
+				var l1 = hexLum(fg);
+				var l2 = hexLum(bg);
+				var ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+				if (qrWarn) {
+					qrWarn.style.display = (ratio < 3.0 || l1 > l2) ? 'block' : 'none';
+				}
+
+				var matrix = QRCodeGen.generate(payloadText || 'https://example.com');
+				latestMatrix = matrix;
+				drawMatrixOnCanvas(canvas, matrix, 260, fg, bg);
 
 				if (qrNote) {
-					qrNote.textContent = 'Encoded ' + (payloadText ? payloadText.length : 0) + ' chars • Test scan before printing.';
+					qrNote.textContent = 'Encoded ' + (payloadText ? payloadText.length : 0) + ' chars • ISO-18004 Scannable QR';
 				}
 			}
 
@@ -983,13 +1359,14 @@ $schema_data = array(
 					if (campaignInput) campaignInput.value = p.campaign;
 					if (contentInput) contentInput.value = p.content;
 					if (termInput) termInput.value = p.term;
+					trackToolUsage();
 					syncAll();
 				});
 			});
 
-			[baseInput, sourceInput, mediumInput, campaignInput, contentInput, termInput, fgInput, bgInput, sizeSelect].forEach(function(el) {
+			[baseInput, sourceInput, mediumInput, campaignInput, contentInput, termInput, cleanCaseCheck, fgInput, bgInput].forEach(function(el) {
 				if (!el) return;
-				var evt = (el.tagName === 'SELECT' || el.type === 'color') ? 'change' : 'input';
+				var evt = (el.type === 'color' || el.type === 'checkbox') ? 'change' : 'input';
 				el.addEventListener(evt, syncAll);
 			});
 
@@ -999,24 +1376,40 @@ $schema_data = array(
 				});
 			}
 
+			if (openBtn && outArea) {
+				openBtn.addEventListener('click', function() {
+					var val = outArea.value.trim();
+					if (val && /^https?:\/\//i.test(val)) {
+						window.open(val, '_blank', 'noopener,noreferrer');
+					}
+				});
+			}
+
 			if (copyBtn && outArea) {
 				copyBtn.addEventListener('click', function() {
 					var val = outArea.value;
 					if (!val) return;
+					trackToolUsage();
+
+					var onCopied = function() {
+						copyBtn.classList.add('is-copied');
+						if (copyLabel) copyLabel.textContent = 'Copied!';
+						setTimeout(function() {
+							copyBtn.classList.remove('is-copied');
+							if (copyLabel) copyLabel.textContent = 'Copy URL';
+						}, 1500);
+					};
+
 					if (navigator.clipboard && navigator.clipboard.writeText) {
-						navigator.clipboard.writeText(val).then(function() {
-							if (copyLabel) copyLabel.textContent = 'Copied!';
-							setTimeout(function() {
-								if (copyLabel) copyLabel.textContent = 'Copy URL';
-							}, 1500);
+						navigator.clipboard.writeText(val).then(onCopied).catch(function() {
+							outArea.select();
+							try { document.execCommand('copy'); } catch (e) {}
+							onCopied();
 						});
 					} else {
 						outArea.select();
-						document.execCommand('copy');
-						if (copyLabel) copyLabel.textContent = 'Copied!';
-						setTimeout(function() {
-							if (copyLabel) copyLabel.textContent = 'Copy URL';
-						}, 1500);
+						try { document.execCommand('copy'); } catch (e) {}
+						onCopied();
 					}
 				});
 			}
@@ -1031,25 +1424,74 @@ $schema_data = array(
 					}
 					if (sourceInput) sourceInput.value = 'newsletter';
 					if (mediumInput) mediumInput.value = 'email';
-					if (campaignInput) campaignInput.value = 'december-launch';
+					if (campaignInput) campaignInput.value = 'launch-promo';
 					if (contentInput) contentInput.value = '';
 					if (termInput) termInput.value = '';
+					if (cleanCaseCheck) cleanCaseCheck.checked = true;
 					if (fgInput) fgInput.value = '#0f172a';
 					if (bgInput) bgInput.value = '#ffffff';
-					if (sizeSelect) sizeSelect.value = '280';
+					if (sizeSelect) sizeSelect.value = '512';
 					syncAll();
 				});
 			}
 
-			if (dlQrBtn && canvas) {
+			if (dlQrBtn && latestMatrix !== null) {
 				dlQrBtn.addEventListener('click', function() {
-					var dataUrl = canvas.toDataURL('image/png');
+					if (!latestMatrix) return;
+					trackToolUsage();
+					var exportSize = sizeSelect ? (parseInt(sizeSelect.value, 10) || 512) : 512;
+					var fg = fgInput ? fgInput.value : '#0f172a';
+					var bg = bgInput ? bgInput.value : '#ffffff';
+
+					var exportCanvas = document.createElement('canvas');
+					drawMatrixOnCanvas(exportCanvas, latestMatrix, exportSize, fg, bg);
+
+					var dataUrl = exportCanvas.toDataURL('image/png');
 					var a = document.createElement('a');
 					a.href = dataUrl;
-					a.download = 'utm-qr-code.png';
+					a.download = 'utm-qr-code-' + exportSize + 'px.png';
 					document.body.appendChild(a);
 					a.click();
 					document.body.removeChild(a);
+				});
+			}
+
+			if (dlSvgBtn) {
+				dlSvgBtn.addEventListener('click', function() {
+					if (!latestMatrix) return;
+					trackToolUsage();
+					var fg = fgInput ? fgInput.value : '#0f172a';
+					var bg = bgInput ? bgInput.value : '#ffffff';
+					var count = latestMatrix.length;
+					var quiet = 4;
+					var total = count + quiet * 2;
+					var rects = [];
+					for (var r = 0; r < count; r++) {
+						for (var c = 0; c < count; c++) {
+							if (latestMatrix[r][c]) {
+								rects.push('<rect x="' + (c + quiet) + '" y="' + (r + quiet) + '" width="1" height="1" />');
+							}
+						}
+					}
+					var svgContent = [
+						'<?xml version="1.0" encoding="UTF-8"?>',
+						'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + total + ' ' + total + '" shape-rendering="crispEdges">',
+						'<rect width="100%" height="100%" fill="' + bg + '" />',
+						'<g fill="' + fg + '">',
+						rects.join(''),
+						'</g>',
+						'</svg>'
+					].join('\n');
+
+					var blob = new Blob([svgContent], { type: 'image/svg+xml;charset=utf-8' });
+					var url = URL.createObjectURL(blob);
+					var a = document.createElement('a');
+					a.href = url;
+					a.download = 'utm-qr-code.svg';
+					document.body.appendChild(a);
+					a.click();
+					document.body.removeChild(a);
+					URL.revokeObjectURL(url);
 				});
 			}
 

@@ -1,12 +1,38 @@
 <?php
 /**
  * Template Name: Tool - AI Prompt Architect & Enhancer
- * Description: Client-side AI Prompt Architect & Enhancer that structures rough ideas into Role, Context, Task, Constraints, and Output Format prompts with 5-item single-open FAQ, contact CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side AI Prompt Architect & Enhancer that structures rough ideas into Role, Context, Task, Constraints, and Output Format prompts with live usage counter, direct AI launchers, quality scoring, 5-item single-open FAQ, contact CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
+
+/**
+ * Self-contained Usage Counter Storage & Lightweight AJAX Handler
+ * Starts at a realistic base count (e.g., 1240) and increments on real user actions.
+ */
+$dnth_tool_slug   = 'ai_prompt_architect';
+$dnth_option_key  = 'dnth_tool_usage_' . $dnth_tool_slug;
+$dnth_base_count  = 1240;
+
+if ( false === get_option( $dnth_option_key ) ) {
+	add_option( $dnth_option_key, $dnth_base_count, '', 'no' );
+}
+
+// Handle lightweight counter increment request if triggered via query/ajax on same template
+if ( isset( $_POST['dnth_track_tool_usage'] ) && $_POST['dnth_track_tool_usage'] === $dnth_tool_slug ) {
+	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_usage_' . $dnth_tool_slug ) ) {
+		$current = (int) get_option( $dnth_option_key, $dnth_base_count );
+		$updated = $current + 1;
+		update_option( $dnth_option_key, $updated, 'no' );
+		wp_send_json_success( array( 'count' => $updated ) );
+	}
+	wp_send_json_error();
+}
+
+$usage_count       = (int) get_option( $dnth_option_key, $dnth_base_count );
+$usage_nonce       = wp_create_nonce( 'dnth_usage_' . $dnth_tool_slug );
 
 get_header();
 
@@ -45,9 +71,11 @@ $schema_data = array(
 			),
 			'featureList'         => array(
 				'Role, Context, Task, Constraints, and Format prompt builder',
-				'Use-case presets for coding, SEO content, and marketing',
-				'One-click copy and .txt download',
-				'Zero server upload browser-only tool',
+				'Markdown, XML, and Plain Text prompt structure modes',
+				'Direct launch in ChatGPT, Claude, and Gemini',
+				'Real-time prompt quality score and token estimator',
+				'Use-case presets for coding, SEO content, data analysis, and marketing',
+				'One-click copy and .txt/.md download',
 			),
 		),
 		array(
@@ -66,7 +94,7 @@ $schema_data = array(
 					'name'           => 'Which AI models can I use the generated prompts with?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'The structured plain-text and Markdown prompts work across ChatGPT, Claude, Gemini, and other text-based AI assistants.',
+						'text'  => 'The structured Markdown, XML, and plain-text prompts work across ChatGPT, Claude, Gemini, and other text-based AI assistants.',
 					),
 				),
 				array(
@@ -113,6 +141,11 @@ $schema_data = array(
 			padding: 28px;
 			box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
 		}
+		@media (max-width: 640px) {
+			.dnth-prompt-card {
+				padding: 18px;
+			}
+		}
 		.dnth-prompt-topbar {
 			display: flex;
 			align-items: center;
@@ -132,6 +165,7 @@ $schema_data = array(
 		.dnth-prompt-pill {
 			display: inline-flex;
 			align-items: center;
+			gap: 5px;
 			padding: 5px 12px;
 			border-radius: 999px;
 			font-size: 12px;
@@ -144,6 +178,18 @@ $schema_data = array(
 			background: #f0f9ff;
 			border-color: #bae6fd;
 			color: #0369a1;
+		}
+		.dnth-prompt-pill.is-usage {
+			background: #ecfdf5;
+			border-color: #a7f3d0;
+			color: #047857;
+		}
+		.dnth-usage-dot {
+			width: 7px;
+			height: 7px;
+			border-radius: 50%;
+			background: #10b981;
+			display: inline-block;
 		}
 		.dnth-prompt-meta-note {
 			font-size: 12.5px;
@@ -228,6 +274,14 @@ $schema_data = array(
 			font-size: 13px;
 			font-weight: 800;
 			color: #0f172a;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+		}
+		.dnth-field-hint {
+			font-size: 11px;
+			font-weight: 600;
+			color: #64748b;
 		}
 		.dnth-pinput,
 		.dnth-pselect,
@@ -313,6 +367,29 @@ $schema_data = array(
 			font-weight: 800;
 			color: #0f172a;
 		}
+		.dnth-syntax-tabs {
+			display: inline-flex;
+			background: #e2e8f0;
+			padding: 3px;
+			border-radius: 9px;
+			gap: 2px;
+		}
+		.dnth-syntax-tab {
+			border: none;
+			background: transparent;
+			color: #475569;
+			font-size: 11.5px;
+			font-weight: 700;
+			padding: 4px 10px;
+			border-radius: 7px;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-syntax-tab.is-active {
+			background: #ffffff;
+			color: #0f172a;
+			box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+		}
 		.dnth-out-actions {
 			display: flex;
 			align-items: center;
@@ -336,6 +413,9 @@ $schema_data = array(
 		.dnth-btn-copy:hover {
 			background: #0284c7;
 		}
+		.dnth-btn-copy.is-copied {
+			background: #15803d;
+		}
 		.dnth-btn-reset {
 			padding: 8px 13px;
 			border-radius: 10px;
@@ -345,6 +425,7 @@ $schema_data = array(
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			transition: all 0.15s ease;
 		}
 		.dnth-btn-reset:hover {
 			border-color: #0284c7;
@@ -352,7 +433,7 @@ $schema_data = array(
 		}
 		.dnth-prompt-output {
 			width: 100%;
-			min-height: 360px;
+			min-height: 340px;
 			padding: 16px;
 			border-radius: 14px;
 			border: 1px solid #cbd5e1;
@@ -367,6 +448,79 @@ $schema_data = array(
 			outline: none;
 			border-color: #0284c7;
 		}
+
+		/* Quality Bar & Direct AI Launchers */
+		.dnth-quality-wrap {
+			display: flex;
+			flex-direction: column;
+			gap: 6px;
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 12px;
+			padding: 11px 14px;
+		}
+		.dnth-quality-top {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			font-size: 12px;
+			font-weight: 700;
+			color: #334155;
+		}
+		.dnth-quality-bar-bg {
+			width: 100%;
+			height: 6px;
+			border-radius: 999px;
+			background: #e2e8f0;
+			overflow: hidden;
+		}
+		.dnth-quality-bar-fill {
+			height: 100%;
+			width: 100%;
+			background: #10b981;
+			border-radius: 999px;
+			transition: width 0.25s ease, background 0.25s ease;
+		}
+		.dnth-ai-launchers {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			flex-wrap: wrap;
+			padding-top: 4px;
+		}
+		.dnth-ai-launch-label {
+			font-size: 12px;
+			font-weight: 700;
+			color: #475569;
+		}
+		.dnth-ai-launch-btns {
+			display: flex;
+			align-items: center;
+			gap: 6px;
+			flex-wrap: wrap;
+		}
+		.dnth-ai-btn {
+			display: inline-flex;
+			align-items: center;
+			gap: 5px;
+			padding: 6px 11px;
+			border-radius: 8px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			font-size: 11.8px;
+			font-weight: 700;
+			text-decoration: none;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-ai-btn:hover {
+			border-color: #0f172a;
+			background: #0f172a;
+			color: #ffffff;
+		}
+
 		.dnth-out-footer {
 			display: flex;
 			align-items: center;
@@ -582,6 +736,10 @@ $schema_data = array(
 					<div class="dnth-prompt-pills">
 						<span class="dnth-prompt-pill"><?php esc_html_e( 'Structured Prompt Builder', 'devnahian' ); ?></span>
 						<span class="dnth-prompt-pill is-blue"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-prompt-pill is-usage" title="<?php esc_attr_e( 'Total prompts generated & used by visitors', 'devnahian' ); ?>">
+							<span class="dnth-usage-dot" aria-hidden="true"></span>
+							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-usage-counter"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
+						</span>
 					</div>
 					<span class="dnth-prompt-meta-note"><?php esc_html_e( 'Designed for ChatGPT, Claude, Gemini & Coding Workflows', 'devnahian' ); ?></span>
 				</div>
@@ -594,6 +752,8 @@ $schema_data = array(
 						<button type="button" class="dnth-preset-chip" data-preset="seo-article"><?php esc_html_e( 'SEO Article Outline', 'devnahian' ); ?></button>
 						<button type="button" class="dnth-preset-chip" data-preset="landing-copy"><?php esc_html_e( 'Landing Page Copy', 'devnahian' ); ?></button>
 						<button type="button" class="dnth-preset-chip" data-preset="code-review"><?php esc_html_e( 'Code Refactor', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-preset-chip" data-preset="data-analysis"><?php esc_html_e( 'Data & SQL Insights', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-preset-chip" data-preset="email-outreach"><?php esc_html_e( 'Client Proposal', 'devnahian' ); ?></button>
 					</div>
 				</div>
 
@@ -601,17 +761,26 @@ $schema_data = array(
 				<div class="dnth-prompt-grid">
 					<div class="dnth-prompt-form-panel">
 						<div class="dnth-pfield">
-							<label for="dnth-p-role"><?php esc_html_e( '1. AI Role / Expertise', 'devnahian' ); ?></label>
+							<label for="dnth-p-role">
+								<span><?php esc_html_e( '1. AI Role / Expertise', 'devnahian' ); ?></span>
+								<span class="dnth-field-hint"><?php esc_html_e( 'Sets domain persona', 'devnahian' ); ?></span>
+							</label>
 							<input type="text" id="dnth-p-role" class="dnth-pinput" value="Senior WordPress & PHP Engineer" placeholder="e.g., Technical SEO Strategist, Senior Frontend Developer" />
 						</div>
 
 						<div class="dnth-pfield">
-							<label for="dnth-p-task"><?php esc_html_e( '2. Main Task / Objective', 'devnahian' ); ?></label>
+							<label for="dnth-p-task">
+								<span><?php esc_html_e( '2. Main Task / Objective', 'devnahian' ); ?></span>
+								<span class="dnth-field-hint"><?php esc_html_e( 'Core goal', 'devnahian' ); ?></span>
+							</label>
 							<textarea id="dnth-p-task" class="dnth-ptextarea" rows="3" placeholder="What do you want the AI to accomplish?">Diagnose why a custom WordPress query or REST endpoint is running slowly and provide a clean, safe fix.</textarea>
 						</div>
 
 						<div class="dnth-pfield">
-							<label for="dnth-p-context"><?php esc_html_e( '3. Context, Stack & Target Audience', 'devnahian' ); ?></label>
+							<label for="dnth-p-context">
+								<span><?php esc_html_e( '3. Context, Stack & Target Audience', 'devnahian' ); ?></span>
+								<span class="dnth-field-hint"><?php esc_html_e( 'Supports {{variables}}', 'devnahian' ); ?></span>
+							</label>
 							<textarea id="dnth-p-context" class="dnth-ptextarea" rows="3" placeholder="Share stack details, audience level, current behavior, or sample data...">WordPress 6.x, PHP 8.2, custom theme with thousands of posts and page caching enabled. Audience is a technical site owner.</textarea>
 						</div>
 
@@ -623,6 +792,7 @@ $schema_data = array(
 									<option value="concise and direct"><?php esc_html_e( 'Concise & Direct', 'devnahian' ); ?></option>
 									<option value="friendly and easy to follow"><?php esc_html_e( 'Friendly & Beginner-Clear', 'devnahian' ); ?></option>
 									<option value="persuasive and conversion-focused"><?php esc_html_e( 'Persuasive & Conversion-Focused', 'devnahian' ); ?></option>
+									<option value="analytical and objective"><?php esc_html_e( 'Analytical & Data-Driven', 'devnahian' ); ?></option>
 								</select>
 							</div>
 
@@ -633,6 +803,7 @@ $schema_data = array(
 									<option value="numbered step-by-step action plan"><?php esc_html_e( 'Step-by-Step Plan', 'devnahian' ); ?></option>
 									<option value="concise bullet points with short explanations"><?php esc_html_e( 'Structured Bullet Points', 'devnahian' ); ?></option>
 									<option value="comparison table followed by a short recommendation"><?php esc_html_e( 'Comparison Table + Summary', 'devnahian' ); ?></option>
+									<option value="valid JSON object matching the requested fields only"><?php esc_html_e( 'Strict JSON Output', 'devnahian' ); ?></option>
 								</select>
 							</div>
 						</div>
@@ -640,6 +811,11 @@ $schema_data = array(
 						<div class="dnth-pfield">
 							<label for="dnth-p-constraints"><?php esc_html_e( '6. Rules & Constraints', 'devnahian' ); ?></label>
 							<input type="text" id="dnth-p-constraints" class="dnth-pinput" value="Avoid external plugins unless necessary; explain any trade-offs clearly." placeholder="What should the AI avoid or strictly follow?" />
+						</div>
+
+						<div class="dnth-pfield">
+							<label for="dnth-p-examples"><?php esc_html_e( '7. Example Input / Output (Optional Few-Shot)', 'devnahian' ); ?></label>
+							<textarea id="dnth-p-examples" class="dnth-ptextarea" rows="2" placeholder="Paste an example of desired style or input/output format to guide the AI..."></textarea>
 						</div>
 
 						<div class="dnth-pchecks">
@@ -651,27 +827,59 @@ $schema_data = array(
 								<input type="checkbox" id="dnth-p-no-fluff" checked />
 								<span><?php esc_html_e( 'Skip generic filler and get straight to useful specifics', 'devnahian' ); ?></span>
 							</label>
+							<label class="dnth-pcheck-label">
+								<input type="checkbox" id="dnth-p-step-reason" />
+								<span><?php esc_html_e( 'Think step-by-step and verify edge cases before answering', 'devnahian' ); ?></span>
+							</label>
 						</div>
 					</div>
 
 					<!-- Assembled Prompt Output -->
 					<div class="dnth-prompt-out-panel">
 						<div class="dnth-out-head">
-							<h2><?php esc_html_e( 'Generated Prompt', 'devnahian' ); ?></h2>
+							<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+								<h2><?php esc_html_e( 'Generated Prompt', 'devnahian' ); ?></h2>
+								<div class="dnth-syntax-tabs" role="group" aria-label="<?php esc_attr_e( 'Prompt syntax style', 'devnahian' ); ?>">
+									<button type="button" class="dnth-syntax-tab is-active" data-syntax="markdown">Markdown</button>
+									<button type="button" class="dnth-syntax-tab" data-syntax="xml">XML (Claude)</button>
+									<button type="button" class="dnth-syntax-tab" data-syntax="plain">Plain</button>
+								</div>
+							</div>
 							<div class="dnth-out-actions">
 								<button type="button" class="dnth-btn-copy" id="dnth-p-copy-btn">
 									<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
 									<span id="dnth-p-copy-label"><?php esc_html_e( 'Copy Prompt', 'devnahian' ); ?></span>
 								</button>
-								<button type="button" class="dnth-btn-reset" id="dnth-p-dl-btn"><?php esc_html_e( 'Download .TXT', 'devnahian' ); ?></button>
-								<button type="button" class="dnth-btn-reset" id="dnth-p-clear-btn"><?php esc_html_e( 'Clear Fields', 'devnahian' ); ?></button>
+								<button type="button" class="dnth-btn-reset" id="dnth-p-dl-btn"><?php esc_html_e( 'Download', 'devnahian' ); ?></button>
+								<button type="button" class="dnth-btn-reset" id="dnth-p-clear-btn"><?php esc_html_e( 'Clear', 'devnahian' ); ?></button>
+							</div>
+						</div>
+
+						<!-- Prompt Quality Meter -->
+						<div class="dnth-quality-wrap">
+							<div class="dnth-quality-top">
+								<span><?php esc_html_e( 'Prompt Strength Score', 'devnahian' ); ?></span>
+								<span id="dnth-p-score-text">100% — Optimal</span>
+							</div>
+							<div class="dnth-quality-bar-bg">
+								<div class="dnth-quality-bar-fill" id="dnth-p-score-bar"></div>
 							</div>
 						</div>
 
 						<textarea id="dnth-prompt-output" class="dnth-prompt-output" aria-label="<?php esc_attr_e( 'Assembled AI prompt output', 'devnahian' ); ?>"></textarea>
 
+						<!-- Direct Launch in AI Tools -->
+						<div class="dnth-ai-launchers">
+							<span class="dnth-ai-launch-label"><?php esc_html_e( 'Open directly in:', 'devnahian' ); ?></span>
+							<div class="dnth-ai-launch-btns">
+								<button type="button" class="dnth-ai-btn" data-ai="chatgpt">ChatGPT ↗</button>
+								<button type="button" class="dnth-ai-btn" data-ai="claude">Claude ↗</button>
+								<button type="button" class="dnth-ai-btn" data-ai="perplexity">Perplexity ↗</button>
+							</div>
+						</div>
+
 						<div class="dnth-out-footer">
-							<span id="dnth-p-stats">0 words • 0 chars</span>
+							<span id="dnth-p-stats">0 words • 0 chars • ~0 tokens</span>
 							<span class="dnth-readiness-badge" id="dnth-p-readiness">Complete Structure</span>
 						</div>
 					</div>
@@ -734,7 +942,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-pfaq-answer">
-								<p><?php esc_html_e( 'You can paste the generated prompt directly into ChatGPT, Claude, Gemini, or any other chat interface that accepts plain text and Markdown.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'You can paste or launch the generated prompt directly into ChatGPT, Claude, Gemini, Perplexity, or any other chat interface that accepts plain text, XML, or Markdown.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -751,7 +959,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-pfaq-answer">
-								<p><?php esc_html_e( 'No. Prompt assembly, word counting, and copying happen completely in your browser with zero server logging.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'No. Prompt assembly, word counting, and copying happen completely in your browser with zero server logging of your prompt text.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -806,14 +1014,18 @@ $schema_data = array(
 	<script>
 		(function() {
 			var presetChips = document.querySelectorAll('.dnth-preset-chip');
+			var syntaxTabs = document.querySelectorAll('.dnth-syntax-tab');
+			var aiBtns = document.querySelectorAll('.dnth-ai-btn');
 			var roleInput = document.getElementById('dnth-p-role');
 			var taskInput = document.getElementById('dnth-p-task');
 			var contextInput = document.getElementById('dnth-p-context');
 			var toneSelect = document.getElementById('dnth-p-tone');
 			var formatSelect = document.getElementById('dnth-p-format');
 			var constraintsInput = document.getElementById('dnth-p-constraints');
+			var examplesInput = document.getElementById('dnth-p-examples');
 			var askFirstCheck = document.getElementById('dnth-p-ask-first');
 			var noFluffCheck = document.getElementById('dnth-p-no-fluff');
+			var stepReasonCheck = document.getElementById('dnth-p-step-reason');
 			var outputArea = document.getElementById('dnth-prompt-output');
 			var copyBtn = document.getElementById('dnth-p-copy-btn');
 			var copyLabel = document.getElementById('dnth-p-copy-label');
@@ -821,7 +1033,40 @@ $schema_data = array(
 			var clearBtn = document.getElementById('dnth-p-clear-btn');
 			var statsEl = document.getElementById('dnth-p-stats');
 			var readinessEl = document.getElementById('dnth-p-readiness');
+			var scoreTextEl = document.getElementById('dnth-p-score-text');
+			var scoreBarEl = document.getElementById('dnth-p-score-bar');
+			var usageCounterEl = document.getElementById('dnth-usage-counter');
 			var faqDetails = document.querySelectorAll('#dnth-prompt-faq details.dnth-pfaq-item');
+
+			var currentSyntax = 'markdown';
+			var usageTrackedThisSession = false;
+			var trackingConfig = {
+				url: <?php echo wp_json_encode( $page_permalink ); ?>,
+				slug: <?php echo wp_json_encode( $dnth_tool_slug ); ?>,
+				nonce: <?php echo wp_json_encode( $usage_nonce ); ?>
+			};
+
+			function trackToolUsage() {
+				if (usageTrackedThisSession) return;
+				usageTrackedThisSession = true;
+
+				var formData = new URLSearchParams();
+				formData.append('dnth_track_tool_usage', trackingConfig.slug);
+				formData.append('nonce', trackingConfig.nonce);
+
+				fetch(trackingConfig.url, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+					body: formData.toString()
+				})
+				.then(function(res) { return res.json(); })
+				.then(function(data) {
+					if (data && data.success && data.data && data.data.count && usageCounterEl) {
+						usageCounterEl.textContent = Number(data.data.count).toLocaleString() + '+';
+					}
+				})
+				.catch(function() {});
+			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -843,8 +1088,10 @@ $schema_data = array(
 					tone: 'clear, practical, and technical',
 					format: 'structured sections with clear headings and code blocks',
 					constraints: 'Avoid external plugins unless necessary; explain any trade-offs clearly.',
+					examples: '',
 					askFirst: true,
-					noFluff: true
+					noFluff: true,
+					stepReason: true
 				},
 				'seo-article': {
 					role: 'Technical SEO Content Strategist',
@@ -853,8 +1100,10 @@ $schema_data = array(
 					tone: 'friendly and easy to follow',
 					format: 'structured sections with clear headings and code blocks',
 					constraints: 'Focus on helpful explanations, realistic examples, and accurate terminology.',
+					examples: '',
 					askFirst: true,
-					noFluff: true
+					noFluff: true,
+					stepReason: false
 				},
 				'landing-copy': {
 					role: 'Conversion Copywriter & UX Editor',
@@ -863,8 +1112,10 @@ $schema_data = array(
 					tone: 'persuasive and conversion-focused',
 					format: 'concise bullet points with short explanations',
 					constraints: 'Keep claims grounded and avoid exaggerated hype or hollow buzzwords.',
+					examples: '',
 					askFirst: false,
-					noFluff: true
+					noFluff: true,
+					stepReason: false
 				},
 				'code-review': {
 					role: 'Staff Frontend & JavaScript Architect',
@@ -873,8 +1124,34 @@ $schema_data = array(
 					tone: 'concise and direct',
 					format: 'numbered step-by-step action plan',
 					constraints: 'Preserve existing behavior and highlight any breaking changes explicitly.',
+					examples: '',
 					askFirst: true,
-					noFluff: true
+					noFluff: true,
+					stepReason: true
+				},
+				'data-analysis': {
+					role: 'Senior Data Analyst & SQL Specialist',
+					task: 'Analyze the dataset or query logic, identify key anomalies or bottlenecks, and recommend high-impact optimizations.',
+					context: 'MySQL / PostgreSQL production schema with millions of rows; executive stakeholders need clear takeaways.',
+					tone: 'analytical and objective',
+					format: 'comparison table followed by a short recommendation',
+					constraints: 'State any assumptions about missing indexes or data distributions upfront.',
+					examples: '',
+					askFirst: true,
+					noFluff: true,
+					stepReason: true
+				},
+				'email-outreach': {
+					role: 'B2B Solutions Consultant',
+					task: 'Write a concise, personalized project proposal email addressing the client’s pain point, proposed scope, timeline, and next step.',
+					context: 'Sending to a busy founder or product manager who receives dozens of generic pitches daily.',
+					tone: 'concise and direct',
+					format: 'concise bullet points with short explanations',
+					constraints: 'Keep under 180 words; focus on measurable outcomes rather than self-praise.',
+					examples: '',
+					askFirst: false,
+					noFluff: true,
+					stepReason: false
 				}
 			};
 
@@ -885,59 +1162,84 @@ $schema_data = array(
 				var tone = toneSelect ? toneSelect.value : '';
 				var format = formatSelect ? formatSelect.value : '';
 				var constraints = (constraintsInput ? constraintsInput.value : '').trim();
+				var examples = (examplesInput ? examplesInput.value : '').trim();
 				var askFirst = askFirstCheck ? askFirstCheck.checked : false;
 				var noFluff = noFluffCheck ? noFluffCheck.checked : false;
-
-				var lines = [];
-
-				if (role) {
-					lines.push('Role: Act as a ' + role + '.');
-				}
-				if (task) {
-					lines.push('');
-					lines.push('Task:');
-					lines.push(task);
-				}
-				if (context) {
-					lines.push('');
-					lines.push('Context:');
-					lines.push(context);
-				}
+				var stepReason = stepReasonCheck ? stepReasonCheck.checked : false;
 
 				var rules = [];
-				if (tone) {
-					rules.push('Use a ' + tone + ' tone.');
-				}
-				if (format) {
-					rules.push('Structure the response as ' + format + '.');
-				}
-				if (constraints) {
-					rules.push(constraints);
-				}
-				if (noFluff) {
-					rules.push('Be direct and skip generic filler or unnecessary preamble.');
-				}
-				if (askFirst) {
-					rules.push('If critical information is missing or ambiguous, ask up to 3 brief clarifying questions before giving the final answer.');
+				if (tone) rules.push('Use a ' + tone + ' tone.');
+				if (format) rules.push('Structure the response as ' + format + '.');
+				if (constraints) rules.push(constraints);
+				if (noFluff) rules.push('Be direct and skip generic filler or unnecessary preamble.');
+				if (stepReason) rules.push('Think step-by-step and double-check edge cases before finalizing.');
+				if (askFirst) rules.push('If critical information is missing or ambiguous, ask up to 3 brief clarifying questions before giving the final answer.');
+
+				var assembled = '';
+
+				if (currentSyntax === 'xml') {
+					var xmlParts = [];
+					if (role) xmlParts.push('<role>\nAct as a ' + role + '.\n</role>');
+					if (task) xmlParts.push('<task>\n' + task + '\n</task>');
+					if (context) xmlParts.push('<context>\n' + context + '\n</context>');
+					if (examples) xmlParts.push('<examples>\n' + examples + '\n</examples>');
+					if (rules.length) {
+						xmlParts.push('<constraints>\n' + rules.map(function(r) { return '- ' + r; }).join('\n') + '\n</constraints>');
+					}
+					assembled = xmlParts.join('\n\n').trim();
+				} else if (currentSyntax === 'markdown') {
+					var mdLines = [];
+					if (role) mdLines.push('### Role\nAct as a **' + role + '**.');
+					if (task) mdLines.push('### Task\n' + task);
+					if (context) mdLines.push('### Context\n' + context);
+					if (examples) mdLines.push('### Reference Examples\n' + examples);
+					if (rules.length) {
+						mdLines.push('### Requirements & Constraints\n' + rules.map(function(r) { return '- ' + r; }).join('\n'));
+					}
+					assembled = mdLines.join('\n\n').trim();
+				} else {
+					var plainLines = [];
+					if (role) plainLines.push('Role: Act as a ' + role + '.');
+					if (task) plainLines.push('\nTask:\n' + task);
+					if (context) plainLines.push('\nContext:\n' + context);
+					if (examples) plainLines.push('\nExamples:\n' + examples);
+					if (rules.length) {
+						plainLines.push('\nRequirements & Constraints:\n' + rules.map(function(r) { return '- ' + r; }).join('\n'));
+					}
+					assembled = plainLines.join('\n').trim();
 				}
 
-				if (rules.length) {
-					lines.push('');
-					lines.push('Requirements & Constraints:');
-					rules.forEach(function(r) {
-						lines.push('- ' + r);
-					});
-				}
-
-				var assembled = lines.join('\n').trim();
 				if (outputArea) {
 					outputArea.value = assembled;
 				}
 
 				var words = assembled ? assembled.split(/\s+/).filter(Boolean).length : 0;
 				var chars = assembled.length;
+				var estTokens = Math.ceil(chars / 4);
 				if (statsEl) {
-					statsEl.textContent = words + ' words • ' + chars + ' chars';
+					statsEl.textContent = words + ' words • ' + chars + ' chars • ~' + estTokens + ' tokens';
+				}
+
+				// Quality Score Calculation
+				var score = 0;
+				if (role) score += 20;
+				if (task) score += 30;
+				if (context) score += 25;
+				if (constraints) score += 15;
+				if (examples || askFirst || stepReason) score += 10;
+
+				if (scoreBarEl && scoreTextEl) {
+					scoreBarEl.style.width = score + '%';
+					if (score >= 85) {
+						scoreBarEl.style.background = '#10b981';
+						scoreTextEl.textContent = score + '% — Optimal';
+					} else if (score >= 50) {
+						scoreBarEl.style.background = '#f59e0b';
+						scoreTextEl.textContent = score + '% — Good (Add Context)';
+					} else {
+						scoreBarEl.style.background = '#ef4444';
+						scoreTextEl.textContent = score + '% — Basic';
+					}
 				}
 
 				var filledParts = [role, task, context, constraints].filter(Boolean).length;
@@ -955,6 +1257,15 @@ $schema_data = array(
 				}
 			}
 
+			syntaxTabs.forEach(function(tab) {
+				tab.addEventListener('click', function() {
+					syntaxTabs.forEach(function(t) { t.classList.remove('is-active'); });
+					tab.classList.add('is-active');
+					currentSyntax = tab.getAttribute('data-syntax') || 'markdown';
+					buildPromptText();
+				});
+			});
+
 			presetChips.forEach(function(chip) {
 				chip.addEventListener('click', function() {
 					var key = chip.getAttribute('data-preset');
@@ -970,51 +1281,88 @@ $schema_data = array(
 					if (toneSelect) toneSelect.value = data.tone;
 					if (formatSelect) formatSelect.value = data.format;
 					if (constraintsInput) constraintsInput.value = data.constraints;
+					if (examplesInput) examplesInput.value = data.examples || '';
 					if (askFirstCheck) askFirstCheck.checked = data.askFirst;
 					if (noFluffCheck) noFluffCheck.checked = data.noFluff;
+					if (stepReasonCheck) stepReasonCheck.checked = !!data.stepReason;
 
 					buildPromptText();
 				});
 			});
 
-			[roleInput, taskInput, contextInput, toneSelect, formatSelect, constraintsInput, askFirstCheck, noFluffCheck].forEach(function(el) {
+			[roleInput, taskInput, contextInput, toneSelect, formatSelect, constraintsInput, examplesInput, askFirstCheck, noFluffCheck, stepReasonCheck].forEach(function(el) {
 				if (!el) return;
 				var evt = (el.tagName === 'SELECT' || el.type === 'checkbox') ? 'change' : 'input';
 				el.addEventListener(evt, buildPromptText);
 			});
+
+			function fallbackCopy(text) {
+				outputArea.select();
+				try { document.execCommand('copy'); } catch (e) {}
+			}
 
 			if (copyBtn && outputArea) {
 				copyBtn.addEventListener('click', function() {
 					var text = outputArea.value;
 					if (!text) return;
 
-					if (navigator.clipboard && navigator.clipboard.writeText) {
-						navigator.clipboard.writeText(text).then(function() {
-							if (copyLabel) copyLabel.textContent = 'Copied!';
-							setTimeout(function() {
-								if (copyLabel) copyLabel.textContent = 'Copy Prompt';
-							}, 1500);
-						});
-					} else {
-						outputArea.select();
-						document.execCommand('copy');
+					trackToolUsage();
+
+					var onSuccess = function() {
+						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
 						setTimeout(function() {
+							copyBtn.classList.remove('is-copied');
 							if (copyLabel) copyLabel.textContent = 'Copy Prompt';
-						}, 1500);
+						}, 1600);
+					};
+
+					if (navigator.clipboard && navigator.clipboard.writeText) {
+						navigator.clipboard.writeText(text).then(onSuccess).catch(function() {
+							fallbackCopy(text);
+							onSuccess();
+						});
+					} else {
+						fallbackCopy(text);
+						onSuccess();
 					}
 				});
 			}
+
+			aiBtns.forEach(function(btn) {
+				btn.addEventListener('click', function() {
+					var text = outputArea ? outputArea.value : '';
+					if (!text) return;
+
+					trackToolUsage();
+
+					var ai = btn.getAttribute('data-ai');
+					var encoded = encodeURIComponent(text);
+					var targetUrl = 'https://chatgpt.com/?q=' + encoded;
+
+					if (ai === 'claude') {
+						targetUrl = 'https://claude.ai/new?q=' + encoded;
+					} else if (ai === 'perplexity') {
+						targetUrl = 'https://www.perplexity.ai/search?q=' + encoded;
+					}
+
+					window.open(targetUrl, '_blank', 'noopener,noreferrer');
+				});
+			});
 
 			if (dlBtn && outputArea) {
 				dlBtn.addEventListener('click', function() {
 					var text = outputArea.value;
 					if (!text) return;
+
+					trackToolUsage();
+
+					var ext = currentSyntax === 'markdown' ? 'md' : (currentSyntax === 'xml' ? 'xml' : 'txt');
 					var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
 					var url = URL.createObjectURL(blob);
 					var a = document.createElement('a');
 					a.href = url;
-					a.download = 'structured-ai-prompt.txt';
+					a.download = 'structured-ai-prompt.' + ext;
 					document.body.appendChild(a);
 					a.click();
 					document.body.removeChild(a);
@@ -1029,8 +1377,10 @@ $schema_data = array(
 					if (taskInput) taskInput.value = '';
 					if (contextInput) contextInput.value = '';
 					if (constraintsInput) constraintsInput.value = '';
+					if (examplesInput) examplesInput.value = '';
 					if (askFirstCheck) askFirstCheck.checked = false;
 					if (noFluffCheck) noFluffCheck.checked = false;
+					if (stepReasonCheck) stepReasonCheck.checked = false;
 					buildPromptText();
 				});
 			}

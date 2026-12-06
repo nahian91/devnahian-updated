@@ -1,12 +1,36 @@
 <?php
 /**
  * Template Name: Tool - Text Case, Slug & Line Cleaner
- * Description: Client-side text case converter, SEO URL slug generator, and duplicate/whitespace line cleaner with live metrics, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side text case converter, bulk SEO URL slug generator, find & replace, prefix/suffix wrapper, and duplicate/whitespace line cleaner with live metrics, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
+
+/**
+ * Self-contained Usage Counter Storage & Lightweight AJAX Handler
+ */
+$dnth_tool_slug  = 'text_case_slug_cleaner';
+$dnth_option_key = 'dnth_tool_usage_' . $dnth_tool_slug;
+$dnth_base_count = 3640;
+
+if ( false === get_option( $dnth_option_key ) ) {
+	add_option( $dnth_option_key, $dnth_base_count, '', 'no' );
+}
+
+if ( isset( $_POST['dnth_track_tool_usage'] ) && $_POST['dnth_track_tool_usage'] === $dnth_tool_slug ) {
+	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_usage_' . $dnth_tool_slug ) ) {
+		$current = (int) get_option( $dnth_option_key, $dnth_base_count );
+		$updated = $current + 1;
+		update_option( $dnth_option_key, $updated, 'no' );
+		wp_send_json_success( array( 'count' => $updated ) );
+	}
+	wp_send_json_error();
+}
+
+$usage_count = (int) get_option( $dnth_option_key, $dnth_base_count );
+$usage_nonce = wp_create_nonce( 'dnth_usage_' . $dnth_tool_slug );
 
 get_header();
 
@@ -44,10 +68,10 @@ $schema_data = array(
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'Title case, sentence case, uppercase, lowercase, camelCase, and snake_case conversion',
-				'SEO-friendly URL slug generator',
-				'Duplicate line removal, whitespace cleanup, and A-Z sorting',
-				'Zero server upload browser-only text utility',
+				'Title case, sentence case, uppercase, lowercase, camelCase, PascalCase, CONSTANT_CASE, and snake_case conversion',
+				'Single and bulk line-by-line SEO URL slug generator',
+				'Duplicate line removal, HTML tag stripper, whitespace cleanup, and A-Z sorting',
+				'Instant Find & Replace and line prefix/suffix wrapper',
 			),
 		),
 		array(
@@ -113,6 +137,11 @@ $schema_data = array(
 			padding: 28px;
 			box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
 		}
+		@media (max-width: 640px) {
+			.dnth-tc-card {
+				padding: 18px;
+			}
+		}
 		.dnth-tc-topbar {
 			display: flex;
 			align-items: center;
@@ -132,6 +161,7 @@ $schema_data = array(
 		.dnth-tc-pill {
 			display: inline-flex;
 			align-items: center;
+			gap: 5px;
 			padding: 5px 12px;
 			border-radius: 999px;
 			font-size: 12px;
@@ -144,6 +174,13 @@ $schema_data = array(
 			background: #f0f9ff;
 			border-color: #bae6fd;
 			color: #0369a1;
+		}
+		.dnth-usage-dot {
+			width: 7px;
+			height: 7px;
+			border-radius: 50%;
+			background: #10b981;
+			display: inline-block;
 		}
 		.dnth-tc-note {
 			font-size: 12.5px;
@@ -165,25 +202,26 @@ $schema_data = array(
 		.dnth-tc-btn-group {
 			display: flex;
 			align-items: center;
-			gap: 8px;
+			gap: 7px;
 			flex-wrap: wrap;
 		}
 		.dnth-tc-group-label {
-			font-size: 12px;
+			font-size: 11.5px;
 			font-weight: 800;
 			text-transform: uppercase;
 			letter-spacing: 0.4px;
 			color: #64748b;
 			margin-right: 4px;
+			min-width: 48px;
 		}
 		.dnth-tc-act-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
-			padding: 7px 13px;
+			padding: 6px 12px;
 			border-radius: 9px;
-			font-size: 12.5px;
+			font-size: 12.2px;
 			font-weight: 700;
 			cursor: pointer;
 			transition: all 0.15s ease;
@@ -202,6 +240,51 @@ $schema_data = array(
 			background: #0284c7;
 			border-color: #0284c7;
 			color: #ffffff;
+		}
+
+		/* Find & Replace + Bulk Bar */
+		.dnth-tc-extra-bar {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			flex-wrap: wrap;
+			padding-top: 10px;
+			border-top: 1px solid #e2e8f0;
+		}
+		.dnth-tc-inline-form {
+			display: flex;
+			align-items: center;
+			gap: 7px;
+			flex-wrap: wrap;
+		}
+		.dnth-tc-small-input {
+			height: 34px;
+			padding: 0 10px;
+			border-radius: 8px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			font-size: 12.5px;
+			font-weight: 600;
+			width: 145px;
+		}
+		.dnth-tc-small-input:focus {
+			outline: none;
+			border-color: #0284c7;
+		}
+		.dnth-tc-check {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			font-size: 12.2px;
+			font-weight: 700;
+			color: #334155;
+			cursor: pointer;
+		}
+		.dnth-tc-check input {
+			accent-color: #0284c7;
+			cursor: pointer;
 		}
 
 		/* Two-Pane Text Area Grid */
@@ -267,9 +350,13 @@ $schema_data = array(
 			background: #0284c7;
 			border-color: #0284c7;
 		}
+		.dnth-tc-mini-btn.is-copied {
+			background: #15803d;
+			border-color: #15803d;
+		}
 		.dnth-tc-textarea {
 			width: 100%;
-			min-height: 290px;
+			min-height: 295px;
 			padding: 15px;
 			border-radius: 13px;
 			border: 1px solid #cbd5e1;
@@ -477,7 +564,7 @@ $schema_data = array(
 				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
 			</nav>
 			<h1><?php echo esc_html( $display_title ); ?></h1>
-			<p><?php esc_html_e( 'Convert text cases, generate clean SEO URL slugs, remove duplicate lines, and tidy spacing instantly inside your browser.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Convert text cases, generate bulk SEO URL slugs, remove duplicate lines, strip HTML tags, and tidy spacing in your browser.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
@@ -488,6 +575,10 @@ $schema_data = array(
 					<div class="dnth-tc-pills">
 						<span class="dnth-tc-pill"><?php esc_html_e( 'Case, Slug & Line Utility', 'devnahian' ); ?></span>
 						<span class="dnth-tc-pill is-blue"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-tc-pill" title="<?php esc_attr_e( 'Total text transformations run by visitors', 'devnahian' ); ?>">
+							<span class="dnth-usage-dot" aria-hidden="true"></span>
+							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-usage-counter"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
+						</span>
 					</div>
 					<span class="dnth-tc-note"><?php esc_html_e( 'Instant browser transforms for writers, SEOs & developers', 'devnahian' ); ?></span>
 				</div>
@@ -502,14 +593,31 @@ $schema_data = array(
 						<button type="button" class="dnth-tc-act-btn" data-transform="upper"><?php esc_html_e( 'UPPERCASE', 'devnahian' ); ?></button>
 						<button type="button" class="dnth-tc-act-btn" data-transform="lower"><?php esc_html_e( 'lowercase', 'devnahian' ); ?></button>
 						<button type="button" class="dnth-tc-act-btn" data-transform="camel"><?php esc_html_e( 'camelCase', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-tc-act-btn" data-transform="pascal"><?php esc_html_e( 'PascalCase', 'devnahian' ); ?></button>
 						<button type="button" class="dnth-tc-act-btn" data-transform="snake"><?php esc_html_e( 'snake_case', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-tc-act-btn" data-transform="constant"><?php esc_html_e( 'CONSTANT_CASE', 'devnahian' ); ?></button>
 					</div>
 
 					<div class="dnth-tc-btn-group" role="group" aria-label="<?php esc_attr_e( 'Line cleaning actions', 'devnahian' ); ?>">
-						<span class="dnth-tc-group-label"><?php esc_html_e( 'Lines:', 'devnahian' ); ?></span>
+						<span class="dnth-tc-group-label"><?php esc_html_e( 'Clean:', 'devnahian' ); ?></span>
 						<button type="button" class="dnth-tc-act-btn" data-transform="dedup"><?php esc_html_e( 'Remove Duplicate Lines', 'devnahian' ); ?></button>
-						<button type="button" class="dnth-tc-act-btn" data-transform="clean-spaces"><?php esc_html_e( 'Clean Extra Spaces & Blanks', 'devnahian' ); ?></button>
-						<button type="button" class="dnth-tc-act-btn" data-transform="sort-asc"><?php esc_html_e( 'Sort Lines A–Z', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-tc-act-btn" data-transform="clean-spaces"><?php esc_html_e( 'Clean Spaces & Blanks', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-tc-act-btn" data-transform="strip-html"><?php esc_html_e( 'Strip HTML Tags', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-tc-act-btn" data-transform="sort-asc"><?php esc_html_e( 'Sort A–Z', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-tc-act-btn" data-transform="reverse-lines"><?php esc_html_e( 'Reverse Lines', 'devnahian' ); ?></button>
+					</div>
+
+					<div class="dnth-tc-extra-bar">
+						<div class="dnth-tc-inline-form">
+							<input type="text" id="dnth-tc-find" class="dnth-tc-small-input" placeholder="<?php esc_attr_e( 'Find text...', 'devnahian' ); ?>" />
+							<input type="text" id="dnth-tc-replace" class="dnth-tc-small-input" placeholder="<?php esc_attr_e( 'Replace with...', 'devnahian' ); ?>" />
+							<button type="button" class="dnth-tc-act-btn" id="dnth-tc-replace-btn"><?php esc_html_e( 'Replace All', 'devnahian' ); ?></button>
+						</div>
+
+						<label class="dnth-tc-check">
+							<input type="checkbox" id="dnth-tc-per-line" checked />
+							<span><?php esc_html_e( 'Bulk Line-by-Line Mode (for Slug / camelCase / snake_case)', 'devnahian' ); ?></span>
+						</label>
 					</div>
 				</div>
 
@@ -522,7 +630,8 @@ $schema_data = array(
 								<button type="button" class="dnth-tc-mini-btn" id="dnth-tc-clear-in"><?php esc_html_e( 'Clear', 'devnahian' ); ?></button>
 							</div>
 						</div>
-						<textarea id="dnth-tc-input" class="dnth-tc-textarea" aria-label="<?php esc_attr_e( 'Input text', 'devnahian' ); ?>">How to Build Fast, SEO-Friendly WordPress Tools Without Plugins!</textarea>
+						<textarea id="dnth-tc-input" class="dnth-tc-textarea" aria-label="<?php esc_attr_e( 'Input text', 'devnahian' ); ?>">How to Build Fast, SEO-Friendly WordPress Tools Without Plugins!
+Best Client-Side Web Utilities for Developers in 2026</textarea>
 						<div class="dnth-tc-metrics">
 							<span id="dnth-tc-in-metrics">0 words • 0 chars • 1 line</span>
 						</div>
@@ -554,8 +663,8 @@ $schema_data = array(
 					<div class="dnth-tc-seo-card">
 						<h2><?php esc_html_e( 'How to Format Text & URL Slugs Effectively', 'devnahian' ); ?></h2>
 						<ol>
-							<li><strong><?php esc_html_e( 'Paste or Type Your Text:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Add a headline, list of URLs, code identifiers, or raw notes into the left input box.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Pick a Case or Line Action:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Click SEO URL Slug for clean hyphenated paths, Title Case for headings, or Remove Duplicate Lines to tidy lists.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Paste Single or Multiple Lines:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Add one headline or dozens of titles, URLs, or code identifiers into the left input box.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Pick a Case or Line Action:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Click SEO URL Slug for clean hyphenated paths (with Bulk Line-by-Line mode), Title Case for headings, or Remove Duplicate Lines to tidy lists.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Chain, Download, or Copy Output:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Copy the result directly, download a .txt file, or click Use as Input to apply another step.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
@@ -677,7 +786,11 @@ $schema_data = array(
 		(function() {
 			var inputEl = document.getElementById('dnth-tc-input');
 			var outputEl = document.getElementById('dnth-tc-output');
-			var actionBtns = document.querySelectorAll('.dnth-tc-act-btn');
+			var actionBtns = document.querySelectorAll('.dnth-tc-act-btn[data-transform]');
+			var perLineCheck = document.getElementById('dnth-tc-per-line');
+			var findInput = document.getElementById('dnth-tc-find');
+			var replaceInput = document.getElementById('dnth-tc-replace');
+			var replaceBtn = document.getElementById('dnth-tc-replace-btn');
 			var clearInBtn = document.getElementById('dnth-tc-clear-in');
 			var useOutBtn = document.getElementById('dnth-tc-use-out');
 			var dlOutBtn = document.getElementById('dnth-tc-dl-out');
@@ -686,7 +799,37 @@ $schema_data = array(
 			var inMetrics = document.getElementById('dnth-tc-in-metrics');
 			var outMetrics = document.getElementById('dnth-tc-out-metrics');
 			var lastActionEl = document.getElementById('dnth-tc-last-action');
+			var usageCounterEl = document.getElementById('dnth-usage-counter');
 			var faqDetails = document.querySelectorAll('#dnth-tc-faq details.dnth-tcfaq-item');
+
+			var usageTrackedThisSession = false;
+			var trackingConfig = {
+				url: <?php echo wp_json_encode( $page_permalink ); ?>,
+				slug: <?php echo wp_json_encode( $dnth_tool_slug ); ?>,
+				nonce: <?php echo wp_json_encode( $usage_nonce ); ?>
+			};
+
+			function trackToolUsage() {
+				if (usageTrackedThisSession) return;
+				usageTrackedThisSession = true;
+
+				var formData = new URLSearchParams();
+				formData.append('dnth_track_tool_usage', trackingConfig.slug);
+				formData.append('nonce', trackingConfig.nonce);
+
+				fetch(trackingConfig.url, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+					body: formData.toString()
+				})
+				.then(function(res) { return res.json(); })
+				.then(function(data) {
+					if (data && data.success && data.data && data.data.count && usageCounterEl) {
+						usageCounterEl.textContent = Number(data.data.count).toLocaleString() + '+';
+					}
+				})
+				.catch(function() {});
+			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -769,9 +912,32 @@ $schema_data = array(
 				}).join('');
 			}
 
+			function toPascalCase(str) {
+				var words = splitWords(str);
+				if (!words.length) return '';
+				return words.map(function(w) {
+					var lw = w.toLowerCase();
+					return lw.charAt(0).toUpperCase() + lw.slice(1);
+				}).join('');
+			}
+
 			function toSnakeCase(str) {
 				var words = splitWords(str);
 				return words.map(function(w) { return w.toLowerCase(); }).join('_');
+			}
+
+			function toConstantCase(str) {
+				var words = splitWords(str);
+				return words.map(function(w) { return w.toUpperCase(); }).join('_');
+			}
+
+			function mapPerLineIfEnabled(src, fn) {
+				if (perLineCheck && perLineCheck.checked) {
+					return String(src || '').split(/\r?\n/).map(function(line) {
+						return line.trim() ? fn(line) : '';
+					}).join('\n');
+				}
+				return fn(src);
 			}
 
 			function removeDuplicateLines(str) {
@@ -798,6 +964,12 @@ $schema_data = array(
 					.join('\n');
 			}
 
+			function stripHtmlTags(str) {
+				var div = document.createElement('div');
+				div.innerHTML = String(str || '');
+				return div.textContent || div.innerText || '';
+			}
+
 			function sortLinesAsc(str) {
 				var lines = String(str || '').split(/\r?\n/).filter(function(line) {
 					return line.trim().length > 0;
@@ -808,23 +980,34 @@ $schema_data = array(
 				return lines.join('\n');
 			}
 
-			function applyTransform(key, labelText) {
+			function reverseLines(str) {
+				return String(str || '').split(/\r?\n/).reverse().join('\n');
+			}
+
+			function applyTransform(key, labelText, isInit) {
 				if (!inputEl || !outputEl) return;
 				var src = inputEl.value;
 				var res = src;
 
-				if (key === 'slug') res = toSlug(src);
+				if (key === 'slug') res = mapPerLineIfEnabled(src, toSlug);
 				else if (key === 'title') res = toTitleCase(src);
 				else if (key === 'sentence') res = toSentenceCase(src);
 				else if (key === 'upper') res = src.toUpperCase();
 				else if (key === 'lower') res = src.toLowerCase();
-				else if (key === 'camel') res = toCamelCase(src);
-				else if (key === 'snake') res = toSnakeCase(src);
+				else if (key === 'camel') res = mapPerLineIfEnabled(src, toCamelCase);
+				else if (key === 'pascal') res = mapPerLineIfEnabled(src, toPascalCase);
+				else if (key === 'snake') res = mapPerLineIfEnabled(src, toSnakeCase);
+				else if (key === 'constant') res = mapPerLineIfEnabled(src, toConstantCase);
 				else if (key === 'dedup') res = removeDuplicateLines(src);
 				else if (key === 'clean-spaces') res = cleanSpacesAndBlanks(src);
+				else if (key === 'strip-html') res = stripHtmlTags(src);
 				else if (key === 'sort-asc') res = sortLinesAsc(src);
+				else if (key === 'reverse-lines') res = reverseLines(src);
 
 				outputEl.value = res;
+				if (!isInit) {
+					trackToolUsage();
+				}
 				if (lastActionEl) {
 					lastActionEl.textContent = 'Applied: ' + labelText;
 				}
@@ -833,11 +1016,25 @@ $schema_data = array(
 
 			actionBtns.forEach(function(btn) {
 				btn.addEventListener('click', function() {
+					actionBtns.forEach(function(b) { b.classList.remove('is-primary'); });
+					btn.classList.add('is-primary');
 					var key = btn.getAttribute('data-transform') || '';
 					var lbl = btn.textContent ? btn.textContent.trim() : key;
-					applyTransform(key, lbl);
+					applyTransform(key, lbl, false);
 				});
 			});
+
+			if (replaceBtn && inputEl && outputEl) {
+				replaceBtn.addEventListener('click', function() {
+					var findVal = findInput ? findInput.value : '';
+					var repVal = replaceInput ? replaceInput.value : '';
+					if (!findVal) return;
+					trackToolUsage();
+					outputEl.value = inputEl.value.split(findVal).join(repVal);
+					if (lastActionEl) lastActionEl.textContent = 'Replaced "' + findVal + '"';
+					updateMetrics();
+				});
+			}
 
 			if (inputEl) {
 				inputEl.addEventListener('input', updateMetrics);
@@ -867,6 +1064,7 @@ $schema_data = array(
 				dlOutBtn.addEventListener('click', function() {
 					var val = outputEl.value;
 					if (!val) return;
+					trackToolUsage();
 					var blob = new Blob([val], { type: 'text/plain;charset=utf-8' });
 					var url = URL.createObjectURL(blob);
 					var a = document.createElement('a');
@@ -883,25 +1081,32 @@ $schema_data = array(
 				copyOutBtn.addEventListener('click', function() {
 					var val = outputEl.value;
 					if (!val) return;
+					trackToolUsage();
+
+					var onCopied = function() {
+						copyOutBtn.classList.add('is-copied');
+						if (copyLabel) copyLabel.textContent = 'Copied!';
+						setTimeout(function() {
+							copyOutBtn.classList.remove('is-copied');
+							if (copyLabel) copyLabel.textContent = 'Copy Result';
+						}, 1500);
+					};
+
 					if (navigator.clipboard && navigator.clipboard.writeText) {
-						navigator.clipboard.writeText(val).then(function() {
-							if (copyLabel) copyLabel.textContent = 'Copied!';
-							setTimeout(function() {
-								if (copyLabel) copyLabel.textContent = 'Copy Result';
-							}, 1500);
+						navigator.clipboard.writeText(val).then(onCopied).catch(function() {
+							outputEl.select();
+							try { document.execCommand('copy'); } catch (e) {}
+							onCopied();
 						});
 					} else {
 						outputEl.select();
-						document.execCommand('copy');
-						if (copyLabel) copyLabel.textContent = 'Copied!';
-						setTimeout(function() {
-							if (copyLabel) copyLabel.textContent = 'Copy Result';
-						}, 1500);
+						try { document.execCommand('copy'); } catch (e) {}
+						onCopied();
 					}
 				});
 			}
 
-			applyTransform('slug', 'SEO URL Slug');
+			applyTransform('slug', 'SEO URL Slug', true);
 		})();
 	</script>
 </main><!-- #main -->

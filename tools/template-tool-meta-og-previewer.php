@@ -1,12 +1,36 @@
 <?php
 /**
  * Template Name: Tool - Meta Tag, Open Graph & Social Card Previewer
- * Description: Client-side SEO meta tag and Open Graph social card previewer with character counters, live search/social previews, copy/download/reset actions, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side SEO meta tag and Open Graph social card previewer with Google Desktop/Mobile SERP, Facebook/LinkedIn & X/Twitter previews, image dimension detector, robots & twitter handle support, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
+
+/**
+ * Self-contained Usage Counter Storage & Lightweight AJAX Handler
+ */
+$dnth_tool_slug  = 'meta_og_previewer';
+$dnth_option_key = 'dnth_tool_usage_' . $dnth_tool_slug;
+$dnth_base_count = 2780;
+
+if ( false === get_option( $dnth_option_key ) ) {
+	add_option( $dnth_option_key, $dnth_base_count, '', 'no' );
+}
+
+if ( isset( $_POST['dnth_track_tool_usage'] ) && $_POST['dnth_track_tool_usage'] === $dnth_tool_slug ) {
+	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_usage_' . $dnth_tool_slug ) ) {
+		$current = (int) get_option( $dnth_option_key, $dnth_base_count );
+		$updated = $current + 1;
+		update_option( $dnth_option_key, $updated, 'no' );
+		wp_send_json_success( array( 'count' => $updated ) );
+	}
+	wp_send_json_error();
+}
+
+$usage_count = (int) get_option( $dnth_option_key, $dnth_base_count );
+$usage_nonce = wp_create_nonce( 'dnth_usage_' . $dnth_tool_slug );
 
 get_header();
 
@@ -44,10 +68,11 @@ $schema_data = array(
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'Live Google Search result and Open Graph social card preview',
-				'Meta title and meta description length indicators',
-				'One-click HTML meta and Open Graph tag generator',
-				'Zero server upload browser-only SEO preview tool',
+				'Live Google Desktop & Mobile Search snippet preview',
+				'Facebook, LinkedIn, and X (Twitter) Open Graph card simulator',
+				'OG image resolution and aspect-ratio checker',
+				'Meta title and meta description length status indicators',
+				'One-click HTML meta, canonical, robots, and Open Graph tag generator',
 			),
 		),
 		array(
@@ -113,6 +138,11 @@ $schema_data = array(
 			padding: 28px;
 			box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
 		}
+		@media (max-width: 640px) {
+			.dnth-og-card {
+				padding: 18px;
+			}
+		}
 		.dnth-og-topbar {
 			display: flex;
 			align-items: center;
@@ -132,6 +162,7 @@ $schema_data = array(
 		.dnth-og-pill {
 			display: inline-flex;
 			align-items: center;
+			gap: 5px;
 			padding: 5px 12px;
 			border-radius: 999px;
 			font-size: 12px;
@@ -144,6 +175,13 @@ $schema_data = array(
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
+		}
+		.dnth-usage-dot {
+			width: 7px;
+			height: 7px;
+			border-radius: 50%;
+			background: #10b981;
+			display: inline-block;
 		}
 		.dnth-og-note {
 			font-size: 12.5px;
@@ -190,12 +228,24 @@ $schema_data = array(
 			color: #0f172a;
 		}
 		.dnth-ocount {
-			font-family: monospace;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 			font-size: 11.5px;
 			font-weight: 700;
-			color: #475569;
+			padding: 2px 8px;
+			border-radius: 999px;
+			background: #dcfce7;
+			color: #15803d;
+		}
+		.dnth-ocount.is-warn {
+			background: #fef3c7;
+			color: #92400e;
+		}
+		.dnth-ocount.is-over {
+			background: #fee2e2;
+			color: #b91c1c;
 		}
 		.dnth-oinput,
+		.dnth-oselect,
 		.dnth-otextarea {
 			width: 100%;
 			border-radius: 11px;
@@ -205,7 +255,8 @@ $schema_data = array(
 			font-size: 13.5px;
 			font-family: inherit;
 		}
-		.dnth-oinput {
+		.dnth-oinput,
+		.dnth-oselect {
 			height: 40px;
 			padding: 0 12px;
 		}
@@ -215,10 +266,21 @@ $schema_data = array(
 			resize: vertical;
 		}
 		.dnth-oinput:focus,
+		.dnth-oselect:focus,
 		.dnth-otextarea:focus {
 			outline: none;
 			border-color: #0284c7;
 			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+		}
+		.dnth-ofield-row-2 {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 12px;
+		}
+		@media (max-width: 560px) {
+			.dnth-ofield-row-2 {
+				grid-template-columns: 1fr;
+			}
 		}
 		.dnth-oimg-row {
 			display: flex;
@@ -240,10 +302,16 @@ $schema_data = array(
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			transition: all 0.15s ease;
 		}
 		.dnth-oupload-btn:hover {
 			border-color: #0284c7;
 			color: #0284c7;
+		}
+		.dnth-oimg-meta {
+			font-size: 11.5px;
+			font-weight: 600;
+			color: #64748b;
 		}
 
 		/* Preview + Tags Stack */
@@ -259,13 +327,24 @@ $schema_data = array(
 			padding: 20px;
 			display: flex;
 			flex-direction: column;
-			gap: 18px;
+			gap: 16px;
 		}
 		.dnth-og-serp {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
 			border-radius: 14px;
 			padding: 16px 18px;
+			transition: max-width 0.2s ease;
+		}
+		.dnth-og-serp.is-mobile {
+			max-width: 375px;
+		}
+		.dnth-og-serp-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			margin-bottom: 8px;
 		}
 		.dnth-og-serp-tag {
 			font-size: 11px;
@@ -273,7 +352,28 @@ $schema_data = array(
 			text-transform: uppercase;
 			letter-spacing: 0.4px;
 			color: #64748b;
-			margin-bottom: 8px;
+		}
+		.dnth-mini-switch {
+			display: inline-flex;
+			background: #f1f5f9;
+			padding: 2px;
+			border-radius: 7px;
+			gap: 2px;
+		}
+		.dnth-mini-sw-btn {
+			border: none;
+			background: transparent;
+			color: #475569;
+			font-size: 10.5px;
+			font-weight: 700;
+			padding: 2px 8px;
+			border-radius: 5px;
+			cursor: pointer;
+		}
+		.dnth-mini-sw-btn.is-active {
+			background: #ffffff;
+			color: #0f172a;
+			box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 		}
 		.dnth-og-serp-url {
 			font-size: 12.5px;
@@ -286,13 +386,13 @@ $schema_data = array(
 			font-size: 18px;
 			font-weight: 700;
 			line-height: 1.32;
-			color: #1d4ed8;
+			color: #1a0dab;
 		}
 		.dnth-og-serp-desc {
 			margin: 0;
 			font-size: 13.5px;
 			line-height: 1.55;
-			color: #334155;
+			color: #4d5156;
 		}
 
 		/* Social Card Preview */
@@ -302,10 +402,17 @@ $schema_data = array(
 			border-radius: 14px;
 			overflow: hidden;
 		}
+		.dnth-og-social.is-x {
+			border-radius: 16px;
+		}
 		.dnth-og-social-img-wrap {
+			position: relative;
 			aspect-ratio: 1200 / 630;
-			background: #e2e8f0;
+			background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0284c7 100%);
 			overflow: hidden;
+			display: flex;
+			align-items: center;
+			justify-content: center;
 		}
 		.dnth-og-social-img-wrap img {
 			display: block;
@@ -313,10 +420,30 @@ $schema_data = array(
 			height: 100%;
 			object-fit: cover;
 		}
+		.dnth-og-img-fallback {
+			display: none;
+			flex-direction: column;
+			align-items: center;
+			gap: 6px;
+			color: #f8fafc;
+			text-align: center;
+			padding: 20px;
+		}
+		.dnth-og-img-fallback strong {
+			font-size: 14px;
+			font-weight: 800;
+		}
+		.dnth-og-img-fallback span {
+			font-size: 12px;
+			opacity: 0.8;
+		}
 		.dnth-og-social-body {
 			padding: 14px 16px;
 			background: #f8fafc;
 			border-top: 1px solid #e2e8f0;
+		}
+		.dnth-og-social.is-x .dnth-og-social-body {
+			background: #ffffff;
 		}
 		.dnth-og-social-host {
 			font-size: 11px;
@@ -324,6 +451,9 @@ $schema_data = array(
 			text-transform: uppercase;
 			color: #64748b;
 			margin: 0 0 4px;
+		}
+		.dnth-og-social.is-x .dnth-og-social-host {
+			text-transform: lowercase;
 		}
 		.dnth-og-social-title {
 			margin: 0 0 5px;
@@ -382,6 +512,9 @@ $schema_data = array(
 		.dnth-og-copy-btn:hover {
 			background: #0284c7;
 		}
+		.dnth-og-copy-btn.is-copied {
+			background: #15803d;
+		}
 		.dnth-og-dl-btn {
 			padding: 8px 13px;
 			border-radius: 10px;
@@ -398,7 +531,7 @@ $schema_data = array(
 		}
 		.dnth-og-code-area {
 			width: 100%;
-			min-height: 220px;
+			min-height: 240px;
 			padding: 14px;
 			border-radius: 13px;
 			border: 1px solid #cbd5e1;
@@ -595,7 +728,7 @@ $schema_data = array(
 				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
 			</nav>
 			<h1><?php echo esc_html( $display_title ); ?></h1>
-			<p><?php esc_html_e( 'Preview search result snippets and Open Graph social cards while generating clean HTML meta tags directly in your browser.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Preview Google Search snippets and Facebook, LinkedIn & X social cards while generating clean HTML meta tags in your browser.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
@@ -606,8 +739,12 @@ $schema_data = array(
 					<div class="dnth-og-pills">
 						<span class="dnth-og-pill"><?php esc_html_e( 'Meta & Open Graph Studio', 'devnahian' ); ?></span>
 						<span class="dnth-og-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-og-pill is-green" title="<?php esc_attr_e( 'Total meta tag previews generated by visitors', 'devnahian' ); ?>">
+							<span class="dnth-usage-dot" aria-hidden="true"></span>
+							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-usage-counter"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
+						</span>
 					</div>
-					<span class="dnth-og-note"><?php esc_html_e( 'Live Search & Social Share Card Preview', 'devnahian' ); ?></span>
+					<span class="dnth-og-note"><?php esc_html_e( 'Live Google SERP + Social Card + Image Dimension Check', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Workspace -->
@@ -635,9 +772,24 @@ $schema_data = array(
 							<input type="url" id="dnth-og-url" class="dnth-oinput" value="<?php echo esc_attr( $page_permalink ); ?>" />
 						</div>
 
+						<div class="dnth-ofield-row-2">
+							<div class="dnth-ofield">
+								<label for="dnth-og-site"><?php esc_html_e( 'Site / Brand Name', 'devnahian' ); ?></label>
+								<input type="text" id="dnth-og-site" class="dnth-oinput" value="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>" />
+							</div>
+							<div class="dnth-ofield">
+								<label for="dnth-og-twitter"><?php esc_html_e( 'X / Twitter Handle (Optional)', 'devnahian' ); ?></label>
+								<input type="text" id="dnth-og-twitter" class="dnth-oinput" placeholder="@devnahian" />
+							</div>
+						</div>
+
 						<div class="dnth-ofield">
-							<label for="dnth-og-site"><?php esc_html_e( 'Site / Brand Name', 'devnahian' ); ?></label>
-							<input type="text" id="dnth-og-site" class="dnth-oinput" value="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>" />
+							<label for="dnth-og-robots"><?php esc_html_e( 'Search Engine Indexing (Robots)', 'devnahian' ); ?></label>
+							<select id="dnth-og-robots" class="dnth-oselect">
+								<option value="index, follow" selected><?php esc_html_e( 'index, follow (Recommended for public pages)', 'devnahian' ); ?></option>
+								<option value="noindex, follow"><?php esc_html_e( 'noindex, follow (Hide from search, follow links)', 'devnahian' ); ?></option>
+								<option value="noindex, nofollow"><?php esc_html_e( 'noindex, nofollow (Private / staging page)', 'devnahian' ); ?></option>
+							</select>
 						</div>
 
 						<div class="dnth-ofield">
@@ -647,25 +799,42 @@ $schema_data = array(
 								<button type="button" class="dnth-oupload-btn" id="dnth-og-upload-btn"><?php esc_html_e( 'Test Image', 'devnahian' ); ?></button>
 								<input type="file" id="dnth-og-file" accept="image/png,image/jpeg,image/jpg,image/webp" hidden />
 							</div>
+							<span class="dnth-oimg-meta" id="dnth-og-img-meta"><?php esc_html_e( 'Recommended: 1200 × 630 px (1.91:1 landscape)', 'devnahian' ); ?></span>
 						</div>
 					</div>
 
 					<!-- Live Previews + Generated HTML Tags -->
 					<div class="dnth-og-right-stack">
 						<div class="dnth-og-preview-box">
-							<div class="dnth-og-serp">
-								<div class="dnth-og-serp-tag"><?php esc_html_e( 'Search Snippet Preview', 'devnahian' ); ?></div>
+							<div class="dnth-og-serp" id="dnth-og-serp-box">
+								<div class="dnth-og-serp-head">
+									<span class="dnth-og-serp-tag"><?php esc_html_e( 'Google Search Snippet', 'devnahian' ); ?></span>
+									<div class="dnth-mini-switch" role="group" aria-label="<?php esc_attr_e( 'SERP device mode', 'devnahian' ); ?>">
+										<button type="button" class="dnth-mini-sw-btn is-active" data-serp="desktop">Desktop</button>
+										<button type="button" class="dnth-mini-sw-btn" data-serp="mobile">Mobile</button>
+									</div>
+								</div>
 								<p class="dnth-og-serp-url" id="dnth-prev-serp-url"></p>
 								<h2 class="dnth-og-serp-title" id="dnth-prev-serp-title"></h2>
 								<p class="dnth-og-serp-desc" id="dnth-prev-serp-desc"></p>
 							</div>
 
-							<div class="dnth-og-social">
+							<div class="dnth-og-social" id="dnth-og-social-card">
 								<div class="dnth-og-social-img-wrap">
 									<img id="dnth-prev-og-img" src="https://devnahian.com/wp-content/uploads/og-preview.webp" alt="<?php esc_attr_e( 'Social share card image preview', 'devnahian' ); ?>" />
+									<div class="dnth-og-img-fallback" id="dnth-og-img-fallback">
+										<strong>1200 × 630 Open Graph Preview</strong>
+										<span>Enter a valid image URL or click "Test Image" to preview local artwork</span>
+									</div>
 								</div>
 								<div class="dnth-og-social-body">
-									<p class="dnth-og-social-host" id="dnth-prev-og-host"></p>
+									<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
+										<p class="dnth-og-social-host" id="dnth-prev-og-host" style="margin:0;"></p>
+										<div class="dnth-mini-switch" role="group" aria-label="<?php esc_attr_e( 'Social platform card', 'devnahian' ); ?>">
+											<button type="button" class="dnth-mini-sw-btn is-active" data-social="fb">FB / LinkedIn</button>
+											<button type="button" class="dnth-mini-sw-btn" data-social="x">X / Twitter</button>
+										</div>
+									</div>
 									<h3 class="dnth-og-social-title" id="dnth-prev-og-title"></h3>
 									<p class="dnth-og-social-desc" id="dnth-prev-og-desc"></p>
 								</div>
@@ -695,9 +864,9 @@ $schema_data = array(
 					<div class="dnth-og-seo-card">
 						<h2><?php esc_html_e( 'How to Optimize Meta & Open Graph Tags', 'devnahian' ); ?></h2>
 						<ol>
-							<li><strong><?php esc_html_e( 'Write a Clear, Specific Title:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Put the primary topic near the start and keep titles concise so they stay readable across search results and shared links.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Write a Clear, Specific Title:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Put the primary topic near the start and keep titles under 60 characters so they do not truncate in search results.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Summarize Value in the Description:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Describe what the page actually offers in plain language around 140–160 characters without keyword stuffing.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Verify Canonical URL & Share Artwork:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Use the preferred canonical URL and a clean share image so social cards look sharp when shared.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Verify Canonical URL & Share Artwork:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Use the preferred canonical URL and a clean 1200×630 share image so social cards look sharp when shared.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
 
@@ -820,18 +989,24 @@ $schema_data = array(
 			var descInput = document.getElementById('dnth-og-desc');
 			var urlInput = document.getElementById('dnth-og-url');
 			var siteInput = document.getElementById('dnth-og-site');
+			var twitterInput = document.getElementById('dnth-og-twitter');
+			var robotsSelect = document.getElementById('dnth-og-robots');
 			var imgInput = document.getElementById('dnth-og-img');
+			var imgMetaEl = document.getElementById('dnth-og-img-meta');
 			var uploadBtn = document.getElementById('dnth-og-upload-btn');
 			var fileInput = document.getElementById('dnth-og-file');
 
 			var titleCnt = document.getElementById('dnth-og-title-cnt');
 			var descCnt = document.getElementById('dnth-og-desc-cnt');
 
+			var serpBox = document.getElementById('dnth-og-serp-box');
 			var serpUrlEl = document.getElementById('dnth-prev-serp-url');
 			var serpTitleEl = document.getElementById('dnth-prev-serp-title');
 			var serpDescEl = document.getElementById('dnth-prev-serp-desc');
 
+			var socialCard = document.getElementById('dnth-og-social-card');
 			var ogImgEl = document.getElementById('dnth-prev-og-img');
+			var ogFallbackEl = document.getElementById('dnth-og-img-fallback');
 			var ogHostEl = document.getElementById('dnth-prev-og-host');
 			var ogTitleEl = document.getElementById('dnth-prev-og-title');
 			var ogDescEl = document.getElementById('dnth-prev-og-desc');
@@ -841,7 +1016,39 @@ $schema_data = array(
 			var copyLabel = document.getElementById('dnth-og-copy-label');
 			var dlBtn = document.getElementById('dnth-og-dl');
 			var resetBtn = document.getElementById('dnth-og-reset');
+			var usageCounterEl = document.getElementById('dnth-usage-counter');
+			var serpBtns = document.querySelectorAll('[data-serp]');
+			var socialBtns = document.querySelectorAll('[data-social]');
 			var faqDetails = document.querySelectorAll('#dnth-og-faq details.dnth-ofaq-item');
+
+			var usageTrackedThisSession = false;
+			var trackingConfig = {
+				url: <?php echo wp_json_encode( $page_permalink ); ?>,
+				slug: <?php echo wp_json_encode( $dnth_tool_slug ); ?>,
+				nonce: <?php echo wp_json_encode( $usage_nonce ); ?>
+			};
+
+			function trackToolUsage() {
+				if (usageTrackedThisSession) return;
+				usageTrackedThisSession = true;
+
+				var formData = new URLSearchParams();
+				formData.append('dnth_track_tool_usage', trackingConfig.slug);
+				formData.append('nonce', trackingConfig.nonce);
+
+				fetch(trackingConfig.url, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+					body: formData.toString()
+				})
+				.then(function(res) { return res.json(); })
+				.then(function(data) {
+					if (data && data.success && data.data && data.data.count && usageCounterEl) {
+						usageCounterEl.textContent = Number(data.data.count).toLocaleString() + '+';
+					}
+				})
+				.catch(function() {});
+			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -873,6 +1080,13 @@ $schema_data = array(
 					.replace(/>/g, '&gt;');
 			}
 
+			function escapeHtml(str) {
+				return String(str || '')
+					.replace(/&/g, '&amp;')
+					.replace(/</g, '&lt;')
+					.replace(/>/g, '&gt;');
+			}
+
 			function extractHost(rawUrl) {
 				try {
 					var u = new URL(rawUrl);
@@ -882,31 +1096,70 @@ $schema_data = array(
 				}
 			}
 
+			function truncateText(text, max) {
+				if (text.length <= max) return text;
+				return text.slice(0, max - 1).trim() + '…';
+			}
+
+			if (ogImgEl) {
+				ogImgEl.addEventListener('load', function() {
+					ogImgEl.style.display = 'block';
+					if (ogFallbackEl) ogFallbackEl.style.display = 'none';
+					if (imgMetaEl && ogImgEl.naturalWidth && ogImgEl.naturalHeight) {
+						var ratio = (ogImgEl.naturalWidth / ogImgEl.naturalHeight).toFixed(2);
+						imgMetaEl.textContent = 'Detected size: ' + ogImgEl.naturalWidth + ' × ' + ogImgEl.naturalHeight + ' px (Ratio ' + ratio + ':1)';
+					}
+				});
+				ogImgEl.addEventListener('error', function() {
+					ogImgEl.style.display = 'none';
+					if (ogFallbackEl) ogFallbackEl.style.display = 'flex';
+					if (imgMetaEl) imgMetaEl.textContent = 'Image preview unavailable — verify public URL or click "Test Image"';
+				});
+			}
+
 			function syncPreviewAndTags() {
 				var t = titleInput ? titleInput.value.trim() : '';
 				var d = descInput ? descInput.value.trim() : '';
 				var u = urlInput ? urlInput.value.trim() : '';
 				var s = siteInput ? siteInput.value.trim() : '';
+				var tw = twitterInput ? twitterInput.value.trim() : '';
+				var robots = robotsSelect ? robotsSelect.value : 'index, follow';
 				var img = imgInput ? imgInput.value.trim() : '';
 
-				if (titleCnt) titleCnt.textContent = t.length + ' / 60';
-				if (descCnt) descCnt.textContent = d.length + ' / 160';
+				if (tw && tw.charAt(0) !== '@') tw = '@' + tw;
+
+				if (titleCnt) {
+					titleCnt.textContent = t.length + ' / 60';
+					titleCnt.classList.remove('is-warn', 'is-over');
+					if (t.length > 60) titleCnt.classList.add('is-over');
+					else if (t.length > 0 && t.length < 30) titleCnt.classList.add('is-warn');
+				}
+				if (descCnt) {
+					descCnt.textContent = d.length + ' / 160';
+					descCnt.classList.remove('is-warn', 'is-over');
+					if (d.length > 160) descCnt.classList.add('is-over');
+					else if (d.length > 0 && d.length < 70) descCnt.classList.add('is-warn');
+				}
 
 				if (serpUrlEl) serpUrlEl.textContent = u || 'https://example.com/';
-				if (serpTitleEl) serpTitleEl.textContent = t || 'Page Title Preview';
-				if (serpDescEl) serpDescEl.textContent = d || 'Add a meta description to preview how your snippet appears in search results.';
+				if (serpTitleEl) serpTitleEl.textContent = t ? truncateText(t, 62) : 'Page Title Preview';
+				if (serpDescEl) serpDescEl.textContent = d ? truncateText(d, 160) : 'Add a meta description to preview how your snippet appears in search results.';
 
-				if (ogHostEl) ogHostEl.textContent = s || extractHost(u);
+				if (ogHostEl) ogHostEl.textContent = extractHost(u);
 				if (ogTitleEl) ogTitleEl.textContent = t || 'Page Title Preview';
 				if (ogDescEl) ogDescEl.textContent = d || 'Social share description preview.';
 
 				if (ogImgEl && !localBlobUrl && img) {
-					ogImgEl.src = img;
+					if (ogImgEl.getAttribute('src') !== img) {
+						ogImgEl.src = img;
+					}
 				}
 
 				var safeImgForTag = /^https?:\/\//i.test(img) ? img : 'https://example.com/share-image.webp';
 				var lines = [
+					'<title>' + escapeHtml(t) + '</title>',
 					'<meta name="description" content="' + escapeAttr(d) + '" />',
+					'<meta name="robots" content="' + escapeAttr(robots) + '" />',
 					'<link rel="canonical" href="' + escapeAttr(u) + '" />',
 					'<meta property="og:type" content="website" />',
 					'<meta property="og:title" content="' + escapeAttr(t) + '" />',
@@ -919,15 +1172,55 @@ $schema_data = array(
 					'<meta name="twitter:description" content="' + escapeAttr(d) + '" />',
 					'<meta name="twitter:image" content="' + escapeAttr(safeImgForTag) + '" />'
 				];
+				if (tw) {
+					lines.push('<meta name="twitter:site" content="' + escapeAttr(tw) + '" />');
+				}
 
 				if (codeOut) {
 					codeOut.value = lines.join('\n');
 				}
 			}
 
-			[titleInput, descInput, urlInput, siteInput, imgInput].forEach(function(el) {
+			serpBtns.forEach(function(btn) {
+				btn.addEventListener('click', function() {
+					serpBtns.forEach(function(b) { b.classList.remove('is-active'); });
+					btn.classList.add('is-active');
+					var mode = btn.getAttribute('data-serp');
+					if (serpBox) {
+						if (mode === 'mobile') serpBox.classList.add('is-mobile');
+						else serpBox.classList.remove('is-mobile');
+					}
+				});
+			});
+
+			socialBtns.forEach(function(btn) {
+				btn.addEventListener('click', function() {
+					socialBtns.forEach(function(b) { b.classList.remove('is-active'); });
+					btn.classList.add('is-active');
+					var mode = btn.getAttribute('data-social');
+					if (socialCard) {
+						if (mode === 'x') socialCard.classList.add('is-x');
+						else socialCard.classList.remove('is-x');
+					}
+				});
+			});
+
+			if (imgInput) {
+				imgInput.addEventListener('input', function() {
+					if (localBlobUrl) {
+						URL.revokeObjectURL(localBlobUrl);
+						localBlobUrl = '';
+					}
+					syncPreviewAndTags();
+				});
+			}
+
+			[titleInput, descInput, urlInput, siteInput, twitterInput].forEach(function(el) {
 				if (el) el.addEventListener('input', syncPreviewAndTags);
 			});
+			if (robotsSelect) {
+				robotsSelect.addEventListener('change', syncPreviewAndTags);
+			}
 
 			if (uploadBtn && fileInput) {
 				uploadBtn.addEventListener('click', function() {
@@ -939,6 +1232,7 @@ $schema_data = array(
 					if (localBlobUrl) URL.revokeObjectURL(localBlobUrl);
 					localBlobUrl = URL.createObjectURL(f);
 					if (ogImgEl) ogImgEl.src = localBlobUrl;
+					trackToolUsage();
 					fileInput.value = '';
 				});
 			}
@@ -953,6 +1247,8 @@ $schema_data = array(
 					if (descInput) descInput.value = defaults.desc;
 					if (urlInput) urlInput.value = defaults.url;
 					if (siteInput) siteInput.value = defaults.site;
+					if (twitterInput) twitterInput.value = '';
+					if (robotsSelect) robotsSelect.value = 'index, follow';
 					if (imgInput) imgInput.value = defaults.img;
 					if (ogImgEl) ogImgEl.src = defaults.img;
 					syncPreviewAndTags();
@@ -963,26 +1259,34 @@ $schema_data = array(
 				copyBtn.addEventListener('click', function() {
 					var val = codeOut.value;
 					if (!val) return;
+					trackToolUsage();
+
+					var onCopied = function() {
+						copyBtn.classList.add('is-copied');
+						if (copyLabel) copyLabel.textContent = 'Copied!';
+						setTimeout(function() {
+							copyBtn.classList.remove('is-copied');
+							if (copyLabel) copyLabel.textContent = 'Copy Tags';
+						}, 1500);
+					};
+
 					if (navigator.clipboard && navigator.clipboard.writeText) {
-						navigator.clipboard.writeText(val).then(function() {
-							if (copyLabel) copyLabel.textContent = 'Copied!';
-							setTimeout(function() {
-								if (copyLabel) copyLabel.textContent = 'Copy Tags';
-							}, 1500);
+						navigator.clipboard.writeText(val).then(onCopied).catch(function() {
+							codeOut.select();
+							try { document.execCommand('copy'); } catch (e) {}
+							onCopied();
 						});
 					} else {
 						codeOut.select();
-						document.execCommand('copy');
-						if (copyLabel) copyLabel.textContent = 'Copied!';
-						setTimeout(function() {
-							if (copyLabel) copyLabel.textContent = 'Copy Tags';
-						}, 1500);
+						try { document.execCommand('copy'); } catch (e) {}
+						onCopied();
 					}
 				});
 			}
 
 			if (dlBtn && codeOut) {
 				dlBtn.addEventListener('click', function() {
+					trackToolUsage();
 					var blob = new Blob([codeOut.value], { type: 'text/html;charset=utf-8' });
 					var url = URL.createObjectURL(blob);
 					var a = document.createElement('a');

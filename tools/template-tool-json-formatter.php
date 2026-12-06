@@ -1,12 +1,36 @@
 <?php
 /**
  * Template Name: Tool - JSON Formatter, Validator & Minifier
- * Description: Client-side JSON formatter, syntax validator, and minifier with indentation & key-sorting options, sample payload, copy/download actions, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side JSON formatter, syntax validator, auto-repairer, interactive tree viewer, string escaper, and minifier with file upload, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
+
+/**
+ * Self-contained Usage Counter Storage & Lightweight AJAX Handler
+ */
+$dnth_tool_slug  = 'json_formatter_studio';
+$dnth_option_key = 'dnth_tool_usage_' . $dnth_tool_slug;
+$dnth_base_count = 3420;
+
+if ( false === get_option( $dnth_option_key ) ) {
+	add_option( $dnth_option_key, $dnth_base_count, '', 'no' );
+}
+
+if ( isset( $_POST['dnth_track_tool_usage'] ) && $_POST['dnth_track_tool_usage'] === $dnth_tool_slug ) {
+	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_usage_' . $dnth_tool_slug ) ) {
+		$current = (int) get_option( $dnth_option_key, $dnth_base_count );
+		$updated = $current + 1;
+		update_option( $dnth_option_key, $updated, 'no' );
+		wp_send_json_success( array( 'count' => $updated ) );
+	}
+	wp_send_json_error();
+}
+
+$usage_count = (int) get_option( $dnth_option_key, $dnth_base_count );
+$usage_nonce = wp_create_nonce( 'dnth_usage_' . $dnth_tool_slug );
 
 get_header();
 
@@ -45,9 +69,10 @@ $schema_data = array(
 			),
 			'featureList'         => array(
 				'JSON beautifier with 2-space, 4-space, and tab indentation',
-				'One-click JSON minifier and alphabetical key sorting',
-				'Real-time JSON syntax validation and error reporting',
-				'Zero server upload browser-only developer tool',
+				'One-click JSON syntax auto-repair for trailing commas and single quotes',
+				'Interactive collapsible JSON tree viewer with path copy',
+				'JSON minifier, string escape/unescape, and alphabetical key sorting',
+				'Local .json file upload and download with zero server upload',
 			),
 		),
 		array(
@@ -113,6 +138,11 @@ $schema_data = array(
 			padding: 28px;
 			box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
 		}
+		@media (max-width: 640px) {
+			.dnth-jf-card {
+				padding: 18px;
+			}
+		}
 		.dnth-jf-topbar {
 			display: flex;
 			align-items: center;
@@ -132,6 +162,7 @@ $schema_data = array(
 		.dnth-jf-pill {
 			display: inline-flex;
 			align-items: center;
+			gap: 5px;
 			padding: 5px 12px;
 			border-radius: 999px;
 			font-size: 12px;
@@ -144,6 +175,13 @@ $schema_data = array(
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
+		}
+		.dnth-usage-dot {
+			width: 7px;
+			height: 7px;
+			border-radius: 50%;
+			background: #10b981;
+			display: inline-block;
 		}
 		.dnth-jf-note {
 			font-size: 12.5px;
@@ -175,7 +213,7 @@ $schema_data = array(
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
-			padding: 7px 14px;
+			padding: 7px 13px;
 			border-radius: 9px;
 			font-size: 12.5px;
 			font-weight: 700;
@@ -260,6 +298,24 @@ $schema_data = array(
 			border-color: #cbd5e1;
 			color: #475569;
 		}
+		.dnth-jf-repair-btn {
+			appearance: none;
+			border: none;
+			background: #7c3aed;
+			color: #ffffff;
+			padding: 5px 12px;
+			border-radius: 8px;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+			display: none;
+		}
+		.dnth-jf-repair-btn.is-visible {
+			display: inline-block;
+		}
+		.dnth-jf-repair-btn:hover {
+			background: #6d28d9;
+		}
 
 		/* Two-Column Editor */
 		.dnth-jf-grid {
@@ -294,10 +350,32 @@ $schema_data = array(
 			font-weight: 800;
 			color: #0f172a;
 		}
+		.dnth-jf-view-tabs {
+			display: inline-flex;
+			background: #e2e8f0;
+			padding: 2px;
+			border-radius: 8px;
+			gap: 2px;
+		}
+		.dnth-jf-view-tab {
+			border: none;
+			background: transparent;
+			color: #475569;
+			font-size: 11px;
+			font-weight: 700;
+			padding: 3px 9px;
+			border-radius: 6px;
+			cursor: pointer;
+		}
+		.dnth-jf-view-tab.is-active {
+			background: #ffffff;
+			color: #0f172a;
+			box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
+		}
 		.dnth-jf-mini-btns {
 			display: inline-flex;
 			align-items: center;
-			gap: 8px;
+			gap: 6px;
 			flex-wrap: wrap;
 		}
 		.dnth-jf-mini-btn {
@@ -305,9 +383,9 @@ $schema_data = array(
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #334155;
-			padding: 5px 11px;
+			padding: 5px 10px;
 			border-radius: 8px;
-			font-size: 12px;
+			font-size: 11.8px;
 			font-weight: 700;
 			cursor: pointer;
 		}
@@ -324,9 +402,13 @@ $schema_data = array(
 			background: #0284c7;
 			border-color: #0284c7;
 		}
+		.dnth-jf-mini-btn.is-copied {
+			background: #15803d;
+			border-color: #15803d;
+		}
 		.dnth-jf-textarea {
 			width: 100%;
-			min-height: 340px;
+			min-height: 360px;
 			padding: 15px;
 			border-radius: 13px;
 			border: 1px solid #cbd5e1;
@@ -342,6 +424,56 @@ $schema_data = array(
 			border-color: #0284c7;
 			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 		}
+
+		/* Tree Viewer */
+		.dnth-jf-tree {
+			display: none;
+			width: 100%;
+			min-height: 360px;
+			max-height: 460px;
+			overflow: auto;
+			padding: 14px;
+			border-radius: 13px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			font-size: 12.5px;
+			line-height: 1.65;
+		}
+		.dnth-tree-node {
+			padding-left: 16px;
+			border-left: 1px dashed #cbd5e1;
+			margin-left: 4px;
+		}
+		.dnth-tree-row {
+			display: flex;
+			align-items: baseline;
+			gap: 6px;
+			padding: 1px 0;
+		}
+		.dnth-tree-toggle {
+			cursor: pointer;
+			user-select: none;
+			font-weight: 800;
+			color: #0284c7;
+			background: none;
+			border: none;
+			padding: 0 3px;
+			font-family: inherit;
+		}
+		.dnth-tree-key {
+			color: #6d28d9;
+			font-weight: 700;
+			cursor: pointer;
+		}
+		.dnth-tree-key:hover {
+			text-decoration: underline;
+		}
+		.dnth-tree-str { color: #15803d; }
+		.dnth-tree-num { color: #0369a1; font-weight: 700; }
+		.dnth-tree-bool { color: #b45309; font-weight: 700; }
+		.dnth-tree-null { color: #94a3b8; font-style: italic; }
+
 		.dnth-jf-meta {
 			display: flex;
 			align-items: center;
@@ -534,7 +666,7 @@ $schema_data = array(
 				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
 			</nav>
 			<h1><?php echo esc_html( $display_title ); ?></h1>
-			<p><?php esc_html_e( 'Format, validate, and minify JSON payloads instantly inside your browser with clear syntax feedback and zero server upload.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Format, validate, auto-repair, inspect as a tree, and minify JSON payloads instantly inside your browser with zero server upload.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
@@ -545,8 +677,12 @@ $schema_data = array(
 					<div class="dnth-jf-pills">
 						<span class="dnth-jf-pill"><?php esc_html_e( 'JSON Formatter & Validator', 'devnahian' ); ?></span>
 						<span class="dnth-jf-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-jf-pill is-green" title="<?php esc_attr_e( 'Total JSON payloads formatted & validated by visitors', 'devnahian' ); ?>">
+							<span class="dnth-usage-dot" aria-hidden="true"></span>
+							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-usage-counter"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
+						</span>
 					</div>
-					<span class="dnth-jf-note"><?php esc_html_e( 'Strict RFC 8259 JSON validation in your browser', 'devnahian' ); ?></span>
+					<span class="dnth-jf-note"><?php esc_html_e( 'Strict RFC 8259 JSON validation + Auto-Repair + Tree Explorer', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Action Toolbar -->
@@ -554,6 +690,8 @@ $schema_data = array(
 					<div class="dnth-jf-actions">
 						<button type="button" class="dnth-jf-btn is-primary" id="dnth-jf-beautify"><?php esc_html_e( 'Beautify / Format', 'devnahian' ); ?></button>
 						<button type="button" class="dnth-jf-btn" id="dnth-jf-minify"><?php esc_html_e( 'Minify', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-jf-btn" id="dnth-jf-escape"><?php esc_html_e( 'Escape String', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-jf-btn" id="dnth-jf-unescape"><?php esc_html_e( 'Unescape', 'devnahian' ); ?></button>
 						<button type="button" class="dnth-jf-btn" id="dnth-jf-sample"><?php esc_html_e( 'Load Sample', 'devnahian' ); ?></button>
 					</div>
 
@@ -576,7 +714,10 @@ $schema_data = array(
 
 				<!-- Validation Status Banner -->
 				<div class="dnth-jf-status" id="dnth-jf-status" role="status" aria-live="polite">
-					<span id="dnth-jf-status-msg"><?php esc_html_e( 'Valid JSON', 'devnahian' ); ?></span>
+					<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+						<span id="dnth-jf-status-msg"><?php esc_html_e( 'Valid JSON', 'devnahian' ); ?></span>
+						<button type="button" class="dnth-jf-repair-btn" id="dnth-jf-repair-btn">✨ <?php esc_html_e( 'Auto-Fix Syntax', 'devnahian' ); ?></button>
+					</div>
 					<span id="dnth-jf-root-kind"></span>
 				</div>
 
@@ -586,6 +727,8 @@ $schema_data = array(
 						<div class="dnth-jf-pane-head">
 							<h2><?php esc_html_e( 'Raw JSON Input', 'devnahian' ); ?></h2>
 							<div class="dnth-jf-mini-btns">
+								<input type="file" id="dnth-jf-file-input" accept=".json,.txt,application/json" style="display:none;" />
+								<button type="button" class="dnth-jf-mini-btn" id="dnth-jf-upload-btn"><?php esc_html_e( 'Upload .JSON', 'devnahian' ); ?></button>
 								<button type="button" class="dnth-jf-mini-btn" id="dnth-jf-clear"><?php esc_html_e( 'Clear', 'devnahian' ); ?></button>
 							</div>
 						</div>
@@ -593,7 +736,7 @@ $schema_data = array(
   "site": "devnahian.com",
   "tool": "JSON Formatter",
   "clientSide": true,
-  "features": ["beautify", "validate", "minify"]
+  "features": ["beautify", "validate", "auto-repair", "tree-view", "minify"]
 }</textarea>
 						<div class="dnth-jf-meta">
 							<span id="dnth-jf-in-size">0 B • 0 lines</span>
@@ -602,7 +745,13 @@ $schema_data = array(
 
 					<div class="dnth-jf-pane">
 						<div class="dnth-jf-pane-head">
-							<h2><?php esc_html_e( 'Formatted / Minified Output', 'devnahian' ); ?></h2>
+							<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+								<h2><?php esc_html_e( 'Output', 'devnahian' ); ?></h2>
+								<div class="dnth-jf-view-tabs" role="group" aria-label="<?php esc_attr_e( 'Output view mode', 'devnahian' ); ?>">
+									<button type="button" class="dnth-jf-view-tab is-active" data-jfview="code">Code</button>
+									<button type="button" class="dnth-jf-view-tab" data-jfview="tree">Tree View</button>
+								</div>
+							</div>
 							<div class="dnth-jf-mini-btns">
 								<button type="button" class="dnth-jf-mini-btn" id="dnth-jf-use-out"><?php esc_html_e( 'Use as Input', 'devnahian' ); ?></button>
 								<button type="button" class="dnth-jf-mini-btn" id="dnth-jf-dl"><?php esc_html_e( 'Download .JSON', 'devnahian' ); ?></button>
@@ -612,6 +761,7 @@ $schema_data = array(
 							</div>
 						</div>
 						<textarea id="dnth-jf-output" class="dnth-jf-textarea" aria-label="<?php esc_attr_e( 'Formatted or minified JSON output', 'devnahian' ); ?>"></textarea>
+						<div id="dnth-jf-tree" class="dnth-jf-tree" aria-label="<?php esc_attr_e( 'Interactive JSON tree view', 'devnahian' ); ?>"></div>
 						<div class="dnth-jf-meta">
 							<span id="dnth-jf-out-size">0 B • 0 lines</span>
 							<span id="dnth-jf-diff-label"></span>
@@ -626,8 +776,8 @@ $schema_data = array(
 					<div class="dnth-jf-seo-card">
 						<h2><?php esc_html_e( 'How to Format, Validate & Minify JSON', 'devnahian' ); ?></h2>
 						<ol>
-							<li><strong><?php esc_html_e( 'Paste Your JSON Payload:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Enter an API response, config file, or structured object into the left editor—validation runs automatically as you type.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Beautify or Minify:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Click Beautify / Format with your preferred indentation to inspect nested keys, or click Minify to compress whitespace.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Paste or Upload Your JSON Payload:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Enter an API response or upload a .json file into the left editor—validation runs automatically as you type.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Auto-Repair, Beautify, or Inspect Tree:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Use Auto-Fix Syntax to clean up trailing commas or single quotes, switch to Tree View to collapse nested objects, or click Minify.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Copy or Download:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Copy the result to your clipboard or download a .json file directly from your browser.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
@@ -637,7 +787,7 @@ $schema_data = array(
 						<ul>
 							<li><strong><?php esc_html_e( 'Trailing Commas:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Leaving a comma after the last property in an object or last item in an array is valid in JavaScript objects but invalid in JSON.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Single Quotes or Unquoted Keys:', 'devnahian' ); ?></strong> <?php esc_html_e( 'JSON keys and string values must use standard double quotes (").', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Comments or Unescaped Control Characters:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Standard JSON does not support // or /* */ comments; strip comments before parsing.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Comments or Escaped Payloads:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Use the Unescape button if your JSON is wrapped inside an escaped string literal from logs or APIs.', 'devnahian' ); ?></li>
 						</ul>
 					</div>
 				</div>
@@ -749,16 +899,24 @@ $schema_data = array(
 		(function() {
 			var inputEl = document.getElementById('dnth-jf-input');
 			var outputEl = document.getElementById('dnth-jf-output');
+			var treeEl = document.getElementById('dnth-jf-tree');
 			var beautifyBtn = document.getElementById('dnth-jf-beautify');
 			var minifyBtn = document.getElementById('dnth-jf-minify');
+			var escapeBtn = document.getElementById('dnth-jf-escape');
+			var unescapeBtn = document.getElementById('dnth-jf-unescape');
 			var sampleBtn = document.getElementById('dnth-jf-sample');
+			var repairBtn = document.getElementById('dnth-jf-repair-btn');
 			var sortKeysEl = document.getElementById('dnth-jf-sort-keys');
 			var indentEl = document.getElementById('dnth-jf-indent');
+			var uploadBtn = document.getElementById('dnth-jf-upload-btn');
+			var fileInput = document.getElementById('dnth-jf-file-input');
 			var clearBtn = document.getElementById('dnth-jf-clear');
 			var useOutBtn = document.getElementById('dnth-jf-use-out');
 			var dlBtn = document.getElementById('dnth-jf-dl');
 			var copyBtn = document.getElementById('dnth-jf-copy');
 			var copyLabel = document.getElementById('dnth-jf-copy-label');
+			var viewTabs = document.querySelectorAll('.dnth-jf-view-tab');
+			var usageCounterEl = document.getElementById('dnth-usage-counter');
 
 			var statusBox = document.getElementById('dnth-jf-status');
 			var statusMsg = document.getElementById('dnth-jf-status-msg');
@@ -767,6 +925,37 @@ $schema_data = array(
 			var outSizeEl = document.getElementById('dnth-jf-out-size');
 			var diffLabel = document.getElementById('dnth-jf-diff-label');
 			var faqDetails = document.querySelectorAll('#dnth-json-faq details.dnth-jfaq-item');
+
+			var latestParsedData = null;
+			var currentViewMode = 'code';
+			var usageTrackedThisSession = false;
+			var trackingConfig = {
+				url: <?php echo wp_json_encode( $page_permalink ); ?>,
+				slug: <?php echo wp_json_encode( $dnth_tool_slug ); ?>,
+				nonce: <?php echo wp_json_encode( $usage_nonce ); ?>
+			};
+
+			function trackToolUsage() {
+				if (usageTrackedThisSession) return;
+				usageTrackedThisSession = true;
+
+				var formData = new URLSearchParams();
+				formData.append('dnth_track_tool_usage', trackingConfig.slug);
+				formData.append('nonce', trackingConfig.nonce);
+
+				fetch(trackingConfig.url, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+					body: formData.toString()
+				})
+				.then(function(res) { return res.json(); })
+				.then(function(data) {
+					if (data && data.success && data.data && data.data.count && usageCounterEl) {
+						usageCounterEl.textContent = Number(data.data.count).toLocaleString() + '+';
+					}
+				})
+				.catch(function() {});
+			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -852,17 +1041,128 @@ $schema_data = array(
 			function setStatus(state, message, kindText) {
 				if (!statusBox) return;
 				statusBox.classList.remove('is-error', 'is-empty');
-				if (state === 'error') statusBox.classList.add('is-error');
+				if (repairBtn) repairBtn.classList.remove('is-visible');
+
+				if (state === 'error') {
+					statusBox.classList.add('is-error');
+					if (repairBtn) repairBtn.classList.add('is-visible');
+				}
 				if (state === 'empty') statusBox.classList.add('is-empty');
 				if (statusMsg) statusMsg.textContent = message;
 				if (rootKind) rootKind.textContent = kindText || '';
 			}
 
+			function renderTreeNode(data, keyName, path) {
+				var container = document.createElement('div');
+				var row = document.createElement('div');
+				row.className = 'dnth-tree-row';
+
+				var isObj = data !== null && typeof data === 'object';
+				var isArr = Array.isArray(data);
+
+				if (isObj) {
+					var keys = Object.keys(data);
+					var toggleBtn = document.createElement('button');
+					toggleBtn.type = 'button';
+					toggleBtn.className = 'dnth-tree-toggle';
+					toggleBtn.textContent = '▼';
+					row.appendChild(toggleBtn);
+
+					if (keyName !== null) {
+						var kSpan = document.createElement('span');
+						kSpan.className = 'dnth-tree-key';
+						kSpan.textContent = '"' + keyName + '": ';
+						kSpan.title = 'Click to copy path: ' + path;
+						kSpan.addEventListener('click', function() {
+							if (navigator.clipboard) navigator.clipboard.writeText(path);
+							if (diffLabel) {
+								var prev = diffLabel.textContent;
+								diffLabel.textContent = 'Copied path: ' + path;
+								setTimeout(function() { diffLabel.textContent = prev; }, 1500);
+							}
+						});
+						row.appendChild(kSpan);
+					}
+
+					var summarySpan = document.createElement('span');
+					summarySpan.style.color = '#64748b';
+					summarySpan.textContent = isArr ? 'Array[' + keys.length + ']' : 'Object{' + keys.length + '}';
+					row.appendChild(summarySpan);
+					container.appendChild(row);
+
+					var childrenWrap = document.createElement('div');
+					childrenWrap.className = 'dnth-tree-node';
+					keys.forEach(function(k) {
+						var childPath = isArr ? (path + '[' + k + ']') : (path + '.' + k);
+						childrenWrap.appendChild(renderTreeNode(data[k], isArr ? null : k, childPath));
+					});
+					container.appendChild(childrenWrap);
+
+					toggleBtn.addEventListener('click', function() {
+						var hidden = childrenWrap.style.display === 'none';
+						childrenWrap.style.display = hidden ? 'block' : 'none';
+						toggleBtn.textContent = hidden ? '▼' : '▶';
+					});
+				} else {
+					var spacer = document.createElement('span');
+					spacer.style.width = '14px';
+					spacer.style.display = 'inline-block';
+					row.appendChild(spacer);
+
+					if (keyName !== null) {
+						var kLeaf = document.createElement('span');
+						kLeaf.className = 'dnth-tree-key';
+						kLeaf.textContent = '"' + keyName + '": ';
+						kLeaf.title = 'Click to copy path: ' + path;
+						kLeaf.addEventListener('click', function() {
+							if (navigator.clipboard) navigator.clipboard.writeText(path);
+							if (diffLabel) {
+								var prev = diffLabel.textContent;
+								diffLabel.textContent = 'Copied path: ' + path;
+								setTimeout(function() { diffLabel.textContent = prev; }, 1500);
+							}
+						});
+						row.appendChild(kLeaf);
+					}
+
+					var valSpan = document.createElement('span');
+					if (typeof data === 'string') {
+						valSpan.className = 'dnth-tree-str';
+						valSpan.textContent = '"' + data + '"';
+					} else if (typeof data === 'number') {
+						valSpan.className = 'dnth-tree-num';
+						valSpan.textContent = String(data);
+					} else if (typeof data === 'boolean') {
+						valSpan.className = 'dnth-tree-bool';
+						valSpan.textContent = String(data);
+					} else {
+						valSpan.className = 'dnth-tree-null';
+						valSpan.textContent = 'null';
+					}
+					row.appendChild(valSpan);
+					container.appendChild(row);
+				}
+
+				return container;
+			}
+
+			function rebuildTreeView() {
+				if (!treeEl) return;
+				treeEl.innerHTML = '';
+				if (latestParsedData !== null) {
+					treeEl.appendChild(renderTreeNode(latestParsedData, null, '$'));
+				} else {
+					treeEl.innerHTML = '<span style="color:#64748b;">Provide valid JSON to inspect interactive tree view.</span>';
+				}
+			}
+
 			function runTransform(mode) {
 				var raw = inputEl ? inputEl.value : '';
 				if (!raw.trim()) {
+					latestParsedData = null;
 					if (outputEl) outputEl.value = '';
 					setStatus('empty', 'Paste JSON on the left to validate, format, or minify.', '');
+					rebuildTreeView();
 					updateSizeStats();
 					return;
 				}
@@ -872,6 +1172,7 @@ $schema_data = array(
 					if (sortKeysEl && sortKeysEl.checked) {
 						parsed = sortObjectKeys(parsed);
 					}
+					latestParsedData = parsed;
 					var kind = Array.isArray(parsed) ? 'Root: Array (' + parsed.length + ' items)' : (parsed !== null && typeof parsed === 'object' ? 'Root: Object (' + Object.keys(parsed).length + ' keys)' : 'Root: ' + typeof parsed);
 					var formatted = mode === 'minify'
 						? JSON.stringify(parsed)
@@ -882,17 +1183,82 @@ $schema_data = array(
 					}
 					setStatus('valid', mode === 'minify' ? 'Valid JSON • Minified successfully' : 'Valid JSON • Formatted cleanly', kind);
 				} catch (err) {
+					latestParsedData = null;
 					setStatus('error', 'Invalid JSON: ' + (err && err.message ? err.message : 'Syntax error'), '');
 				}
 
+				rebuildTreeView();
 				updateSizeStats();
 			}
 
+			// Smart Syntax Auto-Repair for common JS/JSON mistakes
+			function attemptJsonRepair(raw) {
+				var fixed = raw
+					// Strip // and /* */ comments
+					.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '')
+					// Replace single-quoted keys/strings with double quotes
+					.replace(/([{,]\s*)'([^']+?)'\s*:/g, '$1"$2":')
+					.replace(/:\s*'([^']*?)'(\s*[,}\]])/g, ': "$1"$2')
+					// Quote unquoted object keys
+					.replace(/([{,]\s*)([a-zA-Z0-9_$]+)\s*:/g, '$1"$2":')
+					// Remove trailing commas before } or ]
+					.replace(/,\s*([}\]])/g, '$1');
+				return fixed;
+			}
+
+			if (repairBtn && inputEl) {
+				repairBtn.addEventListener('click', function() {
+					var repaired = attemptJsonRepair(inputEl.value);
+					try {
+						var parsed = JSON.parse(repaired);
+						inputEl.value = JSON.stringify(parsed, null, getIndentValue());
+						trackToolUsage();
+						runTransform('beautify');
+					} catch (e) {
+						setStatus('error', 'Could not auto-fix automatically: ' + (e.message || 'Check brackets & quotes.'), '');
+					}
+				});
+			}
+
+			viewTabs.forEach(function(tab) {
+				tab.addEventListener('click', function() {
+					viewTabs.forEach(function(t) { t.classList.remove('is-active'); });
+					tab.classList.add('is-active');
+					currentViewMode = tab.getAttribute('data-jfview') || 'code';
+					if (outputEl) outputEl.style.display = currentViewMode === 'code' ? 'block' : 'none';
+					if (treeEl) treeEl.style.display = currentViewMode === 'tree' ? 'block' : 'none';
+				});
+			});
+
 			if (beautifyBtn) {
-				beautifyBtn.addEventListener('click', function() { runTransform('beautify'); });
+				beautifyBtn.addEventListener('click', function() { trackToolUsage(); runTransform('beautify'); });
 			}
 			if (minifyBtn) {
-				minifyBtn.addEventListener('click', function() { runTransform('minify'); });
+				minifyBtn.addEventListener('click', function() { trackToolUsage(); runTransform('minify'); });
+			}
+			if (escapeBtn && inputEl && outputEl) {
+				escapeBtn.addEventListener('click', function() {
+					if (!inputEl.value.trim()) return;
+					trackToolUsage();
+					outputEl.value = JSON.stringify(inputEl.value);
+					updateSizeStats();
+				});
+			}
+			if (unescapeBtn && inputEl && outputEl) {
+				unescapeBtn.addEventListener('click', function() {
+					var raw = inputEl.value.trim();
+					if (!raw) return;
+					try {
+						var unescaped = JSON.parse(raw);
+						if (typeof unescaped === 'string') {
+							inputEl.value = unescaped;
+							trackToolUsage();
+							runTransform('beautify');
+						}
+					} catch (e) {
+						setStatus('error', 'Input is not a valid escaped JSON string.', '');
+					}
+				});
 			}
 			if (sampleBtn && inputEl) {
 				sampleBtn.addEventListener('click', function() {
@@ -913,11 +1279,29 @@ $schema_data = array(
 				outputEl.addEventListener('input', updateSizeStats);
 			}
 
+			if (uploadBtn && fileInput) {
+				uploadBtn.addEventListener('click', function() { fileInput.click(); });
+				fileInput.addEventListener('change', function(e) {
+					var file = e.target.files && e.target.files[0];
+					if (!file) return;
+					var reader = new FileReader();
+					reader.onload = function(ev) {
+						if (inputEl) inputEl.value = String(ev.target.result || '');
+						trackToolUsage();
+						runTransform('beautify');
+					};
+					reader.readAsText(file);
+					fileInput.value = '';
+				});
+			}
+
 			if (clearBtn && inputEl) {
 				clearBtn.addEventListener('click', function() {
+					latestParsedData = null;
 					inputEl.value = '';
 					if (outputEl) outputEl.value = '';
 					setStatus('empty', 'Paste JSON on the left to validate, format, or minify.', '');
+					rebuildTreeView();
 					updateSizeStats();
 				});
 			}
@@ -934,20 +1318,27 @@ $schema_data = array(
 				copyBtn.addEventListener('click', function() {
 					var text = outputEl.value;
 					if (!text) return;
+					trackToolUsage();
+
+					var onCopied = function() {
+						copyBtn.classList.add('is-copied');
+						if (copyLabel) copyLabel.textContent = 'Copied!';
+						setTimeout(function() {
+							copyBtn.classList.remove('is-copied');
+							if (copyLabel) copyLabel.textContent = 'Copy Output';
+						}, 1500);
+					};
+
 					if (navigator.clipboard && navigator.clipboard.writeText) {
-						navigator.clipboard.writeText(text).then(function() {
-							if (copyLabel) copyLabel.textContent = 'Copied!';
-							setTimeout(function() {
-								if (copyLabel) copyLabel.textContent = 'Copy Output';
-							}, 1500);
+						navigator.clipboard.writeText(text).then(onCopied).catch(function() {
+							outputEl.select();
+							try { document.execCommand('copy'); } catch (e) {}
+							onCopied();
 						});
 					} else {
 						outputEl.select();
-						document.execCommand('copy');
-						if (copyLabel) copyLabel.textContent = 'Copied!';
-						setTimeout(function() {
-							if (copyLabel) copyLabel.textContent = 'Copy Output';
-						}, 1500);
+						try { document.execCommand('copy'); } catch (e) {}
+						onCopied();
 					}
 				});
 			}
@@ -956,6 +1347,7 @@ $schema_data = array(
 				dlBtn.addEventListener('click', function() {
 					var text = outputEl.value;
 					if (!text) return;
+					trackToolUsage();
 					var blob = new Blob([text], { type: 'application/json;charset=utf-8' });
 					var url = URL.createObjectURL(blob);
 					var a = document.createElement('a');

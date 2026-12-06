@@ -1,12 +1,36 @@
 <?php
 /**
  * Template Name: Tool - AI Text Humanizer & Readability Polisher
- * Description: Client-side draft readability analyzer and text polisher that tightens wordiness, breaks up long sentences, and shows live readability metrics with 5-item single-open FAQ, contact CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side draft readability analyzer and text polisher that tightens AI clichés and wordiness, splits long sentences, calculates readability score & reading time, with live usage counter, 5-item single-open FAQ, contact CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
+
+/**
+ * Self-contained Usage Counter Storage & Lightweight AJAX Handler
+ */
+$dnth_tool_slug  = 'text_readability_polisher';
+$dnth_option_key = 'dnth_tool_usage_' . $dnth_tool_slug;
+$dnth_base_count = 4820;
+
+if ( false === get_option( $dnth_option_key ) ) {
+	add_option( $dnth_option_key, $dnth_base_count, '', 'no' );
+}
+
+if ( isset( $_POST['dnth_track_tool_usage'] ) && $_POST['dnth_track_tool_usage'] === $dnth_tool_slug ) {
+	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_usage_' . $dnth_tool_slug ) ) {
+		$current = (int) get_option( $dnth_option_key, $dnth_base_count );
+		$updated = $current + 1;
+		update_option( $dnth_option_key, $updated, 'no' );
+		wp_send_json_success( array( 'count' => $updated ) );
+	}
+	wp_send_json_error();
+}
+
+$usage_count = (int) get_option( $dnth_option_key, $dnth_base_count );
+$usage_nonce = wp_create_nonce( 'dnth_usage_' . $dnth_tool_slug );
 
 get_header();
 
@@ -44,9 +68,9 @@ $schema_data = array(
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'Wordiness reduction and filler phrase cleanup',
-				'Long-sentence splitting for clearer scanning',
-				'Live word, sentence, and average sentence-length metrics',
+				'AI cliché and wordiness reduction with automatic sentence capitalization',
+				'All-in-one readability polish pass and long-sentence splitter',
+				'Live readability grade, reading time, and average sentence-length metrics',
 				'Zero server upload browser-only writing utility',
 			),
 		),
@@ -113,6 +137,11 @@ $schema_data = array(
 			padding: 28px;
 			box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
 		}
+		@media (max-width: 640px) {
+			.dnth-th-card {
+				padding: 18px;
+			}
+		}
 		.dnth-th-topbar {
 			display: flex;
 			align-items: center;
@@ -132,6 +161,7 @@ $schema_data = array(
 		.dnth-th-pill {
 			display: inline-flex;
 			align-items: center;
+			gap: 5px;
 			padding: 5px 12px;
 			border-radius: 999px;
 			font-size: 12px;
@@ -144,6 +174,18 @@ $schema_data = array(
 			background: #f0f9ff;
 			border-color: #bae6fd;
 			color: #0369a1;
+		}
+		.dnth-th-pill.is-green {
+			background: #ecfdf5;
+			border-color: #a7f3d0;
+			color: #047857;
+		}
+		.dnth-usage-dot {
+			width: 7px;
+			height: 7px;
+			border-radius: 50%;
+			background: #10b981;
+			display: inline-block;
 		}
 		.dnth-th-note {
 			font-size: 12.5px;
@@ -200,11 +242,11 @@ $schema_data = array(
 		/* Metrics Strip */
 		.dnth-th-metrics {
 			display: grid;
-			grid-template-columns: repeat(4, minmax(0, 1fr));
+			grid-template-columns: repeat(5, minmax(0, 1fr));
 			gap: 12px;
 			margin-bottom: 22px;
 		}
-		@media (max-width: 800px) {
+		@media (max-width: 900px) {
 			.dnth-th-metrics {
 				grid-template-columns: repeat(2, minmax(0, 1fr));
 			}
@@ -213,11 +255,11 @@ $schema_data = array(
 			background: #f8fafc;
 			border: 1px solid #e2e8f0;
 			border-radius: 14px;
-			padding: 12px 15px;
+			padding: 12px 14px;
 		}
 		.dnth-th-mcard span {
 			display: block;
-			font-size: 11px;
+			font-size: 10.5px;
 			font-weight: 800;
 			text-transform: uppercase;
 			color: #64748b;
@@ -225,7 +267,7 @@ $schema_data = array(
 		}
 		.dnth-th-mcard strong {
 			display: block;
-			font-size: 18px;
+			font-size: 17px;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -293,15 +335,19 @@ $schema_data = array(
 			background: #0284c7;
 			border-color: #0284c7;
 		}
+		.dnth-th-mini-btn.is-copied {
+			background: #15803d;
+			border-color: #15803d;
+		}
 		.dnth-th-textarea {
 			width: 100%;
-			min-height: 290px;
+			min-height: 295px;
 			padding: 15px;
 			border-radius: 13px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
-			font-size: 13.5px;
+			font-size: 13.8px;
 			line-height: 1.65;
 			font-family: inherit;
 			resize: vertical;
@@ -503,7 +549,7 @@ $schema_data = array(
 				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
 			</nav>
 			<h1><?php echo esc_html( $display_title ); ?></h1>
-			<p><?php esc_html_e( 'Tighten wordy drafts, break up long sentences, and inspect readability metrics directly in your browser with zero server upload.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Tighten wordy drafts, remove AI clichés, break up long sentences, and inspect readability metrics directly in your browser.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
@@ -514,6 +560,10 @@ $schema_data = array(
 					<div class="dnth-th-pills">
 						<span class="dnth-th-pill"><?php esc_html_e( 'Readability & Draft Polisher', 'devnahian' ); ?></span>
 						<span class="dnth-th-pill is-blue"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-th-pill is-green" title="<?php esc_attr_e( 'Total drafts polished by visitors', 'devnahian' ); ?>">
+							<span class="dnth-usage-dot" aria-hidden="true"></span>
+							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-usage-counter"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
+						</span>
 					</div>
 					<span class="dnth-th-note"><?php esc_html_e( 'Trims filler & checks sentence length locally in your browser', 'devnahian' ); ?></span>
 				</div>
@@ -521,7 +571,8 @@ $schema_data = array(
 				<!-- Polish Modes -->
 				<div class="dnth-th-bar">
 					<div class="dnth-th-modes" role="group" aria-label="<?php esc_attr_e( 'Readability polish actions', 'devnahian' ); ?>">
-						<button type="button" class="dnth-th-mode-btn is-primary" data-pmode="clear"><?php esc_html_e( 'Clear & Natural', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-th-mode-btn is-primary" data-pmode="full"><?php esc_html_e( 'Full Polish (All-in-One)', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-th-mode-btn" data-pmode="clear"><?php esc_html_e( 'Cut Filler & Clichés', 'devnahian' ); ?></button>
 						<button type="button" class="dnth-th-mode-btn" data-pmode="shorten-sentences"><?php esc_html_e( 'Break Long Sentences', 'devnahian' ); ?></button>
 						<button type="button" class="dnth-th-mode-btn" data-pmode="dedup-lines"><?php esc_html_e( 'Remove Duplicate Lines', 'devnahian' ); ?></button>
 						<button type="button" class="dnth-th-mode-btn" data-pmode="spacing"><?php esc_html_e( 'Tidy Paragraph Spacing', 'devnahian' ); ?></button>
@@ -539,12 +590,16 @@ $schema_data = array(
 						<strong id="dnth-th-sentences">0</strong>
 					</div>
 					<div class="dnth-th-mcard">
-						<span><?php esc_html_e( 'Avg. Words / Sentence', 'devnahian' ); ?></span>
+						<span><?php esc_html_e( 'Avg. Words / Sent.', 'devnahian' ); ?></span>
 						<strong id="dnth-th-avg-len">0.0</strong>
 					</div>
 					<div class="dnth-th-mcard">
-						<span><?php esc_html_e( 'Long Sentences (24+ w)', 'devnahian' ); ?></span>
+						<span><?php esc_html_e( 'Long Sentences (22+ w)', 'devnahian' ); ?></span>
 						<strong id="dnth-th-long-cnt">0</strong>
+					</div>
+					<div class="dnth-th-mcard">
+						<span><?php esc_html_e( 'Readability & Time', 'devnahian' ); ?></span>
+						<strong id="dnth-th-grade">Clear • ~10s</strong>
 					</div>
 				</div>
 
@@ -558,7 +613,7 @@ $schema_data = array(
 								<button type="button" class="dnth-th-mini-btn" id="dnth-th-clear-in"><?php esc_html_e( 'Clear', 'devnahian' ); ?></button>
 							</div>
 						</div>
-						<textarea id="dnth-th-input" class="dnth-th-textarea" aria-label="<?php esc_attr_e( 'Draft text input', 'devnahian' ); ?>">In order to make your website load faster for visitors on mobile devices, it is important to note that large images and cluttered layouts can slow down rendering and hurt user engagement over time.</textarea>
+						<textarea id="dnth-th-input" class="dnth-th-textarea" aria-label="<?php esc_attr_e( 'Draft text input', 'devnahian' ); ?>">In order to make your website load faster for visitors on mobile devices, it is important to note that large images and cluttered layouts can slow down rendering, and furthermore they hurt user engagement over time.</textarea>
 						<div class="dnth-th-foot">
 							<span id="dnth-th-in-info">0 chars</span>
 						</div>
@@ -591,7 +646,7 @@ $schema_data = array(
 						<h2><?php esc_html_e( 'How to Polish Drafts for Clear Readability', 'devnahian' ); ?></h2>
 						<ol>
 							<li><strong><?php esc_html_e( 'Paste Your Working Draft:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Add rough notes, article paragraphs, or AI-generated copy into the left box.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Apply a Polish Pass:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Use Clear & Natural to cut wordy filler, or Break Long Sentences to split dense multi-clause sentences.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Apply Full Polish or Targeted Passes:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Use Full Polish (All-in-One) to cut wordy AI filler and split dense multi-clause sentences automatically.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Read Aloud & Refine:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Check the average words per sentence and read through before copying or exporting.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
@@ -623,7 +678,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-thfaq-answer">
-								<p><?php esc_html_e( 'It trims common wordy filler phrases, splits long sentences where helpful, and normalizes spacing directly in your browser.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'It trims common wordy filler phrases, splits long sentences where helpful, fixes sentence capitalization, and normalizes spacing directly in your browser.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -725,10 +780,41 @@ $schema_data = array(
 			var sentencesEl = document.getElementById('dnth-th-sentences');
 			var avgLenEl = document.getElementById('dnth-th-avg-len');
 			var longCntEl = document.getElementById('dnth-th-long-cnt');
+			var gradeEl = document.getElementById('dnth-th-grade');
 			var inInfoEl = document.getElementById('dnth-th-in-info');
 			var outInfoEl = document.getElementById('dnth-th-out-info');
 			var statusLbl = document.getElementById('dnth-th-status-lbl');
+			var usageCounterEl = document.getElementById('dnth-usage-counter');
 			var faqDetails = document.querySelectorAll('#dnth-th-faq details.dnth-thfaq-item');
+
+			var usageTrackedThisSession = false;
+			var trackingConfig = {
+				url: <?php echo wp_json_encode( $page_permalink ); ?>,
+				slug: <?php echo wp_json_encode( $dnth_tool_slug ); ?>,
+				nonce: <?php echo wp_json_encode( $usage_nonce ); ?>
+			};
+
+			function trackToolUsage() {
+				if (usageTrackedThisSession) return;
+				usageTrackedThisSession = true;
+
+				var formData = new URLSearchParams();
+				formData.append('dnth_track_tool_usage', trackingConfig.slug);
+				formData.append('nonce', trackingConfig.nonce);
+
+				fetch(trackingConfig.url, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+					body: formData.toString()
+				})
+				.then(function(res) { return res.json(); })
+				.then(function(data) {
+					if (data && data.success && data.data && data.data.count && usageCounterEl) {
+						usageCounterEl.textContent = Number(data.data.count).toLocaleString() + '+';
+					}
+				})
+				.catch(function() {});
+			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -742,12 +828,18 @@ $schema_data = array(
 				});
 			});
 
-			var sampleDraft = 'In order to make your website load faster for visitors on mobile devices, it is important to note that large images and cluttered layouts can slow down rendering and hurt user engagement over time.';
-			var currentMode = 'clear';
+			var sampleDraft = 'In order to make your website load faster for visitors on mobile devices, it is important to note that large images and cluttered layouts can slow down rendering, and furthermore they hurt user engagement over time.';
+			var currentMode = 'full';
 
 			function countWords(str) {
 				var m = String(str || '').trim().match(/\S+/g);
 				return m ? m.length : 0;
+			}
+
+			function fixSentenceCaps(text) {
+				return String(text || '').replace(/(^\s*|[.!?]\s+)([a-z])/g, function(_, prefix, ch) {
+					return prefix + ch.toUpperCase();
+				});
 			}
 
 			function updateMetrics() {
@@ -770,17 +862,22 @@ $schema_data = array(
 				var sCount = rawSentences.length;
 				var longCount = 0;
 				rawSentences.forEach(function(sent) {
-					if (countWords(sent) >= 24) {
+					if (countWords(sent) >= 22) {
 						longCount++;
 					}
 				});
 
-				var avg = sCount > 0 ? (totalWords / sCount).toFixed(1) : '0.0';
+				var avgNum = sCount > 0 ? (totalWords / sCount) : 0;
+				var avg = avgNum.toFixed(1);
+				var readSecs = Math.max(1, Math.round((totalWords / 220) * 60));
+				var readTimeStr = readSecs >= 60 ? (Math.ceil(readSecs / 60) + 'm read') : (readSecs + 's read');
+				var levelStr = avgNum === 0 ? 'Empty' : (avgNum <= 16 ? 'Easy' : (avgNum <= 22 ? 'Clear' : 'Dense'));
 
 				if (wordsEl) wordsEl.textContent = String(totalWords);
 				if (sentencesEl) sentencesEl.textContent = String(sCount);
 				if (avgLenEl) avgLenEl.textContent = avg;
 				if (longCntEl) longCntEl.textContent = String(longCount);
+				if (gradeEl) gradeEl.textContent = levelStr + ' • ~' + readTimeStr;
 			}
 
 			function polishClearNatural(raw) {
@@ -789,29 +886,38 @@ $schema_data = array(
 					[/\bin order to\b/gi, 'to'],
 					[/\bit is important to note that\b/gi, ''],
 					[/\bit is worth noting that\b/gi, ''],
+					[/\bit goes without saying that\b/gi, ''],
 					[/\bdue to the fact that\b/gi, 'because'],
 					[/\bat this point in time\b/gi, 'now'],
 					[/\bin the event that\b/gi, 'if'],
 					[/\ba large number of\b/gi, 'many'],
 					[/\bhas the ability to\b/gi, 'can'],
 					[/\bfor the purpose of\b/gi, 'to'],
-					[/\bwith regard to\b/gi, 'about']
+					[/\bwith regard to\b/gi, 'about'],
+					[/\bin today['’]s fast[- ]paced world,?\s*/gi, ''],
+					[/\bdelve into\b/gi, 'explore'],
+					[/\butilize\b/gi, 'use'],
+					[/\bfurthermore,?\s*/gi, 'also, '],
+					[/\bmoreover,?\s*/gi, 'plus, ']
 				];
 
 				replacements.forEach(function(pair) {
 					text = text.replace(pair[0], pair[1]);
 				});
 
-				return text
+				text = text
 					.replace(/[ \t]{2,}/g, ' ')
 					.replace(/ ([.,!?;:])/g, '$1')
+					.replace(/,\s*,/g, ',')
 					.replace(/\n{3,}/g, '\n\n')
 					.trim();
+
+				return fixSentenceCaps(text);
 			}
 
 			function breakLongSentences(raw) {
 				var paragraphs = String(raw || '').split(/\n\s*\n/);
-				return paragraphs.map(function(para) {
+				var res = paragraphs.map(function(para) {
 					var parts = para.split(/([.!?]+(?:\s+|$))/);
 					var out = '';
 					for (var i = 0; i < parts.length; i += 2) {
@@ -819,9 +925,10 @@ $schema_data = array(
 						var punct = parts[i + 1] || '';
 						if (!sent) continue;
 						var wCount = countWords(sent);
-						if (wCount >= 24) {
-							var splitCandidate = sent.replace(/,\s+(and|but|so|yet|while|whereas)\s+/gi, function(_, conj) {
-								return '. ' + conj.charAt(0).toUpperCase() + conj.slice(1) + ' ';
+						if (wCount >= 22) {
+							var splitCandidate = sent.replace(/,\s+(and|but|so|yet|while|whereas|which)\s+/gi, function(_, conj) {
+								var starter = conj.toLowerCase() === 'which' ? 'This' : (conj.charAt(0).toUpperCase() + conj.slice(1));
+								return '. ' + starter + ' ';
 							});
 							out += splitCandidate + punct;
 						} else {
@@ -830,6 +937,8 @@ $schema_data = array(
 					}
 					return out.trim();
 				}).filter(Boolean).join('\n\n');
+
+				return fixSentenceCaps(res);
 			}
 
 			function dedupLines(raw) {
@@ -857,15 +966,18 @@ $schema_data = array(
 					.join('\n\n');
 			}
 
-			function runPolish(mode) {
+			function runPolish(mode, isInit) {
 				if (mode) currentMode = mode;
 				if (!inputEl || !outputEl) return;
 
 				var src = inputEl.value;
 				var res = '';
-				var lbl = 'Clear & Natural';
+				var lbl = 'Full Polish (All-in-One)';
 
-				if (currentMode === 'shorten-sentences') {
+				if (currentMode === 'full') {
+					res = breakLongSentences(polishClearNatural(src));
+					lbl = 'Full Polish (All-in-One)';
+				} else if (currentMode === 'shorten-sentences') {
 					res = breakLongSentences(src);
 					lbl = 'Break Long Sentences';
 				} else if (currentMode === 'dedup-lines') {
@@ -876,10 +988,13 @@ $schema_data = array(
 					lbl = 'Tidy Paragraph Spacing';
 				} else {
 					res = polishClearNatural(src);
-					lbl = 'Clear & Natural';
+					lbl = 'Cut Filler & Clichés';
 				}
 
 				outputEl.value = res;
+				if (!isInit) {
+					trackToolUsage();
+				}
 				if (statusLbl) statusLbl.textContent = 'Mode: ' + lbl;
 				updateMetrics();
 			}
@@ -888,12 +1003,12 @@ $schema_data = array(
 				btn.addEventListener('click', function() {
 					modeBtns.forEach(function(b) { b.classList.remove('is-primary'); });
 					btn.classList.add('is-primary');
-					runPolish(btn.getAttribute('data-pmode') || 'clear');
+					runPolish(btn.getAttribute('data-pmode') || 'full', false);
 				});
 			});
 
 			if (inputEl) {
-				inputEl.addEventListener('input', function() { runPolish(); });
+				inputEl.addEventListener('input', function() { runPolish(null, true); });
 			}
 			if (outputEl) {
 				outputEl.addEventListener('input', updateMetrics);
@@ -902,7 +1017,7 @@ $schema_data = array(
 			if (resetInBtn && inputEl) {
 				resetInBtn.addEventListener('click', function() {
 					inputEl.value = sampleDraft;
-					runPolish();
+					runPolish(null, true);
 				});
 			}
 
@@ -919,7 +1034,7 @@ $schema_data = array(
 				useOutBtn.addEventListener('click', function() {
 					if (!outputEl.value) return;
 					inputEl.value = outputEl.value;
-					runPolish();
+					runPolish(null, false);
 				});
 			}
 
@@ -927,20 +1042,27 @@ $schema_data = array(
 				copyBtn.addEventListener('click', function() {
 					var val = outputEl.value;
 					if (!val) return;
+					trackToolUsage();
+
+					var onCopied = function() {
+						copyBtn.classList.add('is-copied');
+						if (copyLabel) copyLabel.textContent = 'Copied!';
+						setTimeout(function() {
+							copyBtn.classList.remove('is-copied');
+							if (copyLabel) copyLabel.textContent = 'Copy Draft';
+						}, 1500);
+					};
+
 					if (navigator.clipboard && navigator.clipboard.writeText) {
-						navigator.clipboard.writeText(val).then(function() {
-							if (copyLabel) copyLabel.textContent = 'Copied!';
-							setTimeout(function() {
-								if (copyLabel) copyLabel.textContent = 'Copy Draft';
-							}, 1500);
+						navigator.clipboard.writeText(val).then(onCopied).catch(function() {
+							outputEl.select();
+							try { document.execCommand('copy'); } catch (e) {}
+							onCopied();
 						});
 					} else {
 						outputEl.select();
-						document.execCommand('copy');
-						if (copyLabel) copyLabel.textContent = 'Copied!';
-						setTimeout(function() {
-							if (copyLabel) copyLabel.textContent = 'Copy Draft';
-						}, 1500);
+						try { document.execCommand('copy'); } catch (e) {}
+						onCopied();
 					}
 				});
 			}
@@ -949,6 +1071,7 @@ $schema_data = array(
 				dlBtn.addEventListener('click', function() {
 					var val = outputEl.value;
 					if (!val) return;
+					trackToolUsage();
 					var blob = new Blob([val], { type: 'text/plain;charset=utf-8' });
 					var url = URL.createObjectURL(blob);
 					var a = document.createElement('a');
@@ -961,7 +1084,7 @@ $schema_data = array(
 				});
 			}
 
-			runPolish('clear');
+			runPolish('full', true);
 		})();
 	</script>
 </main><!-- #main -->

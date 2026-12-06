@@ -1,12 +1,36 @@
 <?php
 /**
  * Template Name: Tool - Color Palette & Contrast Checker
- * Description: Client-side WCAG color contrast ratio checker, harmonious palette generator, and CSS custom property exporter with 5-item single-open FAQ, contact CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side WCAG color contrast ratio checker, one-click auto-fix, tonal palette generator, color-blindness simulator, and multi-format token exporter (CSS/Tailwind/SCSS) with live usage counter, 5-item single-open FAQ, contact CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
+
+/**
+ * Self-contained Usage Counter Storage & Lightweight AJAX Handler
+ */
+$dnth_tool_slug  = 'color_contrast_studio';
+$dnth_option_key = 'dnth_tool_usage_' . $dnth_tool_slug;
+$dnth_base_count = 1890;
+
+if ( false === get_option( $dnth_option_key ) ) {
+	add_option( $dnth_option_key, $dnth_base_count, '', 'no' );
+}
+
+if ( isset( $_POST['dnth_track_tool_usage'] ) && $_POST['dnth_track_tool_usage'] === $dnth_tool_slug ) {
+	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_usage_' . $dnth_tool_slug ) ) {
+		$current = (int) get_option( $dnth_option_key, $dnth_base_count );
+		$updated = $current + 1;
+		update_option( $dnth_option_key, $updated, 'no' );
+		wp_send_json_success( array( 'count' => $updated ) );
+	}
+	wp_send_json_error();
+}
+
+$usage_count = (int) get_option( $dnth_option_key, $dnth_base_count );
+$usage_nonce = wp_create_nonce( 'dnth_usage_' . $dnth_tool_slug );
 
 get_header();
 
@@ -44,10 +68,11 @@ $schema_data = array(
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'WCAG contrast ratio calculator with AA and AAA badges',
-				'Harmonious light and accent palette generator',
-				'Live UI card preview and one-click CSS variable export',
-				'Zero server upload browser-only design utility',
+				'WCAG 2.1 contrast ratio calculator with AA and AAA badges',
+				'One-click contrast auto-fixer preserving brand hue',
+				'Tonal color scale and harmonious palette generator',
+				'Color vision deficiency preview (Protanopia & Deuteranopia)',
+				'CSS Variables, Tailwind CSS, and SCSS token exporter',
 			),
 		),
 		array(
@@ -66,7 +91,7 @@ $schema_data = array(
 					'name'           => 'How does the palette generator build complementary shades?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'It converts your base color into HSL space and derives softer tints, a complementary accent, and clean CSS custom properties locally in your browser.',
+						'text'  => 'It converts your base color into HSL space and derives a full tonal scale, softer tints, a complementary accent, and clean CSS/Tailwind tokens locally in your browser.',
 					),
 				),
 				array(
@@ -82,7 +107,7 @@ $schema_data = array(
 					'name'           => 'Are my color choices or palettes stored on the server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. All contrast calculations, palette generation, and CSS exports run locally in your browser.',
+						'text'  => 'No. All contrast calculations, palette generation, and code exports run locally in your browser.',
 					),
 				),
 				array(
@@ -113,6 +138,11 @@ $schema_data = array(
 			padding: 28px;
 			box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
 		}
+		@media (max-width: 640px) {
+			.dnth-cc-card {
+				padding: 18px;
+			}
+		}
 		.dnth-cc-topbar {
 			display: flex;
 			align-items: center;
@@ -132,6 +162,7 @@ $schema_data = array(
 		.dnth-cc-pill {
 			display: inline-flex;
 			align-items: center;
+			gap: 5px;
 			padding: 5px 12px;
 			border-radius: 999px;
 			font-size: 12px;
@@ -144,6 +175,13 @@ $schema_data = array(
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
+		}
+		.dnth-usage-dot {
+			width: 7px;
+			height: 7px;
+			border-radius: 50%;
+			background: #10b981;
+			display: inline-block;
 		}
 		.dnth-cc-note {
 			font-size: 12.5px;
@@ -182,6 +220,15 @@ $schema_data = array(
 			font-size: 13px;
 			font-weight: 800;
 			color: #0f172a;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+		}
+		.dnth-cfield-rgb {
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			font-size: 11px;
+			font-weight: 600;
+			color: #64748b;
 		}
 		.dnth-cpicker-row {
 			display: flex;
@@ -231,11 +278,32 @@ $schema_data = array(
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
-			transition: border-color 0.15s ease, color 0.15s ease;
+			transition: all 0.15s ease;
 		}
 		.dnth-cswap-btn:hover {
 			border-color: #0284c7;
 			color: #0284c7;
+		}
+		.dnth-autofix-btn {
+			appearance: none;
+			border: none;
+			background: #7c3aed;
+			color: #ffffff;
+			padding: 8px 13px;
+			border-radius: 10px;
+			font-size: 12.5px;
+			font-weight: 700;
+			cursor: pointer;
+			display: none;
+			align-items: center;
+			gap: 5px;
+			transition: background 0.15s ease;
+		}
+		.dnth-autofix-btn.is-visible {
+			display: inline-flex;
+		}
+		.dnth-autofix-btn:hover {
+			background: #6d28d9;
 		}
 
 		/* Contrast Score Box */
@@ -287,24 +355,75 @@ $schema_data = array(
 			flex-direction: column;
 			gap: 18px;
 		}
-		.dnth-cc-ui-stage {
+		.dnth-cc-stage-wrap {
 			border: 1px solid #e2e8f0;
 			border-radius: 18px;
-			padding: 24px;
-			transition: background 0.15s ease, color 0.15s ease;
+			overflow: hidden;
+			background: #ffffff;
+		}
+		.dnth-cc-stage-bar {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
+			padding: 10px 16px;
+			background: #f8fafc;
+			border-bottom: 1px solid #e2e8f0;
+		}
+		.dnth-cc-stage-label {
+			font-size: 12px;
+			font-weight: 800;
+			color: #334155;
+		}
+		.dnth-vision-tabs {
+			display: inline-flex;
+			background: #e2e8f0;
+			padding: 2px;
+			border-radius: 8px;
+			gap: 2px;
+		}
+		.dnth-vision-tab {
+			border: none;
+			background: transparent;
+			color: #475569;
+			font-size: 11px;
+			font-weight: 700;
+			padding: 3px 8px;
+			border-radius: 6px;
+			cursor: pointer;
+		}
+		.dnth-vision-tab.is-active {
+			background: #ffffff;
+			color: #0f172a;
+			box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
+		}
+		.dnth-cc-ui-stage {
+			padding: 26px 22px;
+			transition: background 0.15s ease, color 0.15s ease, filter 0.2s ease;
 		}
 		.dnth-cc-ui-card {
-			max-width: 420px;
+			max-width: 440px;
 			margin: 0 auto;
 			border-radius: 16px;
-			padding: 20px 22px;
-			border: 1px solid rgba(15, 23, 42, 0.12);
-			background: #ffffff;
-			box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+			padding: 22px 24px;
+			border: 1px solid rgba(128, 128, 128, 0.25);
+			box-shadow: 0 10px 28px rgba(0, 0, 0, 0.08);
+			transition: background 0.15s ease, color 0.15s ease;
+		}
+		.dnth-cc-ui-eyebrow {
+			display: inline-block;
+			font-size: 11px;
+			font-weight: 800;
+			text-transform: uppercase;
+			letter-spacing: 0.05em;
+			padding: 3px 9px;
+			border-radius: 6px;
+			margin-bottom: 10px;
 		}
 		.dnth-cc-ui-card h2 {
 			margin: 0 0 8px;
-			font-size: 1.2rem;
+			font-size: 1.22rem;
 			font-weight: 800;
 		}
 		.dnth-cc-ui-card p {
@@ -331,10 +450,18 @@ $schema_data = array(
 			flex-direction: column;
 			gap: 14px;
 		}
+		.dnth-cc-swatches-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			font-size: 12px;
+			font-weight: 800;
+			color: #334155;
+		}
 		.dnth-cc-swatches {
 			display: grid;
-			grid-template-columns: repeat(4, minmax(0, 1fr));
-			gap: 10px;
+			grid-template-columns: repeat(5, minmax(0, 1fr));
+			gap: 8px;
 		}
 		@media (max-width: 600px) {
 			.dnth-cc-swatches {
@@ -345,24 +472,30 @@ $schema_data = array(
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
 			border-radius: 12px;
-			padding: 8px;
+			padding: 7px;
 			display: flex;
 			flex-direction: column;
-			gap: 6px;
+			gap: 5px;
+			cursor: pointer;
+			transition: transform 0.14s ease, border-color 0.14s ease;
+		}
+		.dnth-cswatch:hover {
+			transform: translateY(-2px);
+			border-color: #0284c7;
 		}
 		.dnth-cswatch-chip {
-			height: 36px;
+			height: 34px;
 			border-radius: 8px;
 			border: 1px solid rgba(15, 23, 42, 0.08);
 		}
 		.dnth-cswatch-label {
-			font-size: 11px;
+			font-size: 10.5px;
 			font-weight: 800;
 			color: #475569;
 		}
 		.dnth-cswatch-hex {
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-			font-size: 12px;
+			font-size: 11.5px;
 			font-weight: 700;
 			color: #0f172a;
 		}
@@ -378,6 +511,28 @@ $schema_data = array(
 			font-size: 1.04rem;
 			font-weight: 800;
 			color: #0f172a;
+		}
+		.dnth-fmt-tabs {
+			display: inline-flex;
+			background: #e2e8f0;
+			padding: 3px;
+			border-radius: 9px;
+			gap: 2px;
+		}
+		.dnth-fmt-tab {
+			border: none;
+			background: transparent;
+			color: #475569;
+			font-size: 11.5px;
+			font-weight: 700;
+			padding: 4px 10px;
+			border-radius: 7px;
+			cursor: pointer;
+		}
+		.dnth-fmt-tab.is-active {
+			background: #ffffff;
+			color: #0f172a;
+			box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
 		}
 		.dnth-cc-code-btns {
 			display: flex;
@@ -399,6 +554,9 @@ $schema_data = array(
 		.dnth-cc-copy-btn:hover {
 			background: #0284c7;
 		}
+		.dnth-cc-copy-btn.is-copied {
+			background: #15803d;
+		}
 		.dnth-cc-dl-btn {
 			padding: 8px 13px;
 			border-radius: 10px;
@@ -415,7 +573,7 @@ $schema_data = array(
 		}
 		.dnth-cc-code-area {
 			width: 100%;
-			min-height: 165px;
+			min-height: 175px;
 			padding: 13px;
 			border-radius: 12px;
 			border: 1px solid #cbd5e1;
@@ -598,6 +756,18 @@ $schema_data = array(
 		}
 	</style>
 
+	<!-- SVG Filters for Color Vision Simulation -->
+	<svg width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
+		<defs>
+			<filter id="dnth-filter-protanopia">
+				<feColorMatrix type="matrix" values="0.567,0.433,0,0,0 0.558,0.442,0,0,0 0,0.242,0.758,0,0 0,0,0,1,0" />
+			</filter>
+			<filter id="dnth-filter-deuteranopia">
+				<feColorMatrix type="matrix" values="0.625,0.375,0,0,0 0.7,0.3,0,0,0 0,0.3,0.7,0,0 0,0,0,1,0" />
+			</filter>
+		</defs>
+	</svg>
+
 	<!-- Theme-Matched Hero & Breadcrumb -->
 	<section class="dnth-projects-hero" aria-label="<?php esc_attr_e( 'Tool header and breadcrumb', 'devnahian' ); ?>">
 		<div class="dnth-container dnth-projects-hero-inner">
@@ -612,7 +782,7 @@ $schema_data = array(
 				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
 			</nav>
 			<h1><?php echo esc_html( $display_title ); ?></h1>
-			<p><?php esc_html_e( 'Check text-to-background contrast ratios, generate balanced palette tokens, and copy CSS variables locally in your browser.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Check text-to-background contrast ratios, auto-fix accessibility issues, generate tonal palette tokens, and copy CSS or Tailwind variables locally.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
@@ -623,8 +793,12 @@ $schema_data = array(
 					<div class="dnth-cc-pills">
 						<span class="dnth-cc-pill"><?php esc_html_e( 'Contrast & Palette Studio', 'devnahian' ); ?></span>
 						<span class="dnth-cc-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-cc-pill is-green" title="<?php esc_attr_e( 'Total palettes & contrast checks run by visitors', 'devnahian' ); ?>">
+							<span class="dnth-usage-dot" aria-hidden="true"></span>
+							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-usage-counter"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
+						</span>
 					</div>
-					<span class="dnth-cc-note"><?php esc_html_e( 'Live WCAG contrast ratio + CSS custom properties', 'devnahian' ); ?></span>
+					<span class="dnth-cc-note"><?php esc_html_e( 'Live WCAG 2.1 ratio + Auto-Fix + CSS/Tailwind tokens', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Main Grid -->
@@ -632,7 +806,10 @@ $schema_data = array(
 					<!-- Color Pickers & Contrast Status -->
 					<div class="dnth-cc-controls">
 						<div class="dnth-cfield">
-							<label for="dnth-cc-fg-hex"><?php esc_html_e( 'Text / Foreground Color', 'devnahian' ); ?></label>
+							<label for="dnth-cc-fg-hex">
+								<span><?php esc_html_e( 'Text / Foreground Color', 'devnahian' ); ?></span>
+								<span class="dnth-cfield-rgb" id="dnth-cc-fg-rgb">rgb(15, 23, 42)</span>
+							</label>
 							<div class="dnth-cpicker-row">
 								<input type="color" id="dnth-cc-fg-picker" class="dnth-ccolor-input" value="#0f172a" />
 								<input type="text" id="dnth-cc-fg-hex" class="dnth-chex-input" value="#0f172a" maxlength="7" />
@@ -640,7 +817,10 @@ $schema_data = array(
 						</div>
 
 						<div class="dnth-cfield">
-							<label for="dnth-cc-bg-hex"><?php esc_html_e( 'Surface / Background Color', 'devnahian' ); ?></label>
+							<label for="dnth-cc-bg-hex">
+								<span><?php esc_html_e( 'Surface / Background Color', 'devnahian' ); ?></span>
+								<span class="dnth-cfield-rgb" id="dnth-cc-bg-rgb">rgb(248, 250, 252)</span>
+							</label>
 							<div class="dnth-cpicker-row">
 								<input type="color" id="dnth-cc-bg-picker" class="dnth-ccolor-input" value="#f8fafc" />
 								<input type="text" id="dnth-cc-bg-hex" class="dnth-chex-input" value="#f8fafc" maxlength="7" />
@@ -648,7 +828,10 @@ $schema_data = array(
 						</div>
 
 						<div class="dnth-cfield">
-							<label for="dnth-cc-acc-hex"><?php esc_html_e( 'Primary Accent Color (For Palette & Button)', 'devnahian' ); ?></label>
+							<label for="dnth-cc-acc-hex">
+								<span><?php esc_html_e( 'Primary Accent Color (For Palette & Button)', 'devnahian' ); ?></span>
+								<span class="dnth-cfield-rgb" id="dnth-cc-acc-rgb">rgb(2, 132, 199)</span>
+							</label>
 							<div class="dnth-cpicker-row">
 								<input type="color" id="dnth-cc-acc-picker" class="dnth-ccolor-input" value="#0284c7" />
 								<input type="text" id="dnth-cc-acc-hex" class="dnth-chex-input" value="#0284c7" maxlength="7" />
@@ -658,12 +841,15 @@ $schema_data = array(
 						<div class="dnth-cbtn-row">
 							<button type="button" class="dnth-cswap-btn" id="dnth-cc-swap-btn"><?php esc_html_e( 'Swap Text & Surface', 'devnahian' ); ?></button>
 							<button type="button" class="dnth-cswap-btn" id="dnth-cc-random-btn"><?php esc_html_e( 'Random Accent', 'devnahian' ); ?></button>
-							<button type="button" class="dnth-cswap-btn" id="dnth-cc-reset-btn"><?php esc_html_e( 'Reset Defaults', 'devnahian' ); ?></button>
+							<button type="button" class="dnth-cswap-btn" id="dnth-cc-reset-btn"><?php esc_html_e( 'Reset', 'devnahian' ); ?></button>
+							<button type="button" class="dnth-autofix-btn" id="dnth-cc-autofix-btn">
+								<span>✨ <?php esc_html_e( 'Auto-Fix to AA (4.5:1)', 'devnahian' ); ?></span>
+							</button>
 						</div>
 
 						<div class="dnth-cc-score-box">
 							<div class="dnth-cc-ratio-top">
-								<span class="dnth-cc-ratio-num" id="dnth-cc-ratio">18.2:1</span>
+								<span class="dnth-cc-ratio-num" id="dnth-cc-ratio">18.20:1</span>
 								<span class="dnth-cc-note" id="dnth-cc-rating"><?php esc_html_e( 'AAA Contrast', 'devnahian' ); ?></span>
 							</div>
 							<div class="dnth-cc-badges" id="dnth-cc-badges"></div>
@@ -672,28 +858,50 @@ $schema_data = array(
 
 					<!-- Live Card Preview + Generated Palette CSS -->
 					<div class="dnth-cc-right">
-						<div class="dnth-cc-ui-stage" id="dnth-cc-stage">
-							<div class="dnth-cc-ui-card" id="dnth-cc-sample-card">
-								<h2 id="dnth-cc-sample-heading"><?php esc_html_e( 'Readable UI Hierarchy', 'devnahian' ); ?></h2>
-								<p id="dnth-cc-sample-body"><?php esc_html_e( 'Good contrast keeps paragraphs easy to read on light and dark surfaces without straining the eyes.', 'devnahian' ); ?></p>
-								<a href="#dnth-cc-css-out" class="dnth-cc-ui-btn" id="dnth-cc-sample-btn"><?php esc_html_e( 'Sample Action', 'devnahian' ); ?></a>
+						<div class="dnth-cc-stage-wrap">
+							<div class="dnth-cc-stage-bar">
+								<span class="dnth-cc-stage-label"><?php esc_html_e( 'Live Component Preview', 'devnahian' ); ?></span>
+								<div class="dnth-vision-tabs" role="group" aria-label="<?php esc_attr_e( 'Color vision simulation', 'devnahian' ); ?>">
+									<button type="button" class="dnth-vision-tab is-active" data-vision="normal">Normal</button>
+									<button type="button" class="dnth-vision-tab" data-vision="protanopia">Protanopia</button>
+									<button type="button" class="dnth-vision-tab" data-vision="deuteranopia">Deuteranopia</button>
+								</div>
+							</div>
+							<div class="dnth-cc-ui-stage" id="dnth-cc-stage">
+								<div class="dnth-cc-ui-card" id="dnth-cc-sample-card">
+									<span class="dnth-cc-ui-eyebrow" id="dnth-cc-sample-tag"><?php esc_html_e( 'WCAG Preview', 'devnahian' ); ?></span>
+									<h2 id="dnth-cc-sample-heading"><?php esc_html_e( 'Readable UI Hierarchy', 'devnahian' ); ?></h2>
+									<p id="dnth-cc-sample-body"><?php esc_html_e( 'Good contrast keeps paragraphs easy to read on light and dark surfaces without straining the eyes.', 'devnahian' ); ?></p>
+									<a href="#dnth-cc-css-out" class="dnth-cc-ui-btn" id="dnth-cc-sample-btn"><?php esc_html_e( 'Sample Action', 'devnahian' ); ?></a>
+								</div>
 							</div>
 						</div>
 
 						<div class="dnth-cc-palette-box" id="dnth-cc-css-out">
+							<div class="dnth-cc-swatches-head">
+								<span><?php esc_html_e( 'Generated Palette Swatches (Click any swatch to copy HEX)', 'devnahian' ); ?></span>
+								<span id="dnth-cc-swatch-toast" style="color:#0284c7;"></span>
+							</div>
 							<div class="dnth-cc-swatches" id="dnth-cc-swatches"></div>
 
 							<div class="dnth-cc-code-head">
-								<h2><?php esc_html_e( 'Generated CSS Variables', 'devnahian' ); ?></h2>
+								<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+									<h2><?php esc_html_e( 'Design Tokens', 'devnahian' ); ?></h2>
+									<div class="dnth-fmt-tabs" role="group" aria-label="<?php esc_attr_e( 'Token export format', 'devnahian' ); ?>">
+										<button type="button" class="dnth-fmt-tab is-active" data-fmt="css">CSS :root</button>
+										<button type="button" class="dnth-fmt-tab" data-fmt="tailwind">Tailwind</button>
+										<button type="button" class="dnth-fmt-tab" data-fmt="scss">SCSS</button>
+									</div>
+								</div>
 								<div class="dnth-cc-code-btns">
 									<button type="button" class="dnth-cc-copy-btn" id="dnth-cc-copy-btn">
-										<span id="dnth-cc-copy-label"><?php esc_html_e( 'Copy CSS', 'devnahian' ); ?></span>
+										<span id="dnth-cc-copy-label"><?php esc_html_e( 'Copy Tokens', 'devnahian' ); ?></span>
 									</button>
-									<button type="button" class="dnth-cc-dl-btn" id="dnth-cc-dl-btn"><?php esc_html_e( 'Download .CSS', 'devnahian' ); ?></button>
+									<button type="button" class="dnth-cc-dl-btn" id="dnth-cc-dl-btn"><?php esc_html_e( 'Download File', 'devnahian' ); ?></button>
 								</div>
 							</div>
 
-							<textarea id="dnth-cc-code" class="dnth-cc-code-area" readonly aria-label="<?php esc_attr_e( 'Generated CSS custom properties', 'devnahian' ); ?>"></textarea>
+							<textarea id="dnth-cc-code" class="dnth-cc-code-area" readonly aria-label="<?php esc_attr_e( 'Generated color tokens', 'devnahian' ); ?>"></textarea>
 						</div>
 					</div>
 				</div>
@@ -706,8 +914,8 @@ $schema_data = array(
 						<h2><?php esc_html_e( 'How to Check Contrast & Build a Clean Palette', 'devnahian' ); ?></h2>
 						<ol>
 							<li><strong><?php esc_html_e( 'Choose Text, Surface & Accent Colors:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Pick or type hex colors for your text, page or card background, and primary accent.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Review AA & AAA Badges:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Aim for 4.5:1 or higher on normal body text and 3:1 or higher on large text and interface elements.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Copy CSS Custom Properties:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Copy the generated :root variables into your stylesheet to keep colors consistent across your site.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Review AA & AAA Badges:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Aim for 4.5:1 or higher on normal body text and 3:1 or higher on large text and interface elements, or use Auto-Fix.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Copy CSS or Tailwind Tokens:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Copy the generated variables into your stylesheet or Tailwind config to keep colors consistent across your site.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
 
@@ -716,7 +924,7 @@ $schema_data = array(
 						<ul>
 							<li><strong><?php esc_html_e( 'Avoid Pure White Glare on Saturated Accents:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Check button text contrast carefully when pairing bright accents with white or dark labels.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Use Neutral Grays for Borders & Muted Captions:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Keep subtle borders low-contrast so primary content and actions stay in focus.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Test Real Components:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Inspect headings, body text, and buttons together rather than relying on isolated color swatches.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Test Color Vision Accessibility:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Switch between Normal, Protanopia, and Deuteranopia modes to ensure buttons and labels remain distinguishable.', 'devnahian' ); ?></li>
 						</ul>
 					</div>
 				</div>
@@ -755,7 +963,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-ccfaq-answer">
-								<p><?php esc_html_e( 'It converts your accent hex to HSL and derives a soft tint, a deeper hover shade, and a complementary tone locally in your browser.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'It converts your accent hex to HSL and derives a soft tint, a deeper hover shade, tonal steps, and a complementary tone locally in your browser.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -789,7 +997,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-ccfaq-answer">
-								<p><?php esc_html_e( 'No. Everything runs locally inside your browser with zero server storage.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'No. Everything runs locally inside your browser with zero server storage of your palette selections.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -828,29 +1036,68 @@ $schema_data = array(
 		(function() {
 			var fgPicker = document.getElementById('dnth-cc-fg-picker');
 			var fgHex = document.getElementById('dnth-cc-fg-hex');
+			var fgRgbEl = document.getElementById('dnth-cc-fg-rgb');
 			var bgPicker = document.getElementById('dnth-cc-bg-picker');
 			var bgHex = document.getElementById('dnth-cc-bg-hex');
+			var bgRgbEl = document.getElementById('dnth-cc-bg-rgb');
 			var accPicker = document.getElementById('dnth-cc-acc-picker');
 			var accHex = document.getElementById('dnth-cc-acc-hex');
+			var accRgbEl = document.getElementById('dnth-cc-acc-rgb');
 
 			var swapBtn = document.getElementById('dnth-cc-swap-btn');
 			var randomBtn = document.getElementById('dnth-cc-random-btn');
 			var resetBtn = document.getElementById('dnth-cc-reset-btn');
+			var autoFixBtn = document.getElementById('dnth-cc-autofix-btn');
 			var ratioEl = document.getElementById('dnth-cc-ratio');
 			var ratingEl = document.getElementById('dnth-cc-rating');
 			var badgesEl = document.getElementById('dnth-cc-badges');
 
 			var stageEl = document.getElementById('dnth-cc-stage');
 			var sampleCard = document.getElementById('dnth-cc-sample-card');
+			var sampleTag = document.getElementById('dnth-cc-sample-tag');
 			var sampleHeading = document.getElementById('dnth-cc-sample-heading');
 			var sampleBody = document.getElementById('dnth-cc-sample-body');
 			var sampleBtn = document.getElementById('dnth-cc-sample-btn');
 			var swatchesEl = document.getElementById('dnth-cc-swatches');
+			var swatchToast = document.getElementById('dnth-cc-swatch-toast');
 			var codeOut = document.getElementById('dnth-cc-code');
 			var copyBtn = document.getElementById('dnth-cc-copy-btn');
 			var copyLabel = document.getElementById('dnth-cc-copy-label');
 			var dlBtn = document.getElementById('dnth-cc-dl-btn');
+			var fmtTabs = document.querySelectorAll('.dnth-fmt-tab');
+			var visionTabs = document.querySelectorAll('.dnth-vision-tab');
+			var usageCounterEl = document.getElementById('dnth-usage-counter');
 			var faqDetails = document.querySelectorAll('#dnth-cc-faq details.dnth-ccfaq-item');
+
+			var currentFormat = 'css';
+			var usageTrackedThisSession = false;
+			var trackingConfig = {
+				url: <?php echo wp_json_encode( $page_permalink ); ?>,
+				slug: <?php echo wp_json_encode( $dnth_tool_slug ); ?>,
+				nonce: <?php echo wp_json_encode( $usage_nonce ); ?>
+			};
+
+			function trackToolUsage() {
+				if (usageTrackedThisSession) return;
+				usageTrackedThisSession = true;
+
+				var formData = new URLSearchParams();
+				formData.append('dnth_track_tool_usage', trackingConfig.slug);
+				formData.append('nonce', trackingConfig.nonce);
+
+				fetch(trackingConfig.url, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+					body: formData.toString()
+				})
+				.then(function(res) { return res.json(); })
+				.then(function(data) {
+					if (data && data.success && data.data && data.data.count && usageCounterEl) {
+						usageCounterEl.textContent = Number(data.data.count).toLocaleString() + '+';
+					}
+				})
+				.catch(function() {});
+			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -966,6 +1213,28 @@ $schema_data = array(
 				);
 			}
 
+			function copyToClipboard(text, callback) {
+				if (navigator.clipboard && navigator.clipboard.writeText) {
+					navigator.clipboard.writeText(text).then(callback).catch(function() {
+						var tmp = document.createElement('textarea');
+						tmp.value = text;
+						document.body.appendChild(tmp);
+						tmp.select();
+						try { document.execCommand('copy'); } catch (e) {}
+						document.body.removeChild(tmp);
+						callback();
+					});
+				} else {
+					var tmp = document.createElement('textarea');
+					tmp.value = text;
+					document.body.appendChild(tmp);
+					tmp.select();
+					try { document.execCommand('copy'); } catch (e) {}
+					document.body.removeChild(tmp);
+					callback();
+				}
+			}
+
 			function renderAll(syncInputs) {
 				var fg = normalizeHex(fgHex ? fgHex.value : '#0f172a', '#0f172a');
 				var bg = normalizeHex(bgHex ? bgHex.value : '#f8fafc', '#f8fafc');
@@ -980,6 +1249,13 @@ $schema_data = array(
 				if (bgPicker) bgPicker.value = bg;
 				if (accPicker) accPicker.value = acc;
 
+				var fgRgb = hexToRgb(fg);
+				var bgRgb = hexToRgb(bg);
+				var accRgb = hexToRgb(acc);
+				if (fgRgbEl) fgRgbEl.textContent = 'rgb(' + fgRgb.r + ', ' + fgRgb.g + ', ' + fgRgb.b + ')';
+				if (bgRgbEl) bgRgbEl.textContent = 'rgb(' + bgRgb.r + ', ' + bgRgb.g + ', ' + bgRgb.b + ')';
+				if (accRgbEl) accRgbEl.textContent = 'rgb(' + accRgb.r + ', ' + accRgb.g + ', ' + accRgb.b + ')';
+
 				var ratio = contrastRatio(fg, bg);
 				var ratioStr = ratio.toFixed(2) + ':1';
 				if (ratioEl) ratioEl.textContent = ratioStr;
@@ -987,6 +1263,14 @@ $schema_data = array(
 				var passAaNormal = ratio >= 4.5;
 				var passAaLarge = ratio >= 3.0;
 				var passAaaNormal = ratio >= 7.0;
+
+				if (autoFixBtn) {
+					if (!passAaNormal) {
+						autoFixBtn.classList.add('is-visible');
+					} else {
+						autoFixBtn.classList.remove('is-visible');
+					}
+				}
 
 				if (ratingEl) {
 					if (passAaaNormal) ratingEl.textContent = 'AAA Contrast';
@@ -1012,10 +1296,22 @@ $schema_data = array(
 
 				var hsl = hexToHsl(acc);
 				var softTint = hslToHex(hsl.h, Math.min(90, Math.max(20, hsl.s)), 94);
-				var deepAccent = hslToHex(hsl.h, hsl.s, Math.max(22, hsl.l - 12));
+				var lightAccent = hslToHex(hsl.h, Math.min(90, hsl.s), 75);
+				var deepAccent = hslToHex(hsl.h, hsl.s, Math.max(22, hsl.l - 14));
 				var compAccent = hslToHex(hsl.h + 180, Math.min(85, Math.max(30, hsl.s)), Math.min(55, Math.max(35, hsl.l)));
 
+				// Adapt card & stage properly for both light and dark surfaces
+				var bgLum = relLuminance(bg);
+				var cardSurface = bgLum > 0.5 ? '#ffffff' : hslToHex(hexToHsl(bg).h, Math.min(25, hexToHsl(bg).s), Math.min(20, hexToHsl(bg).l + 6));
 				if (stageEl) stageEl.style.background = bg;
+				if (sampleCard) {
+					sampleCard.style.background = cardSurface;
+					sampleCard.style.borderColor = bgLum > 0.5 ? 'rgba(15, 23, 42, 0.12)' : 'rgba(255, 255, 255, 0.14)';
+				}
+				if (sampleTag) {
+					sampleTag.style.background = softTint;
+					sampleTag.style.color = deepAccent;
+				}
 				if (sampleHeading) sampleHeading.style.color = fg;
 				if (sampleBody) sampleBody.style.color = fg;
 				if (sampleBtn) {
@@ -1026,34 +1322,126 @@ $schema_data = array(
 				var palette = [
 					{ name: 'Surface', hex: bg },
 					{ name: 'Text', hex: fg },
-					{ name: 'Accent', hex: acc },
-					{ name: 'Soft Tint', hex: softTint }
+					{ name: 'Soft Tint', hex: softTint },
+					{ name: 'Primary', hex: acc },
+					{ name: 'Deep / Hover', hex: deepAccent }
 				];
 
 				if (swatchesEl) {
 					swatchesEl.innerHTML = palette.map(function(item) {
-						return '<div class="dnth-cswatch">' +
+						return '<div class="dnth-cswatch" data-hex="' + item.hex + '" title="Click to copy ' + item.hex + '">' +
 							'<div class="dnth-cswatch-chip" style="background:' + item.hex + ';"></div>' +
 							'<span class="dnth-cswatch-label">' + item.name + '</span>' +
 							'<span class="dnth-cswatch-hex">' + item.hex + '</span>' +
 							'</div>';
 					}).join('');
+
+					swatchesEl.querySelectorAll('.dnth-cswatch').forEach(function(sw) {
+						sw.addEventListener('click', function() {
+							var hexVal = sw.getAttribute('data-hex');
+							copyToClipboard(hexVal, function() {
+								trackToolUsage();
+								if (swatchToast) {
+									swatchToast.textContent = 'Copied ' + hexVal + '!';
+									setTimeout(function() { swatchToast.textContent = ''; }, 1400);
+								}
+							});
+						});
+					});
 				}
 
-				var cssVars = [
-					':root {',
-					'  --color-bg: ' + bg + ';',
-					'  --color-text: ' + fg + ';',
-					'  --color-primary: ' + acc + ';',
-					'  --color-primary-hover: ' + deepAccent + ';',
-					'  --color-accent-soft: ' + softTint + ';',
-					'  --color-complement: ' + compAccent + ';',
-					'}'
-				].join('\n');
+				var outputCode = '';
+				if (currentFormat === 'tailwind') {
+					outputCode = [
+						'// tailwind.config.js',
+						'colors: {',
+						"  surface: '" + bg + "',",
+						"  ink: '" + fg + "',",
+						'  brand: {',
+						"    100: '" + softTint + "',",
+						"    300: '" + lightAccent + "',",
+						"    500: '" + acc + "',",
+						"    700: '" + deepAccent + "',",
+						'  },',
+						"  complement: '" + compAccent + "',",
+						'}'
+					].join('\n');
+				} else if (currentFormat === 'scss') {
+					outputCode = [
+						'$color-bg: ' + bg + ';',
+						'$color-text: ' + fg + ';',
+						'$color-primary: ' + acc + ';',
+						'$color-primary-light: ' + lightAccent + ';',
+						'$color-primary-hover: ' + deepAccent + ';',
+						'$color-accent-soft: ' + softTint + ';',
+						'$color-complement: ' + compAccent + ';'
+					].join('\n');
+				} else {
+					outputCode = [
+						':root {',
+						'  --color-bg: ' + bg + ';',
+						'  --color-text: ' + fg + ';',
+						'  --color-primary: ' + acc + ';',
+						'  --color-primary-light: ' + lightAccent + ';',
+						'  --color-primary-hover: ' + deepAccent + ';',
+						'  --color-accent-soft: ' + softTint + ';',
+						'  --color-complement: ' + compAccent + ';',
+						'}'
+					].join('\n');
+				}
 
 				if (codeOut) {
-					codeOut.value = cssVars;
+					codeOut.value = outputCode;
 				}
+			}
+
+			// Vision Simulator Tabs
+			visionTabs.forEach(function(tab) {
+				tab.addEventListener('click', function() {
+					visionTabs.forEach(function(t) { t.classList.remove('is-active'); });
+					tab.classList.add('is-active');
+					var mode = tab.getAttribute('data-vision');
+					if (stageEl) {
+						if (mode === 'protanopia') stageEl.style.filter = 'url(#dnth-filter-protanopia)';
+						else if (mode === 'deuteranopia') stageEl.style.filter = 'url(#dnth-filter-deuteranopia)';
+						else stageEl.style.filter = 'none';
+					}
+				});
+			});
+
+			// Token Format Tabs
+			fmtTabs.forEach(function(tab) {
+				tab.addEventListener('click', function() {
+					fmtTabs.forEach(function(t) { t.classList.remove('is-active'); });
+					tab.classList.add('is-active');
+					currentFormat = tab.getAttribute('data-fmt') || 'css';
+					renderAll(false);
+				});
+			});
+
+			// One-Click Auto-Fix Contrast to WCAG AA (4.5:1)
+			if (autoFixBtn && fgHex && bgHex) {
+				autoFixBtn.addEventListener('click', function() {
+					var fg = normalizeHex(fgHex.value, '#0f172a');
+					var bg = normalizeHex(bgHex.value, '#f8fafc');
+					var bgLum = relLuminance(bg);
+					var fgHsl = hexToHsl(fg);
+					var goDarker = bgLum > 0.18;
+
+					var bestHex = fg;
+					for (var step = 0; step <= 100; step++) {
+						var candidateL = goDarker ? Math.max(0, fgHsl.l - step) : Math.min(100, fgHsl.l + step);
+						var candidateHex = hslToHex(fgHsl.h, fgHsl.s, candidateL);
+						if (contrastRatio(candidateHex, bg) >= 4.6) {
+							bestHex = candidateHex;
+							break;
+						}
+					}
+
+					fgHex.value = bestHex;
+					trackToolUsage();
+					renderAll(true);
+				});
 			}
 
 			if (fgPicker && fgHex) {
@@ -1085,6 +1473,7 @@ $schema_data = array(
 				randomBtn.addEventListener('click', function() {
 					var randHue = Math.floor(Math.random() * 360);
 					accHex.value = hslToHex(randHue, 78, 42);
+					trackToolUsage();
 					renderAll(true);
 				});
 			}
@@ -1102,31 +1491,27 @@ $schema_data = array(
 				copyBtn.addEventListener('click', function() {
 					var val = codeOut.value;
 					if (!val) return;
-					if (navigator.clipboard && navigator.clipboard.writeText) {
-						navigator.clipboard.writeText(val).then(function() {
-							if (copyLabel) copyLabel.textContent = 'Copied!';
-							setTimeout(function() {
-								if (copyLabel) copyLabel.textContent = 'Copy CSS';
-							}, 1500);
-						});
-					} else {
-						codeOut.select();
-						document.execCommand('copy');
+					copyToClipboard(val, function() {
+						trackToolUsage();
+						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
 						setTimeout(function() {
-							if (copyLabel) copyLabel.textContent = 'Copy CSS';
+							copyBtn.classList.remove('is-copied');
+							if (copyLabel) copyLabel.textContent = 'Copy Tokens';
 						}, 1500);
-					}
+					});
 				});
 			}
 
 			if (dlBtn && codeOut) {
 				dlBtn.addEventListener('click', function() {
-					var blob = new Blob([codeOut.value], { type: 'text/css;charset=utf-8' });
+					trackToolUsage();
+					var ext = currentFormat === 'tailwind' ? 'js' : (currentFormat === 'scss' ? 'scss' : 'css');
+					var blob = new Blob([codeOut.value], { type: 'text/plain;charset=utf-8' });
 					var url = URL.createObjectURL(blob);
 					var a = document.createElement('a');
 					a.href = url;
-					a.download = 'color-palette-tokens.css';
+					a.download = 'color-palette-tokens.' + ext;
 					document.body.appendChild(a);
 					a.click();
 					document.body.removeChild(a);

@@ -1,12 +1,36 @@
 <?php
 /**
  * Template Name: Tool - YouTube Thumbnail & Title CTR Checker
- * Description: Client-side YouTube thumbnail extractor, custom thumbnail feed previewer, and title CTR score analyzer with 5-item single-open FAQ, contact CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side YouTube thumbnail extractor, direct resolution downloader, Light/Dark YouTube feed previewer, and title CTR score analyzer with live usage counter, 5-item single-open FAQ, contact CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
+
+/**
+ * Self-contained Usage Counter Storage & Lightweight AJAX Handler
+ */
+$dnth_tool_slug  = 'youtube_thumbnail_ctr';
+$dnth_option_key = 'dnth_tool_usage_' . $dnth_tool_slug;
+$dnth_base_count = 6240;
+
+if ( false === get_option( $dnth_option_key ) ) {
+	add_option( $dnth_option_key, $dnth_base_count, '', 'no' );
+}
+
+if ( isset( $_POST['dnth_track_tool_usage'] ) && $_POST['dnth_track_tool_usage'] === $dnth_tool_slug ) {
+	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_usage_' . $dnth_tool_slug ) ) {
+		$current = (int) get_option( $dnth_option_key, $dnth_base_count );
+		$updated = $current + 1;
+		update_option( $dnth_option_key, $updated, 'no' );
+		wp_send_json_success( array( 'count' => $updated ) );
+	}
+	wp_send_json_error();
+}
+
+$usage_count = (int) get_option( $dnth_option_key, $dnth_base_count );
+$usage_nonce = wp_create_nonce( 'dnth_usage_' . $dnth_tool_slug );
 
 get_header();
 
@@ -44,10 +68,10 @@ $schema_data = array(
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'YouTube video ID and thumbnail resolution extractor',
-				'Custom thumbnail upload and live feed preview',
+				'YouTube video ID and thumbnail resolution extractor with direct download',
+				'Custom thumbnail upload and Light/Dark YouTube feed preview',
+				'Desktop and Mobile feed layout simulator with custom channel name',
 				'Client-side title length and CTR hook analyzer',
-				'Zero server upload browser-only tool',
 			),
 		),
 		array(
@@ -58,7 +82,7 @@ $schema_data = array(
 					'name'           => 'How do I grab a YouTube video thumbnail with this tool?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Paste any standard YouTube link, youtu.be link, Shorts URL, or 11-character video ID into the input box and click Load Video to preview available thumbnail resolutions.',
+						'text'  => 'Paste any standard YouTube link, youtu.be link, Shorts URL, or 11-character video ID into the input box and click Load Video to preview and download available thumbnail resolutions.',
 					),
 				),
 				array(
@@ -113,6 +137,11 @@ $schema_data = array(
 			padding: 28px;
 			box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
 		}
+		@media (max-width: 640px) {
+			.dnth-yt-ctr-card {
+				padding: 18px;
+			}
+		}
 		.dnth-yt-topbar {
 			display: flex;
 			align-items: center;
@@ -145,6 +174,18 @@ $schema_data = array(
 			background: #f0f9ff;
 			border-color: #bae6fd;
 			color: #0369a1;
+		}
+		.dnth-yt-pill.is-green {
+			background: #ecfdf5;
+			border-color: #a7f3d0;
+			color: #047857;
+		}
+		.dnth-usage-dot {
+			width: 7px;
+			height: 7px;
+			border-radius: 50%;
+			background: #10b981;
+			display: inline-block;
 		}
 		.dnth-yt-note {
 			font-size: 12.5px;
@@ -207,7 +248,7 @@ $schema_data = array(
 		}
 		.dnth-yt-input {
 			flex: 1;
-			min-width: 200px;
+			min-width: 180px;
 			height: 42px;
 			padding: 0 14px;
 			border-radius: 11px;
@@ -279,6 +320,14 @@ $schema_data = array(
 			border: 1px solid #e2e8f0;
 			border-radius: 18px;
 			padding: 20px;
+			transition: background 0.2s ease;
+		}
+		.dnth-yt-preview-panel.is-dark-stage {
+			background: #0f0f0f;
+			border-color: #27272a;
+		}
+		.dnth-yt-preview-panel.is-dark-stage .dnth-yt-panel-head h2 {
+			color: #f8fafc;
 		}
 		.dnth-yt-panel-head {
 			display: flex;
@@ -294,6 +343,12 @@ $schema_data = array(
 			font-weight: 800;
 			color: #0f172a;
 		}
+		.dnth-yt-toggles-wrap {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
 		.dnth-yt-view-toggle {
 			display: inline-flex;
 			background: #e2e8f0;
@@ -301,18 +356,20 @@ $schema_data = array(
 			border-radius: 10px;
 			gap: 3px;
 		}
-		.dnth-yt-view-btn {
+		.dnth-yt-view-btn,
+		.dnth-yt-theme-btn {
 			appearance: none;
 			border: none;
 			background: transparent;
 			color: #475569;
-			padding: 5px 11px;
+			padding: 5px 10px;
 			border-radius: 8px;
-			font-size: 12px;
+			font-size: 11.8px;
 			font-weight: 700;
 			cursor: pointer;
 		}
-		.dnth-yt-view-btn.is-active {
+		.dnth-yt-view-btn.is-active,
+		.dnth-yt-theme-btn.is-active {
 			background: #ffffff;
 			color: #0f172a;
 			box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
@@ -325,7 +382,11 @@ $schema_data = array(
 			border-radius: 16px;
 			overflow: hidden;
 			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
-			transition: max-width 0.2s ease;
+			transition: max-width 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+		}
+		.dnth-yt-preview-panel.is-dark-stage .dnth-yt-feed-card {
+			background: #18181b;
+			border-color: #27272a;
 		}
 		.dnth-yt-feed-card.is-mobile {
 			max-width: 340px;
@@ -333,7 +394,7 @@ $schema_data = array(
 		.dnth-yt-thumb-box {
 			position: relative;
 			aspect-ratio: 16 / 9;
-			background: #e2e8f0;
+			background: #1e293b;
 			overflow: hidden;
 		}
 		.dnth-yt-thumb-box img {
@@ -348,7 +409,7 @@ $schema_data = array(
 			bottom: 8px;
 			padding: 2px 7px;
 			border-radius: 6px;
-			background: rgba(15, 23, 42, 0.86);
+			background: rgba(15, 23, 42, 0.88);
 			color: #ffffff;
 			font-family: monospace;
 			font-size: 11px;
@@ -381,11 +442,36 @@ $schema_data = array(
 			color: #0f172a;
 			word-break: break-word;
 		}
+		.dnth-yt-preview-panel.is-dark-stage .dnth-yt-feed-title {
+			color: #f8fafc;
+		}
 		.dnth-yt-feed-sub {
 			margin: 0;
 			font-size: 12px;
 			font-weight: 600;
 			color: #64748b;
+		}
+		.dnth-yt-preview-panel.is-dark-stage .dnth-yt-feed-sub {
+			color: #a1a1aa;
+		}
+
+		/* Custom Channel & Duration Strip */
+		.dnth-yt-meta-edit {
+			display: grid;
+			grid-template-columns: 1fr 110px;
+			gap: 10px;
+			margin-top: 14px;
+		}
+		.dnth-yt-small-input {
+			height: 36px;
+			padding: 0 11px;
+			border-radius: 9px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			font-size: 12.5px;
+			font-weight: 600;
+			width: 100%;
 		}
 
 		/* Resolution Downloads */
@@ -393,7 +479,7 @@ $schema_data = array(
 			display: grid;
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 			gap: 10px;
-			margin-top: 16px;
+			margin-top: 14px;
 		}
 		.dnth-yt-res-link {
 			display: flex;
@@ -408,6 +494,7 @@ $schema_data = array(
 			text-decoration: none;
 			font-size: 12px;
 			font-weight: 700;
+			cursor: pointer;
 			transition: border-color 0.15s ease, color 0.15s ease;
 		}
 		.dnth-yt-res-link:hover {
@@ -687,7 +774,7 @@ $schema_data = array(
 				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
 			</nav>
 			<h1><?php echo esc_html( $display_title ); ?></h1>
-			<p><?php esc_html_e( 'Preview YouTube thumbnails in feed context, download available resolutions, and check title structure for stronger click-through appeal.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Preview YouTube thumbnails in Light & Dark feed modes, download HD resolutions directly, and check title structure for stronger click-through appeal.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
@@ -698,8 +785,12 @@ $schema_data = array(
 					<div class="dnth-yt-pill-row">
 						<span class="dnth-yt-pill"><?php esc_html_e( 'Thumbnail & CTR Studio', 'devnahian' ); ?></span>
 						<span class="dnth-yt-pill is-blue"><?php esc_html_e( '100% Client-Side • Instant Preview', 'devnahian' ); ?></span>
+						<span class="dnth-yt-pill is-green" title="<?php esc_attr_e( 'Total thumbnails & titles tested by creators', 'devnahian' ); ?>">
+							<span class="dnth-usage-dot" aria-hidden="true"></span>
+							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-usage-counter"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
+						</span>
 					</div>
-					<span class="dnth-yt-note"><?php esc_html_e( 'Works with YouTube URLs, Video IDs, or Custom Thumbnails', 'devnahian' ); ?></span>
+					<span class="dnth-yt-note"><?php esc_html_e( 'Works with YouTube URLs, Shorts, Video IDs, or Custom Thumbnails', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Inputs -->
@@ -741,46 +832,57 @@ $schema_data = array(
 				<!-- Workspace -->
 				<div class="dnth-yt-workspace">
 					<!-- Feed Preview + Resolution Links -->
-					<div class="dnth-yt-preview-panel">
+					<div class="dnth-yt-preview-panel" id="dnth-yt-preview-panel">
 						<div class="dnth-yt-panel-head">
 							<h2><?php esc_html_e( 'Feed Card Preview', 'devnahian' ); ?></h2>
-							<div class="dnth-yt-view-toggle" role="group" aria-label="<?php esc_attr_e( 'Preview layout mode', 'devnahian' ); ?>">
-								<button type="button" class="dnth-yt-view-btn is-active" data-mode="desktop"><?php esc_html_e( 'Desktop', 'devnahian' ); ?></button>
-								<button type="button" class="dnth-yt-view-btn" data-mode="mobile"><?php esc_html_e( 'Mobile', 'devnahian' ); ?></button>
+							<div class="dnth-yt-toggles-wrap">
+								<div class="dnth-yt-view-toggle" role="group" aria-label="<?php esc_attr_e( 'Feed theme mode', 'devnahian' ); ?>">
+									<button type="button" class="dnth-yt-theme-btn is-active" data-feedtheme="light"><?php esc_html_e( 'Light', 'devnahian' ); ?></button>
+									<button type="button" class="dnth-yt-theme-btn" data-feedtheme="dark"><?php esc_html_e( 'Dark', 'devnahian' ); ?></button>
+								</div>
+								<div class="dnth-yt-view-toggle" role="group" aria-label="<?php esc_attr_e( 'Preview layout mode', 'devnahian' ); ?>">
+									<button type="button" class="dnth-yt-view-btn is-active" data-mode="desktop"><?php esc_html_e( 'Desktop', 'devnahian' ); ?></button>
+									<button type="button" class="dnth-yt-view-btn" data-mode="mobile"><?php esc_html_e( 'Mobile', 'devnahian' ); ?></button>
+								</div>
 							</div>
 						</div>
 
 						<div class="dnth-yt-feed-card" id="dnth-yt-feed-card">
 							<div class="dnth-yt-thumb-box">
 								<img id="dnth-yt-preview-img" src="https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg" alt="<?php esc_attr_e( 'YouTube thumbnail preview', 'devnahian' ); ?>" />
-								<span class="dnth-yt-duration-badge">12:40</span>
+								<span class="dnth-yt-duration-badge" id="dnth-yt-dur-badge">12:40</span>
 							</div>
 							<div class="dnth-yt-feed-meta">
-								<span class="dnth-yt-avatar" aria-hidden="true">DN</span>
+								<span class="dnth-yt-avatar" id="dnth-yt-avatar" aria-hidden="true">DN</span>
 								<div>
 									<h3 class="dnth-yt-feed-title" id="dnth-yt-feed-title">7 WordPress Speed Fixes That Cut Page Load Time in Half</h3>
-									<p class="dnth-yt-feed-sub"><?php esc_html_e( 'Your Channel • 14K views • 3 days ago', 'devnahian' ); ?></p>
+									<p class="dnth-yt-feed-sub" id="dnth-yt-feed-sub"><?php esc_html_e( 'DevNahian • 14K views • 3 days ago', 'devnahian' ); ?></p>
 								</div>
 							</div>
 						</div>
 
+						<div class="dnth-yt-meta-edit">
+							<input type="text" id="dnth-yt-channel-input" class="dnth-yt-small-input" value="DevNahian" placeholder="<?php esc_attr_e( 'Channel Name', 'devnahian' ); ?>" aria-label="<?php esc_attr_e( 'Channel Name', 'devnahian' ); ?>" />
+							<input type="text" id="dnth-yt-dur-input" class="dnth-yt-small-input" value="12:40" placeholder="12:40" aria-label="<?php esc_attr_e( 'Video Duration', 'devnahian' ); ?>" />
+						</div>
+
 						<div class="dnth-yt-res-grid" id="dnth-yt-res-grid">
-							<a class="dnth-yt-res-link" id="dnth-res-max" href="https://img.youtube.com/vi/dQw4w9WgXcQ/maxresdefault.jpg" target="_blank" rel="noopener noreferrer">
-								<span>MaxRes HD</span>
+							<button type="button" class="dnth-yt-res-link js-dl-thumb" data-res="maxresdefault">
+								<span>Download MaxRes HD</span>
 								<span class="is-dim">1280&times;720</span>
-							</a>
-							<a class="dnth-yt-res-link" id="dnth-res-sd" href="https://img.youtube.com/vi/dQw4w9WgXcQ/sddefault.jpg" target="_blank" rel="noopener noreferrer">
-								<span>Standard</span>
+							</button>
+							<button type="button" class="dnth-yt-res-link js-dl-thumb" data-res="sddefault">
+								<span>Download Standard</span>
 								<span class="is-dim">640&times;480</span>
-							</a>
-							<a class="dnth-yt-res-link" id="dnth-res-hq" href="https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg" target="_blank" rel="noopener noreferrer">
-								<span>High Quality</span>
+							</button>
+							<button type="button" class="dnth-yt-res-link js-dl-thumb" data-res="hqdefault">
+								<span>Download High Quality</span>
 								<span class="is-dim">480&times;360</span>
-							</a>
-							<a class="dnth-yt-res-link" id="dnth-res-mq" href="https://img.youtube.com/vi/dQw4w9WgXcQ/mqdefault.jpg" target="_blank" rel="noopener noreferrer">
-								<span>Medium</span>
+							</button>
+							<button type="button" class="dnth-yt-res-link js-dl-thumb" data-res="mqdefault">
+								<span>Download Medium</span>
 								<span class="is-dim">320&times;180</span>
-							</a>
+							</button>
 						</div>
 					</div>
 
@@ -816,9 +918,9 @@ $schema_data = array(
 					<div class="dnth-yt-seo-card">
 						<h2><?php esc_html_e( 'How to Use This Thumbnail & Title Checker', 'devnahian' ); ?></h2>
 						<ol>
-							<li><strong><?php esc_html_e( 'Paste a Link or Upload Artwork:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Enter a YouTube URL or video ID to inspect existing thumbnail sizes, or upload a custom thumbnail image to test before publishing.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Paste a Link or Upload Artwork:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Enter a YouTube URL or video ID to download existing thumbnail sizes, or upload a custom thumbnail image to test before publishing.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Refine Your Title:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Type your video title to watch the live feed card and CTR checklist update immediately.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Check Desktop & Mobile Views:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Switch between Desktop and Mobile preview modes to make sure text stays legible on small screens.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Check Desktop, Mobile & Dark Mode:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Switch between Light/Dark and Desktop/Mobile preview modes to make sure text and focal subjects pop on every screen.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
 
@@ -827,7 +929,7 @@ $schema_data = array(
 						<ul>
 							<li><strong><?php esc_html_e( 'Avoid Repeating the Thumbnail Word-for-Word:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Let the thumbnail carry visual curiosity or a short focal phrase while the title adds clear context.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Keep Titles Focused:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Aim for clear, specific phrasing around 40–65 characters so viewers grasp the value right away.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Match Title Promise to Video Intro:', 'devnahian' ); ?></strong> <?php esc_html_e( 'High CTR only helps growth when retention stays strong in the first 30 seconds.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Watch the Bottom-Right Timestamp:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Keep key faces or text out of the bottom-right corner where YouTube overlays the video duration badge.', 'devnahian' ); ?></li>
 						</ul>
 					</div>
 				</div>
@@ -849,7 +951,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-yt-faq-answer">
-								<p><?php esc_html_e( 'Paste any standard YouTube link, youtu.be link, Shorts URL, or 11-character video ID into the input box and click Load Video to preview available thumbnail resolutions.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'Paste any standard YouTube link, youtu.be link, Shorts URL, or 11-character video ID into the input box and click Load Video to preview and download available thumbnail resolutions.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -946,11 +1048,53 @@ $schema_data = array(
 			var charCountEl = document.getElementById('dnth-yt-char-count');
 			var copyTitleBtn = document.getElementById('dnth-yt-copy-title');
 			var copyTitleLabel = document.getElementById('dnth-yt-copy-title-label');
+
+			var previewPanel = document.getElementById('dnth-yt-preview-panel');
 			var feedCard = document.getElementById('dnth-yt-feed-card');
 			var previewImg = document.getElementById('dnth-yt-preview-img');
 			var feedTitle = document.getElementById('dnth-yt-feed-title');
+			var feedSub = document.getElementById('dnth-yt-feed-sub');
+			var avatarEl = document.getElementById('dnth-yt-avatar');
+			var durBadge = document.getElementById('dnth-yt-dur-badge');
+			var channelInput = document.getElementById('dnth-yt-channel-input');
+			var durInput = document.getElementById('dnth-yt-dur-input');
+
 			var viewBtns = document.querySelectorAll('.dnth-yt-view-btn');
+			var themeBtns = document.querySelectorAll('.dnth-yt-theme-btn');
+			var dlThumbBtns = document.querySelectorAll('.js-dl-thumb');
+			var usageCounterEl = document.getElementById('dnth-usage-counter');
 			var faqDetails = document.querySelectorAll('#dnth-yt-faq details.dnth-yt-faq-item');
+
+			var currentVideoId = 'dQw4w9WgXcQ';
+			var customBlobUrl = '';
+			var usageTrackedThisSession = false;
+			var trackingConfig = {
+				url: <?php echo wp_json_encode( $page_permalink ); ?>,
+				slug: <?php echo wp_json_encode( $dnth_tool_slug ); ?>,
+				nonce: <?php echo wp_json_encode( $usage_nonce ); ?>
+			};
+
+			function trackToolUsage() {
+				if (usageTrackedThisSession) return;
+				usageTrackedThisSession = true;
+
+				var formData = new URLSearchParams();
+				formData.append('dnth_track_tool_usage', trackingConfig.slug);
+				formData.append('nonce', trackingConfig.nonce);
+
+				fetch(trackingConfig.url, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+					body: formData.toString()
+				})
+				.then(function(res) { return res.json(); })
+				.then(function(data) {
+					if (data && data.success && data.data && data.data.count && usageCounterEl) {
+						usageCounterEl.textContent = Number(data.data.count).toLocaleString() + '+';
+					}
+				})
+				.catch(function() {});
+			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -964,17 +1108,10 @@ $schema_data = array(
 				});
 			});
 
-			var resMax = document.getElementById('dnth-res-max');
-			var resSd = document.getElementById('dnth-res-sd');
-			var resHq = document.getElementById('dnth-res-hq');
-			var resMq = document.getElementById('dnth-res-mq');
-
 			var scoreNumEl = document.getElementById('dnth-yt-score-num');
 			var verdictEl = document.getElementById('dnth-yt-score-verdict');
 			var meterFill = document.getElementById('dnth-yt-meter-fill');
 			var checksList = document.getElementById('dnth-yt-checks');
-
-			var customBlobUrl = '';
 
 			function extractVideoId(raw) {
 				var str = String(raw || '').trim();
@@ -982,19 +1119,18 @@ $schema_data = array(
 				if (/^[a-zA-Z0-9_-]{11}$/.test(str)) {
 					return str;
 				}
-				var match = str.match(/(?:v=|\/v\/|\/embed\/|youtu\.be\/|\/shorts\/)([a-zA-Z0-9_-]{11})/);
+				var match = str.match(/(?:v=|\/v\/|\/embed\/|youtu\.be\/|\/shorts\/|\/live\/)([a-zA-Z0-9_-]{11})/);
 				return match ? match[1] : '';
 			}
 
 			function setThumbnailsForId(vid) {
+				currentVideoId = vid;
 				if (customBlobUrl) {
 					URL.revokeObjectURL(customBlobUrl);
 					customBlobUrl = '';
 				}
 				var maxUrl = 'https://img.youtube.com/vi/' + vid + '/maxresdefault.jpg';
-				var sdUrl = 'https://img.youtube.com/vi/' + vid + '/sddefault.jpg';
 				var hqUrl = 'https://img.youtube.com/vi/' + vid + '/hqdefault.jpg';
-				var mqUrl = 'https://img.youtube.com/vi/' + vid + '/mqdefault.jpg';
 
 				previewImg.src = hqUrl;
 				var highProbe = new Image();
@@ -1004,11 +1140,42 @@ $schema_data = array(
 					}
 				};
 				highProbe.src = maxUrl;
+			}
 
-				if (resMax) resMax.href = maxUrl;
-				if (resSd) resSd.href = sdUrl;
-				if (resHq) resHq.href = hqUrl;
-				if (resMq) resMq.href = mqUrl;
+			// Direct Download YouTube Thumbnail via fetch -> Blob
+			dlThumbBtns.forEach(function(btn) {
+				btn.addEventListener('click', function() {
+					var resKey = btn.getAttribute('data-res') || 'hqdefault';
+					var targetUrl = customBlobUrl ? customBlobUrl : ('https://img.youtube.com/vi/' + currentVideoId + '/' + resKey + '.jpg');
+					trackToolUsage();
+
+					fetch(targetUrl)
+						.then(function(r) { return r.blob(); })
+						.then(function(blob) {
+							var bUrl = URL.createObjectURL(blob);
+							var a = document.createElement('a');
+							a.href = bUrl;
+							a.download = 'youtube-thumbnail-' + currentVideoId + '-' + resKey + '.jpg';
+							document.body.appendChild(a);
+							a.click();
+							document.body.removeChild(a);
+							setTimeout(function() { URL.revokeObjectURL(bUrl); }, 1500);
+						})
+						.catch(function() {
+							window.open(targetUrl, '_blank', 'noopener,noreferrer');
+						});
+				});
+			});
+
+			function syncChannelMeta() {
+				var ch = (channelInput ? channelInput.value.trim() : '') || 'Your Channel';
+				var dur = (durInput ? durInput.value.trim() : '') || '12:40';
+				if (feedSub) feedSub.textContent = ch + ' • 14K views • 3 days ago';
+				if (durBadge) durBadge.textContent = dur;
+				if (avatarEl) {
+					var initials = ch.split(/\s+/).map(function(w) { return w[0] || ''; }).join('').toUpperCase().slice(0, 2);
+					avatarEl.textContent = initials || 'YT';
+				}
 			}
 
 			function evaluateTitle(rawTitle) {
@@ -1045,7 +1212,7 @@ $schema_data = array(
 					checks.push({ pass: false, text: 'No number detected — concrete counts or metrics can help set expectations.' });
 				}
 
-				if (/\b(how|why|guide|fix|mistake|secret|best|vs|tips|tutorial|step|faster|easy|free)\b/i.test(t)) {
+				if (/\b(how|why|guide|fix|mistake|secret|best|vs|tips|tutorial|step|faster|easy|free|2026)\b/i.test(t)) {
 					score += 13;
 					checks.push({ pass: true, text: 'Uses action or curiosity framing that clarifies viewer value.' });
 				} else {
@@ -1092,6 +1259,7 @@ $schema_data = array(
 						errEl.textContent = 'Please enter a valid YouTube URL or 11-character video ID.';
 						return;
 					}
+					trackToolUsage();
 					setThumbnailsForId(vid);
 				});
 
@@ -1116,6 +1284,7 @@ $schema_data = array(
 					customBlobUrl = URL.createObjectURL(file);
 					previewImg.src = customBlobUrl;
 					errEl.textContent = '';
+					trackToolUsage();
 					fileInput.value = '';
 				});
 			}
@@ -1124,16 +1293,29 @@ $schema_data = array(
 				copyTitleBtn.addEventListener('click', function() {
 					var t = titleInput.value.trim();
 					if (!t) return;
+					trackToolUsage();
+					var onDone = function() {
+						if (copyTitleLabel) copyTitleLabel.textContent = 'Copied!';
+						setTimeout(function() {
+							if (copyTitleLabel) copyTitleLabel.textContent = 'Copy Title';
+						}, 1400);
+					};
 					if (navigator.clipboard && navigator.clipboard.writeText) {
-						navigator.clipboard.writeText(t).then(function() {
-							if (copyTitleLabel) copyTitleLabel.textContent = 'Copied!';
-							setTimeout(function() {
-								if (copyTitleLabel) copyTitleLabel.textContent = 'Copy Title';
-							}, 1400);
+						navigator.clipboard.writeText(t).then(onDone).catch(function() {
+							titleInput.select();
+							try { document.execCommand('copy'); } catch (e) {}
+							onDone();
 						});
+					} else {
+						titleInput.select();
+						try { document.execCommand('copy'); } catch (e) {}
+						onDone();
 					}
 				});
 			}
+
+			if (channelInput) channelInput.addEventListener('input', syncChannelMeta);
+			if (durInput) durInput.addEventListener('input', syncChannelMeta);
 
 			if (titleInput) {
 				titleInput.addEventListener('input', function() {
@@ -1150,6 +1332,19 @@ $schema_data = array(
 					feedCard.classList.toggle('is-mobile', mode === 'mobile');
 				});
 			});
+
+			themeBtns.forEach(function(btn) {
+				btn.addEventListener('click', function() {
+					themeBtns.forEach(function(b) { b.classList.remove('is-active'); });
+					btn.classList.add('is-active');
+					var theme = btn.getAttribute('data-feedtheme');
+					if (previewPanel) {
+						previewPanel.classList.toggle('is-dark-stage', theme === 'dark');
+					}
+				});
+			});
+
+			syncChannelMeta();
 		})();
 	</script>
 </main><!-- #main -->

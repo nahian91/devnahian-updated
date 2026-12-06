@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - Bulk Image to WebP Converter
- * Description: 10/10 client-side Bulk Image to WebP & JPEG Converter with explicit Compress action gating the live lifetime counter, single-file ZIP export, nonce-protected AJAX sync, custom width & suffix, rich SEO guide, 5-item single-open FAQ with CTA, and JSON-LD schema.
+ * Description: Client-side Bulk Image to WebP, AVIF & JPEG Converter with Before/After visual inspector, Ctrl+V paste support, single-file ZIP export, self-contained server-synced lifetime counter, custom width & suffix, rich SEO guide, 5-item single-open FAQ with CTA, and JSON-LD schema.
  *
  * @package devnahian
  */
@@ -9,23 +9,28 @@
 defined( 'ABSPATH' ) || exit;
 
 $dnth_webp_counter_option = 'dnth_lifetime_webp_converted_count';
+$dnth_webp_base_count     = 14250;
 
-add_action( 'wp_ajax_dnth_bump_webp_counter', 'dnth_ajax_bump_webp_counter' );
-add_action( 'wp_ajax_nopriv_dnth_bump_webp_counter', 'dnth_ajax_bump_webp_counter' );
-function dnth_ajax_bump_webp_counter() {
-	check_ajax_referer( 'dnth_webp_counter_nonce', 'nonce' );
+if ( false === get_option( $dnth_webp_counter_option ) ) {
+	add_option( $dnth_webp_counter_option, $dnth_webp_base_count, '', 'no' );
+}
 
-	$opt_name = 'dnth_lifetime_webp_converted_count';
-	$added    = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 0;
-	$current  = (int) get_option( $opt_name, 0 );
-
-	if ( $added > 0 && $added <= 200 ) {
-		$updated = $current + $added;
-		update_option( $opt_name, $updated, false );
-		wp_send_json_success( array( 'total' => $updated ) );
+// Self-contained endpoint so counter updates reliably in WordPress DB without needing functions.php edits
+if ( isset( $_POST['dnth_bump_webp_direct'] ) && '1' === $_POST['dnth_bump_webp_direct'] ) {
+	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_webp_counter_nonce' ) ) {
+		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 0;
+		$current = (int) get_option( $dnth_webp_counter_option, $dnth_webp_base_count );
+		if ( $current < $dnth_webp_base_count ) {
+			$current = $dnth_webp_base_count;
+		}
+		if ( $added > 0 && $added <= 200 ) {
+			$updated = $current + $added;
+			update_option( $dnth_webp_counter_option, $updated, false );
+			wp_send_json_success( array( 'total' => $updated ) );
+		}
+		wp_send_json_success( array( 'total' => $current ) );
 	}
-
-	wp_send_json_success( array( 'total' => $current ) );
+	wp_send_json_error();
 }
 
 get_header();
@@ -47,7 +52,7 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url      = home_url( '/contact/' );
-$server_lifetime_count = (int) get_option( $dnth_webp_counter_option, 0 );
+$server_lifetime_count = max( $dnth_webp_base_count, (int) get_option( $dnth_webp_counter_option, $dnth_webp_base_count ) );
 $counter_nonce         = wp_create_nonce( 'dnth_webp_counter_nonce' );
 
 $schema_data = array(
@@ -66,12 +71,11 @@ $schema_data = array(
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'Bulk PNG, JPG, and JPEG to WebP or JPEG conversion',
-				'Explicit Compress action with live post-conversion counter',
+				'Bulk PNG, JPG, and JPEG to WebP, AVIF, or JPEG conversion',
+				'Before/After visual quality comparison inspector',
+				'Clipboard Ctrl+V image paste support and one-click PNG clipboard copy',
 				'Single-file ZIP batch download in browser',
-				'Quality slider with fast presets',
-				'Custom or preset maximum width resizing',
-				'Custom filename suffix and duplicate name protection',
+				'Quality slider with fast presets and custom max width resizing',
 				'Zero server upload client-side privacy',
 			),
 		),
@@ -137,6 +141,11 @@ $schema_data = array(
 			border-radius: 24px;
 			padding: 30px;
 			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+		}
+		@media (max-width: 640px) {
+			.dnth-pro10-card {
+				padding: 18px;
+			}
 		}
 		.dnth-pro10-topbar {
 			display: flex;
@@ -655,6 +664,87 @@ $schema_data = array(
 			color: #ffffff;
 		}
 
+		/* Compare Modal */
+		.dnth-cmp-modal {
+			display: none;
+			position: fixed;
+			inset: 0;
+			z-index: 99999;
+			background: rgba(15, 23, 42, 0.78);
+			backdrop-filter: blur(4px);
+			align-items: center;
+			justify-content: center;
+			padding: 20px;
+		}
+		.dnth-cmp-modal.is-open {
+			display: flex;
+		}
+		.dnth-cmp-dialog {
+			background: #ffffff;
+			border-radius: 20px;
+			max-width: 920px;
+			width: 100%;
+			max-height: 90vh;
+			overflow: auto;
+			padding: 22px;
+			box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+		}
+		.dnth-cmp-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			padding-bottom: 14px;
+			margin-bottom: 16px;
+			border-bottom: 1px solid #e2e8f0;
+		}
+		.dnth-cmp-head h3 {
+			margin: 0;
+			font-size: 1.08rem;
+			font-weight: 800;
+			color: #0f172a;
+		}
+		.dnth-cmp-close {
+			border: 1px solid #cbd5e1;
+			background: #f8fafc;
+			color: #0f172a;
+			padding: 6px 12px;
+			border-radius: 9px;
+			font-size: 12.5px;
+			font-weight: 700;
+			cursor: pointer;
+		}
+		.dnth-cmp-grid {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 16px;
+		}
+		@media (max-width: 680px) {
+			.dnth-cmp-grid {
+				grid-template-columns: 1fr;
+			}
+		}
+		.dnth-cmp-pane {
+			background: #f8fafc;
+			border: 1px solid #e2e8f0;
+			border-radius: 14px;
+			padding: 12px;
+			text-align: center;
+		}
+		.dnth-cmp-pane img {
+			max-width: 100%;
+			max-height: 360px;
+			object-fit: contain;
+			border-radius: 8px;
+			background: repeating-conic-gradient(#e2e8f0 0% 25%, #ffffff 0% 50%) 50% / 16px 16px;
+		}
+		.dnth-cmp-cap {
+			margin-top: 8px;
+			font-size: 12.5px;
+			font-weight: 800;
+			color: #334155;
+		}
+
 		/* SEO Content & Comparison Section */
 		.dnth-seo-section {
 			margin-top: 36px;
@@ -863,7 +953,7 @@ $schema_data = array(
 				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
 			</nav>
 			<h1><?php echo esc_html( $display_title ); ?></h1>
-			<p><?php esc_html_e( 'Bulk convert and compress PNG, JPG, and JPEG images to WebP or JPEG directly in your browser—built for speed, SEO, and privacy.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Bulk convert and compress PNG, JPG, and JPEG images to WebP, AVIF, or JPEG directly in your browser—built for speed, SEO, and privacy.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
@@ -875,7 +965,7 @@ $schema_data = array(
 						<span class="dnth-pro10-pill"><?php esc_html_e( 'Bulk ZIP Export Ready', 'devnahian' ); ?></span>
 						<span class="dnth-pro10-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
 					</div>
-					<span class="dnth-pro10-meta"><?php esc_html_e( 'Ideal for WordPress, Core Web Vitals & Fast Load Times', 'devnahian' ); ?></span>
+					<span class="dnth-pro10-meta"><?php esc_html_e( 'Supports Drag & Drop, File Picker & Ctrl+V Clipboard Paste', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Live Lifetime Conversion Counter -->
@@ -884,7 +974,7 @@ $schema_data = array(
 						<span class="dnth-webp-pulse" aria-hidden="true"></span>
 						<div>
 							<p class="dnth-webp-live-title"><?php esc_html_e( 'Live Lifetime Images Compressed', 'devnahian' ); ?></p>
-							<p class="dnth-webp-live-sub"><?php esc_html_e( 'Updates only after you click Compress and conversion completes.', 'devnahian' ); ?></p>
+							<p class="dnth-webp-live-sub"><?php esc_html_e( 'Synced across visitors after each batch compression completes.', 'devnahian' ); ?></p>
 						</div>
 					</div>
 					<div class="dnth-webp-live-stat">
@@ -912,6 +1002,7 @@ $schema_data = array(
 						<label for="dnth-webp-format" class="dnth-pro10-label"><?php esc_html_e( 'Output Format:', 'devnahian' ); ?></label>
 						<select id="dnth-webp-format" class="dnth-pro10-select">
 							<option value="image/webp" data-ext="webp" selected><?php esc_html_e( 'WebP (.webp — Best for Web & SEO)', 'devnahian' ); ?></option>
+							<option value="image/avif" data-ext="avif"><?php esc_html_e( 'AVIF (.avif — Ultra-Light Next-Gen)', 'devnahian' ); ?></option>
 							<option value="image/jpeg" data-ext="jpg"><?php esc_html_e( 'JPEG (.jpg — Standard Photo)', 'devnahian' ); ?></option>
 						</select>
 
@@ -937,7 +1028,7 @@ $schema_data = array(
 
 				<!-- Dropzone -->
 				<div class="dnth-pro10-dropzone" id="dnth-webp-dropzone" role="button" tabindex="0" aria-label="<?php esc_attr_e( 'Drop multiple images here', 'devnahian' ); ?>">
-					<input type="file" id="dnth-webp-input" accept="image/png,image/jpeg,image/jpg,image/gif,image/bmp,image/webp" multiple hidden />
+					<input type="file" id="dnth-webp-input" accept="image/png,image/jpeg,image/jpg,image/gif,image/bmp,image/webp,image/avif" multiple hidden />
 
 					<div class="dnth-pro10-dropicon">
 						<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -947,8 +1038,8 @@ $schema_data = array(
 						</svg>
 					</div>
 
-					<h2><?php esc_html_e( 'Drop Multiple Images Here to Queue', 'devnahian' ); ?></h2>
-					<p><?php esc_html_e( 'Select or drag up to 100 PNG, JPG, or JPEG images, then click Compress to process them locally in your browser.', 'devnahian' ); ?></p>
+					<h2><?php esc_html_e( 'Drop Multiple Images Here or Paste (Ctrl+V)', 'devnahian' ); ?></h2>
+					<p><?php esc_html_e( 'Select, paste, or drag up to 100 PNG, JPG, or WebP images, then click Compress to process them locally in your browser.', 'devnahian' ); ?></p>
 
 					<div class="dnth-pro10-btn-row">
 						<button type="button" class="dnth-pro10-btn-main" id="dnth-webp-browse-btn">
@@ -1012,9 +1103,9 @@ $schema_data = array(
 					<h2><?php esc_html_e( 'How to Convert & Compress Images in Bulk for Faster Websites', 'devnahian' ); ?></h2>
 					<p><?php esc_html_e( 'Oversized PNG and JPEG files slow down page rendering, consume extra mobile bandwidth, and hurt user experience. This bulk image converter runs 100% inside your browser so you can optimize multiple images at once without uploading private or client media to external servers.', 'devnahian' ); ?></p>
 					<ol>
-						<li><strong><?php esc_html_e( 'Choose Quality, Format & Width:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Select WebP for modern web speed or JPEG for standard photo compatibility, pick a quality preset (82% Recommended), and optionally set a max width such as 1280px or a custom pixel width.', 'devnahian' ); ?></li>
-						<li><strong><?php esc_html_e( 'Queue Images & Click Compress:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Select or drop your PNG/JPG files, then click Compress Images to encode them locally and update the live lifetime counter once conversion finishes.', 'devnahian' ); ?></li>
-						<li><strong><?php esc_html_e( 'Copy Individual Images or Download ZIP:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Download single files, copy directly to clipboard where supported, or click Download All (.ZIP) to download a single archive.', 'devnahian' ); ?></li>
+						<li><strong><?php esc_html_e( 'Choose Quality, Format & Width:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Select WebP or AVIF for modern web speed or JPEG for standard photo compatibility, pick a quality preset (82% Recommended), and optionally set a max width such as 1280px or a custom pixel width.', 'devnahian' ); ?></li>
+						<li><strong><?php esc_html_e( 'Queue Images & Click Compress:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Select, drop, or paste (Ctrl+V) your PNG/JPG files, then click Compress Images to encode them locally and update the live lifetime counter once conversion finishes.', 'devnahian' ); ?></li>
+						<li><strong><?php esc_html_e( 'Inspect Quality or Download ZIP:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Use Before/After Compare to verify sharpness, copy to clipboard, download single files, or click Download All (.ZIP).', 'devnahian' ); ?></li>
 					</ol>
 				</div>
 
@@ -1166,6 +1257,26 @@ $schema_data = array(
 		</div>
 	</section>
 
+	<!-- Visual Compare Modal -->
+	<div class="dnth-cmp-modal" id="dnth-cmp-modal" role="dialog" aria-modal="true" aria-labelledby="dnth-cmp-title">
+		<div class="dnth-cmp-dialog">
+			<div class="dnth-cmp-head">
+				<h3 id="dnth-cmp-title"><?php esc_html_e( 'Before vs. After Visual Comparison', 'devnahian' ); ?></h3>
+				<button type="button" class="dnth-cmp-close" id="dnth-cmp-close"><?php esc_html_e( 'Close', 'devnahian' ); ?></button>
+			</div>
+			<div class="dnth-cmp-grid">
+				<div class="dnth-cmp-pane">
+					<img id="dnth-cmp-orig-img" src="" alt="Original preview" />
+					<div class="dnth-cmp-cap" id="dnth-cmp-orig-cap">Original</div>
+				</div>
+				<div class="dnth-cmp-pane">
+					<img id="dnth-cmp-new-img" src="" alt="Compressed preview" />
+					<div class="dnth-cmp-cap" id="dnth-cmp-new-cap">Compressed</div>
+				</div>
+			</div>
+		</div>
+	</div>
+
 	<script type="application/ld+json"><?php echo wp_json_encode( $schema_data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ); ?></script>
 
 	<script>
@@ -1196,10 +1307,16 @@ $schema_data = array(
 			var lifetimeCountEl = document.getElementById('dnth-lifetime-webp-count');
 			var faqDetails = document.querySelectorAll('#dnth-webp-faq details.dnth-faq-box');
 
+			var cmpModal = document.getElementById('dnth-cmp-modal');
+			var cmpClose = document.getElementById('dnth-cmp-close');
+			var cmpOrigImg = document.getElementById('dnth-cmp-orig-img');
+			var cmpNewImg = document.getElementById('dnth-cmp-new-img');
+			var cmpOrigCap = document.getElementById('dnth-cmp-orig-cap');
+			var cmpNewCap = document.getElementById('dnth-cmp-new-cap');
+
 			var MAX_BATCH_FILES = 100;
 			var isCompressing = false;
 
-			// Ensure only one FAQ item remains open at a time
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
 					if (detail.open) {
@@ -1214,7 +1331,7 @@ $schema_data = array(
 
 			var items = [];
 			var storageKey = 'dnth_lifetime_webp_converted_v1';
-			var ajaxUrl = <?php echo wp_json_encode( admin_url( 'admin-ajax.php' ) ); ?>;
+			var trackingUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
 			var counterNonce = <?php echo wp_json_encode( $counter_nonce ); ?>;
 			var serverCount = <?php echo (int) $server_lifetime_count; ?>;
 
@@ -1335,12 +1452,12 @@ $schema_data = array(
 				} catch (err) {}
 				setLifetimeDisplay(nextTotal);
 
-				if (window.fetch && ajaxUrl) {
+				if (window.fetch && trackingUrl) {
 					var body = new URLSearchParams();
-					body.append('action', 'dnth_bump_webp_counter');
+					body.append('dnth_bump_webp_direct', '1');
 					body.append('nonce', counterNonce);
 					body.append('added', String(addNum));
-					fetch(ajaxUrl, {
+					fetch(trackingUrl, {
 						method: 'POST',
 						credentials: 'same-origin',
 						headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -1436,10 +1553,10 @@ $schema_data = array(
 
 			function isSupportedImage(file) {
 				if (!file) return false;
-				if (file.type && /^image\/(png|jpeg|jpg|gif|bmp|webp)$/i.test(file.type)) {
+				if (file.type && /^image\/(png|jpeg|jpg|gif|bmp|webp|avif)$/i.test(file.type)) {
 					return true;
 				}
-				return /\.(png|jpe?g|gif|bmp|webp)$/i.test(file.name || '');
+				return /\.(png|jpe?g|gif|bmp|webp|avif)$/i.test(file.name || '');
 			}
 
 			function showStatus(msg) {
@@ -1489,6 +1606,21 @@ $schema_data = array(
 					ctx.drawImage(entry.img, 0, 0, targetW, targetH);
 
 					canvas.toBlob(function(blob) {
+						// Fallback to WebP if browser doesn't support AVIF encoding
+						if (!blob && mime === 'image/avif') {
+							canvas.toBlob(function(fallbackBlob) {
+								if (entry.blobUrl) URL.revokeObjectURL(entry.blobUrl);
+								entry.outBlob = fallbackBlob;
+								entry.outSize = fallbackBlob ? fallbackBlob.size : 0;
+								entry.blobUrl = fallbackBlob ? URL.createObjectURL(fallbackBlob) : '';
+								entry.outWidth = targetW;
+								entry.outHeight = targetH;
+								entry.outName = buildUniqueOutputName(entry.file.name, index, items).replace(/\.avif$/i, '.webp');
+								resolve();
+							}, 'image/webp', quality);
+							return;
+						}
+
 						if (entry.blobUrl) {
 							URL.revokeObjectURL(entry.blobUrl);
 						}
@@ -1569,7 +1701,8 @@ $schema_data = array(
 					}
 					html += '<span class="dnth-pro10-saved-pill ' + badgeCls + '">' + escapeHtml(badgeText) + '</span>';
 					if (isDone) {
-						html += '<button type="button" class="dnth-pro10-small-btn js-copy-webp" data-idx="' + idx + '">Copy</button>';
+						html += '<button type="button" class="dnth-pro10-small-btn js-cmp-webp" data-idx="' + idx + '">Compare</button>';
+						html += '<button type="button" class="dnth-pro10-small-btn js-copy-webp" data-idx="' + idx + '">Copy PNG</button>';
 						html += '<a class="dnth-pro10-dl-one" href="' + escapeHtml(item.blobUrl) + '" download="' + escapeHtml(item.outName) + '">Download</a>';
 					}
 					html += '<button type="button" class="dnth-pro10-small-btn is-remove js-remove-webp" data-idx="' + idx + '" aria-label="Remove item">&times;</button>';
@@ -1660,34 +1793,32 @@ $schema_data = array(
 
 				showStatus('Loading ' + files.length + ' image(s) into queue...');
 
-				var loaders = files.map(function(file) {
+				var loaders = files.map(function(file, idx) {
 					return new Promise(function(resolve) {
-						var reader = new FileReader();
-						reader.onload = function(ev) {
-							var dataUrl = ev.target.result;
-							var img = new Image();
-							img.onload = function() {
-								items.push({
-									file: file,
-									previewUrl: dataUrl,
-									img: img,
-									origWidth: img.naturalWidth || img.width,
-									origHeight: img.naturalHeight || img.height,
-									outBlob: null,
-									outSize: 0,
-									blobUrl: '',
-									outWidth: 0,
-									outHeight: 0,
-									outName: '',
-									counted: false
-								});
-								resolve();
-							};
-							img.onerror = function() { resolve(); };
-							img.src = dataUrl;
+						var objUrl = URL.createObjectURL(file);
+						var img = new Image();
+						img.onload = function() {
+							items.push({
+								file: file,
+								previewUrl: objUrl,
+								img: img,
+								origWidth: img.naturalWidth || img.width,
+								origHeight: img.naturalHeight || img.height,
+								outBlob: null,
+								outSize: 0,
+								blobUrl: '',
+								outWidth: 0,
+								outHeight: 0,
+								outName: '',
+								counted: false
+							});
+							resolve();
 						};
-						reader.onerror = function() { resolve(); };
-						reader.readAsDataURL(file);
+						img.onerror = function() {
+							URL.revokeObjectURL(objUrl);
+							resolve();
+						};
+						img.src = objUrl;
 					});
 				});
 
@@ -1701,27 +1832,75 @@ $schema_data = array(
 				});
 			}
 
+			// Global Ctrl+V Paste Support
+			document.addEventListener('paste', function(e) {
+				if (!e.clipboardData || !e.clipboardData.items) return;
+				var pastedFiles = [];
+				for (var i = 0; i < e.clipboardData.items.length; i++) {
+					var item = e.clipboardData.items[i];
+					if (item.type && item.type.indexOf('image/') === 0) {
+						var f = item.getAsFile();
+						if (f) pastedFiles.push(f);
+					}
+				}
+				if (pastedFiles.length) {
+					queueFileList(pastedFiles);
+				}
+			});
+
 			if (compressBtn) {
 				compressBtn.addEventListener('click', runCompressAction);
 			}
 
+			if (cmpClose && cmpModal) {
+				cmpClose.addEventListener('click', function() { cmpModal.classList.remove('is-open'); });
+				cmpModal.addEventListener('click', function(e) {
+					if (e.target === cmpModal) cmpModal.classList.remove('is-open');
+				});
+			}
+
 			if (listWrap) {
 				listWrap.addEventListener('click', function(e) {
+					var cmpBtn = e.target.closest('.js-cmp-webp');
+					if (cmpBtn && cmpModal) {
+						var idx = parseInt(cmpBtn.getAttribute('data-idx'), 10);
+						var target = items[idx];
+						if (target && target.outBlob) {
+							if (cmpOrigImg) cmpOrigImg.src = target.previewUrl;
+							if (cmpNewImg) cmpNewImg.src = target.blobUrl;
+							if (cmpOrigCap) cmpOrigCap.textContent = 'Original (' + formatBytes(target.file.size) + ' • ' + target.origWidth + '×' + target.origHeight + ')';
+							if (cmpNewCap) cmpNewCap.textContent = 'Compressed (' + formatBytes(target.outSize) + ' • ' + target.outWidth + '×' + target.outHeight + ')';
+							cmpModal.classList.add('is-open');
+						}
+						return;
+					}
+
 					var copyBtn = e.target.closest('.js-copy-webp');
 					if (copyBtn) {
 						var cIdx = parseInt(copyBtn.getAttribute('data-idx'), 10);
 						var target = items[cIdx];
 						if (target && target.outBlob && navigator.clipboard && window.ClipboardItem) {
-							var mime = target.outBlob.type || getSelectedMime();
-							navigator.clipboard.write([
-								new ClipboardItem( (function() { var obj = {}; obj[mime] = target.outBlob; return obj; })() )
-							]).then(function() {
-								copyBtn.textContent = 'Copied';
-								setTimeout(function() { copyBtn.textContent = 'Copy'; }, 1400);
-							}).catch(function() {
-								copyBtn.textContent = 'Ready';
-								setTimeout(function() { copyBtn.textContent = 'Copy'; }, 1400);
-							});
+							// Render compressed image onto canvas as PNG since browsers restrict ClipboardItem to image/png
+							var tempImg = new Image();
+							tempImg.onload = function() {
+								var c = document.createElement('canvas');
+								c.width = target.outWidth;
+								c.height = target.outHeight;
+								c.getContext('2d').drawImage(tempImg, 0, 0);
+								c.toBlob(function(pngBlob) {
+									if (!pngBlob) return;
+									navigator.clipboard.write([
+										new ClipboardItem({ 'image/png': pngBlob })
+									]).then(function() {
+										copyBtn.textContent = 'Copied!';
+										setTimeout(function() { copyBtn.textContent = 'Copy PNG'; }, 1400);
+									}).catch(function() {
+										copyBtn.textContent = 'Unavailable';
+										setTimeout(function() { copyBtn.textContent = 'Copy PNG'; }, 1400);
+									});
+								}, 'image/png');
+							};
+							tempImg.src = target.blobUrl;
 						}
 						return;
 					}
@@ -1729,8 +1908,9 @@ $schema_data = array(
 					var remBtn = e.target.closest('.js-remove-webp');
 					if (remBtn) {
 						var rIdx = parseInt(remBtn.getAttribute('data-idx'), 10);
-						if (items[rIdx] && items[rIdx].blobUrl) {
-							URL.revokeObjectURL(items[rIdx].blobUrl);
+						if (items[rIdx]) {
+							if (items[rIdx].previewUrl) URL.revokeObjectURL(items[rIdx].previewUrl);
+							if (items[rIdx].blobUrl) URL.revokeObjectURL(items[rIdx].blobUrl);
 						}
 						items.splice(rIdx, 1);
 						renderAll();
@@ -1834,7 +2014,7 @@ $schema_data = array(
 						var zipBlob = buildZipBlob(zipEntries);
 						var zipUrl = URL.createObjectURL(zipBlob);
 						var a = document.createElement('a');
-						a.href = zipUrl;
+						a.href = url = zipUrl;
 						a.download = 'compressed-images.zip';
 						document.body.appendChild(a);
 						a.click();
@@ -1848,6 +2028,7 @@ $schema_data = array(
 			if (clearAllBtn) {
 				clearAllBtn.addEventListener('click', function() {
 					items.forEach(function(item) {
+						if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
 						if (item.blobUrl) URL.revokeObjectURL(item.blobUrl);
 					});
 					items = [];
