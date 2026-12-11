@@ -1,44 +1,22 @@
 <?php
-/*
-Template Name: Tool - Random Picker & Group Splitter
-Description: Client-side random item/winner picker and balanced group splitter from a custom list with one-click copy, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
-*
-@package devnahian
-*/
+/**
+ * Template Name: Tool - Random Picker & Group Splitter
+ * Description: Client-side random item/winner picker, list shuffler, and balanced group splitter from a custom list with duplicate cleanup, one-click copy, mobile-first UI, accordion FAQ, and SEO schema.
+ *
+ * @package devnahian
+ */
 
 defined( 'ABSPATH' ) || exit;
-
-$dnth_rpg_slug   = 'random_picker_group_splitter';
-$dnth_rpg_option = 'dnth_tool_usage_' . $dnth_rpg_slug;
-$dnth_rpg_base   = 3480;
-
-if ( false === get_option( $dnth_rpg_option ) ) {
-	add_option( $dnth_rpg_option, $dnth_rpg_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_rpg_usage'] ) && '1' === $_POST['dnth_bump_rpg_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_rpg_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_rpg_option, $dnth_rpg_base );
-		if ( $current < $dnth_rpg_base ) {
-			$current = $dnth_rpg_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_rpg_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
 
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'Random Picker & Group Splitter', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'Random Picker & Group Splitter', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,8 +30,6 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$server_rpg_count = max( $dnth_rpg_base, (int) get_option( $dnth_rpg_option, $dnth_rpg_base ) );
-$rpg_usage_nonce  = wp_create_nonce( 'dnth_rpg_usage_nonce' );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -72,8 +48,8 @@ $schema_data = array(
 			),
 			'featureList'         => array(
 				'Picks one or multiple random items from a line-separated list',
-				'Splits shuffled list items into balanced groups',
-				'One-click result copy with zero server upload',
+				'Splits shuffled list items into balanced groups or shuffles entire list order',
+				'Duplicate line cleaner and one-click result copy with zero server upload',
 				'Browser-only utility for classrooms, teams, and giveaways',
 			),
 		),
@@ -109,7 +85,7 @@ $schema_data = array(
 					'name'           => 'Are my lists or names stored on this server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. All shuffling and splitting run locally inside your browser; only an anonymous usage counter increments when you copy.',
+						'text'  => 'No. All shuffling and splitting run locally inside your browser with zero server upload.',
 					),
 				),
 				array(
@@ -129,31 +105,41 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-rpg-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(14, 165, 233, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(16, 185, 129, 0.07), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-rpg-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-rpg-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-rpg-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-rpg-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-rpg-pills {
 			display: flex;
@@ -165,25 +151,19 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #f0f9ff;
 			border: 1px solid #bae6fd;
 			color: #0369a1;
+			line-height: 1.2;
 		}
 		.dnth-rpg-pill.is-green {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
-		}
-		.dnth-rpg-dot {
-			width: 8px;
-			height: 8px;
-			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
 		}
 		.dnth-rpg-note {
 			font-size: 12.5px;
@@ -196,27 +176,49 @@ $schema_data = array(
 			display: grid;
 			grid-template-columns: 1.05fr 1fr;
 			gap: 24px;
-			align-items: start;
+			align-items: stretch;
 		}
 		@media (max-width: 960px) {
 			.dnth-rpg-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 		.dnth-rpg-panel {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 20px;
+			border-radius: 20px;
+			padding: 22px;
 			display: flex;
 			flex-direction: column;
 			gap: 14px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-rpg-panel {
+				padding: 15px;
+				border-radius: 16px;
+				gap: 12px;
+			}
+		}
+		.dnth-rpg-panel-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
 		}
 		.dnth-rpg-panel h2 {
 			margin: 0;
-			font-size: 1.06rem;
+			font-size: 1.08rem;
 			font-weight: 800;
 			color: #0f172a;
+		}
+		.dnth-rpg-count-badge {
+			font-size: 12px;
+			font-weight: 700;
+			color: #475569;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
 		.dnth-rpg-field {
 			display: flex;
@@ -224,8 +226,10 @@ $schema_data = array(
 			gap: 6px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
+			border-radius: 14px;
 			padding: 12px 14px;
+			min-width: 0;
+			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
 		.dnth-rpg-field label {
 			font-size: 12.5px;
@@ -235,24 +239,29 @@ $schema_data = array(
 		.dnth-rpg-input,
 		.dnth-rpg-textarea {
 			width: 100%;
-			border-radius: 9px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
 			color: #0f172a;
 			font-size: 13px;
 			font-weight: 600;
+			font-family: inherit;
+			transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 		}
 		.dnth-rpg-input {
-			height: 36px;
-			padding: 0 10px;
+			height: 40px;
+			padding: 0 11px;
 			font-weight: 700;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
 		.dnth-rpg-textarea {
 			min-height: 165px;
-			padding: 11px;
+			padding: 11px 12px;
 			line-height: 1.58;
 			resize: vertical;
-			font-family: inherit;
 		}
 		.dnth-rpg-input:focus,
 		.dnth-rpg-textarea:focus,
@@ -260,6 +269,7 @@ $schema_data = array(
 			outline: none;
 			background: #ffffff;
 			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 		}
 		.dnth-rpg-row-2 {
 			display: grid;
@@ -273,35 +283,54 @@ $schema_data = array(
 		}
 		.dnth-rpg-btn-row {
 			display: flex;
-			gap: 10px;
+			gap: 9px;
 			flex-wrap: wrap;
 		}
+		@media (max-width: 480px) {
+			.dnth-rpg-btn-row {
+				width: 100%;
+			}
+		}
 		.dnth-rpg-btn-dark {
-			padding: 9px 15px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			transition: all 0.15s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-rpg-btn-dark,
+			.dnth-rpg-btn-light {
+				flex: 1 1 auto;
+				text-align: center;
+			}
 		}
 		.dnth-rpg-btn-dark:hover {
-			background: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
+			transform: translateY(-1px);
 		}
 		.dnth-rpg-btn-light {
-			padding: 9px 15px;
-			border-radius: 10px;
+			padding: 9px 14px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			transition: all 0.15s ease;
 		}
 		.dnth-rpg-btn-light:hover {
 			border-color: #0284c7;
-			color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
 		}
 		.dnth-rpg-btn-light.is-copied {
 			background: #15803d;
@@ -313,43 +342,64 @@ $schema_data = array(
 			align-items: center;
 			justify-content: space-between;
 			gap: 10px;
+			flex-wrap: wrap;
 		}
 		.dnth-rpg-out-area {
 			width: 100%;
-			min-height: 280px;
-			padding: 14px;
-			border-radius: 13px;
-			border: 1px solid #cbd5e1;
-			background: #ffffff;
-			color: #0f172a;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			min-height: 295px;
+			padding: 15px;
+			border-radius: 14px;
+			border: 1px solid #1e293b;
+			background: #0f172a;
+			color: #f8fafc;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-			font-size: 12.4px;
-			line-height: 1.62;
+			font-size: 12.5px;
+			line-height: 1.65;
 			resize: vertical;
+		}
+		@media (max-width: 640px) {
+			.dnth-rpg-out-area {
+				min-height: 235px;
+				padding: 13px;
+				font-size: 12px;
+			}
+		}
+		.dnth-rpg-out-area:focus {
+			border-color: #38bdf8;
+			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
 		}
 
 		/* SEO & FAQ */
 		.dnth-rpg-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-rpg-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-rpg-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-rpg-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-rpg-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -371,7 +421,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-rpfaq-list {
 			display: flex;
 			flex-direction: column;
@@ -379,7 +429,7 @@ $schema_data = array(
 		}
 		.dnth-rpfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -387,20 +437,27 @@ $schema_data = array(
 		.dnth-rpfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-rpfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-rpfaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-rpfaq-item summary::-webkit-details-marker {
 			display: none;
@@ -409,11 +466,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-rpfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #f0f9ff;
 			color: #0369a1;
 			display: inline-flex;
@@ -426,9 +484,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-rpfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -445,11 +503,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-rpfaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-rpfaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-rpfaq-answer p {
@@ -461,7 +519,7 @@ $schema_data = array(
 		.dnth-rpfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -478,9 +536,11 @@ $schema_data = array(
 		.dnth-rpfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -509,7 +569,7 @@ $schema_data = array(
 				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
 			</nav>
 			<h1><?php echo esc_html( $display_title ); ?></h1>
-			<p><?php esc_html_e( 'Pick random items or split any list into balanced groups locally in your browser without code.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Pick random items, shuffle a list, or split entries into balanced groups locally in your browser without code.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
@@ -518,20 +578,19 @@ $schema_data = array(
 			<div class="dnth-rpg-card">
 				<div class="dnth-rpg-topbar">
 					<div class="dnth-rpg-pills">
-						<span class="dnth-rpg-pill"><?php esc_html_e( 'Picker & Groups', 'devnahian' ); ?></span>
+						<span class="dnth-rpg-pill"><?php esc_html_e( 'Picker & Groups Pro', 'devnahian' ); ?></span>
 						<span class="dnth-rpg-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-rpg-pill is-green" title="<?php esc_attr_e( 'Total random picks or group splits copied', 'devnahian' ); ?>">
-							<span class="dnth-rpg-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-rpg-usage-num"><?php echo esc_html( number_format_i18n( $server_rpg_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
-					<span class="dnth-rpg-note"><?php esc_html_e( 'Fair shuffle for picks & teams', 'devnahian' ); ?></span>
+					<span class="dnth-rpg-note"><?php esc_html_e( 'Fair Fisher-Yates shuffle for picks & teams', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Workspace -->
 				<div class="dnth-rpg-grid">
 					<div class="dnth-rpg-panel">
-						<h2><?php esc_html_e( 'List & Options', 'devnahian' ); ?></h2>
+						<div class="dnth-rpg-panel-head">
+							<h2><?php esc_html_e( 'List & Options', 'devnahian' ); ?></h2>
+							<span class="dnth-rpg-count-badge" id="dnth-r-count-badge">6 items</span>
+						</div>
 
 						<div class="dnth-rpg-field">
 							<label for="dnth-r-list"><?php esc_html_e( 'Items or Names (One Per Line)', 'devnahian' ); ?></label>
@@ -550,8 +609,10 @@ $schema_data = array(
 						</div>
 
 						<div class="dnth-rpg-btn-row">
-							<button type="button" class="dnth-rpg-btn-dark" id="dnth-r-pick-btn">Pick Random</button>
-							<button type="button" class="dnth-rpg-btn-light" id="dnth-r-group-btn">Split Groups</button>
+							<button type="button" class="dnth-rpg-btn-dark" id="dnth-r-pick-btn"><?php esc_html_e( 'Pick Random', 'devnahian' ); ?></button>
+							<button type="button" class="dnth-rpg-btn-light" id="dnth-r-group-btn"><?php esc_html_e( 'Split Groups', 'devnahian' ); ?></button>
+							<button type="button" class="dnth-rpg-btn-light" id="dnth-r-shuffle-btn"><?php esc_html_e( 'Shuffle All', 'devnahian' ); ?></button>
+							<button type="button" class="dnth-rpg-btn-light" id="dnth-r-dedupe-btn"><?php esc_html_e( 'Remove Duplicates', 'devnahian' ); ?></button>
 						</div>
 					</div>
 
@@ -575,7 +636,7 @@ $schema_data = array(
 						<ol>
 							<li><strong><?php esc_html_e( 'Enter Your List:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Type or paste one name or item per line in the input box.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Choose Pick Count or Group Count:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Set how many items to pick or how many groups to create.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Generate & Copy:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Click Pick Random or Split Groups, then copy the result.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Generate & Copy:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Click Pick Random, Split Groups, or Shuffle All, then copy the result.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
 
@@ -677,7 +738,7 @@ $schema_data = array(
 								<p><?php esc_html_e( 'Yes. If you need custom web tools, interactive utilities, or WordPress development, reach out via the contact page.', 'devnahian' ); ?></p>
 								<div class="dnth-rpfaq-cta-box">
 									<span class="dnth-rpfaq-cta-text"><?php esc_html_e( 'Need custom web tools or WordPress development?', 'devnahian' ); ?></span>
-									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-rpfaq-cta-btn">
 										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
 										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
 									</a>
@@ -695,38 +756,17 @@ $schema_data = array(
 	<script>
 		(function() {
 			var listEl = document.getElementById('dnth-r-list');
+			var countBadge = document.getElementById('dnth-r-count-badge');
 			var pickCntEl = document.getElementById('dnth-r-pick-cnt');
 			var groupCntEl = document.getElementById('dnth-r-group-cnt');
 			var pickBtn = document.getElementById('dnth-r-pick-btn');
 			var groupBtn = document.getElementById('dnth-r-group-btn');
+			var shuffleBtn = document.getElementById('dnth-r-shuffle-btn');
+			var dedupeBtn = document.getElementById('dnth-r-dedupe-btn');
 			var outEl = document.getElementById('dnth-r-output');
 			var copyBtn = document.getElementById('dnth-r-copy-btn');
 			var copyLabel = document.getElementById('dnth-r-copy-label');
-			var usageNumEl = document.getElementById('dnth-rpg-usage-num');
 			var faqDetails = document.querySelectorAll('#dnth-rpg-faq details.dnth-rpfaq-item');
-
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $rpg_usage_nonce ); ?>;
-
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_rpg_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
-					}
-				}).catch(function() {});
-			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -739,16 +779,29 @@ $schema_data = array(
 			});
 
 			function getItems() {
-				return String(listEl ? listEl.value : '')
+				var items = String(listEl ? listEl.value : '')
 					.split(/\r?\n/)
 					.map(function(l) { return l.trim(); })
 					.filter(function(l) { return l.length > 0; });
+				if (countBadge) {
+					countBadge.textContent = items.length + (items.length === 1 ? ' item' : ' items');
+				}
+				return items;
+			}
+
+			function secureRandomInt(maxExclusive) {
+				if (window.crypto && window.crypto.getRandomValues) {
+					var buf = new Uint32Array(1);
+					window.crypto.getRandomValues(buf);
+					return buf[0] % maxExclusive;
+				}
+				return Math.floor(Math.random() * maxExclusive);
 			}
 
 			function shuffledCopy(arr) {
 				var copy = arr.slice();
 				for (var i = copy.length - 1; i > 0; i--) {
-					var j = Math.floor(Math.random() * (i + 1));
+					var j = secureRandomInt(i + 1);
 					var tmp = copy[i];
 					copy[i] = copy[j];
 					copy[j] = tmp;
@@ -777,11 +830,11 @@ $schema_data = array(
 					outEl.value = 'Enter at least one item on the left.';
 					return;
 				}
-				var gCount = Math.max(2, Math.min(items.length, parseInt(groupCntEl ? groupCntEl.value : 2, 10) || 2));
 				if (items.length < 2) {
 					outEl.value = 'Add at least 2 items to split into groups.';
 					return;
 				}
+				var gCount = Math.max(2, Math.min(items.length, parseInt(groupCntEl ? groupCntEl.value : 2, 10) || 2));
 				var pools = shuffledCopy(items);
 				var groups = Array.from({ length: gCount }, function() { return []; });
 				pools.forEach(function(item, idx) {
@@ -793,13 +846,44 @@ $schema_data = array(
 				}).join('\n\n');
 			}
 
+			function runShuffleAll() {
+				if (!outEl) return;
+				var items = getItems();
+				if (!items.length) {
+					outEl.value = 'Enter at least one item on the left.';
+					return;
+				}
+				var shuffled = shuffledCopy(items);
+				outEl.value = 'Shuffled Order (' + shuffled.length + ' items):\n' + shuffled.map(function(item, idx) {
+					return (idx + 1) + '. ' + item;
+				}).join('\n');
+			}
+
+			function runRemoveDuplicates() {
+				var items = getItems();
+				var seen = {};
+				var unique = [];
+				items.forEach(function(item) {
+					var key = item.toLowerCase();
+					if (!seen[key]) {
+						seen[key] = true;
+						unique.push(item);
+					}
+				});
+				if (listEl) listEl.value = unique.join('\n');
+				getItems();
+				runRandomPick();
+			}
+
+			if (listEl) listEl.addEventListener('input', getItems);
 			if (pickBtn) pickBtn.addEventListener('click', runRandomPick);
 			if (groupBtn) groupBtn.addEventListener('click', runGroupSplit);
+			if (shuffleBtn) shuffleBtn.addEventListener('click', runShuffleAll);
+			if (dedupeBtn) dedupeBtn.addEventListener('click', runRemoveDuplicates);
 
 			if (copyBtn && outEl) {
 				copyBtn.addEventListener('click', function() {
 					if (!outEl.value) return;
-					bumpUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';

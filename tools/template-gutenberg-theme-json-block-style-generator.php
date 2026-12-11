@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - Gutenberg theme.json & Block Style Generator
- * Description: Client-side Gutenberg theme.json palette/layout generator and register_block_style PHP snippet builder with one-click copy and file download, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side Gutenberg theme.json palette/layout generator and register_block_style PHP snippet builder with optional inline style, one-click copy, file download, mobile-first UI, accordion FAQ, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_gtj_slug   = 'gutenberg_theme_json_block_style';
-$dnth_gtj_option = 'dnth_tool_usage_' . $dnth_gtj_slug;
-$dnth_gtj_base   = 2320;
-
-if ( false === get_option( $dnth_gtj_option ) ) {
-	add_option( $dnth_gtj_option, $dnth_gtj_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_gtj_usage'] ) && '1' === $_POST['dnth_bump_gtj_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_gtj_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_gtj_option, $dnth_gtj_base );
-		if ( $current < $dnth_gtj_base ) {
-			$current = $dnth_gtj_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_gtj_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'Gutenberg theme.json & Block Style Generator', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'Gutenberg theme.json & Block Style Generator', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,8 +30,10 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$server_gtj_count = max( $dnth_gtj_base, (int) get_option( $dnth_gtj_option, $dnth_gtj_base ) );
-$gtj_usage_nonce  = wp_create_nonce( 'dnth_gtj_usage_nonce' );
+$theme_domain_def = wp_get_theme()->get( 'TextDomain' );
+if ( ! is_string( $theme_domain_def ) || '' === trim( $theme_domain_def ) ) {
+	$theme_domain_def = 'devnahian';
+}
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -109,7 +89,7 @@ $schema_data = array(
 					'name'           => 'Are my colors, widths, or snippet values saved on this server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. All code generation happens locally inside your browser; only an anonymous usage counter increments when you copy or download.',
+						'text'  => 'No. All code generation happens locally inside your browser with zero server upload.',
 					),
 				),
 				array(
@@ -129,31 +109,41 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-gtj-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(124, 58, 237, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(14, 165, 233, 0.08), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-gtj-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-gtj-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-gtj-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-gtj-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-gtj-pills {
 			display: flex;
@@ -165,25 +155,19 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #f5f3ff;
 			border: 1px solid #ddd6fe;
 			color: #5b21b6;
+			line-height: 1.2;
 		}
 		.dnth-gtj-pill.is-green {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
-		}
-		.dnth-gtj-dot {
-			width: 8px;
-			height: 8px;
-			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
 		}
 		.dnth-gtj-note {
 			font-size: 12.5px;
@@ -198,37 +182,63 @@ $schema_data = array(
 			justify-content: space-between;
 			gap: 12px;
 			flex-wrap: wrap;
-			background: #f8fafc;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 16px;
-			padding: 14px 18px;
+			border-radius: 18px;
+			padding: 14px 16px;
 			margin-bottom: 22px;
 		}
+		@media (max-width: 640px) {
+			.dnth-gtj-bar {
+				padding: 12px;
+				border-radius: 14px;
+			}
+		}
 		.dnth-gtj-modes {
-			display: inline-flex;
+			display: flex;
 			gap: 8px;
 			flex-wrap: wrap;
+			width: 100%;
+		}
+		@media (min-width: 641px) {
+			.dnth-gtj-modes {
+				width: auto;
+			}
 		}
 		.dnth-gtj-mode-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
-			padding: 7px 15px;
+			padding: 8px 16px;
+			min-height: 40px;
 			border-radius: 999px;
 			font-size: 12.5px;
 			font-weight: 800;
 			cursor: pointer;
 			transition: all 0.15s ease;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
 		}
-		.dnth-gtj-mode-btn:hover {
+		@media (max-width: 640px) {
+			.dnth-gtj-mode-btn {
+				flex: 1 1 auto;
+				padding: 8px 12px;
+			}
+		}
+		.dnth-gtj-mode-btn:hover,
+		.dnth-gtj-mode-btn:focus-visible {
 			border-color: #0284c7;
 			color: #0284c7;
+			background: #f0f9ff;
+			outline: none;
 		}
 		.dnth-gtj-mode-btn.is-active {
-			background: #0f172a;
+			background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
 			border-color: #0f172a;
 			color: #ffffff;
+			box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
 		}
 
 		/* Grid */
@@ -236,25 +246,34 @@ $schema_data = array(
 			display: grid;
 			grid-template-columns: 1.05fr 1fr;
 			gap: 24px;
-			align-items: start;
+			align-items: stretch;
 		}
 		@media (max-width: 960px) {
 			.dnth-gtj-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 		.dnth-gtj-panel {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 20px;
+			border-radius: 20px;
+			padding: 22px;
 			display: flex;
 			flex-direction: column;
 			gap: 14px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-gtj-panel {
+				padding: 15px;
+				border-radius: 16px;
+				gap: 12px;
+			}
 		}
 		.dnth-gtj-panel h2 {
 			margin: 0;
-			font-size: 1.06rem;
+			font-size: 1.08rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -274,8 +293,10 @@ $schema_data = array(
 			gap: 6px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
+			border-radius: 14px;
 			padding: 12px 14px;
+			min-width: 0;
+			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
 		.dnth-gtj-field label {
 			font-size: 12.5px;
@@ -285,30 +306,57 @@ $schema_data = array(
 		.dnth-gtj-input,
 		.dnth-gtj-select {
 			width: 100%;
-			height: 36px;
-			padding: 0 10px;
-			border-radius: 9px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			height: 40px;
+			padding: 0 11px;
+			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
 			color: #0f172a;
 			font-size: 13px;
 			font-weight: 700;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
 		.dnth-gtj-color {
 			width: 100%;
-			height: 36px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			height: 40px;
 			border: 1px solid #cbd5e1;
-			border-radius: 8px;
+			border-radius: 10px;
 			padding: 2px;
 			background: #ffffff;
 			cursor: pointer;
+		}
+		.dnth-gtj-check {
+			display: flex;
+			align-items: center;
+			gap: 9px;
+			font-size: 13px;
+			font-weight: 700;
+			color: #334155;
+			cursor: pointer;
+			padding: 10px 12px;
+			border-radius: 12px;
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+		}
+		.dnth-gtj-check input {
+			accent-color: #0284c7;
+			width: 16px;
+			height: 16px;
+			flex-shrink: 0;
 		}
 		.dnth-gtj-input:focus,
 		.dnth-gtj-select:focus,
 		.dnth-gtj-code:focus {
 			outline: none;
-			border-color: #0284c7;
 			background: #ffffff;
+			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 		}
 		.dnth-gtj-out-head {
 			display: flex;
@@ -318,12 +366,18 @@ $schema_data = array(
 			flex-wrap: wrap;
 		}
 		.dnth-gtj-btns {
-			display: inline-flex;
+			display: flex;
 			gap: 8px;
 			flex-wrap: wrap;
 		}
+		@media (max-width: 480px) {
+			.dnth-gtj-btns {
+				width: 100%;
+			}
+		}
 		.dnth-gtj-btn {
 			padding: 8px 14px;
+			min-height: 40px;
 			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
@@ -331,60 +385,91 @@ $schema_data = array(
 			font-size: 12px;
 			font-weight: 700;
 			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-gtj-btn {
+				flex: 1 1 auto;
+				text-align: center;
+			}
 		}
 		.dnth-gtj-btn:hover {
 			border-color: #0284c7;
-			color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
 		}
 		.dnth-gtj-btn.is-dark {
-			background: #0f172a;
-			border-color: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+			border-color: #0284c7;
 			color: #ffffff;
+			box-shadow: 0 4px 12px rgba(2, 132, 199, 0.2);
 		}
 		.dnth-gtj-btn.is-dark:hover {
-			background: #0284c7;
-			border-color: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
+			border-color: #0f172a;
+			color: #ffffff;
 		}
 		.dnth-gtj-btn.is-copied {
 			background: #15803d;
 			border-color: #15803d;
+			color: #ffffff;
 		}
 		.dnth-gtj-code {
 			width: 100%;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
 			min-height: 340px;
-			padding: 14px;
-			border-radius: 13px;
-			border: 1px solid #cbd5e1;
-			background: #ffffff;
-			color: #0f172a;
+			padding: 15px;
+			border-radius: 14px;
+			border: 1px solid #1e293b;
+			background: #0f172a;
+			color: #f8fafc;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-			font-size: 12.2px;
-			line-height: 1.62;
+			font-size: 12.5px;
+			line-height: 1.65;
 			resize: vertical;
+		}
+		@media (max-width: 640px) {
+			.dnth-gtj-code {
+				min-height: 265px;
+				padding: 13px;
+				font-size: 12px;
+			}
+		}
+		.dnth-gtj-code:focus {
+			border-color: #38bdf8;
+			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
 		}
 
 		/* SEO & FAQ */
 		.dnth-gtj-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-gtj-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-gtj-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-gtj-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-gtj-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -406,7 +491,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-gbfaq-list {
 			display: flex;
 			flex-direction: column;
@@ -414,7 +499,7 @@ $schema_data = array(
 		}
 		.dnth-gbfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -422,20 +507,27 @@ $schema_data = array(
 		.dnth-gbfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-gbfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-gbfaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-gbfaq-item summary::-webkit-details-marker {
 			display: none;
@@ -444,11 +536,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-gbfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #f5f3ff;
 			color: #5b21b6;
 			display: inline-flex;
@@ -461,9 +554,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-gbfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -480,11 +573,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-gbfaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-gbfaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-gbfaq-answer p {
@@ -496,7 +589,7 @@ $schema_data = array(
 		.dnth-gbfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -513,9 +606,11 @@ $schema_data = array(
 		.dnth-gbfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -553,12 +648,8 @@ $schema_data = array(
 			<div class="dnth-gtj-card">
 				<div class="dnth-gtj-topbar">
 					<div class="dnth-gtj-pills">
-						<span class="dnth-gtj-pill"><?php esc_html_e( 'Gutenberg & theme.json', 'devnahian' ); ?></span>
+						<span class="dnth-gtj-pill"><?php esc_html_e( 'Gutenberg & theme.json Pro', 'devnahian' ); ?></span>
 						<span class="dnth-gtj-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-gtj-pill is-green" title="<?php esc_attr_e( 'Total Gutenberg snippets generated', 'devnahian' ); ?>">
-							<span class="dnth-gtj-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-gtj-usage-num"><?php echo esc_html( number_format_i18n( $server_gtj_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
 					<span class="dnth-gtj-note"><?php esc_html_e( 'Schema v3 theme.json & block style helper', 'devnahian' ); ?></span>
 				</div>
@@ -566,8 +657,8 @@ $schema_data = array(
 				<!-- Mode Bar -->
 				<div class="dnth-gtj-bar">
 					<div class="dnth-gtj-modes" role="group" aria-label="<?php esc_attr_e( 'Generator mode', 'devnahian' ); ?>">
-						<button type="button" class="dnth-gtj-mode-btn is-active" data-gmode="themejson">theme.json</button>
-						<button type="button" class="dnth-gtj-mode-btn" data-gmode="blockstyle">Block Style (PHP)</button>
+						<button type="button" class="dnth-gtj-mode-btn is-active" data-gmode="themejson"><?php esc_html_e( 'theme.json', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-gtj-mode-btn" data-gmode="blockstyle"><?php esc_html_e( 'Block Style (PHP)', 'devnahian' ); ?></button>
 					</div>
 					<span class="dnth-gtj-note" id="dnth-t-mode-hint"><?php esc_html_e( 'Generates color palette & layout widths', 'devnahian' ); ?></span>
 				</div>
@@ -579,11 +670,11 @@ $schema_data = array(
 
 						<div class="dnth-gtj-row-2">
 							<div class="dnth-gtj-field">
-								<label for="dnth-t-content-w"><?php esc_html_e( 'Content Width (px)', 'devnahian' ); ?></label>
+								<label for="dnth-t-content-w"><?php esc_html_e( 'Content Width', 'devnahian' ); ?></label>
 								<input type="text" id="dnth-t-content-w" class="dnth-gtj-input" value="780px" />
 							</div>
 							<div class="dnth-gtj-field">
-								<label for="dnth-t-wide-w"><?php esc_html_e( 'Wide Width (px)', 'devnahian' ); ?></label>
+								<label for="dnth-t-wide-w"><?php esc_html_e( 'Wide Width', 'devnahian' ); ?></label>
 								<input type="text" id="dnth-t-wide-w" class="dnth-gtj-input" value="1240px" />
 							</div>
 						</div>
@@ -618,10 +709,21 @@ $schema_data = array(
 							</div>
 						</div>
 
-						<div class="dnth-gtj-field">
-							<label for="dnth-t-style-slug"><?php esc_html_e( 'Style Slug', 'devnahian' ); ?></label>
-							<input type="text" id="dnth-t-style-slug" class="dnth-gtj-input" value="soft-card" />
+						<div class="dnth-gtj-row-2">
+							<div class="dnth-gtj-field">
+								<label for="dnth-t-style-slug"><?php esc_html_e( 'Style Slug', 'devnahian' ); ?></label>
+								<input type="text" id="dnth-t-style-slug" class="dnth-gtj-input" value="soft-card" />
+							</div>
+							<div class="dnth-gtj-field">
+								<label for="dnth-t-domain"><?php esc_html_e( 'Text Domain', 'devnahian' ); ?></label>
+								<input type="text" id="dnth-t-domain" class="dnth-gtj-input" value="<?php echo esc_attr( $theme_domain_def ); ?>" />
+							</div>
 						</div>
+
+						<label class="dnth-gtj-check">
+							<input type="checkbox" id="dnth-t-inline-css" checked />
+							<span><?php esc_html_e( 'Include starter inline_style rule for the block variation', 'devnahian' ); ?></span>
+						</label>
 					</div>
 
 					<div class="dnth-gtj-panel">
@@ -729,7 +831,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-gbfaq-answer">
-								<p><?php esc_html_e( 'No. Generation runs locally in your browser; only an anonymous usage counter increments on copy or download.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'No. Generation runs locally inside your browser with zero server upload.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -784,33 +886,11 @@ $schema_data = array(
 			var blockNameEl = document.getElementById('dnth-t-block-name');
 			var styleLabelEl = document.getElementById('dnth-t-style-label');
 			var styleSlugEl = document.getElementById('dnth-t-style-slug');
+			var domainEl = document.getElementById('dnth-t-domain');
+			var inlineCssChk = document.getElementById('dnth-t-inline-css');
 
-			var usageNumEl = document.getElementById('dnth-gtj-usage-num');
 			var faqDetails = document.querySelectorAll('#dnth-gtj-faq details.dnth-gbfaq-item');
-
 			var mode = 'themejson';
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $gtj_usage_nonce ); ?>;
-
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_gtj_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
-					}
-				}).catch(function() {});
-			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -827,7 +907,10 @@ $schema_data = array(
 			}
 
 			function sanitizeSlug(s) {
-				return String(s || 'custom-style').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'custom-style';
+				return String(s || 'custom-style')
+					.toLowerCase()
+					.replace(/[^a-z0-9-]+/g, '-')
+					.replace(/^-+|-+$/g, '') || 'custom-style';
 			}
 
 			function buildGutenbergOutput() {
@@ -835,26 +918,34 @@ $schema_data = array(
 				if (mode === 'blockstyle') {
 					if (outTitle) outTitle.textContent = 'Generated Block Style PHP';
 					if (hintEl) hintEl.textContent = 'Registers a block style variation via register_block_style';
-					var bName = (blockNameEl ? blockNameEl.value : 'core/group') || 'core/group';
-					var sLabel = escPhp((styleLabelEl ? styleLabelEl.value.trim() : '') || 'Soft Card');
+					var bName = (blockNameEl && blockNameEl.value) || 'core/group';
+					var sLabel = (styleLabelEl && styleLabelEl.value.trim()) || 'Soft Card';
 					var sSlug = sanitizeSlug(styleSlugEl ? styleSlugEl.value : 'soft-card');
+					var domain = sanitizeSlug(domainEl ? domainEl.value : 'devnahian');
+					var withInline = !!(inlineCssChk && inlineCssChk.checked);
+					var pCol = (priEl && priEl.value) || '#0284c7';
 
-					outEl.value = [
+					var lines = [
 						'<?php',
 						"add_action( 'init', function() {",
 						"  register_block_style( '" + escPhp(bName) + "', array(",
 						"    'name'  => '" + escPhp(sSlug) + "',",
-						"    'label' => __( '" + sLabel + "', 'devnahian' ),",
-						'  ) );',
-						'} );'
-					].join('\n');
+						"    'label' => __( '" + escPhp(sLabel) + "', '" + escPhp(domain) + "' ),"
+					];
+
+					if (withInline) {
+						lines.push("    'inline_style' => '.wp-block-" + bName.replace(/^core\//, '') + ".is-style-" + escPhp(sSlug) + " { border-radius: 14px; border: 1px solid " + escPhp(pCol) + "; }',");
+					}
+
+					lines.push('  ) );', '} );');
+					outEl.value = lines.join('\n');
 				} else {
 					if (outTitle) outTitle.textContent = 'Generated theme.json';
 					if (hintEl) hintEl.textContent = 'Generates color palette & layout widths';
-					var cw = (contentW ? contentW.value.trim() : '') || '780px';
-					var ww = (wideW ? wideW.value.trim() : '') || '1240px';
-					var pCol = (priEl ? priEl.value : '') || '#0284c7';
-					var aCol = (accEl ? accEl.value : '') || '#0f172a';
+					var cw = (contentW && contentW.value.trim()) || '780px';
+					var ww = (wideW && wideW.value.trim()) || '1240px';
+					var pCol = (priEl && priEl.value) || '#0284c7';
+					var aCol = (accEl && accEl.value) || '#0f172a';
 
 					outEl.value = JSON.stringify({
 						$schema: 'https://schemas.wp.org/wp/6.6/theme.json',
@@ -863,7 +954,8 @@ $schema_data = array(
 							color: {
 								palette: [
 									{ slug: 'primary', color: pCol, name: 'Primary' },
-									{ slug: 'accent', color: aCol, name: 'Accent' }
+									{ slug: 'accent', color: aCol, name: 'Accent' },
+									{ slug: 'surface', color: '#f8fafc', name: 'Surface' }
 								]
 							},
 							layout: {
@@ -886,16 +978,15 @@ $schema_data = array(
 				});
 			});
 
-			[contentW, wideW, priEl, accEl, blockNameEl, styleLabelEl, styleSlugEl].forEach(function(el) {
+			[contentW, wideW, priEl, accEl, blockNameEl, styleLabelEl, styleSlugEl, domainEl, inlineCssChk].forEach(function(el) {
 				if (!el) return;
-				el.addEventListener('input', buildGutenbergOutput);
-				el.addEventListener('change', buildGutenbergOutput);
+				var evt = (el.type === 'checkbox' || el.tagName === 'SELECT') ? 'change' : 'input';
+				el.addEventListener(evt, buildGutenbergOutput);
 			});
 
 			if (copyBtn && outEl) {
 				copyBtn.addEventListener('click', function() {
 					if (!outEl.value) return;
-					bumpUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
@@ -921,7 +1012,6 @@ $schema_data = array(
 			if (dlBtn && outEl) {
 				dlBtn.addEventListener('click', function() {
 					if (!outEl.value) return;
-					bumpUsage();
 					var fname = mode === 'blockstyle' ? 'gutenberg-block-style.php' : 'theme.json';
 					var blob = new Blob([outEl.value], { type: 'text/plain;charset=utf-8' });
 					var u = URL.createObjectURL(blob);

@@ -47,6 +47,23 @@ $fonts_url     = 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@5
 		<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5810116187271532" crossorigin="anonymous"></script>
 	<?php endif; ?>
 
+	<style>
+		/* Keep desktop & mobile nav layout intact with valid semantic <ul> wrapper */
+		.dnth-nav-pills > ul,
+		.dnth-drawer-links > ul {
+			list-style: none;
+			margin: 0;
+			padding: 0;
+			display: flex;
+			align-items: inherit;
+			justify-content: inherit;
+			flex-direction: inherit;
+			flex-wrap: inherit;
+			gap: inherit;
+			width: 100%;
+		}
+	</style>
+
 	<?php wp_head(); ?>
 </head>
 
@@ -112,8 +129,9 @@ $fonts_url     = 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@5
 						array(
 							'theme_location' => 'menu-1',
 							'menu_id'        => 'mainmenu',
+							'menu_class'     => 'dnth-nav-menu-list',
 							'container'      => false,
-							'items_wrap'     => '%3$s',
+							'items_wrap'     => '<ul id="%1$s" class="%2$s">%3$s</ul>',
 							'depth'          => 1,
 						)
 					);
@@ -198,8 +216,10 @@ $fonts_url     = 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@5
 				wp_nav_menu(
 					array(
 						'theme_location' => 'menu-1',
+						'menu_id'        => 'mobilemenu',
+						'menu_class'     => 'dnth-drawer-menu-list',
 						'container'      => false,
-						'items_wrap'     => '%3$s',
+						'items_wrap'     => '<ul id="%1$s" class="%2$s">%3$s</ul>',
 						'depth'          => 1,
 					)
 				);

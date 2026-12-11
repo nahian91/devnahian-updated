@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - SVG Optimizer, Minifier & React/JSX Converter
- * Description: Client-side SVG optimizer, minifier, live previewer, and React JSX / CSS Data-URI converter with size savings stats, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side SVG optimizer, minifier, live multi-background previewer, and React JSX / CSS Data-URI converter with currentColor toggle, size savings stats, one-click copy, and download with mobile-first UI, accordion FAQ, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_svg_slug   = 'svg_optimizer_jsx_converter';
-$dnth_svg_option = 'dnth_tool_usage_' . $dnth_svg_slug;
-$dnth_svg_base   = 4610;
-
-if ( false === get_option( $dnth_svg_option ) ) {
-	add_option( $dnth_svg_option, $dnth_svg_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_svg_usage'] ) && '1' === $_POST['dnth_bump_svg_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_svg_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_svg_option, $dnth_svg_base );
-		if ( $current < $dnth_svg_base ) {
-			$current = $dnth_svg_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_svg_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'SVG Optimizer, Minifier & React/JSX Converter', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'SVG Optimizer, Minifier & React/JSX Converter', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,8 +30,6 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$server_svg_count = max( $dnth_svg_base, (int) get_option( $dnth_svg_option, $dnth_svg_base ) );
-$svg_usage_nonce  = wp_create_nonce( 'dnth_svg_usage_nonce' );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -72,7 +48,7 @@ $schema_data = array(
 			),
 			'featureList'         => array(
 				'SVG cleanup removing comments, XML prolog, and editor metadata',
-				'Live SVG visual preview with byte savings indicator',
+				'Live SVG visual preview on checkerboard, light, or dark surfaces with byte savings indicator',
 				'React JSX component and CSS background Data-URI export',
 				'Zero server upload browser-only developer utility',
 			),
@@ -109,7 +85,7 @@ $schema_data = array(
 					'name'           => 'Is my SVG code sent to or stored on a server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. All optimization, previewing, and code conversion run locally in your browser.',
+						'text'  => 'No. All optimization, previewing, and code conversion run locally in your browser with zero server upload.',
 					),
 				),
 				array(
@@ -129,31 +105,41 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-svg-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(37, 99, 235, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(16, 185, 129, 0.07), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-svg-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-svg-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-svg-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-svg-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-svg-pills {
 			display: flex;
@@ -165,25 +151,19 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #eff6ff;
 			border: 1px solid #bfdbfe;
 			color: #1d4ed8;
+			line-height: 1.2;
 		}
 		.dnth-svg-pill.is-green {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
-		}
-		.dnth-svg-dot {
-			width: 8px;
-			height: 8px;
-			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
 		}
 		.dnth-svg-note {
 			font-size: 12.5px;
@@ -198,37 +178,61 @@ $schema_data = array(
 			justify-content: space-between;
 			gap: 12px;
 			flex-wrap: wrap;
-			background: #f8fafc;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 16px;
-			padding: 14px 18px;
+			border-radius: 18px;
+			padding: 14px 16px;
 			margin-bottom: 22px;
 		}
+		@media (max-width: 640px) {
+			.dnth-svg-bar {
+				padding: 12px;
+				border-radius: 14px;
+			}
+		}
 		.dnth-svg-modes {
-			display: inline-flex;
+			display: flex;
 			gap: 8px;
 			flex-wrap: wrap;
+			width: 100%;
+		}
+		@media (min-width: 680px) {
+			.dnth-svg-modes {
+				width: auto;
+			}
 		}
 		.dnth-svg-mode-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #334155;
-			padding: 7px 15px;
+			padding: 8px 16px;
+			min-height: 40px;
 			border-radius: 999px;
 			font-size: 12.5px;
 			font-weight: 800;
 			cursor: pointer;
 			transition: all 0.15s ease;
 		}
-		.dnth-svg-mode-btn:hover {
+		@media (max-width: 640px) {
+			.dnth-svg-mode-btn {
+				flex: 1 1 auto;
+				text-align: center;
+				padding: 8px 12px;
+			}
+		}
+		.dnth-svg-mode-btn:hover,
+		.dnth-svg-mode-btn:focus-visible {
 			border-color: #0284c7;
 			color: #0284c7;
+			background: #f0f9ff;
+			outline: none;
 		}
 		.dnth-svg-mode-btn.is-active {
-			background: #0f172a;
+			background: linear-gradient(135deg, #0f172a 0%, #172554 100%);
 			border-color: #0f172a;
 			color: #ffffff;
+			box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
 		}
 		.dnth-svg-opts {
 			display: flex;
@@ -247,8 +251,9 @@ $schema_data = array(
 		}
 		.dnth-svg-check input {
 			accent-color: #0284c7;
-			width: 15px;
-			height: 15px;
+			width: 16px;
+			height: 16px;
+			flex-shrink: 0;
 		}
 
 		/* Grid */
@@ -256,21 +261,29 @@ $schema_data = array(
 			display: grid;
 			grid-template-columns: 1fr 1fr;
 			gap: 22px;
-			align-items: start;
+			align-items: stretch;
 		}
 		@media (max-width: 960px) {
 			.dnth-svg-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 		.dnth-svg-pane {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 18px;
+			border-radius: 20px;
+			padding: 20px;
 			display: flex;
 			flex-direction: column;
 			gap: 12px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-svg-pane {
+				padding: 15px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-svg-pane-head {
 			display: flex;
@@ -281,75 +294,147 @@ $schema_data = array(
 		}
 		.dnth-svg-pane-head h2 {
 			margin: 0;
-			font-size: 1.05rem;
+			font-size: 1.08rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
 		.dnth-svg-mini-btns {
-			display: inline-flex;
+			display: flex;
 			gap: 7px;
 			flex-wrap: wrap;
+		}
+		@media (max-width: 480px) {
+			.dnth-svg-mini-btns {
+				width: 100%;
+			}
 		}
 		.dnth-svg-mini-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #334155;
-			padding: 5px 11px;
-			border-radius: 8px;
+			padding: 7px 12px;
+			min-height: 36px;
+			border-radius: 9px;
 			font-size: 12px;
 			font-weight: 700;
 			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-svg-mini-btn {
+				flex: 1 1 auto;
+				text-align: center;
+			}
 		}
 		.dnth-svg-mini-btn:hover {
 			border-color: #0284c7;
-			color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
 		}
 		.dnth-svg-mini-btn.is-dark {
-			background: #0f172a;
-			border-color: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+			border-color: #0284c7;
 			color: #ffffff;
+			box-shadow: 0 4px 12px rgba(2, 132, 199, 0.2);
 		}
 		.dnth-svg-mini-btn.is-dark:hover {
-			background: #0284c7;
-			border-color: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
+			border-color: #0f172a;
+			color: #ffffff;
 		}
 		.dnth-svg-mini-btn.is-copied {
 			background: #15803d;
 			border-color: #15803d;
+			color: #ffffff;
 		}
 		.dnth-svg-textarea {
 			width: 100%;
-			min-height: 290px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			min-height: 315px;
 			padding: 14px;
-			border-radius: 13px;
-			border: 1px solid #cbd5e1;
-			background: #ffffff;
-			color: #0f172a;
+			border-radius: 14px;
+			border: 1px solid #1e293b;
+			background: #0f172a;
+			color: #f8fafc;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 			font-size: 12.2px;
-			line-height: 1.6;
+			line-height: 1.62;
 			resize: vertical;
+		}
+		@media (max-width: 640px) {
+			.dnth-svg-textarea {
+				min-height: 220px;
+				padding: 13px;
+				font-size: 11.8px;
+			}
 		}
 		.dnth-svg-textarea:focus {
 			outline: none;
+			border-color: #38bdf8;
+			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+		}
+		.dnth-svg-prev-bar {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+		.dnth-svg-prev-lbl {
+			font-size: 11.5px;
+			font-weight: 800;
+			text-transform: uppercase;
+			letter-spacing: 0.04em;
+			color: #64748b;
+		}
+		.dnth-svg-bg-swatches {
+			display: inline-flex;
+			gap: 5px;
+		}
+		.dnth-svg-bg-btn {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #475569;
+			padding: 3px 9px;
+			min-height: 28px;
+			border-radius: 7px;
+			font-size: 11px;
+			font-weight: 700;
+			cursor: pointer;
+		}
+		.dnth-svg-bg-btn.is-active {
 			border-color: #0284c7;
-			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+			background: #e0f2fe;
+			color: #0369a1;
 		}
 		.dnth-svg-preview-box {
 			background: repeating-conic-gradient(#e2e8f0 0% 25%, #ffffff 0% 50%) 50% / 16px 16px;
 			border: 1px solid #cbd5e1;
-			border-radius: 13px;
-			min-height: 165px;
+			border-radius: 14px;
+			min-height: 150px;
 			padding: 18px;
 			display: flex;
 			align-items: center;
 			justify-content: center;
 			overflow: hidden;
+			color: #0f172a;
+			transition: background 0.15s ease, color 0.15s ease;
+		}
+		.dnth-svg-preview-box.is-light {
+			background: #ffffff;
+			color: #0f172a;
+		}
+		.dnth-svg-preview-box.is-dark {
+			background: #0f172a;
+			color: #f8fafc;
 		}
 		.dnth-svg-preview-box svg {
-			max-width: 120px;
-			max-height: 120px;
+			max-width: 112px;
+			max-height: 112px;
 			width: auto;
 			height: auto;
 		}
@@ -362,9 +447,10 @@ $schema_data = array(
 			font-size: 12px;
 			font-weight: 700;
 			color: #64748b;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
 		.dnth-svg-saved-badge {
-			padding: 3px 10px;
+			padding: 4px 10px;
 			border-radius: 999px;
 			background: #dcfce7;
 			color: #15803d;
@@ -374,26 +460,32 @@ $schema_data = array(
 
 		/* SEO & FAQ */
 		.dnth-svg-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-svg-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-svg-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-svg-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-svg-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -415,7 +507,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-sfaq-list {
 			display: flex;
 			flex-direction: column;
@@ -423,7 +515,7 @@ $schema_data = array(
 		}
 		.dnth-sfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -431,20 +523,27 @@ $schema_data = array(
 		.dnth-sfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-sfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-sfaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-sfaq-item summary::-webkit-details-marker {
 			display: none;
@@ -453,11 +552,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-sfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #eff6ff;
 			color: #1d4ed8;
 			display: inline-flex;
@@ -470,9 +570,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-sfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -489,11 +589,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-sfaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-sfaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-sfaq-answer p {
@@ -505,7 +605,7 @@ $schema_data = array(
 		.dnth-sfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -522,9 +622,11 @@ $schema_data = array(
 		.dnth-sfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -562,12 +664,8 @@ $schema_data = array(
 			<div class="dnth-svg-card">
 				<div class="dnth-svg-topbar">
 					<div class="dnth-svg-pills">
-						<span class="dnth-svg-pill"><?php esc_html_e( 'SVG & JSX Studio', 'devnahian' ); ?></span>
+						<span class="dnth-svg-pill"><?php esc_html_e( 'SVG & JSX Studio Pro', 'devnahian' ); ?></span>
 						<span class="dnth-svg-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-svg-pill is-green" title="<?php esc_attr_e( 'Total SVGs optimized or converted', 'devnahian' ); ?>">
-							<span class="dnth-svg-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-svg-usage-num"><?php echo esc_html( number_format_i18n( $server_svg_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
 					<span class="dnth-svg-note"><?php esc_html_e( 'Strips bloat & converts attributes for React JSX', 'devnahian' ); ?></span>
 				</div>
@@ -575,9 +673,9 @@ $schema_data = array(
 				<!-- Toolbar -->
 				<div class="dnth-svg-bar">
 					<div class="dnth-svg-modes" role="group" aria-label="<?php esc_attr_e( 'Output mode', 'devnahian' ); ?>">
-						<button type="button" class="dnth-svg-mode-btn is-active" data-smode="svg">Clean SVG</button>
-						<button type="button" class="dnth-svg-mode-btn" data-smode="jsx">React JSX</button>
-						<button type="button" class="dnth-svg-mode-btn" data-smode="uri">CSS Data-URI</button>
+						<button type="button" class="dnth-svg-mode-btn is-active" data-smode="svg"><?php esc_html_e( 'Clean SVG', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-svg-mode-btn" data-smode="jsx"><?php esc_html_e( 'React JSX', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-svg-mode-btn" data-smode="uri"><?php esc_html_e( 'CSS Data-URI', 'devnahian' ); ?></button>
 					</div>
 
 					<div class="dnth-svg-opts">
@@ -587,7 +685,11 @@ $schema_data = array(
 						</label>
 						<label class="dnth-svg-check">
 							<input type="checkbox" id="dnth-svg-strip-dims" />
-							<span><?php esc_html_e( 'Remove fixed width/height (keep viewBox)', 'devnahian' ); ?></span>
+							<span><?php esc_html_e( 'Remove fixed width/height', 'devnahian' ); ?></span>
+						</label>
+						<label class="dnth-svg-check">
+							<input type="checkbox" id="dnth-svg-current-color" />
+							<span><?php esc_html_e( 'Use currentColor', 'devnahian' ); ?></span>
 						</label>
 					</div>
 				</div>
@@ -617,9 +719,18 @@ $schema_data = array(
 							</div>
 						</div>
 
+						<div class="dnth-svg-prev-bar">
+							<span class="dnth-svg-prev-lbl"><?php esc_html_e( 'Live Preview Surface', 'devnahian' ); ?></span>
+							<div class="dnth-svg-bg-swatches" role="group" aria-label="<?php esc_attr_e( 'Preview background', 'devnahian' ); ?>">
+								<button type="button" class="dnth-svg-bg-btn is-active" data-pbg="grid"><?php esc_html_e( 'Grid', 'devnahian' ); ?></button>
+								<button type="button" class="dnth-svg-bg-btn" data-pbg="light"><?php esc_html_e( 'Light', 'devnahian' ); ?></button>
+								<button type="button" class="dnth-svg-bg-btn" data-pbg="dark"><?php esc_html_e( 'Dark', 'devnahian' ); ?></button>
+							</div>
+						</div>
+
 						<div class="dnth-svg-preview-box" id="dnth-svg-preview"></div>
 
-						<textarea id="dnth-svg-output" class="dnth-svg-textarea" style="min-height:190px;" aria-label="<?php esc_attr_e( 'Converted SVG output', 'devnahian' ); ?>"></textarea>
+						<textarea id="dnth-svg-output" class="dnth-svg-textarea" style="min-height:175px;" aria-label="<?php esc_attr_e( 'Converted SVG output', 'devnahian' ); ?>"></textarea>
 
 						<div class="dnth-svg-foot">
 							<span id="dnth-svg-size-info">0 B &rarr; 0 B</span>
@@ -636,8 +747,8 @@ $schema_data = array(
 						<h2><?php esc_html_e( 'How to Optimize SVGs & Convert to JSX', 'devnahian' ); ?></h2>
 						<ol>
 							<li><strong><?php esc_html_e( 'Paste or Upload an SVG:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Drop or paste your SVG markup into the left editor.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Choose Output Format & Options:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Select Clean SVG, React JSX, or CSS Data-URI, and toggle whitespace minification or width/height removal.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Preview, Copy & Download:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Verify the live visual render, check byte savings, and copy or download the result.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Choose Output Format & Options:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Select Clean SVG, React JSX, or CSS Data-URI, and toggle whitespace minification, width/height removal, or currentColor.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Preview, Copy & Download:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Verify the live visual render across surfaces, check byte savings, and copy or download the result.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
 
@@ -739,7 +850,7 @@ $schema_data = array(
 								<p><?php esc_html_e( 'Yes. If you need custom WordPress UI components, clean frontend code, or tailored browser utilities, reach out via the contact page.', 'devnahian' ); ?></p>
 								<div class="dnth-sfaq-cta-box">
 									<span class="dnth-sfaq-cta-text"><?php esc_html_e( 'Need custom WordPress UI components or a tailored tool?', 'devnahian' ); ?></span>
-									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-sfaq-cta-btn">
 										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
 										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
 									</a>
@@ -761,8 +872,10 @@ $schema_data = array(
 			var previewBox = document.getElementById('dnth-svg-preview');
 			var outTitle = document.getElementById('dnth-svg-out-title');
 			var modeBtns = document.querySelectorAll('.dnth-svg-mode-btn');
+			var bgBtns = document.querySelectorAll('.dnth-svg-bg-btn');
 			var minifyCheck = document.getElementById('dnth-svg-minify');
 			var stripDimsCheck = document.getElementById('dnth-svg-strip-dims');
+			var curColorCheck = document.getElementById('dnth-svg-current-color');
 			var uploadBtn = document.getElementById('dnth-svg-upload-btn');
 			var fileInput = document.getElementById('dnth-svg-file');
 			var clearBtn = document.getElementById('dnth-svg-clear-btn');
@@ -771,32 +884,9 @@ $schema_data = array(
 			var dlBtn = document.getElementById('dnth-svg-dl-btn');
 			var sizeInfoEl = document.getElementById('dnth-svg-size-info');
 			var savedBadgeEl = document.getElementById('dnth-svg-saved-badge');
-			var usageNumEl = document.getElementById('dnth-svg-usage-num');
 			var faqDetails = document.querySelectorAll('#dnth-svg-faq details.dnth-sfaq-item');
 
 			var currentMode = 'svg';
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $svg_usage_nonce ); ?>;
-
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_svg_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
-					}
-				}).catch(function() {});
-			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -807,6 +897,12 @@ $schema_data = array(
 					}
 				});
 			});
+
+			function sanitizePreviewSvg(svgStr) {
+				return String(svgStr || '')
+					.replace(/<script[\s\S]*?<\/script>/gi, '')
+					.replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+			}
 
 			function cleanSvgString(raw) {
 				var s = String(raw || '')
@@ -823,6 +919,10 @@ $schema_data = array(
 					});
 				}
 
+				if (curColorCheck && curColorCheck.checked) {
+					s = s.replace(/\b(stroke|fill)=["'](?!none|transparent|currentColor)[^"']*["']/gi, '$1="currentColor"');
+				}
+
 				if (minifyCheck && minifyCheck.checked) {
 					s = s.replace(/>\s+</g, '><').replace(/\s{2,}/g, ' ').trim();
 				}
@@ -830,17 +930,19 @@ $schema_data = array(
 			}
 
 			function toJsx(svgStr) {
-				return svgStr.replace(/<([a-zA-Z0-9:-]+)([^>]*)>/g, function(_, tag, attrs) {
-					var newAttrs = attrs.replace(/\b([a-z]+-[a-z0-9-]+)\s*=/gi, function(__, attr) {
-						var parts = attr.toLowerCase().split('-');
+				var converted = svgStr.replace(/<([a-zA-Z0-9:-]+)([^>]*)>/g, function(_, tag, attrs) {
+					var newAttrs = attrs.replace(/\b([a-z]+[:\-][a-z0-9-]+)\s*=/gi, function(__, attr) {
+						var parts = attr.toLowerCase().split(/[:\-]/);
 						var camel = parts[0] + parts.slice(1).map(function(p) {
 							return p.charAt(0).toUpperCase() + p.slice(1);
 						}).join('');
 						return camel + '=';
 					});
 					newAttrs = newAttrs.replace(/\bclass=/gi, 'className=');
+					newAttrs = newAttrs.replace(/\btabindex=/gi, 'tabIndex=');
 					return '<' + tag + newAttrs + '>';
 				});
+				return converted.replace(/<svg\b([^>]*)>/i, '<svg$1 {...props}>');
 			}
 
 			function toCssUri(svgStr) {
@@ -857,8 +959,9 @@ $schema_data = array(
 				var cleaned = cleanSvgString(raw);
 
 				if (previewBox) {
-					previewBox.innerHTML = cleaned && /<svg[\s\S]*<\/svg>/i.test(cleaned)
-						? cleaned
+					var safeSvg = sanitizePreviewSvg(cleaned);
+					previewBox.innerHTML = safeSvg && /<svg[\s\S]*<\/svg>/i.test(safeSvg)
+						? safeSvg
 						: '<span style="color:#64748b;font-size:12.5px;font-weight:700;">Paste or upload valid &lt;svg&gt; markup to preview</span>';
 				}
 
@@ -897,7 +1000,20 @@ $schema_data = array(
 				});
 			});
 
-			[inputEl, minifyCheck, stripDimsCheck].forEach(function(el) {
+			bgBtns.forEach(function(btn) {
+				btn.addEventListener('click', function() {
+					var bg = btn.getAttribute('data-pbg') || 'grid';
+					bgBtns.forEach(function(b) { b.classList.remove('is-active'); });
+					btn.classList.add('is-active');
+					if (previewBox) {
+						previewBox.classList.remove('is-light', 'is-dark');
+						if (bg === 'light') previewBox.classList.add('is-light');
+						if (bg === 'dark') previewBox.classList.add('is-dark');
+					}
+				});
+			});
+
+			[inputEl, minifyCheck, stripDimsCheck, curColorCheck].forEach(function(el) {
 				if (!el) return;
 				el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', updateSvgTool);
 			});
@@ -910,7 +1026,6 @@ $schema_data = array(
 					var r = new FileReader();
 					r.onload = function(ev) {
 						if (inputEl) inputEl.value = String(ev.target.result || '');
-						bumpUsage();
 						updateSvgTool();
 					};
 					r.readAsText(f);
@@ -928,7 +1043,6 @@ $schema_data = array(
 			if (copyBtn && outputEl) {
 				copyBtn.addEventListener('click', function() {
 					if (!outputEl.value) return;
-					bumpUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
@@ -954,7 +1068,6 @@ $schema_data = array(
 			if (dlBtn && outputEl) {
 				dlBtn.addEventListener('click', function() {
 					if (!outputEl.value) return;
-					bumpUsage();
 					var ext = currentMode === 'jsx' ? 'jsx' : (currentMode === 'uri' ? 'css' : 'svg');
 					var blob = new Blob([outputEl.value], { type: 'text/plain;charset=utf-8' });
 					var u = URL.createObjectURL(blob);
@@ -964,7 +1077,7 @@ $schema_data = array(
 					document.body.appendChild(a);
 					a.click();
 					document.body.removeChild(a);
-					URL.revokeObjectURL(u);
+					setTimeout(function() { URL.revokeObjectURL(u); }, 1500);
 				});
 			}
 

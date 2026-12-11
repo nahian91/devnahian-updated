@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - Age, Date Difference & Event Countdown Calculator
- * Description: Client-side age, date-to-date difference, and event countdown calculator showing years, months, days, total days, and weeks with one-click copy, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side age, date-to-date difference, and event countdown calculator showing years, months, days, total days, hours, weeks, and next annual occurrence with one-click copy, mobile-first UI, accordion FAQ, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_adc_slug   = 'age_date_diff_countdown_calc';
-$dnth_adc_option = 'dnth_tool_usage_' . $dnth_adc_slug;
-$dnth_adc_base   = 3560;
-
-if ( false === get_option( $dnth_adc_option ) ) {
-	add_option( $dnth_adc_option, $dnth_adc_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_adc_usage'] ) && '1' === $_POST['dnth_bump_adc_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_adc_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_adc_option, $dnth_adc_base );
-		if ( $current < $dnth_adc_base ) {
-			$current = $dnth_adc_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_adc_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'Age, Date Difference & Event Countdown Calculator', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'Age, Date Difference & Event Countdown Calculator', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,8 +30,6 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$server_adc_count = max( $dnth_adc_base, (int) get_option( $dnth_adc_option, $dnth_adc_base ) );
-$adc_usage_nonce  = wp_create_nonce( 'dnth_adc_usage_nonce' );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -72,9 +48,9 @@ $schema_data = array(
 			),
 			'featureList'         => array(
 				'Calculates exact age or span between two dates in years, months, and days',
-				'Displays total elapsed or remaining days and approximate weeks',
-				'Supports upcoming event countdowns from today to a target date',
-				'One-click summary copy with zero server upload',
+				'Shows total days, total hours, approximate weeks, and next annual anniversary countdown',
+				'Includes one-click date swap, today preset, and instant summary copy',
+				'Runs 100% locally in browser with zero server upload',
 			),
 		),
 		array(
@@ -85,31 +61,31 @@ $schema_data = array(
 					'name'           => 'How do I calculate age versus time until an upcoming event?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'For age, set Start Date to a birth date and Target Date to today or another date; for a countdown, set Start Date to today and Target Date to your event date.',
+						'text'  => 'Set Start / Birth Date to a birth date and Target / End Date to today or a future date to calculate age; set Start Date to today and Target Date to an event date for a countdown.',
 					),
 				),
 				array(
 					'@type'          => 'Question',
-					'name'           => 'What if Target Date is earlier than Start Date?',
+					'name'           => 'What happens if Target Date is earlier than Start Date?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'The calculator automatically measures the span between the two dates in chronological order and notes whether the target date is in the past or future relative to the start date.',
+						'text'  => 'The calculator computes the exact span between both dates and clearly indicates whether the target date is before or after the start date, plus lets you swap dates in one click.',
 					),
 				),
 				array(
 					'@type'          => 'Question',
-					'name'           => 'How are months and days calculated between calendar dates?',
+					'name'           => 'How are years, months, and days calculated?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'It steps through full calendar years and months first, then counts remaining days, alongside total calendar days and weeks.',
+						'text'  => 'It resolves full calendar years and months first, then counts remaining calendar days while also providing total days, hours, weeks, and next annual occurrence.',
 					),
 				),
 				array(
 					'@type'          => 'Question',
-					'name'           => 'Are my dates stored or sent to a server?',
+					'name'           => 'Are my dates stored or uploaded to any server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. All date calculations run locally inside your browser; only an anonymous usage counter increments when you copy.',
+						'text'  => 'No. All date calculations run locally inside your browser with zero server upload.',
 					),
 				),
 				array(
@@ -117,7 +93,7 @@ $schema_data = array(
 					'name'           => 'Can I request custom calculators or WordPress development?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Yes. If you need custom calculators, web utilities, or WordPress development, reach out via the contact page.',
+						'text'  => 'Yes. Reach out through the contact page for custom calculators, interactive web tools, or tailored WordPress solutions.',
 					),
 				),
 			),
@@ -129,31 +105,41 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-adc-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(14, 165, 233, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(16, 185, 129, 0.07), transparent 38%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-adc-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-adc-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-adc-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-adc-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
-			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			margin-bottom: 24px;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-adc-pills {
 			display: flex;
@@ -165,25 +151,19 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #f0f9ff;
 			border: 1px solid #bae6fd;
 			color: #0369a1;
+			line-height: 1.2;
 		}
 		.dnth-adc-pill.is-green {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
-		}
-		.dnth-adc-dot {
-			width: 8px;
-			height: 8px;
-			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
 		}
 		.dnth-adc-note {
 			font-size: 12.5px;
@@ -196,27 +176,37 @@ $schema_data = array(
 			display: grid;
 			grid-template-columns: 1.05fr 1fr;
 			gap: 24px;
-			align-items: start;
+			align-items: stretch;
 		}
 		@media (max-width: 960px) {
 			.dnth-adc-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 		.dnth-adc-panel {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 20px;
+			border-radius: 20px;
+			padding: 22px;
 			display: flex;
 			flex-direction: column;
-			gap: 14px;
+			gap: 16px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-adc-panel {
+				padding: 15px;
+				border-radius: 16px;
+				gap: 14px;
+			}
 		}
 		.dnth-adc-panel h2 {
 			margin: 0;
-			font-size: 1.06rem;
+			font-size: 1.1rem;
 			font-weight: 800;
 			color: #0f172a;
+			letter-spacing: -0.01em;
 		}
 		.dnth-adc-presets {
 			display: flex;
@@ -228,16 +218,24 @@ $schema_data = array(
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
-			padding: 6px 13px;
+			padding: 8px 14px;
+			min-height: 38px;
 			border-radius: 999px;
-			font-size: 12px;
-			font-weight: 800;
+			font-size: 12.5px;
+			font-weight: 700;
 			cursor: pointer;
-			transition: all 0.15s ease;
+			transition: all 0.16s ease;
+			display: inline-flex;
+			align-items: center;
 		}
-		.dnth-adc-preset-btn:hover {
+		.dnth-adc-preset-btn:hover,
+		.dnth-adc-preset-btn:focus-visible,
+		.dnth-adc-preset-btn.is-active {
 			border-color: #0284c7;
-			color: #0284c7;
+			color: #ffffff;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			outline: none;
 		}
 		.dnth-adc-row-2 {
 			display: grid;
@@ -252,11 +250,13 @@ $schema_data = array(
 		.dnth-adc-field {
 			display: flex;
 			flex-direction: column;
-			gap: 6px;
+			gap: 7px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 12px 14px;
+			border-radius: 15px;
+			padding: 13px 14px;
+			min-width: 0;
+			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
 		.dnth-adc-field label {
 			font-size: 12.5px;
@@ -265,38 +265,122 @@ $schema_data = array(
 		}
 		.dnth-adc-input {
 			width: 100%;
-			height: 36px;
-			padding: 0 10px;
-			border-radius: 9px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			height: 44px;
+			padding: 0 12px;
+			border-radius: 11px;
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
 			color: #0f172a;
-			font-size: 13px;
+			font-size: 14px;
 			font-weight: 700;
+			transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 		}
 		.dnth-adc-input:focus {
 			outline: none;
 			background: #ffffff;
 			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+		}
+		.dnth-adc-actions-bar {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 10px;
+		}
+		@media (max-width: 420px) {
+			.dnth-adc-actions-bar {
+				grid-template-columns: 1fr;
+			}
+		}
+		.dnth-adc-ghost-btn {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #1e293b;
+			padding: 9px 14px;
+			min-height: 42px;
+			border-radius: 12px;
+			font-size: 12.5px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			gap: 6px;
+		}
+		.dnth-adc-ghost-btn:hover,
+		.dnth-adc-ghost-btn:focus-visible {
+			border-color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
+			outline: none;
+		}
+		.dnth-adc-hero-stat {
+			background: linear-gradient(135deg, #0f172a 0%, #172554 100%);
+			color: #ffffff;
+			border-radius: 16px;
+			padding: 16px 18px;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			flex-wrap: wrap;
+			box-shadow: 0 10px 24px -6px rgba(15, 23, 42, 0.28);
+		}
+		.dnth-adc-hero-stat-label {
+			font-size: 11px;
+			text-transform: uppercase;
+			letter-spacing: 0.06em;
+			color: #93c5fd;
+			font-weight: 800;
+			margin-bottom: 3px;
+		}
+		.dnth-adc-hero-stat-val {
+			font-size: 1.35rem;
+			font-weight: 800;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			color: #ffffff;
+		}
+		@media (max-width: 480px) {
+			.dnth-adc-hero-stat-val {
+				font-size: 1.15rem;
+			}
+		}
+		.dnth-adc-hero-stat-sub {
+			font-size: 12px;
+			color: #e0f2fe;
+			background: rgba(255, 255, 255, 0.1);
+			border: 1px solid rgba(255, 255, 255, 0.16);
+			padding: 5px 10px;
+			border-radius: 999px;
+			font-weight: 700;
 		}
 		.dnth-adc-out-head {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
 			gap: 10px;
+			flex-wrap: wrap;
 		}
 		.dnth-adc-copy {
-			padding: 8px 15px;
-			border-radius: 10px;
+			padding: 9px 15px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			transition: background 0.15s ease, transform 0.15s ease;
 		}
 		.dnth-adc-copy:hover {
-			background: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
+			transform: translateY(-1px);
 		}
 		.dnth-adc-copy.is-copied {
 			background: #15803d;
@@ -304,19 +388,19 @@ $schema_data = array(
 		.dnth-adc-box {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
-			padding: 14px 16px;
+			border-radius: 16px;
+			padding: 8px 16px;
 			display: flex;
 			flex-direction: column;
-			gap: 8px;
+			box-shadow: 0 2px 8px rgba(15, 23, 42, 0.02);
 		}
 		.dnth-adc-rrow {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 10px;
-			font-size: 13px;
-			padding: 5px 0;
+			gap: 12px;
+			font-size: 13.5px;
+			padding: 11px 0;
 			border-bottom: 1px solid #f1f5f9;
 		}
 		.dnth-adc-rrow:last-child {
@@ -330,30 +414,37 @@ $schema_data = array(
 			color: #0f172a;
 			font-weight: 800;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			text-align: right;
 		}
 
 		/* SEO & FAQ */
 		.dnth-adc-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-adc-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-adc-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-adc-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-adc-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -375,7 +466,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-adfaq-list {
 			display: flex;
 			flex-direction: column;
@@ -383,7 +474,7 @@ $schema_data = array(
 		}
 		.dnth-adfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -391,20 +482,27 @@ $schema_data = array(
 		.dnth-adfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-adfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-adfaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-adfaq-item summary::-webkit-details-marker {
 			display: none;
@@ -413,11 +511,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-adfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #f0f9ff;
 			color: #0369a1;
 			display: inline-flex;
@@ -430,9 +529,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-adfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -449,11 +548,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-adfaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-adfaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-adfaq-answer p {
@@ -465,7 +564,7 @@ $schema_data = array(
 		.dnth-adfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -482,9 +581,11 @@ $schema_data = array(
 		.dnth-adfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -513,7 +614,7 @@ $schema_data = array(
 				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
 			</nav>
 			<h1><?php echo esc_html( $display_title ); ?></h1>
-			<p><?php esc_html_e( 'Calculate age, date differences, and event countdowns in years, months, days, and weeks locally in your browser.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Calculate exact age, date differences, hours, weeks, and event countdowns locally in your browser.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
@@ -522,14 +623,10 @@ $schema_data = array(
 			<div class="dnth-adc-card">
 				<div class="dnth-adc-topbar">
 					<div class="dnth-adc-pills">
-						<span class="dnth-adc-pill"><?php esc_html_e( 'Age & Countdown Calc', 'devnahian' ); ?></span>
+						<span class="dnth-adc-pill"><?php esc_html_e( 'Age & Countdown Pro', 'devnahian' ); ?></span>
 						<span class="dnth-adc-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-adc-pill is-green" title="<?php esc_attr_e( 'Total date summaries copied', 'devnahian' ); ?>">
-							<span class="dnth-adc-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-adc-usage-num"><?php echo esc_html( number_format_i18n( $server_adc_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
-					<span class="dnth-adc-note"><?php esc_html_e( 'Years, months, days & total days', 'devnahian' ); ?></span>
+					<span class="dnth-adc-note"><?php esc_html_e( 'Calendar Y/M/D • Total Days • Hours • Milestone', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Workspace -->
@@ -538,35 +635,49 @@ $schema_data = array(
 						<h2><?php esc_html_e( 'Select Dates or Quick Preset', 'devnahian' ); ?></h2>
 
 						<div class="dnth-adc-presets">
-							<button type="button" class="dnth-adc-preset-btn" id="dnth-d-preset-countdown">Countdown to New Year</button>
-							<button type="button" class="dnth-adc-preset-btn" id="dnth-d-preset-age">Sample Age (2000 → Today)</button>
+							<button type="button" class="dnth-adc-preset-btn is-active" id="dnth-d-preset-countdown"><?php esc_html_e( 'Next New Year', 'devnahian' ); ?></button>
+							<button type="button" class="dnth-adc-preset-btn" id="dnth-d-preset-age"><?php esc_html_e( 'Age (2000 → Today)', 'devnahian' ); ?></button>
+							<button type="button" class="dnth-adc-preset-btn" id="dnth-d-preset-90d"><?php esc_html_e( 'Next 90 Days', 'devnahian' ); ?></button>
 						</div>
 
 						<div class="dnth-adc-row-2">
 							<div class="dnth-adc-field">
 								<label for="dnth-d-start"><?php esc_html_e( 'Start / Birth Date', 'devnahian' ); ?></label>
-								<input type="date" id="dnth-d-start" class="dnth-adc-input" value="2026-12-06" />
+								<input type="date" id="dnth-d-start" class="dnth-adc-input" />
 							</div>
 							<div class="dnth-adc-field">
 								<label for="dnth-d-end"><?php esc_html_e( 'Target / End Date', 'devnahian' ); ?></label>
-								<input type="date" id="dnth-d-end" class="dnth-adc-input" value="2027-01-01" />
+								<input type="date" id="dnth-d-end" class="dnth-adc-input" />
 							</div>
+						</div>
+
+						<div class="dnth-adc-actions-bar">
+							<button type="button" class="dnth-adc-ghost-btn" id="dnth-d-swap-btn">⇄ <?php esc_html_e( 'Swap Dates', 'devnahian' ); ?></button>
+							<button type="button" class="dnth-adc-ghost-btn" id="dnth-d-today-btn">⏱ <?php esc_html_e( 'Set End to Today', 'devnahian' ); ?></button>
 						</div>
 					</div>
 
 					<div class="dnth-adc-panel">
 						<div class="dnth-adc-out-head">
-							<h2><?php esc_html_e( 'Calculated Span', 'devnahian' ); ?></h2>
+							<h2><?php esc_html_e( 'Calculated Breakdown', 'devnahian' ); ?></h2>
 							<button type="button" class="dnth-adc-copy" id="dnth-d-copy-btn">
 								<span id="dnth-d-copy-label"><?php esc_html_e( 'Copy Summary', 'devnahian' ); ?></span>
 							</button>
 						</div>
 
+						<div class="dnth-adc-hero-stat">
+							<div>
+								<div class="dnth-adc-hero-stat-label"><?php esc_html_e( 'Exact Span', 'devnahian' ); ?></div>
+								<div class="dnth-adc-hero-stat-val" id="dnth-d-ymd">—</div>
+							</div>
+							<div class="dnth-adc-hero-stat-sub" id="dnth-d-dir">—</div>
+						</div>
+
 						<div class="dnth-adc-box">
-							<div class="dnth-adc-rrow"><span><?php esc_html_e( 'Years, Months, Days', 'devnahian' ); ?></span><strong id="dnth-d-ymd">0y 0m 26d</strong></div>
-							<div class="dnth-adc-rrow"><span><?php esc_html_e( 'Total Days', 'devnahian' ); ?></span><strong id="dnth-d-days">26 days</strong></div>
-							<div class="dnth-adc-rrow"><span><?php esc_html_e( 'Approximate Weeks', 'devnahian' ); ?></span><strong id="dnth-d-weeks">3.7 weeks</strong></div>
-							<div class="dnth-adc-rrow"><span><?php esc_html_e( 'Direction', 'devnahian' ); ?></span><strong id="dnth-d-dir">Target is after Start Date</strong></div>
+							<div class="dnth-adc-rrow"><span><?php esc_html_e( 'Total Days', 'devnahian' ); ?></span><strong id="dnth-d-days">—</strong></div>
+							<div class="dnth-adc-rrow"><span><?php esc_html_e( 'Approximate Weeks', 'devnahian' ); ?></span><strong id="dnth-d-weeks">—</strong></div>
+							<div class="dnth-adc-rrow"><span><?php esc_html_e( 'Total Hours', 'devnahian' ); ?></span><strong id="dnth-d-hours">—</strong></div>
+							<div class="dnth-adc-rrow"><span><?php esc_html_e( 'Next Annual Occurrence', 'devnahian' ); ?></span><strong id="dnth-d-next-anniv">—</strong></div>
 						</div>
 					</div>
 				</div>
@@ -578,18 +689,18 @@ $schema_data = array(
 					<div class="dnth-adc-seo-card">
 						<h2><?php esc_html_e( 'How to Calculate Age or Event Countdowns', 'devnahian' ); ?></h2>
 						<ol>
-							<li><strong><?php esc_html_e( 'Pick a Preset or Enter Dates:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Choose Start / Birth Date and Target / End Date using the date pickers.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Read Years, Months & Days:', 'devnahian' ); ?></strong> <?php esc_html_e( 'View the calendar breakdown alongside total days and approximate weeks.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Copy Summary:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Click Copy Summary to paste the calculated span into notes or messages.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Choose Dates or a Preset:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Enter your Start / Birth Date and Target / End Date, or pick a quick preset.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Inspect Full Breakdown:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Check exact years, months, and days alongside total days, weeks, hours, and the next annual date.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Swap or Copy Instantly:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Swap start and target dates with one click or copy a clean text summary.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
 
 					<div class="dnth-adc-seo-card">
-						<h2><?php esc_html_e( 'Helpful Date Planning Notes', 'devnahian' ); ?></h2>
+						<h2><?php esc_html_e( 'Practical Date Planning Notes', 'devnahian' ); ?></h2>
 						<ul>
-							<li><strong><?php esc_html_e( 'Check Inclusive vs. Exclusive Days:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Date differences measure the elapsed interval between two calendar dates.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Use Total Days for Milestones:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Total days or weeks are handy for sprints, launches, and event countdowns.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Verify Time Zones for Deadlines:', 'devnahian' ); ?></strong> <?php esc_html_e( 'When scheduling launches or events across regions, confirm the exact local time zone too.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Calendar Span vs. Day Count:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Years, months, and days follow calendar boundaries, while total days measure exact 24-hour day intervals.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Milestones & Countdowns:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Use total days and weeks to track project sprints, product launches, and upcoming events.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Time Zone Awareness:', 'devnahian' ); ?></strong> <?php esc_html_e( 'For exact hour-level deadlines across time zones, confirm the local time zone of the event.', 'devnahian' ); ?></li>
 						</ul>
 					</div>
 				</div>
@@ -611,7 +722,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-adfaq-answer">
-								<p><?php esc_html_e( 'Set Start Date to a birth date for age, or set Start Date to today and Target Date to your event for a countdown.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'Set Start / Birth Date to a birth date and Target / End Date to today or a target date for age; set Start Date to today and Target Date to an event date for a countdown.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -628,7 +739,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-adfaq-answer">
-								<p><?php esc_html_e( 'It calculates the span between the two dates in order and notes whether the target date is before or after the start date.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'The tool calculates the span between both dates and shows whether the target date is before or after the start date, plus lets you swap dates anytime.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -645,7 +756,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-adfaq-answer">
-								<p><?php esc_html_e( 'It counts full years and months first and then remaining days, alongside total days and approximate weeks.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'It steps through full calendar years and months first and counts remaining days, alongside total days, hours, weeks, and the next annual occurrence.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -679,10 +790,10 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-adfaq-answer">
-								<p><?php esc_html_e( 'Yes. If you need custom calculators, web utilities, or WordPress development, reach out via the contact page.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'Yes. Reach out through the contact page for custom calculators, web utilities, or WordPress development.', 'devnahian' ); ?></p>
 								<div class="dnth-adfaq-cta-box">
 									<span class="dnth-adfaq-cta-text"><?php esc_html_e( 'Need custom calculators or WordPress development?', 'devnahian' ); ?></span>
-									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-adfaq-cta-btn">
 										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
 										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
 									</a>
@@ -703,39 +814,33 @@ $schema_data = array(
 			var endEl = document.getElementById('dnth-d-end');
 			var presetCdBtn = document.getElementById('dnth-d-preset-countdown');
 			var presetAgeBtn = document.getElementById('dnth-d-preset-age');
+			var preset90Btn = document.getElementById('dnth-d-preset-90d');
+			var presetBtns = [presetCdBtn, presetAgeBtn, preset90Btn];
+			var swapBtn = document.getElementById('dnth-d-swap-btn');
+			var todayBtn = document.getElementById('dnth-d-today-btn');
 
 			var ymdEl = document.getElementById('dnth-d-ymd');
 			var daysEl = document.getElementById('dnth-d-days');
 			var weeksEl = document.getElementById('dnth-d-weeks');
+			var hoursEl = document.getElementById('dnth-d-hours');
+			var nextAnnivEl = document.getElementById('dnth-d-next-anniv');
 			var dirEl = document.getElementById('dnth-d-dir');
 
 			var copyBtn = document.getElementById('dnth-d-copy-btn');
 			var copyLabel = document.getElementById('dnth-d-copy-label');
-			var usageNumEl = document.getElementById('dnth-adc-usage-num');
 			var faqDetails = document.querySelectorAll('#dnth-adc-faq details.dnth-adfaq-item');
 
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $adc_usage_nonce ); ?>;
 			var summaryStr = '';
 
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_adc_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
+			function setActivePreset(activeBtn) {
+				presetBtns.forEach(function(btn) {
+					if (!btn) return;
+					if (btn === activeBtn) {
+						btn.classList.add('is-active');
+					} else {
+						btn.classList.remove('is-active');
 					}
-				}).catch(function() {});
+				});
 			}
 
 			faqDetails.forEach(function(detail) {
@@ -748,6 +853,11 @@ $schema_data = array(
 				});
 			});
 
+			function getLocalTodayUtc() {
+				var now = new Date();
+				return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+			}
+
 			function parseIsoDate(str) {
 				var parts = String(str || '').split('-');
 				if (parts.length !== 3) return null;
@@ -755,7 +865,11 @@ $schema_data = array(
 				var m = parseInt(parts[1], 10) - 1;
 				var d = parseInt(parts[2], 10);
 				if (isNaN(y) || isNaN(m) || isNaN(d)) return null;
-				return new Date(Date.UTC(y, m, d));
+				var dt = new Date(Date.UTC(y, m, d));
+				if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m || dt.getUTCDate() !== d) {
+					return null;
+				}
+				return dt;
 			}
 
 			function formatIsoDate(dt) {
@@ -763,6 +877,11 @@ $schema_data = array(
 				var m = String(dt.getUTCMonth() + 1).padStart(2, '0');
 				var d = String(dt.getUTCDate()).padStart(2, '0');
 				return y + '-' + m + '-' + d;
+			}
+
+			function clampDayInMonth(year, monthIndex, day) {
+				var maxDay = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+				return Math.min(day, maxDay);
 			}
 
 			function diffYmd(a, b) {
@@ -782,7 +901,29 @@ $schema_data = array(
 					years -= 1;
 					months += 12;
 				}
-				return { y: Math.max(0, years), m: Math.max(0, months), d: Math.max(0, days) };
+				return {
+					y: Math.max(0, years),
+					m: Math.max(0, months),
+					d: Math.max(0, days)
+				};
+			}
+
+			function getNextAnnualOccurrence(startDt, refDt) {
+				var m = startDt.getUTCMonth();
+				var d = startDt.getUTCDate();
+				var candidateYear = refDt.getUTCFullYear();
+				var candidate = new Date(Date.UTC(candidateYear, m, clampDayInMonth(candidateYear, m, d)));
+
+				if (candidate.getTime() < refDt.getTime()) {
+					candidateYear += 1;
+					candidate = new Date(Date.UTC(candidateYear, m, clampDayInMonth(candidateYear, m, d)));
+				}
+
+				var daysAway = Math.round((candidate.getTime() - refDt.getTime()) / 86400000);
+				if (daysAway === 0) {
+					return formatIsoDate(candidate) + ' (Today)';
+				}
+				return formatIsoDate(candidate) + ' (' + daysAway.toLocaleString() + 'd)';
 			}
 
 			function calcDates() {
@@ -794,61 +935,111 @@ $schema_data = array(
 				var diffMs = eDt.getTime() - sDt.getTime();
 				var totalDays = Math.round(Math.abs(diffMs) / msPerDay);
 				var weeks = totalDays / 7;
+				var totalHours = totalDays * 24;
 
 				var earlier = diffMs <= 0 ? eDt : sDt;
 				var later = diffMs <= 0 ? sDt : eDt;
 				var ymd = diffYmd(earlier, later);
 
 				var dirLabel = 'Same date';
-				if (diffMs > 0) dirLabel = 'Target is after Start Date';
-				else if (diffMs < 0) dirLabel = 'Target is before Start Date';
+				if (diffMs > 0) dirLabel = 'Target is after Start';
+				else if (diffMs < 0) dirLabel = 'Target is before Start';
 
 				var ymdTxt = ymd.y + 'y ' + ymd.m + 'm ' + ymd.d + 'd';
 				var daysTxt = totalDays.toLocaleString() + (totalDays === 1 ? ' day' : ' days');
 				var weeksTxt = weeks.toFixed(1) + ' weeks';
+				var hoursTxt = totalHours.toLocaleString() + (totalHours === 1 ? ' hour' : ' hours');
+				var nextAnnivTxt = getNextAnnualOccurrence(sDt, eDt);
 
 				if (ymdEl) ymdEl.textContent = ymdTxt;
 				if (daysEl) daysEl.textContent = daysTxt;
 				if (weeksEl) weeksEl.textContent = weeksTxt;
+				if (hoursEl) hoursEl.textContent = hoursTxt;
+				if (nextAnnivEl) nextAnnivEl.textContent = nextAnnivTxt;
 				if (dirEl) dirEl.textContent = dirLabel;
 
 				summaryStr = [
-					'Start Date: ' + formatIsoDate(sDt),
-					'Target Date: ' + formatIsoDate(eDt),
-					'Span: ' + ymdTxt + ' (' + daysTxt + ', ~' + weeksTxt + ')',
+					'Start / Birth Date: ' + formatIsoDate(sDt),
+					'Target / End Date: ' + formatIsoDate(eDt),
+					'Exact Span: ' + ymdTxt,
+					'Total Days: ' + daysTxt + ' (~' + weeksTxt + ', ' + hoursTxt + ')',
+					'Next Annual Occurrence: ' + nextAnnivTxt,
 					'Direction: ' + dirLabel
 				].join('\n');
 			}
 
+			function setDefaultCountdown() {
+				var today = getLocalTodayUtc();
+				var nextYear = new Date(Date.UTC(today.getUTCFullYear() + 1, 0, 1));
+				if (startEl) startEl.value = formatIsoDate(today);
+				if (endEl) endEl.value = formatIsoDate(nextYear);
+				setActivePreset(presetCdBtn);
+				calcDates();
+			}
+
 			if (presetCdBtn) {
 				presetCdBtn.addEventListener('click', function() {
-					var now = new Date();
-					var today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+					var today = getLocalTodayUtc();
 					var nextYear = new Date(Date.UTC(today.getUTCFullYear() + 1, 0, 1));
 					if (startEl) startEl.value = formatIsoDate(today);
 					if (endEl) endEl.value = formatIsoDate(nextYear);
+					setActivePreset(presetCdBtn);
 					calcDates();
 				});
 			}
 
 			if (presetAgeBtn) {
 				presetAgeBtn.addEventListener('click', function() {
-					var now = new Date();
-					var today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+					var today = getLocalTodayUtc();
 					if (startEl) startEl.value = '2000-01-01';
 					if (endEl) endEl.value = formatIsoDate(today);
+					setActivePreset(presetAgeBtn);
+					calcDates();
+				});
+			}
+
+			if (preset90Btn) {
+				preset90Btn.addEventListener('click', function() {
+					var today = getLocalTodayUtc();
+					var future = new Date(today.getTime() + (90 * 86400000));
+					if (startEl) startEl.value = formatIsoDate(today);
+					if (endEl) endEl.value = formatIsoDate(future);
+					setActivePreset(preset90Btn);
+					calcDates();
+				});
+			}
+
+			if (swapBtn) {
+				swapBtn.addEventListener('click', function() {
+					if (!startEl || !endEl) return;
+					var temp = startEl.value;
+					startEl.value = endEl.value;
+					endEl.value = temp;
+					setActivePreset(null);
+					calcDates();
+				});
+			}
+
+			if (todayBtn) {
+				todayBtn.addEventListener('click', function() {
+					if (!endEl) return;
+					endEl.value = formatIsoDate(getLocalTodayUtc());
+					setActivePreset(null);
 					calcDates();
 				});
 			}
 
 			[startEl, endEl].forEach(function(el) {
-				if (el) el.addEventListener('change', calcDates);
+				if (!el) return;
+				el.addEventListener('change', function() {
+					setActivePreset(null);
+					calcDates();
+				});
 			});
 
 			if (copyBtn) {
 				copyBtn.addEventListener('click', function() {
 					if (!summaryStr) return;
-					bumpUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
@@ -865,7 +1056,7 @@ $schema_data = array(
 				});
 			}
 
-			calcDates();
+			setDefaultCountdown();
 		})();
 	</script>
 </main><!-- #main -->

@@ -1,43 +1,22 @@
 <?php
 /**
  * Template Name: Tool - CSS Glassmorphism & Shadow Studio
- * Description: Client-side CSS glassmorphism and layered box-shadow generator with light/dark glass tint, saturation control, live backdrop scenes, Tailwind & Vanilla CSS output, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side CSS glassmorphism and layered box-shadow generator with light/dark glass tint, saturation control, border width & inner highlight sheen, live backdrop scenes, Tailwind & Vanilla CSS output, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-/**
- * Self-contained Usage Counter Storage & Lightweight AJAX Handler
- */
-$dnth_tool_slug  = 'css_glass_studio';
-$dnth_option_key = 'dnth_tool_usage_' . $dnth_tool_slug;
-$dnth_base_count = 1560;
-
-if ( false === get_option( $dnth_option_key ) ) {
-	add_option( $dnth_option_key, $dnth_base_count, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_track_tool_usage'] ) && $_POST['dnth_track_tool_usage'] === $dnth_tool_slug ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_usage_' . $dnth_tool_slug ) ) {
-		$current = (int) get_option( $dnth_option_key, $dnth_base_count );
-		$updated = $current + 1;
-		update_option( $dnth_option_key, $updated, 'no' );
-		wp_send_json_success( array( 'count' => $updated ) );
-	}
-	wp_send_json_error();
-}
-
-$usage_count = (int) get_option( $dnth_option_key, $dnth_base_count );
-$usage_nonce = wp_create_nonce( 'dnth_usage_' . $dnth_tool_slug );
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'CSS Glassmorphism & Shadow Studio', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'CSS Glassmorphism & Shadow Studio', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -68,10 +47,10 @@ $schema_data = array(
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'Live glassmorphism blur, saturation, opacity, and border generator',
+				'Live glassmorphism blur, saturation, opacity, border width, and inner sheen generator',
 				'Light and dark frosted glass tint modes with live backdrop scenes',
 				'Layered CSS box-shadow controls with X/Y offset and blur',
-				'Vanilla CSS and Tailwind CSS utility output with one-click copy',
+				'Vanilla CSS and Tailwind CSS utility output with one-click copy and zero server upload',
 			),
 		),
 		array(
@@ -106,7 +85,7 @@ $schema_data = array(
 					'name'           => 'Are my styles or settings saved on the server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. All CSS generation and live previews run locally inside your browser.',
+						'text'  => 'No. All CSS generation and live previews run locally inside your browser with zero server upload.',
 					),
 				),
 				array(
@@ -126,20 +105,30 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-glass-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(124, 58, 237, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(14, 165, 233, 0.08), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-glass-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-glass-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 22px;
-			padding: 28px;
-			box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-glass-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-glass-topbar {
@@ -150,7 +139,7 @@ $schema_data = array(
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-glass-pills {
 			display: flex;
@@ -162,30 +151,19 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 5px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #f5f3ff;
 			border: 1px solid #ddd6fe;
 			color: #5b21b6;
+			line-height: 1.2;
 		}
 		.dnth-glass-pill.is-blue {
-			background: #f0f9ff;
-			border-color: #bae6fd;
-			color: #0369a1;
-		}
-		.dnth-glass-pill.is-green {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
-		}
-		.dnth-usage-dot {
-			width: 7px;
-			height: 7px;
-			border-radius: 50%;
-			background: #10b981;
-			display: inline-block;
 		}
 		.dnth-glass-note {
 			font-size: 12.5px;
@@ -198,22 +176,28 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
-			background: #f8fafc;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 16px;
-			padding: 14px 18px;
+			border-radius: 18px;
+			padding: 14px 16px;
 			margin-bottom: 22px;
+		}
+		@media (max-width: 640px) {
+			.dnth-glass-bar {
+				padding: 12px;
+				border-radius: 14px;
+			}
 		}
 		.dnth-glass-group {
 			display: flex;
 			align-items: center;
-			gap: 8px;
+			gap: 7px;
 			flex-wrap: wrap;
 		}
 		.dnth-glass-lbl {
-			font-size: 12.5px;
+			font-size: 12px;
 			font-weight: 800;
 			color: #0f172a;
 			margin-right: 2px;
@@ -224,20 +208,25 @@ $schema_data = array(
 			background: #ffffff;
 			color: #334155;
 			padding: 6px 13px;
+			min-height: 36px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			cursor: pointer;
 			transition: all 0.15s ease;
 		}
-		.dnth-gchip:hover {
+		.dnth-gchip:hover,
+		.dnth-gchip:focus-visible {
 			border-color: #0284c7;
-			color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
+			outline: none;
 		}
 		.dnth-gchip.is-active {
-			background: #0f172a;
+			background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
 			border-color: #0f172a;
 			color: #ffffff;
+			box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
 		}
 
 		/* Main Workspace */
@@ -250,17 +239,25 @@ $schema_data = array(
 		@media (max-width: 960px) {
 			.dnth-glass-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 
 		.dnth-gcontrols {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
+			border-radius: 20px;
 			padding: 20px;
 			display: flex;
 			flex-direction: column;
 			gap: 14px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-gcontrols {
+				padding: 15px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-gtop-inputs {
 			display: grid;
@@ -274,6 +271,7 @@ $schema_data = array(
 			display: flex;
 			flex-direction: column;
 			gap: 6px;
+			min-width: 0;
 		}
 		.dnth-gclass-row label {
 			font-size: 12.5px;
@@ -281,7 +279,7 @@ $schema_data = array(
 			color: #0f172a;
 		}
 		.dnth-gclass-input {
-			height: 38px;
+			height: 40px;
 			padding: 0 12px;
 			border-radius: 10px;
 			border: 1px solid #cbd5e1;
@@ -291,6 +289,9 @@ $schema_data = array(
 			font-size: 13px;
 			font-weight: 700;
 			width: 100%;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
 		}
 		.dnth-gclass-input:focus {
 			outline: none;
@@ -298,8 +299,8 @@ $schema_data = array(
 			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 		}
 		.dnth-gtint-picker {
-			width: 46px;
-			height: 38px;
+			width: 48px;
+			height: 40px;
 			padding: 2px 4px;
 			border-radius: 10px;
 			border: 1px solid #cbd5e1;
@@ -310,18 +311,20 @@ $schema_data = array(
 			display: flex;
 			flex-direction: column;
 			gap: 5px;
+			min-width: 0;
 		}
 		.dnth-gslider-top {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			font-size: 13px;
+			gap: 8px;
+			font-size: 12.5px;
 			font-weight: 700;
 			color: #0f172a;
 		}
 		.dnth-gslider-val {
-			font-family: monospace;
-			font-size: 12px;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			font-size: 11.5px;
 			font-weight: 800;
 			color: #0369a1;
 			background: #e0f2fe;
@@ -330,8 +333,10 @@ $schema_data = array(
 		}
 		.dnth-grange {
 			width: 100%;
+			max-width: 100%;
 			accent-color: #0284c7;
 			cursor: pointer;
+			min-height: 26px;
 		}
 		.dnth-gslider-row-2 {
 			display: grid;
@@ -343,18 +348,38 @@ $schema_data = array(
 				grid-template-columns: 1fr;
 			}
 		}
+		.dnth-gcheck {
+			display: flex;
+			align-items: center;
+			gap: 9px;
+			font-size: 12.8px;
+			font-weight: 700;
+			color: #334155;
+			cursor: pointer;
+			padding: 10px 12px;
+			border-radius: 12px;
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+		}
+		.dnth-gcheck input {
+			accent-color: #0284c7;
+			width: 16px;
+			height: 16px;
+			flex-shrink: 0;
+		}
 
 		/* Preview + Code Stack */
 		.dnth-gpreview-stack {
 			display: flex;
 			flex-direction: column;
 			gap: 18px;
+			min-width: 0;
 		}
 		.dnth-gstage {
 			position: relative;
 			min-height: 300px;
 			border-radius: 20px;
-			padding: 28px;
+			padding: 26px 20px;
 			display: flex;
 			align-items: center;
 			justify-content: center;
@@ -362,6 +387,13 @@ $schema_data = array(
 			border: 1px solid #e2e8f0;
 			background: linear-gradient(135deg, #dbeafe 0%, #e0e7ff 50%, #fae8ff 100%);
 			transition: background 0.25s ease;
+		}
+		@media (max-width: 640px) {
+			.dnth-gstage {
+				min-height: 255px;
+				padding: 20px 14px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-gstage.is-sunset {
 			background: linear-gradient(135deg, #ffedd5 0%, #fecdd3 52%, #e0f2fe 100%);
@@ -395,11 +427,16 @@ $schema_data = array(
 		.dnth-gsample-card {
 			position: relative;
 			z-index: 1;
-			max-width: 370px;
+			max-width: 375px;
 			width: 100%;
-			padding: 24px 26px;
+			padding: 24px 24px;
 			color: #0f172a;
 			transition: color 0.15s ease;
+		}
+		@media (max-width: 640px) {
+			.dnth-gsample-card {
+				padding: 18px 18px;
+			}
 		}
 		.dnth-gsample-card h3 {
 			margin: 0 0 8px;
@@ -426,13 +463,20 @@ $schema_data = array(
 
 		/* CSS Code Box */
 		.dnth-gcode-box {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
+			border-radius: 20px;
 			padding: 18px 20px;
 			display: flex;
 			flex-direction: column;
 			gap: 12px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-gcode-box {
+				padding: 15px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-gcode-head {
 			display: flex;
@@ -443,7 +487,7 @@ $schema_data = array(
 		}
 		.dnth-gcode-head h2 {
 			margin: 0;
-			font-size: 1.04rem;
+			font-size: 1.06rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -460,7 +504,8 @@ $schema_data = array(
 			color: #475569;
 			font-size: 11.5px;
 			font-weight: 700;
-			padding: 4px 10px;
+			padding: 5px 10px;
+			min-height: 30px;
 			border-radius: 7px;
 			cursor: pointer;
 		}
@@ -475,26 +520,39 @@ $schema_data = array(
 			gap: 8px;
 			flex-wrap: wrap;
 		}
+		@media (max-width: 480px) {
+			.dnth-gcode-btns {
+				width: 100%;
+			}
+			.dnth-gcopy-btn,
+			.dnth-gdl-btn {
+				flex: 1 1 auto;
+				text-align: center;
+			}
+		}
 		.dnth-gcopy-btn {
-			padding: 8px 15px;
-			border-radius: 10px;
+			padding: 9px 15px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
-			transition: background 0.15s ease;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			transition: all 0.15s ease;
 		}
 		.dnth-gcopy-btn:hover {
-			background: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
 		}
 		.dnth-gcopy-btn.is-copied {
 			background: #15803d;
 		}
 		.dnth-gdl-btn {
 			padding: 8px 13px;
-			border-radius: 10px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #334155;
@@ -504,48 +562,59 @@ $schema_data = array(
 		}
 		.dnth-gdl-btn:hover {
 			border-color: #0284c7;
-			color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
 		}
 		.dnth-gcode-area {
 			width: 100%;
-			min-height: 215px;
-			padding: 14px;
-			border-radius: 13px;
-			border: 1px solid #cbd5e1;
-			background: #ffffff;
-			color: #0f172a;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			min-height: 220px;
+			padding: 15px;
+			border-radius: 14px;
+			border: 1px solid #1e293b;
+			background: #0f172a;
+			color: #f8fafc;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-			font-size: 12.5px;
-			line-height: 1.62;
+			font-size: 12.4px;
+			line-height: 1.65;
 			resize: vertical;
 		}
 		.dnth-gcode-area:focus {
 			outline: none;
-			border-color: #0284c7;
+			border-color: #38bdf8;
+			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
 		}
 
 		/* SEO Content & FAQ */
 		.dnth-glass-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-glass-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-glass-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-glass-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-glass-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -567,7 +636,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-gfaq-list {
 			display: flex;
 			flex-direction: column;
@@ -575,7 +644,7 @@ $schema_data = array(
 		}
 		.dnth-gfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -583,20 +652,27 @@ $schema_data = array(
 		.dnth-gfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-gfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-gfaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-gfaq-item summary::-webkit-details-marker {
 			display: none;
@@ -605,11 +681,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-gfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #f5f3ff;
 			color: #5b21b6;
 			display: inline-flex;
@@ -622,9 +699,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-gfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -641,11 +718,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-gfaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-gfaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-gfaq-answer p {
@@ -657,7 +734,7 @@ $schema_data = array(
 		.dnth-gfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -674,9 +751,11 @@ $schema_data = array(
 		.dnth-gfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -714,12 +793,8 @@ $schema_data = array(
 			<div class="dnth-glass-card">
 				<div class="dnth-glass-topbar">
 					<div class="dnth-glass-pills">
-						<span class="dnth-glass-pill"><?php esc_html_e( 'Glass & Shadow Studio', 'devnahian' ); ?></span>
+						<span class="dnth-glass-pill"><?php esc_html_e( 'Glass & Shadow Studio Pro', 'devnahian' ); ?></span>
 						<span class="dnth-glass-pill is-blue"><?php esc_html_e( '100% Client-Side • Live CSS', 'devnahian' ); ?></span>
-						<span class="dnth-glass-pill is-green" title="<?php esc_attr_e( 'Total CSS glass styles generated by visitors', 'devnahian' ); ?>">
-							<span class="dnth-usage-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-usage-counter"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
 					<span class="dnth-glass-note"><?php esc_html_e( 'Adjust sliders to preview blur, saturation, borders & shadows in real time', 'devnahian' ); ?></span>
 				</div>
@@ -837,6 +912,11 @@ $schema_data = array(
 								<input type="range" id="dnth-g-shadow-alpha" class="dnth-grange" min="0" max="45" step="1" value="12" />
 							</div>
 						</div>
+
+						<label class="dnth-gcheck">
+							<input type="checkbox" id="dnth-g-sheen" checked />
+							<span><?php esc_html_e( 'Include subtle top inner highlight sheen', 'devnahian' ); ?></span>
+						</label>
 					</div>
 
 					<!-- Preview & CSS Code -->
@@ -881,7 +961,7 @@ $schema_data = array(
 						<h2><?php esc_html_e( 'How to Design Clean Glass & Shadow Surfaces', 'devnahian' ); ?></h2>
 						<ol>
 							<li><strong><?php esc_html_e( 'Start With a Preset or Backdrop:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Pick Frosted Light or Dark Glass and switch backdrop scenes to test how the card interacts with colors underneath.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Tune Blur, Saturation & Fill Opacity:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Boosting backdrop saturation slightly (130%–160%) gives frosted panels a vibrant Apple-style glass depth while keeping text crisp.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Tune Blur, Saturation & Fill Opacity:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Boosting backdrop saturation slightly (130%–160%) gives frosted panels a vibrant glass depth while keeping text crisp.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Copy Vanilla CSS or Tailwind Classes:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Set your preferred selector name and copy or download the generated CSS directly into your project.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
@@ -1012,6 +1092,7 @@ $schema_data = array(
 			var shadowYEl = document.getElementById('dnth-g-shadow-y');
 			var shadowBlurEl = document.getElementById('dnth-g-shadow-blur');
 			var shadowAlphaEl = document.getElementById('dnth-g-shadow-alpha');
+			var sheenChk = document.getElementById('dnth-g-sheen');
 
 			var blurVal = document.getElementById('dnth-g-blur-val');
 			var satVal = document.getElementById('dnth-g-sat-val');
@@ -1030,7 +1111,6 @@ $schema_data = array(
 			var copyLabel = document.getElementById('dnth-g-copy-label');
 			var dlBtn = document.getElementById('dnth-g-dl-btn');
 			var resetBtn = document.getElementById('dnth-g-reset-btn');
-			var usageCounterEl = document.getElementById('dnth-usage-counter');
 
 			var presetBtns = document.querySelectorAll('[data-gpreset]');
 			var sceneBtns = document.querySelectorAll('[data-scene]');
@@ -1038,34 +1118,6 @@ $schema_data = array(
 			var faqDetails = document.querySelectorAll('#dnth-glass-faq details.dnth-gfaq-item');
 
 			var currentCodeMode = 'css';
-			var usageTrackedThisSession = false;
-			var trackingConfig = {
-				url: <?php echo wp_json_encode( $page_permalink ); ?>,
-				slug: <?php echo wp_json_encode( $dnth_tool_slug ); ?>,
-				nonce: <?php echo wp_json_encode( $usage_nonce ); ?>
-			};
-
-			function trackToolUsage() {
-				if (usageTrackedThisSession) return;
-				usageTrackedThisSession = true;
-
-				var formData = new URLSearchParams();
-				formData.append('dnth_track_tool_usage', trackingConfig.slug);
-				formData.append('nonce', trackingConfig.nonce);
-
-				fetch(trackingConfig.url, {
-					method: 'POST',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: formData.toString()
-				})
-				.then(function(res) { return res.json(); })
-				.then(function(data) {
-					if (data && data.success && data.data && data.data.count && usageCounterEl) {
-						usageCounterEl.textContent = Number(data.data.count).toLocaleString() + '+';
-					}
-				})
-				.catch(function() {});
-			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -1080,10 +1132,10 @@ $schema_data = array(
 			});
 
 			var presets = {
-				frosted: { tint: '#ffffff', blur: 14, sat: 140, opacity: 72, radius: 18, border: 75, sx: 0, sy: 16, sb: 36, sa: 12, scene: 'sky' },
-				darkglass: { tint: '#0f172a', blur: 16, sat: 160, opacity: 62, radius: 18, border: 25, sx: 0, sy: 20, sb: 40, sa: 35, scene: 'midnight' },
-				elevated: { tint: '#ffffff', blur: 8, sat: 120, opacity: 92, radius: 16, border: 50, sx: 0, sy: 20, sb: 44, sa: 14, scene: 'sky' },
-				crisp: { tint: '#ffffff', blur: 10, sat: 130, opacity: 80, radius: 14, border: 95, sx: 0, sy: 8, sb: 20, sa: 8, scene: 'mint' }
+				frosted: { tint: '#ffffff', blur: 14, sat: 140, opacity: 72, radius: 18, border: 75, sx: 0, sy: 16, sb: 36, sa: 12, sheen: true, scene: 'sky' },
+				darkglass: { tint: '#0f172a', blur: 16, sat: 160, opacity: 62, radius: 18, border: 25, sx: 0, sy: 20, sb: 40, sa: 35, sheen: true, scene: 'midnight' },
+				elevated: { tint: '#ffffff', blur: 8, sat: 120, opacity: 92, radius: 16, border: 50, sx: 0, sy: 20, sb: 44, sa: 14, sheen: false, scene: 'sky' },
+				crisp: { tint: '#ffffff', blur: 10, sat: 130, opacity: 80, radius: 14, border: 95, sx: 0, sy: 8, sb: 20, sa: 8, sheen: true, scene: 'mint' }
 			};
 
 			function hexToRgbObj(hex) {
@@ -1120,6 +1172,7 @@ $schema_data = array(
 				var sy = parseInt(shadowYEl.value, 10) || 0;
 				var sb = parseInt(shadowBlurEl.value, 10) || 0;
 				var saPct = parseInt(shadowAlphaEl.value, 10) || 0;
+				var withSheen = !!(sheenChk && sheenChk.checked);
 
 				var fillAlpha = (opPct / 100).toFixed(2);
 				var borderAlpha = (brPct / 100).toFixed(2);
@@ -1137,7 +1190,10 @@ $schema_data = array(
 
 				var bgRgba = 'rgba(' + rgb.r + ', ' + rgb.g + ', ' + rgb.b + ', ' + fillAlpha + ')';
 				var borderRgba = 'rgba(255, 255, 255, ' + borderAlpha + ')';
-				var shadowCss = sx + 'px ' + sy + 'px ' + sb + 'px rgba(15, 23, 42, ' + shadowAlpha + ')';
+				var outerShadow = sx + 'px ' + sy + 'px ' + sb + 'px rgba(15, 23, 42, ' + shadowAlpha + ')';
+				var shadowCss = withSheen
+					? (outerShadow + ', inset 0 1px 1px rgba(255, 255, 255, ' + (isDarkTint ? '0.18' : '0.6') + ')')
+					: outerShadow;
 				var filterCss = 'blur(' + blur + 'px) saturate(' + sat + '%)';
 
 				if (sampleCard) {
@@ -1209,12 +1265,12 @@ $schema_data = array(
 					shadowYEl.value = p.sy;
 					shadowBlurEl.value = p.sb;
 					shadowAlphaEl.value = p.sa;
+					if (sheenChk) sheenChk.checked = !!p.sheen;
 
 					if (p.scene) {
 						var targetSceneBtn = document.querySelector('[data-scene="' + p.scene + '"]');
 						if (targetSceneBtn) targetSceneBtn.click();
 					}
-					trackToolUsage();
 					updateGlass();
 				});
 			});
@@ -1236,6 +1292,7 @@ $schema_data = array(
 			[selectorEl, tintEl, blurEl, satEl, opacityEl, radiusEl, borderEl, shadowXEl, shadowYEl, shadowBlurEl, shadowAlphaEl].forEach(function(el) {
 				if (el) el.addEventListener('input', updateGlass);
 			});
+			if (sheenChk) sheenChk.addEventListener('change', updateGlass);
 
 			if (resetBtn) {
 				resetBtn.addEventListener('click', function() {
@@ -1250,7 +1307,6 @@ $schema_data = array(
 				copyBtn.addEventListener('click', function() {
 					var val = codeOut.value;
 					if (!val) return;
-					trackToolUsage();
 
 					var onCopied = function() {
 						copyBtn.classList.add('is-copied');
@@ -1277,7 +1333,6 @@ $schema_data = array(
 
 			if (dlBtn && codeOut) {
 				dlBtn.addEventListener('click', function() {
-					trackToolUsage();
 					var ext = currentCodeMode === 'tailwind' ? 'html' : 'css';
 					var blob = new Blob([codeOut.value], { type: 'text/plain;charset=utf-8' });
 					var url = URL.createObjectURL(blob);

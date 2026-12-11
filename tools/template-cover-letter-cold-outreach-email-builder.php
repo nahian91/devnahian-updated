@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - Cover Letter & Cold Outreach Email Builder
- * Description: Client-side cover letter and cold outreach email builder with mode switcher, live draft preview, one-click copy, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side cover letter and cold outreach email builder with mode switcher, tone selector, live editable draft preview, word/character count, one-click copy, mobile-first UI, accordion FAQ, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_cle_slug   = 'cover_letter_outreach_builder';
-$dnth_cle_option = 'dnth_tool_usage_' . $dnth_cle_slug;
-$dnth_cle_base   = 2910;
-
-if ( false === get_option( $dnth_cle_option ) ) {
-	add_option( $dnth_cle_option, $dnth_cle_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_cle_usage'] ) && '1' === $_POST['dnth_bump_cle_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_cle_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_cle_option, $dnth_cle_base );
-		if ( $current < $dnth_cle_base ) {
-			$current = $dnth_cle_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_cle_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'Cover Letter & Cold Outreach Email Builder', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'Cover Letter & Cold Outreach Email Builder', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,8 +30,6 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$server_cle_count = max( $dnth_cle_base, (int) get_option( $dnth_cle_option, $dnth_cle_base ) );
-$cle_usage_nonce  = wp_create_nonce( 'dnth_cle_usage_nonce' );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -72,8 +48,8 @@ $schema_data = array(
 			),
 			'featureList'         => array(
 				'Generates tailored job application cover letters and cold outreach emails',
-				'Supports custom recipient, role/offer, proof highlight, and call to action',
-				'Editable live draft output with one-click copy',
+				'Supports tone selection, custom recipient, role/offer, proof highlight, and call to action',
+				'Directly editable live draft output with word count and one-click copy',
 				'Zero server upload browser-only writing utility',
 			),
 		),
@@ -109,7 +85,7 @@ $schema_data = array(
 					'name'           => 'Are my names, emails, or draft messages stored on this server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. Drafting runs locally inside your browser; only an anonymous usage counter increments when you copy.',
+						'text'  => 'No. Drafting runs locally inside your browser with zero server upload.',
 					),
 				),
 				array(
@@ -117,7 +93,7 @@ $schema_data = array(
 					'name'           => 'Can I request custom web tools or WordPress development?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Yes. If you need custom web tools, interactive utilities, or WordPress development, reach out via the contact page.',
+						'text'  => 'Yes. Reach out through the contact page for custom web tools, interactive utilities, or WordPress development.',
 					),
 				),
 			),
@@ -129,31 +105,41 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-cle-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(14, 165, 233, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(16, 185, 129, 0.07), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-cle-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-cle-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-cle-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-cle-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-cle-pills {
 			display: flex;
@@ -165,25 +151,19 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #f0f9ff;
 			border: 1px solid #bae6fd;
 			color: #0369a1;
+			line-height: 1.2;
 		}
 		.dnth-cle-pill.is-green {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
-		}
-		.dnth-cle-dot {
-			width: 8px;
-			height: 8px;
-			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
 		}
 		.dnth-cle-note {
 			font-size: 12.5px;
@@ -198,37 +178,63 @@ $schema_data = array(
 			justify-content: space-between;
 			gap: 12px;
 			flex-wrap: wrap;
-			background: #f8fafc;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 16px;
-			padding: 14px 18px;
+			border-radius: 18px;
+			padding: 14px 16px;
 			margin-bottom: 22px;
 		}
+		@media (max-width: 640px) {
+			.dnth-cle-bar {
+				padding: 12px;
+				border-radius: 14px;
+			}
+		}
 		.dnth-cle-modes {
-			display: inline-flex;
+			display: flex;
 			gap: 8px;
 			flex-wrap: wrap;
+			width: 100%;
+		}
+		@media (min-width: 641px) {
+			.dnth-cle-modes {
+				width: auto;
+			}
 		}
 		.dnth-cle-mode-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
-			padding: 7px 15px;
+			padding: 8px 16px;
+			min-height: 40px;
 			border-radius: 999px;
 			font-size: 12.5px;
 			font-weight: 800;
 			cursor: pointer;
 			transition: all 0.15s ease;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
 		}
-		.dnth-cle-mode-btn:hover {
+		@media (max-width: 640px) {
+			.dnth-cle-mode-btn {
+				flex: 1 1 auto;
+				padding: 8px 12px;
+			}
+		}
+		.dnth-cle-mode-btn:hover,
+		.dnth-cle-mode-btn:focus-visible {
 			border-color: #0284c7;
 			color: #0284c7;
+			background: #f0f9ff;
+			outline: none;
 		}
 		.dnth-cle-mode-btn.is-active {
-			background: #0f172a;
+			background: linear-gradient(135deg, #0f172a 0%, #172554 100%);
 			border-color: #0f172a;
 			color: #ffffff;
+			box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
 		}
 
 		/* Grid */
@@ -236,32 +242,40 @@ $schema_data = array(
 			display: grid;
 			grid-template-columns: 1.05fr 1fr;
 			gap: 24px;
-			align-items: start;
+			align-items: stretch;
 		}
 		@media (max-width: 960px) {
 			.dnth-cle-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 		.dnth-cle-panel {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 20px;
+			border-radius: 20px;
+			padding: 22px;
 			display: flex;
 			flex-direction: column;
-			gap: 13px;
+			gap: 14px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-cle-panel {
+				padding: 15px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-cle-panel h2 {
 			margin: 0;
-			font-size: 1.06rem;
+			font-size: 1.08rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
 		.dnth-cle-row-2 {
 			display: grid;
 			grid-template-columns: 1fr 1fr;
-			gap: 10px;
+			gap: 12px;
 		}
 		@media (max-width: 560px) {
 			.dnth-cle-row-2 {
@@ -271,103 +285,177 @@ $schema_data = array(
 		.dnth-cle-field {
 			display: flex;
 			flex-direction: column;
-			gap: 5px;
+			gap: 6px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 10px 12px;
+			border-radius: 14px;
+			padding: 12px 14px;
+			min-width: 0;
+			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
 		.dnth-cle-field label {
-			font-size: 12px;
+			font-size: 12.5px;
 			font-weight: 800;
 			color: #0f172a;
 		}
 		.dnth-cle-input,
+		.dnth-cle-select,
 		.dnth-cle-textarea {
 			width: 100%;
-			border-radius: 8px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
 			color: #0f172a;
-			font-size: 12.8px;
+			font-size: 13px;
 			font-weight: 600;
+			font-family: inherit;
+			transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 		}
-		.dnth-cle-input {
-			height: 35px;
-			padding: 0 10px;
+		.dnth-cle-input,
+		.dnth-cle-select {
+			height: 40px;
+			padding: 0 11px;
 		}
 		.dnth-cle-textarea {
-			min-height: 76px;
-			padding: 9px 10px;
-			line-height: 1.5;
+			min-height: 82px;
+			padding: 10px 12px;
+			line-height: 1.55;
 			resize: vertical;
-			font-family: inherit;
 		}
 		.dnth-cle-input:focus,
+		.dnth-cle-select:focus,
 		.dnth-cle-textarea:focus,
 		.dnth-cle-out-area:focus {
 			outline: none;
 			background: #ffffff;
 			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 		}
 		.dnth-cle-out-head {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
 			gap: 10px;
+			flex-wrap: wrap;
+		}
+		.dnth-cle-out-actions {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+		}
+		@media (max-width: 480px) {
+			.dnth-cle-out-actions {
+				width: 100%;
+			}
+		}
+		.dnth-cle-reset {
+			padding: 8px 13px;
+			min-height: 40px;
+			border-radius: 10px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #334155;
+			font-size: 12.5px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-cle-reset:hover {
+			border-color: #0f172a;
+			color: #0f172a;
 		}
 		.dnth-cle-copy {
-			padding: 8px 15px;
-			border-radius: 10px;
+			padding: 9px 15px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			transition: all 0.15s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-cle-reset,
+			.dnth-cle-copy {
+				flex: 1 1 auto;
+			}
 		}
 		.dnth-cle-copy:hover {
-			background: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
+			transform: translateY(-1px);
 		}
 		.dnth-cle-copy.is-copied {
 			background: #15803d;
 		}
 		.dnth-cle-out-area {
 			width: 100%;
-			min-height: 330px;
-			padding: 14px;
-			border-radius: 13px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			min-height: 340px;
+			padding: 15px;
+			border-radius: 14px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
 			font-family: inherit;
-			font-size: 13.2px;
-			line-height: 1.66;
+			font-size: 13.5px;
+			line-height: 1.68;
 			resize: vertical;
+			box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.03);
+		}
+		@media (max-width: 640px) {
+			.dnth-cle-out-area {
+				min-height: 270px;
+				padding: 13px;
+				font-size: 13px;
+			}
+		}
+		.dnth-cle-meta {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
+			font-size: 12px;
+			font-weight: 700;
+			color: #64748b;
 		}
 
 		/* SEO & FAQ */
 		.dnth-cle-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-cle-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-cle-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-cle-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-cle-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -389,7 +477,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-clfaq-list {
 			display: flex;
 			flex-direction: column;
@@ -397,7 +485,7 @@ $schema_data = array(
 		}
 		.dnth-clfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -405,20 +493,27 @@ $schema_data = array(
 		.dnth-clfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-clfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-clfaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-clfaq-item summary::-webkit-details-marker {
 			display: none;
@@ -427,11 +522,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-clfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #f0f9ff;
 			color: #0369a1;
 			display: inline-flex;
@@ -444,9 +540,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-clfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -463,11 +559,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-clfaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-clfaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-clfaq-answer p {
@@ -479,7 +575,7 @@ $schema_data = array(
 		.dnth-clfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -496,9 +592,11 @@ $schema_data = array(
 		.dnth-clfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -536,21 +634,17 @@ $schema_data = array(
 			<div class="dnth-cle-card">
 				<div class="dnth-cle-topbar">
 					<div class="dnth-cle-pills">
-						<span class="dnth-cle-pill"><?php esc_html_e( 'Outreach & Cover Letter', 'devnahian' ); ?></span>
+						<span class="dnth-cle-pill"><?php esc_html_e( 'Outreach & Cover Letter Pro', 'devnahian' ); ?></span>
 						<span class="dnth-cle-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-cle-pill is-green" title="<?php esc_attr_e( 'Total drafts copied', 'devnahian' ); ?>">
-							<span class="dnth-cle-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-cle-usage-num"><?php echo esc_html( number_format_i18n( $server_cle_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
-					<span class="dnth-cle-note"><?php esc_html_e( 'Cover letter & cold email templates', 'devnahian' ); ?></span>
+					<span class="dnth-cle-note"><?php esc_html_e( 'Cover letter & cold email drafts with tone presets', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Mode Bar -->
 				<div class="dnth-cle-bar">
 					<div class="dnth-cle-modes" role="group" aria-label="<?php esc_attr_e( 'Message type', 'devnahian' ); ?>">
-						<button type="button" class="dnth-cle-mode-btn is-active" data-cmode="cover">Cover Letter</button>
-						<button type="button" class="dnth-cle-mode-btn" data-cmode="cold">Cold Outreach Email</button>
+						<button type="button" class="dnth-cle-mode-btn is-active" data-cmode="cover"><?php esc_html_e( 'Cover Letter', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-cle-mode-btn" data-cmode="cold"><?php esc_html_e( 'Cold Outreach Email', 'devnahian' ); ?></button>
 					</div>
 					<span class="dnth-cle-note" id="dnth-l-mode-note"><?php esc_html_e( 'Job application cover letter draft', 'devnahian' ); ?></span>
 				</div>
@@ -583,6 +677,15 @@ $schema_data = array(
 						</div>
 
 						<div class="dnth-cle-field">
+							<label for="dnth-l-tone"><?php esc_html_e( 'Message Tone', 'devnahian' ); ?></label>
+							<select id="dnth-l-tone" class="dnth-cle-select">
+								<option value="warm" selected><?php esc_html_e( 'Warm & Collaborative', 'devnahian' ); ?></option>
+								<option value="concise"><?php esc_html_e( 'Concise & Direct', 'devnahian' ); ?></option>
+								<option value="formal"><?php esc_html_e( 'Clear & Formal', 'devnahian' ); ?></option>
+							</select>
+						</div>
+
+						<div class="dnth-cle-field">
 							<label for="dnth-l-proof"><?php esc_html_e( 'Relevant Experience / Proof', 'devnahian' ); ?></label>
 							<textarea id="dnth-l-proof" class="dnth-cle-textarea" aria-label="<?php esc_attr_e( 'Relevant experience or proof', 'devnahian' ); ?>">I build clean, fast, mobile-friendly websites and custom WordPress templates with attention to layout structure and performance.</textarea>
 						</div>
@@ -596,11 +699,20 @@ $schema_data = array(
 					<div class="dnth-cle-panel">
 						<div class="dnth-cle-out-head">
 							<h2><?php esc_html_e( 'Draft Output (Editable)', 'devnahian' ); ?></h2>
-							<button type="button" class="dnth-cle-copy" id="dnth-l-copy-btn">
-								<span id="dnth-l-copy-label"><?php esc_html_e( 'Copy Draft', 'devnahian' ); ?></span>
-							</button>
+							<div class="dnth-cle-out-actions">
+								<button type="button" class="dnth-cle-reset" id="dnth-l-regen-btn"><?php esc_html_e( 'Rebuild', 'devnahian' ); ?></button>
+								<button type="button" class="dnth-cle-copy" id="dnth-l-copy-btn">
+									<span id="dnth-l-copy-label"><?php esc_html_e( 'Copy Draft', 'devnahian' ); ?></span>
+								</button>
+							</div>
 						</div>
+
 						<textarea id="dnth-l-output" class="dnth-cle-out-area" aria-label="<?php esc_attr_e( 'Generated cover letter or cold email draft', 'devnahian' ); ?>"></textarea>
+
+						<div class="dnth-cle-meta">
+							<span id="dnth-l-stats">0 words • 0 chars</span>
+							<span id="dnth-l-draft-badge"><?php esc_html_e( 'Mode: Cover Letter', 'devnahian' ); ?></span>
+						</div>
 					</div>
 				</div>
 			</div>
@@ -612,7 +724,7 @@ $schema_data = array(
 						<h2><?php esc_html_e( 'How to Draft a Cover Letter or Cold Email', 'devnahian' ); ?></h2>
 						<ol>
 							<li><strong><?php esc_html_e( 'Choose Cover Letter or Cold Email:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Pick the message style that fits whether you are applying for a role or reaching out directly.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Add Specific Context:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Fill in names, company, role or offer focus, relevant proof, and a clear next step.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Add Specific Context & Tone:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Fill in names, company, role or offer focus, tone, relevant proof, and a clear next step.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Polish & Copy:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Edit any line directly in the draft box, then click Copy Draft.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
@@ -712,10 +824,10 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-clfaq-answer">
-								<p><?php esc_html_e( 'Yes. If you need custom web tools, interactive utilities, or WordPress development, reach out via the contact page.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'Yes. Reach out through the contact page for custom web tools, interactive utilities, or WordPress development.', 'devnahian' ); ?></p>
 								<div class="dnth-clfaq-cta-box">
 									<span class="dnth-clfaq-cta-text"><?php esc_html_e( 'Need custom web tools or WordPress development?', 'devnahian' ); ?></span>
-									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-clfaq-cta-btn">
 										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
 										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
 									</a>
@@ -738,37 +850,18 @@ $schema_data = array(
 			var recipientEl = document.getElementById('dnth-l-recipient');
 			var companyEl = document.getElementById('dnth-l-company');
 			var roleEl = document.getElementById('dnth-l-role');
+			var toneEl = document.getElementById('dnth-l-tone');
 			var proofEl = document.getElementById('dnth-l-proof');
 			var ctaEl = document.getElementById('dnth-l-cta');
+			var regenBtn = document.getElementById('dnth-l-regen-btn');
 			var outEl = document.getElementById('dnth-l-output');
 			var copyBtn = document.getElementById('dnth-l-copy-btn');
 			var copyLabel = document.getElementById('dnth-l-copy-label');
-			var usageNumEl = document.getElementById('dnth-cle-usage-num');
+			var statsEl = document.getElementById('dnth-l-stats');
+			var badgeEl = document.getElementById('dnth-l-draft-badge');
 			var faqDetails = document.querySelectorAll('#dnth-cle-faq details.dnth-clfaq-item');
 
 			var currentMode = 'cover';
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $cle_usage_nonce ); ?>;
-
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_cle_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
-					}
-				}).catch(function() {});
-			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -780,46 +873,94 @@ $schema_data = array(
 				});
 			});
 
+			function updateDraftStats(text) {
+				if (!statsEl) return;
+				var val = String(text || '');
+				var words = val.trim() ? val.trim().split(/\s+/).length : 0;
+				statsEl.textContent = words + ' words • ' + val.length + ' chars';
+			}
+
 			function buildDraft() {
 				if (!outEl) return;
 				var sender = (senderEl ? senderEl.value.trim() : '') || 'Your Name';
 				var recipient = (recipientEl ? recipientEl.value.trim() : '') || 'Hiring Team';
 				var company = (companyEl ? companyEl.value.trim() : '') || 'your team';
 				var role = (roleEl ? roleEl.value.trim() : '') || 'this role';
+				var tone = toneEl ? toneEl.value : 'warm';
 				var proof = (proofEl ? proofEl.value.trim() : '') || 'I bring practical experience and reliable execution.';
 				var cta = (ctaEl ? ctaEl.value.trim() : '') || 'I would welcome the chance to connect.';
 
+				var draftText = '';
+
 				if (currentMode === 'cold') {
 					if (modeNoteEl) modeNoteEl.textContent = 'Short cold outreach email draft';
-					outEl.value = [
-						'Subject: Quick idea for ' + company + ' (' + role + ')',
+					if (badgeEl) badgeEl.textContent = 'Mode: Cold Outreach Email';
+
+					var subjectLine = 'Subject: Quick idea for ' + company + ' (' + role + ')';
+					var greeting = 'Hi ' + recipient + ',';
+					var opening = 'I have been following ' + company + ' and wanted to reach out regarding ' + role + '.';
+					var signOff = 'Best,\n' + sender;
+
+					if (tone === 'concise') {
+						subjectLine = 'Subject: ' + role + ' at ' + company;
+						opening = 'Reaching out briefly about ' + role + ' with ' + company + '.';
+						signOff = 'Thanks,\n' + sender;
+					} else if (tone === 'formal') {
+						subjectLine = 'Subject: Introduction regarding ' + role + ' — ' + company;
+						greeting = 'Hello ' + recipient + ',';
+						opening = 'I am reaching out to introduce my work in relation to ' + role + ' at ' + company + '.';
+						signOff = 'Sincerely,\n' + sender;
+					}
+
+					draftText = [
+						subjectLine,
 						'',
-						'Hi ' + recipient + ',',
+						greeting,
 						'',
-						'I have been following ' + company + ' and wanted to reach out regarding ' + role + '.',
+						opening,
 						'',
 						proof,
 						'',
 						cta,
 						'',
-						'Best regards,',
-						sender
+						signOff
 					].join('\n');
 				} else {
 					if (modeNoteEl) modeNoteEl.textContent = 'Job application cover letter draft';
-					outEl.value = [
-						'Dear ' + recipient + ',',
+					if (badgeEl) badgeEl.textContent = 'Mode: Cover Letter';
+
+					var letterGreeting = 'Dear ' + recipient + ',';
+					var letterOpening = 'I am writing to express my interest in the ' + role + ' role at ' + company + '.';
+					var fitLine = 'I value clear communication, structured execution, and practical outcomes that help ' + company + ' move forward.';
+					var letterSignOff = 'Sincerely,\n' + sender;
+
+					if (tone === 'concise') {
+						letterGreeting = 'Hi ' + recipient + ',';
+						letterOpening = 'I would like to apply for the ' + role + ' role at ' + company + '.';
+						fitLine = 'My focus is delivering dependable work that aligns directly with ' + company + '.';
+						letterSignOff = 'Best regards,\n' + sender;
+					} else if (tone === 'formal') {
+						letterGreeting = 'Dear ' + recipient + ',';
+						letterOpening = 'Please accept this note as my application for the ' + role + ' position with ' + company + '.';
+						fitLine = 'I am committed to high standards, steady collaboration, and measurable results for ' + company + '.';
+						letterSignOff = 'Respectfully,\n' + sender;
+					}
+
+					draftText = [
+						letterGreeting,
 						'',
-						'I am writing to express my interest in the ' + role + ' opportunity at ' + company + '.',
+						letterOpening,
 						'',
-						proof + ' I enjoy working thoughtfully, communicating clearly, and delivering dependable results that support team goals.',
+						proof + ' ' + fitLine,
 						'',
 						cta,
 						'',
-						'Sincerely,',
-						sender
+						letterSignOff
 					].join('\n');
 				}
+
+				outEl.value = draftText;
+				updateDraftStats(draftText);
 			}
 
 			modeBtns.forEach(function(btn) {
@@ -831,14 +972,24 @@ $schema_data = array(
 				});
 			});
 
-			[senderEl, recipientEl, companyEl, roleEl, proofEl, ctaEl].forEach(function(el) {
-				if (el) el.addEventListener('input', buildDraft);
+			[senderEl, recipientEl, companyEl, roleEl, toneEl, proofEl, ctaEl].forEach(function(el) {
+				if (!el) return;
+				el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', buildDraft);
 			});
+
+			if (regenBtn) {
+				regenBtn.addEventListener('click', buildDraft);
+			}
+
+			if (outEl) {
+				outEl.addEventListener('input', function() {
+					updateDraftStats(outEl.value);
+				});
+			}
 
 			if (copyBtn && outEl) {
 				copyBtn.addEventListener('click', function() {
 					if (!outEl.value.trim()) return;
-					bumpUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
@@ -848,8 +999,14 @@ $schema_data = array(
 						}, 1500);
 					};
 					if (navigator.clipboard && navigator.clipboard.writeText) {
-						navigator.clipboard.writeText(outEl.value).then(done).catch(function() { done(); });
+						navigator.clipboard.writeText(outEl.value).then(done).catch(function() {
+							outEl.select();
+							try { document.execCommand('copy'); } catch (e) {}
+							done();
+						});
 					} else {
+						outEl.select();
+						try { document.execCommand('copy'); } catch (e) {}
 						done();
 					}
 				});

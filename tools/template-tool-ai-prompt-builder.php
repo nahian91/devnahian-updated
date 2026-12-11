@@ -1,45 +1,22 @@
 <?php
 /**
  * Template Name: Tool - AI Prompt Architect & Enhancer
- * Description: Client-side AI Prompt Architect & Enhancer that structures rough ideas into Role, Context, Task, Constraints, and Output Format prompts with live usage counter, direct AI launchers, quality scoring, 5-item single-open FAQ, contact CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side AI Prompt Architect & Enhancer that structures rough ideas into Role, Context, Task, Constraints, Few-Shot Examples, and Output Format prompts with dynamic {{variable}} inputs, direct AI launchers, quality scoring, 5-item single-open FAQ, contact CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-/**
- * Self-contained Usage Counter Storage & Lightweight AJAX Handler
- * Starts at a realistic base count (e.g., 1240) and increments on real user actions.
- */
-$dnth_tool_slug   = 'ai_prompt_architect';
-$dnth_option_key  = 'dnth_tool_usage_' . $dnth_tool_slug;
-$dnth_base_count  = 1240;
-
-if ( false === get_option( $dnth_option_key ) ) {
-	add_option( $dnth_option_key, $dnth_base_count, '', 'no' );
-}
-
-// Handle lightweight counter increment request if triggered via query/ajax on same template
-if ( isset( $_POST['dnth_track_tool_usage'] ) && $_POST['dnth_track_tool_usage'] === $dnth_tool_slug ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_usage_' . $dnth_tool_slug ) ) {
-		$current = (int) get_option( $dnth_option_key, $dnth_base_count );
-		$updated = $current + 1;
-		update_option( $dnth_option_key, $updated, 'no' );
-		wp_send_json_success( array( 'count' => $updated ) );
-	}
-	wp_send_json_error();
-}
-
-$usage_count       = (int) get_option( $dnth_option_key, $dnth_base_count );
-$usage_nonce       = wp_create_nonce( 'dnth_usage_' . $dnth_tool_slug );
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'AI Prompt Architect & Enhancer', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'AI Prompt Architect & Enhancer', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -70,12 +47,12 @@ $schema_data = array(
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'Role, Context, Task, Constraints, and Format prompt builder',
+				'Role, Context, Task, Constraints, Examples, and Format prompt builder',
+				'Dynamic {{variable}} filler inputs for reusable prompt templates',
 				'Markdown, XML, and Plain Text prompt structure modes',
-				'Direct launch in ChatGPT, Claude, and Gemini',
+				'Direct launch in ChatGPT, Claude, Gemini, and Perplexity',
 				'Real-time prompt quality score and token estimator',
-				'Use-case presets for coding, SEO content, data analysis, and marketing',
-				'One-click copy and .txt/.md download',
+				'One-click copy and .md/.xml/.txt download with zero server upload',
 			),
 		),
 		array(
@@ -94,7 +71,7 @@ $schema_data = array(
 					'name'           => 'Which AI models can I use the generated prompts with?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'The structured Markdown, XML, and plain-text prompts work across ChatGPT, Claude, Gemini, and other text-based AI assistants.',
+						'text'  => 'The structured Markdown, XML, and plain-text prompts work across ChatGPT, Claude, Gemini, Perplexity, and other text-based AI assistants.',
 					),
 				),
 				array(
@@ -130,20 +107,30 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-prompt-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(124, 58, 237, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(14, 165, 233, 0.08), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-prompt-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-prompt-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 22px;
-			padding: 28px;
-			box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-prompt-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-prompt-topbar {
@@ -154,7 +141,7 @@ $schema_data = array(
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-prompt-pills {
 			display: flex;
@@ -166,30 +153,19 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 5px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #f5f3ff;
 			border: 1px solid #ddd6fe;
 			color: #5b21b6;
+			line-height: 1.2;
 		}
 		.dnth-prompt-pill.is-blue {
-			background: #f0f9ff;
-			border-color: #bae6fd;
-			color: #0369a1;
-		}
-		.dnth-prompt-pill.is-usage {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
-		}
-		.dnth-usage-dot {
-			width: 7px;
-			height: 7px;
-			border-radius: 50%;
-			background: #10b981;
-			display: inline-block;
 		}
 		.dnth-prompt-meta-note {
 			font-size: 12.5px;
@@ -204,21 +180,27 @@ $schema_data = array(
 			justify-content: space-between;
 			gap: 12px;
 			flex-wrap: wrap;
-			background: #f8fafc;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 16px;
-			padding: 14px 18px;
+			border-radius: 18px;
+			padding: 14px 16px;
 			margin-bottom: 22px;
 		}
+		@media (max-width: 640px) {
+			.dnth-prompt-presets-bar {
+				padding: 12px;
+				border-radius: 14px;
+			}
+		}
 		.dnth-prompt-presets-label {
-			font-size: 13px;
+			font-size: 12.5px;
 			font-weight: 800;
 			color: #0f172a;
 		}
 		.dnth-prompt-presets {
 			display: flex;
 			align-items: center;
-			gap: 8px;
+			gap: 7px;
 			flex-wrap: wrap;
 		}
 		.dnth-preset-chip {
@@ -226,21 +208,26 @@ $schema_data = array(
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #334155;
-			padding: 6px 13px;
+			padding: 7px 13px;
+			min-height: 36px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			cursor: pointer;
 			transition: all 0.15s ease;
 		}
-		.dnth-preset-chip:hover {
+		.dnth-preset-chip:hover,
+		.dnth-preset-chip:focus-visible {
 			border-color: #7c3aed;
 			color: #6d28d9;
+			background: #f5f3ff;
+			outline: none;
 		}
 		.dnth-preset-chip.is-active {
-			background: #0f172a;
+			background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
 			border-color: #0f172a;
 			color: #ffffff;
+			box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
 		}
 
 		/* Two-Column Builder Layout */
@@ -248,27 +235,37 @@ $schema_data = array(
 			display: grid;
 			grid-template-columns: 1.05fr 1fr;
 			gap: 24px;
-			align-items: start;
+			align-items: stretch;
 		}
 		@media (max-width: 960px) {
 			.dnth-prompt-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 
 		.dnth-prompt-form-panel {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
+			border-radius: 20px;
 			padding: 20px;
 			display: flex;
 			flex-direction: column;
-			gap: 15px;
+			gap: 14px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-prompt-form-panel {
+				padding: 15px;
+				border-radius: 16px;
+				gap: 12px;
+			}
 		}
 		.dnth-pfield {
 			display: flex;
 			flex-direction: column;
 			gap: 6px;
+			min-width: 0;
 		}
 		.dnth-pfield label {
 			font-size: 13px;
@@ -277,6 +274,8 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
+			gap: 8px;
+			flex-wrap: wrap;
 		}
 		.dnth-field-hint {
 			font-size: 11px;
@@ -287,6 +286,9 @@ $schema_data = array(
 		.dnth-pselect,
 		.dnth-ptextarea {
 			width: 100%;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
 			border-radius: 11px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
@@ -322,6 +324,28 @@ $schema_data = array(
 				grid-template-columns: 1fr;
 			}
 		}
+		.dnth-vars-box {
+			display: none;
+			flex-direction: column;
+			gap: 8px;
+			background: #f5f3ff;
+			border: 1px solid #ddd6fe;
+			border-radius: 13px;
+			padding: 12px 14px;
+		}
+		.dnth-vars-box.is-visible {
+			display: flex;
+		}
+		.dnth-vars-title {
+			font-size: 12px;
+			font-weight: 800;
+			color: #5b21b6;
+		}
+		.dnth-vars-grid {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+			gap: 8px;
+		}
 		.dnth-pchecks {
 			display: flex;
 			flex-direction: column;
@@ -329,30 +353,40 @@ $schema_data = array(
 			padding-top: 4px;
 		}
 		.dnth-pcheck-label {
-			display: inline-flex;
-			align-items: center;
-			gap: 8px;
+			display: flex;
+			align-items: flex-start;
+			gap: 9px;
 			font-size: 13px;
 			font-weight: 600;
 			color: #334155;
 			cursor: pointer;
+			line-height: 1.45;
 		}
 		.dnth-pcheck-label input {
 			accent-color: #0284c7;
-			width: 15px;
-			height: 15px;
+			width: 16px;
+			height: 16px;
+			margin-top: 2px;
+			flex-shrink: 0;
 			cursor: pointer;
 		}
 
 		/* Output Panel */
 		.dnth-prompt-out-panel {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
+			border-radius: 20px;
 			padding: 20px;
 			display: flex;
 			flex-direction: column;
 			gap: 14px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-prompt-out-panel {
+				padding: 15px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-out-head {
 			display: flex;
@@ -371,7 +405,7 @@ $schema_data = array(
 			display: inline-flex;
 			background: #e2e8f0;
 			padding: 3px;
-			border-radius: 9px;
+			border-radius: 10px;
 			gap: 2px;
 		}
 		.dnth-syntax-tab {
@@ -380,8 +414,9 @@ $schema_data = array(
 			color: #475569;
 			font-size: 11.5px;
 			font-weight: 700;
-			padding: 4px 10px;
-			border-radius: 7px;
+			padding: 6px 10px;
+			min-height: 32px;
+			border-radius: 8px;
 			cursor: pointer;
 			transition: all 0.15s ease;
 		}
@@ -396,29 +431,45 @@ $schema_data = array(
 			gap: 8px;
 			flex-wrap: wrap;
 		}
+		@media (max-width: 480px) {
+			.dnth-out-actions {
+				width: 100%;
+			}
+		}
 		.dnth-btn-copy {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 6px;
-			padding: 8px 15px;
-			border-radius: 10px;
+			padding: 9px 15px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
-			transition: background 0.15s ease;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			transition: all 0.15s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-btn-copy,
+			.dnth-btn-reset {
+				flex: 1 1 auto;
+				text-align: center;
+			}
 		}
 		.dnth-btn-copy:hover {
-			background: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
 		}
 		.dnth-btn-copy.is-copied {
 			background: #15803d;
 		}
 		.dnth-btn-reset {
 			padding: 8px 13px;
-			border-radius: 10px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #475569;
@@ -429,24 +480,36 @@ $schema_data = array(
 		}
 		.dnth-btn-reset:hover {
 			border-color: #0284c7;
-			color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
 		}
 		.dnth-prompt-output {
 			width: 100%;
-			min-height: 340px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			min-height: 335px;
 			padding: 16px;
 			border-radius: 14px;
-			border: 1px solid #cbd5e1;
-			background: #ffffff;
-			color: #0f172a;
+			border: 1px solid #1e293b;
+			background: #0f172a;
+			color: #f8fafc;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 			font-size: 12.8px;
 			line-height: 1.65;
 			resize: vertical;
 		}
+		@media (max-width: 640px) {
+			.dnth-prompt-output {
+				min-height: 250px;
+				padding: 13px;
+				font-size: 12.2px;
+			}
+		}
 		.dnth-prompt-output:focus {
 			outline: none;
-			border-color: #0284c7;
+			border-color: #38bdf8;
+			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
 		}
 
 		/* Quality Bar & Direct AI Launchers */
@@ -456,13 +519,15 @@ $schema_data = array(
 			gap: 6px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
+			border-radius: 13px;
 			padding: 11px 14px;
 		}
 		.dnth-quality-top {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
+			gap: 8px;
+			flex-wrap: wrap;
 			font-size: 12px;
 			font-weight: 700;
 			color: #334155;
@@ -487,7 +552,7 @@ $schema_data = array(
 			justify-content: space-between;
 			gap: 8px;
 			flex-wrap: wrap;
-			padding-top: 4px;
+			padding-top: 2px;
 		}
 		.dnth-ai-launch-label {
 			font-size: 12px;
@@ -500,20 +565,32 @@ $schema_data = array(
 			gap: 6px;
 			flex-wrap: wrap;
 		}
+		@media (max-width: 480px) {
+			.dnth-ai-launch-btns {
+				width: 100%;
+			}
+		}
 		.dnth-ai-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 5px;
-			padding: 6px 11px;
-			border-radius: 8px;
+			padding: 7px 12px;
+			min-height: 36px;
+			border-radius: 9px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
-			font-size: 11.8px;
+			font-size: 12px;
 			font-weight: 700;
 			text-decoration: none;
 			cursor: pointer;
 			transition: all 0.15s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-ai-btn {
+				flex: 1 1 calc(50% - 6px);
+			}
 		}
 		.dnth-ai-btn:hover {
 			border-color: #0f172a;
@@ -532,7 +609,7 @@ $schema_data = array(
 			color: #64748b;
 		}
 		.dnth-readiness-badge {
-			padding: 3px 10px;
+			padding: 4px 10px;
 			border-radius: 999px;
 			font-size: 11.5px;
 			font-weight: 800;
@@ -546,26 +623,32 @@ $schema_data = array(
 
 		/* SEO Section Below Tool */
 		.dnth-prompt-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-prompt-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-prompt-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-prompt-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-prompt-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -587,7 +670,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-pfaq-list {
 			display: flex;
 			flex-direction: column;
@@ -595,7 +678,7 @@ $schema_data = array(
 		}
 		.dnth-pfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -603,20 +686,27 @@ $schema_data = array(
 		.dnth-pfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-pfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-pfaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-pfaq-item summary::-webkit-details-marker {
 			display: none;
@@ -625,11 +715,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-pfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #ede9fe;
 			color: #6d28d9;
 			display: inline-flex;
@@ -642,9 +733,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-pfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -661,11 +752,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-pfaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-pfaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-pfaq-answer p {
@@ -677,7 +768,7 @@ $schema_data = array(
 		.dnth-pfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -694,9 +785,11 @@ $schema_data = array(
 		.dnth-pfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -734,12 +827,8 @@ $schema_data = array(
 			<div class="dnth-prompt-card">
 				<div class="dnth-prompt-topbar">
 					<div class="dnth-prompt-pills">
-						<span class="dnth-prompt-pill"><?php esc_html_e( 'Structured Prompt Builder', 'devnahian' ); ?></span>
+						<span class="dnth-prompt-pill"><?php esc_html_e( 'Structured Prompt Builder Pro', 'devnahian' ); ?></span>
 						<span class="dnth-prompt-pill is-blue"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-prompt-pill is-usage" title="<?php esc_attr_e( 'Total prompts generated & used by visitors', 'devnahian' ); ?>">
-							<span class="dnth-usage-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-usage-counter"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
 					<span class="dnth-prompt-meta-note"><?php esc_html_e( 'Designed for ChatGPT, Claude, Gemini & Coding Workflows', 'devnahian' ); ?></span>
 				</div>
@@ -782,6 +871,12 @@ $schema_data = array(
 								<span class="dnth-field-hint"><?php esc_html_e( 'Supports {{variables}}', 'devnahian' ); ?></span>
 							</label>
 							<textarea id="dnth-p-context" class="dnth-ptextarea" rows="3" placeholder="Share stack details, audience level, current behavior, or sample data...">WordPress 6.x, PHP 8.2, custom theme with thousands of posts and page caching enabled. Audience is a technical site owner.</textarea>
+						</div>
+
+						<!-- Auto-Detected {{variables}} Box -->
+						<div class="dnth-vars-box" id="dnth-p-vars-box">
+							<span class="dnth-vars-title"><?php esc_html_e( 'Detected Template Variables ({{...}})', 'devnahian' ); ?></span>
+							<div class="dnth-vars-grid" id="dnth-p-vars-grid"></div>
 						</div>
 
 						<div class="dnth-pfield-row-2">
@@ -870,11 +965,12 @@ $schema_data = array(
 
 						<!-- Direct Launch in AI Tools -->
 						<div class="dnth-ai-launchers">
-							<span class="dnth-ai-launch-label"><?php esc_html_e( 'Open directly in:', 'devnahian' ); ?></span>
+							<span class="dnth-ai-launch-label"><?php esc_html_e( 'Copy & open in:', 'devnahian' ); ?></span>
 							<div class="dnth-ai-launch-btns">
-								<button type="button" class="dnth-ai-btn" data-ai="chatgpt">ChatGPT ↗</button>
-								<button type="button" class="dnth-ai-btn" data-ai="claude">Claude ↗</button>
-								<button type="button" class="dnth-ai-btn" data-ai="perplexity">Perplexity ↗</button>
+								<button type="button" class="dnth-ai-btn" data-ai="chatgpt">ChatGPT &#8599;</button>
+								<button type="button" class="dnth-ai-btn" data-ai="claude">Claude &#8599;</button>
+								<button type="button" class="dnth-ai-btn" data-ai="gemini">Gemini &#8599;</button>
+								<button type="button" class="dnth-ai-btn" data-ai="perplexity">Perplexity &#8599;</button>
 							</div>
 						</div>
 
@@ -1019,6 +1115,8 @@ $schema_data = array(
 			var roleInput = document.getElementById('dnth-p-role');
 			var taskInput = document.getElementById('dnth-p-task');
 			var contextInput = document.getElementById('dnth-p-context');
+			var varsBox = document.getElementById('dnth-p-vars-box');
+			var varsGrid = document.getElementById('dnth-p-vars-grid');
 			var toneSelect = document.getElementById('dnth-p-tone');
 			var formatSelect = document.getElementById('dnth-p-format');
 			var constraintsInput = document.getElementById('dnth-p-constraints');
@@ -1035,38 +1133,10 @@ $schema_data = array(
 			var readinessEl = document.getElementById('dnth-p-readiness');
 			var scoreTextEl = document.getElementById('dnth-p-score-text');
 			var scoreBarEl = document.getElementById('dnth-p-score-bar');
-			var usageCounterEl = document.getElementById('dnth-usage-counter');
 			var faqDetails = document.querySelectorAll('#dnth-prompt-faq details.dnth-pfaq-item');
 
 			var currentSyntax = 'markdown';
-			var usageTrackedThisSession = false;
-			var trackingConfig = {
-				url: <?php echo wp_json_encode( $page_permalink ); ?>,
-				slug: <?php echo wp_json_encode( $dnth_tool_slug ); ?>,
-				nonce: <?php echo wp_json_encode( $usage_nonce ); ?>
-			};
-
-			function trackToolUsage() {
-				if (usageTrackedThisSession) return;
-				usageTrackedThisSession = true;
-
-				var formData = new URLSearchParams();
-				formData.append('dnth_track_tool_usage', trackingConfig.slug);
-				formData.append('nonce', trackingConfig.nonce);
-
-				fetch(trackingConfig.url, {
-					method: 'POST',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: formData.toString()
-				})
-				.then(function(res) { return res.json(); })
-				.then(function(data) {
-					if (data && data.success && data.data && data.data.count && usageCounterEl) {
-						usageCounterEl.textContent = Number(data.data.count).toLocaleString() + '+';
-					}
-				})
-				.catch(function() {});
-			}
+			var varValues = {};
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -1095,8 +1165,8 @@ $schema_data = array(
 				},
 				'seo-article': {
 					role: 'Technical SEO Content Strategist',
-					task: 'Create a comprehensive, search-intent-aligned article outline with clear H2/H3 sections, key points to cover, and practical examples.',
-					context: 'Targeting readers searching for actionable how-to guidance with no fluff or keyword stuffing.',
+					task: 'Create a comprehensive, search-intent-aligned article outline on {{topic}} with clear H2/H3 sections, key points to cover, and practical examples.',
+					context: 'Targeting {{audience}} searching for actionable how-to guidance with no fluff or keyword stuffing.',
 					tone: 'friendly and easy to follow',
 					format: 'structured sections with clear headings and code blocks',
 					constraints: 'Focus on helpful explanations, realistic examples, and accurate terminology.',
@@ -1155,14 +1225,74 @@ $schema_data = array(
 				}
 			};
 
+			function detectVariables(combinedText) {
+				var found = [];
+				var seen = {};
+				var re = /\{\{\s*([a-zA-Z0-9_-]+)\s*\}\}/g;
+				var m;
+				while ((m = re.exec(combinedText)) !== null) {
+					var name = m[1];
+					if (!seen[name]) {
+						seen[name] = true;
+						found.push(name);
+					}
+				}
+				return found;
+			}
+
+			function syncVariablesUI(varNames) {
+				if (!varsBox || !varsGrid) return;
+				if (!varNames.length) {
+					varsBox.classList.remove('is-visible');
+					varsGrid.innerHTML = '';
+					return;
+				}
+				varsBox.classList.add('is-visible');
+				var existingKeys = Array.prototype.map.call(varsGrid.querySelectorAll('input[data-varname]'), function(inp) {
+					return inp.getAttribute('data-varname');
+				}).join(',');
+				if (existingKeys === varNames.join(',')) return;
+
+				varsGrid.innerHTML = '';
+				varNames.forEach(function(vName) {
+					var inp = document.createElement('input');
+					inp.type = 'text';
+					inp.className = 'dnth-pinput';
+					inp.setAttribute('data-varname', vName);
+					inp.placeholder = '{{' + vName + '}} value';
+					inp.value = varValues[vName] || '';
+					inp.addEventListener('input', function() {
+						varValues[vName] = inp.value;
+						buildPromptText();
+					});
+					varsGrid.appendChild(inp);
+				});
+			}
+
+			function substituteVars(str) {
+				return String(str || '').replace(/\{\{\s*([a-zA-Z0-9_-]+)\s*\}\}/g, function(full, key) {
+					var val = (varValues[key] || '').trim();
+					return val ? val : full;
+				});
+			}
+
 			function buildPromptText() {
-				var role = (roleInput ? roleInput.value : '').trim();
-				var task = (taskInput ? taskInput.value : '').trim();
-				var context = (contextInput ? contextInput.value : '').trim();
+				var rawRole = (roleInput ? roleInput.value : '').trim();
+				var rawTask = (taskInput ? taskInput.value : '').trim();
+				var rawContext = (contextInput ? contextInput.value : '').trim();
+				var rawConstraints = (constraintsInput ? constraintsInput.value : '').trim();
+				var rawExamples = (examplesInput ? examplesInput.value : '').trim();
+
+				var varNames = detectVariables([rawRole, rawTask, rawContext, rawConstraints, rawExamples].join('\n'));
+				syncVariablesUI(varNames);
+
+				var role = substituteVars(rawRole);
+				var task = substituteVars(rawTask);
+				var context = substituteVars(rawContext);
 				var tone = toneSelect ? toneSelect.value : '';
 				var format = formatSelect ? formatSelect.value : '';
-				var constraints = (constraintsInput ? constraintsInput.value : '').trim();
-				var examples = (examplesInput ? examplesInput.value : '').trim();
+				var constraints = substituteVars(rawConstraints);
+				var examples = substituteVars(rawExamples);
 				var askFirst = askFirstCheck ? askFirstCheck.checked : false;
 				var noFluff = noFluffCheck ? noFluffCheck.checked : false;
 				var stepReason = stepReasonCheck ? stepReasonCheck.checked : false;
@@ -1220,7 +1350,6 @@ $schema_data = array(
 					statsEl.textContent = words + ' words • ' + chars + ' chars • ~' + estTokens + ' tokens';
 				}
 
-				// Quality Score Calculation
 				var score = 0;
 				if (role) score += 20;
 				if (task) score += 30;
@@ -1296,9 +1425,18 @@ $schema_data = array(
 				el.addEventListener(evt, buildPromptText);
 			});
 
-			function fallbackCopy(text) {
-				outputArea.select();
-				try { document.execCommand('copy'); } catch (e) {}
+			function copyTextSilently(text, onDone) {
+				if (navigator.clipboard && navigator.clipboard.writeText) {
+					navigator.clipboard.writeText(text).then(onDone).catch(function() {
+						outputArea.select();
+						try { document.execCommand('copy'); } catch (e) {}
+						onDone();
+					});
+				} else {
+					outputArea.select();
+					try { document.execCommand('copy'); } catch (e) {}
+					onDone();
+				}
 			}
 
 			if (copyBtn && outputArea) {
@@ -1306,26 +1444,14 @@ $schema_data = array(
 					var text = outputArea.value;
 					if (!text) return;
 
-					trackToolUsage();
-
-					var onSuccess = function() {
+					copyTextSilently(text, function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
 						setTimeout(function() {
 							copyBtn.classList.remove('is-copied');
 							if (copyLabel) copyLabel.textContent = 'Copy Prompt';
 						}, 1600);
-					};
-
-					if (navigator.clipboard && navigator.clipboard.writeText) {
-						navigator.clipboard.writeText(text).then(onSuccess).catch(function() {
-							fallbackCopy(text);
-							onSuccess();
-						});
-					} else {
-						fallbackCopy(text);
-						onSuccess();
-					}
+					});
 				});
 			}
 
@@ -1334,19 +1460,21 @@ $schema_data = array(
 					var text = outputArea ? outputArea.value : '';
 					if (!text) return;
 
-					trackToolUsage();
-
 					var ai = btn.getAttribute('data-ai');
 					var encoded = encodeURIComponent(text);
 					var targetUrl = 'https://chatgpt.com/?q=' + encoded;
 
 					if (ai === 'claude') {
 						targetUrl = 'https://claude.ai/new?q=' + encoded;
+					} else if (ai === 'gemini') {
+						targetUrl = 'https://gemini.google.com/app';
 					} else if (ai === 'perplexity') {
 						targetUrl = 'https://www.perplexity.ai/search?q=' + encoded;
 					}
 
-					window.open(targetUrl, '_blank', 'noopener,noreferrer');
+					copyTextSilently(text, function() {
+						window.open(targetUrl, '_blank', 'noopener,noreferrer');
+					});
 				});
 			});
 
@@ -1354,8 +1482,6 @@ $schema_data = array(
 				dlBtn.addEventListener('click', function() {
 					var text = outputArea.value;
 					if (!text) return;
-
-					trackToolUsage();
 
 					var ext = currentSyntax === 'markdown' ? 'md' : (currentSyntax === 'xml' ? 'xml' : 'txt');
 					var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
@@ -1366,13 +1492,14 @@ $schema_data = array(
 					document.body.appendChild(a);
 					a.click();
 					document.body.removeChild(a);
-					URL.revokeObjectURL(url);
+					setTimeout(function() { URL.revokeObjectURL(url); }, 1500);
 				});
 			}
 
 			if (clearBtn) {
 				clearBtn.addEventListener('click', function() {
 					presetChips.forEach(function(c) { c.classList.remove('is-active'); });
+					varValues = {};
 					if (roleInput) roleInput.value = '';
 					if (taskInput) taskInput.value = '';
 					if (contextInput) contextInput.value = '';

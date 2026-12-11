@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - CSS Flexbox & Grid Layout Generator
- * Description: Client-side CSS Flexbox and Grid layout generator with live preview boxes, columns, gap, justify-content, one-click CSS copy, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side CSS Flexbox and Grid layout generator with accurate gap math, align-items control, live preview items, one-click CSS copy, mobile-first UI, accordion FAQ, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_fgl_slug   = 'css_flexbox_grid_layout_generator';
-$dnth_fgl_option = 'dnth_tool_usage_' . $dnth_fgl_slug;
-$dnth_fgl_base   = 3060;
-
-if ( false === get_option( $dnth_fgl_option ) ) {
-	add_option( $dnth_fgl_option, $dnth_fgl_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_fgl_usage'] ) && '1' === $_POST['dnth_bump_fgl_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_fgl_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_fgl_option, $dnth_fgl_base );
-		if ( $current < $dnth_fgl_base ) {
-			$current = $dnth_fgl_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_fgl_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'CSS Flexbox & Grid Layout Generator', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'CSS Flexbox & Grid Layout Generator', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,8 +30,6 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$server_fgl_count = max( $dnth_fgl_base, (int) get_option( $dnth_fgl_option, $dnth_fgl_base ) );
-$fgl_usage_nonce  = wp_create_nonce( 'dnth_fgl_usage_nonce' );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -71,9 +47,9 @@ $schema_data = array(
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'Generates CSS Grid (grid-template-columns, gap, justify-content) rules',
-				'Generates CSS Flexbox (flex-wrap, gap, justify-content) rules',
-				'Live visual item preview with one-click CSS copy',
+				'Generates CSS Grid (grid-template-columns, gap, justify-content, align-items) rules',
+				'Generates CSS Flexbox (flex-wrap, gap, justify-content, flex-basis) rules with exact gap math',
+				'Live visual item preview with item count controls and one-click CSS copy',
 				'Zero server upload browser-only layout generator',
 			),
 		),
@@ -101,7 +77,7 @@ $schema_data = array(
 					'name'           => 'How does the Columns control affect Grid vs Flexbox?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'In Grid mode it sets repeat(N, minmax(0, 1fr)) columns; in Flexbox mode it sizes each item width percentage to match your column count.',
+						'text'  => 'In Grid mode it sets repeat(N, minmax(0, 1fr)) columns; in Flexbox mode it calculates flex-basis accounting for row gap so columns align cleanly.',
 					),
 				),
 				array(
@@ -109,7 +85,7 @@ $schema_data = array(
 					'name'           => 'Are my layout settings stored on this server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. Layout preview and CSS generation run locally inside your browser; only an anonymous usage counter increments when you copy.',
+						'text'  => 'No. Layout preview and CSS generation run locally inside your browser with zero server upload.',
 					),
 				),
 				array(
@@ -117,7 +93,7 @@ $schema_data = array(
 					'name'           => 'Can I request custom responsive layouts or WordPress development?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Yes. If you need custom layouts, WordPress themes, or web tools, reach out via the contact page.',
+						'text'  => 'Yes. Reach out through the contact page for custom layouts, WordPress themes, or web tools.',
 					),
 				),
 			),
@@ -129,31 +105,41 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-fgl-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(14, 165, 233, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(16, 185, 129, 0.07), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-fgl-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-fgl-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-fgl-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-fgl-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-fgl-pills {
 			display: flex;
@@ -165,25 +151,19 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #f0f9ff;
 			border: 1px solid #bae6fd;
 			color: #0369a1;
+			line-height: 1.2;
 		}
 		.dnth-fgl-pill.is-green {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
-		}
-		.dnth-fgl-dot {
-			width: 8px;
-			height: 8px;
-			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
 		}
 		.dnth-fgl-note {
 			font-size: 12.5px;
@@ -198,37 +178,63 @@ $schema_data = array(
 			justify-content: space-between;
 			gap: 12px;
 			flex-wrap: wrap;
-			background: #f8fafc;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 16px;
-			padding: 14px 18px;
+			border-radius: 18px;
+			padding: 14px 16px;
 			margin-bottom: 22px;
 		}
+		@media (max-width: 640px) {
+			.dnth-fgl-bar {
+				padding: 12px;
+				border-radius: 14px;
+			}
+		}
 		.dnth-fgl-modes {
-			display: inline-flex;
+			display: flex;
 			gap: 8px;
 			flex-wrap: wrap;
+			width: 100%;
+		}
+		@media (min-width: 641px) {
+			.dnth-fgl-modes {
+				width: auto;
+			}
 		}
 		.dnth-fgl-mode-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
-			padding: 7px 15px;
+			padding: 8px 16px;
+			min-height: 40px;
 			border-radius: 999px;
 			font-size: 12.5px;
 			font-weight: 800;
 			cursor: pointer;
 			transition: all 0.15s ease;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
 		}
-		.dnth-fgl-mode-btn:hover {
+		@media (max-width: 640px) {
+			.dnth-fgl-mode-btn {
+				flex: 1 1 auto;
+				padding: 8px 12px;
+			}
+		}
+		.dnth-fgl-mode-btn:hover,
+		.dnth-fgl-mode-btn:focus-visible {
 			border-color: #0284c7;
 			color: #0284c7;
+			background: #f0f9ff;
+			outline: none;
 		}
 		.dnth-fgl-mode-btn.is-active {
-			background: #0f172a;
+			background: linear-gradient(135deg, #0f172a 0%, #172554 100%);
 			border-color: #0f172a;
 			color: #ffffff;
+			box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
 		}
 
 		/* Grid */
@@ -236,32 +242,40 @@ $schema_data = array(
 			display: grid;
 			grid-template-columns: 1fr 1.15fr;
 			gap: 24px;
-			align-items: start;
+			align-items: stretch;
 		}
 		@media (max-width: 960px) {
 			.dnth-fgl-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 		.dnth-fgl-panel {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 20px;
+			border-radius: 20px;
+			padding: 22px;
 			display: flex;
 			flex-direction: column;
-			gap: 13px;
+			gap: 14px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-fgl-panel {
+				padding: 15px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-fgl-panel h2 {
 			margin: 0;
-			font-size: 1.06rem;
+			font-size: 1.08rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
 		.dnth-fgl-row-2 {
 			display: grid;
 			grid-template-columns: 1fr 1fr;
-			gap: 10px;
+			gap: 12px;
 		}
 		@media (max-width: 560px) {
 			.dnth-fgl-row-2 {
@@ -271,28 +285,34 @@ $schema_data = array(
 		.dnth-fgl-field {
 			display: flex;
 			flex-direction: column;
-			gap: 5px;
+			gap: 6px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 10px 12px;
+			border-radius: 14px;
+			padding: 12px 14px;
+			min-width: 0;
+			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
 		.dnth-fgl-field label {
-			font-size: 12px;
+			font-size: 12.5px;
 			font-weight: 800;
 			color: #0f172a;
 		}
 		.dnth-fgl-input,
 		.dnth-fgl-select {
 			width: 100%;
-			height: 35px;
-			padding: 0 10px;
-			border-radius: 8px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			height: 40px;
+			padding: 0 11px;
+			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
 			color: #0f172a;
-			font-size: 12.8px;
+			font-size: 13px;
 			font-weight: 700;
+			transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 		}
 		.dnth-fgl-input:focus,
 		.dnth-fgl-select:focus,
@@ -300,83 +320,143 @@ $schema_data = array(
 			outline: none;
 			background: #ffffff;
 			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+		}
+		.dnth-fgl-item-btns {
+			display: flex;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+		.dnth-fgl-mini-btn {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #334155;
+			padding: 7px 12px;
+			min-height: 36px;
+			border-radius: 10px;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-fgl-mini-btn:hover,
+		.dnth-fgl-mini-btn.is-active {
+			border-color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
 		}
 
 		/* Preview & Output */
 		.dnth-fgl-stage {
-			background: #ffffff;
+			background: repeating-conic-gradient(#f8fafc 0% 25%, #ffffff 0% 50%) 50% / 16px 16px;
 			border: 1px solid #cbd5e1;
 			border-radius: 14px;
 			padding: 14px;
+			min-width: 0;
+			overflow: hidden;
 		}
 		.dnth-fgl-box {
-			background: #f0f9ff;
-			border: 1px solid #bae6fd;
+			background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+			border: 1px solid #7dd3fc;
 			color: #0369a1;
-			border-radius: 9px;
-			padding: 12px;
+			border-radius: 10px;
+			padding: 12px 10px;
 			text-align: center;
 			font-size: 12.5px;
 			font-weight: 800;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			min-width: 0;
+			box-sizing: border-box;
 		}
 		.dnth-fgl-out-head {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
 			gap: 10px;
+			flex-wrap: wrap;
 		}
 		.dnth-fgl-copy {
-			padding: 8px 15px;
-			border-radius: 10px;
+			padding: 9px 15px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			transition: all 0.15s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-fgl-copy {
+				width: 100%;
+			}
 		}
 		.dnth-fgl-copy:hover {
-			background: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
+			transform: translateY(-1px);
 		}
 		.dnth-fgl-copy.is-copied {
 			background: #15803d;
 		}
 		.dnth-fgl-code {
 			width: 100%;
-			min-height: 125px;
-			padding: 13px;
-			border-radius: 13px;
-			border: 1px solid #cbd5e1;
-			background: #ffffff;
-			color: #0f172a;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			min-height: 165px;
+			padding: 14px;
+			border-radius: 14px;
+			border: 1px solid #1e293b;
+			background: #0f172a;
+			color: #f8fafc;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-			font-size: 12.2px;
-			line-height: 1.62;
+			font-size: 12.5px;
+			line-height: 1.65;
 			resize: vertical;
+		}
+		@media (max-width: 640px) {
+			.dnth-fgl-code {
+				min-height: 145px;
+				padding: 12px;
+				font-size: 12px;
+			}
+		}
+		.dnth-fgl-code:focus {
+			border-color: #38bdf8;
+			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
 		}
 
 		/* SEO & FAQ */
 		.dnth-fgl-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-fgl-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-fgl-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-fgl-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-fgl-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -398,7 +478,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-fgfaq-list {
 			display: flex;
 			flex-direction: column;
@@ -406,7 +486,7 @@ $schema_data = array(
 		}
 		.dnth-fgfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -414,20 +494,27 @@ $schema_data = array(
 		.dnth-fgfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-fgfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-fgfaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-fgfaq-item summary::-webkit-details-marker {
 			display: none;
@@ -436,11 +523,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-fgfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #f0f9ff;
 			color: #0369a1;
 			display: inline-flex;
@@ -453,9 +541,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-fgfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -472,11 +560,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-fgfaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-fgfaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-fgfaq-answer p {
@@ -488,7 +576,7 @@ $schema_data = array(
 		.dnth-fgfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -505,9 +593,11 @@ $schema_data = array(
 		.dnth-fgfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -545,12 +635,8 @@ $schema_data = array(
 			<div class="dnth-fgl-card">
 				<div class="dnth-fgl-topbar">
 					<div class="dnth-fgl-pills">
-						<span class="dnth-fgl-pill"><?php esc_html_e( 'CSS Grid & Flexbox', 'devnahian' ); ?></span>
+						<span class="dnth-fgl-pill"><?php esc_html_e( 'CSS Grid & Flexbox Pro', 'devnahian' ); ?></span>
 						<span class="dnth-fgl-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-fgl-pill is-green" title="<?php esc_attr_e( 'Total CSS snippets copied', 'devnahian' ); ?>">
-							<span class="dnth-fgl-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-fgl-usage-num"><?php echo esc_html( number_format_i18n( $server_fgl_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
 					<span class="dnth-fgl-note"><?php esc_html_e( 'Columns, gap, alignment & live preview', 'devnahian' ); ?></span>
 				</div>
@@ -558,8 +644,8 @@ $schema_data = array(
 				<!-- Mode Bar -->
 				<div class="dnth-fgl-bar">
 					<div class="dnth-fgl-modes" role="group" aria-label="<?php esc_attr_e( 'Layout mode', 'devnahian' ); ?>">
-						<button type="button" class="dnth-fgl-mode-btn is-active" data-lmode="grid">CSS Grid</button>
-						<button type="button" class="dnth-fgl-mode-btn" data-lmode="flex">CSS Flexbox</button>
+						<button type="button" class="dnth-fgl-mode-btn is-active" data-lmode="grid"><?php esc_html_e( 'CSS Grid', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-fgl-mode-btn" data-lmode="flex"><?php esc_html_e( 'CSS Flexbox', 'devnahian' ); ?></button>
 					</div>
 					<span class="dnth-fgl-note" id="dnth-l-mode-note"><?php esc_html_e( 'CSS Grid layout with repeat() columns', 'devnahian' ); ?></span>
 				</div>
@@ -581,18 +667,39 @@ $schema_data = array(
 							</div>
 							<div class="dnth-fgl-field">
 								<label for="dnth-l-gap"><?php esc_html_e( 'Gap (px)', 'devnahian' ); ?></label>
-								<input type="number" id="dnth-l-gap" class="dnth-fgl-input" min="0" max="120" value="16" />
+								<input type="number" id="dnth-l-gap" class="dnth-fgl-input" min="0" max="80" value="16" />
+							</div>
+						</div>
+
+						<div class="dnth-fgl-row-2">
+							<div class="dnth-fgl-field">
+								<label for="dnth-l-justify"><?php esc_html_e( 'Justify Content', 'devnahian' ); ?></label>
+								<select id="dnth-l-justify" class="dnth-fgl-select">
+									<option value="stretch" selected>stretch</option>
+									<option value="start">start</option>
+									<option value="center">center</option>
+									<option value="space-between">space-between</option>
+								</select>
+							</div>
+							<div class="dnth-fgl-field">
+								<label for="dnth-l-align"><?php esc_html_e( 'Align Items', 'devnahian' ); ?></label>
+								<select id="dnth-l-align" class="dnth-fgl-select">
+									<option value="stretch" selected>stretch</option>
+									<option value="start">start</option>
+									<option value="center">center</option>
+									<option value="end">end</option>
+								</select>
 							</div>
 						</div>
 
 						<div class="dnth-fgl-field">
-							<label for="dnth-l-justify"><?php esc_html_e( 'Justify Content', 'devnahian' ); ?></label>
-							<select id="dnth-l-justify" class="dnth-fgl-select">
-								<option value="stretch" selected>stretch</option>
-								<option value="start">start</option>
-								<option value="center">center</option>
-								<option value="space-between">space-between</option>
-							</select>
+							<label><?php esc_html_e( 'Preview Item Count', 'devnahian' ); ?></label>
+							<div class="dnth-fgl-item-btns" role="group" aria-label="<?php esc_attr_e( 'Preview item count', 'devnahian' ); ?>">
+								<button type="button" class="dnth-fgl-mini-btn" data-icount="3">3 Items</button>
+								<button type="button" class="dnth-fgl-mini-btn" data-icount="4">4 Items</button>
+								<button type="button" class="dnth-fgl-mini-btn is-active" data-icount="6">6 Items</button>
+								<button type="button" class="dnth-fgl-mini-btn" data-icount="8">8 Items</button>
+							</div>
 						</div>
 					</div>
 
@@ -604,14 +711,7 @@ $schema_data = array(
 							</button>
 						</div>
 
-						<div class="dnth-fgl-stage" id="dnth-l-stage">
-							<div class="dnth-fgl-box">1</div>
-							<div class="dnth-fgl-box">2</div>
-							<div class="dnth-fgl-box">3</div>
-							<div class="dnth-fgl-box">4</div>
-							<div class="dnth-fgl-box">5</div>
-							<div class="dnth-fgl-box">6</div>
-						</div>
+						<div class="dnth-fgl-stage" id="dnth-l-stage"></div>
 
 						<textarea id="dnth-l-code" class="dnth-fgl-code" aria-label="<?php esc_attr_e( 'Generated CSS layout snippet', 'devnahian' ); ?>"></textarea>
 					</div>
@@ -625,7 +725,7 @@ $schema_data = array(
 						<h2><?php esc_html_e( 'How to Generate Grid & Flexbox Code', 'devnahian' ); ?></h2>
 						<ol>
 							<li><strong><?php esc_html_e( 'Pick CSS Grid or CSS Flexbox:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Switch layout modes in the bar above the controls.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Adjust Columns, Gap & Alignment:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Choose column count, spacing in pixels, and justify-content alignment.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Adjust Columns, Gap & Alignment:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Choose column count, spacing in pixels, and justify-content or align-items.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Test & Copy CSS:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Check the live item preview and click Copy CSS for your stylesheet.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
@@ -691,7 +791,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-fgfaq-answer">
-								<p><?php esc_html_e( 'It sets repeat(N, minmax(0, 1fr)) in Grid mode and calculates item width percentages in Flexbox mode.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'It sets repeat(N, minmax(0, 1fr)) in Grid mode and calculates flex-basis accounting for row gap in Flexbox mode.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -725,7 +825,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-fgfaq-answer">
-								<p><?php esc_html_e( 'Yes. If you need custom layouts, WordPress themes, or web tools, reach out via the contact page.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'Yes. Reach out through the contact page for custom layouts, WordPress themes, or web tools.', 'devnahian' ); ?></p>
 								<div class="dnth-fgfaq-cta-box">
 									<span class="dnth-fgfaq-cta-text"><?php esc_html_e( 'Need custom layouts or WordPress development?', 'devnahian' ); ?></span>
 									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
@@ -746,40 +846,20 @@ $schema_data = array(
 	<script>
 		(function() {
 			var modeBtns = document.querySelectorAll('.dnth-fgl-mode-btn');
+			var itemCountBtns = document.querySelectorAll('.dnth-fgl-mini-btn');
 			var modeNoteEl = document.getElementById('dnth-l-mode-note');
 			var colsEl = document.getElementById('dnth-l-cols');
 			var gapEl = document.getElementById('dnth-l-gap');
 			var justifyEl = document.getElementById('dnth-l-justify');
+			var alignEl = document.getElementById('dnth-l-align');
 			var stageEl = document.getElementById('dnth-l-stage');
 			var codeEl = document.getElementById('dnth-l-code');
 			var copyBtn = document.getElementById('dnth-l-copy-btn');
 			var copyLabel = document.getElementById('dnth-l-copy-label');
-			var usageNumEl = document.getElementById('dnth-fgl-usage-num');
 			var faqDetails = document.querySelectorAll('#dnth-fgl-faq details.dnth-fgfaq-item');
 
 			var currentMode = 'grid';
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $fgl_usage_nonce ); ?>;
-
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_fgl_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
-					}
-				}).catch(function() {});
-			}
+			var itemCount = 6;
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -791,33 +871,59 @@ $schema_data = array(
 				});
 			});
 
+			function syncStageItems() {
+				if (!stageEl) return;
+				var frag = document.createDocumentFragment();
+				for (var i = 1; i <= itemCount; i++) {
+					var box = document.createElement('div');
+					box.className = 'dnth-fgl-box';
+					box.textContent = String(i);
+					frag.appendChild(box);
+				}
+				stageEl.innerHTML = '';
+				stageEl.appendChild(frag);
+			}
+
 			function renderLayout() {
 				var cols = Math.max(1, Math.min(4, parseInt(colsEl ? colsEl.value : 3, 10) || 3));
-				var gap = Math.max(0, Math.min(120, parseInt(gapEl ? gapEl.value : 16, 10) || 0));
+				var gap = Math.max(0, Math.min(80, parseInt(gapEl ? gapEl.value : 16, 10) || 0));
 				var justify = (justifyEl ? justifyEl.value : 'stretch') || 'stretch';
+				var align = (alignEl ? alignEl.value : 'stretch') || 'stretch';
+
+				syncStageItems();
+
 				var boxes = stageEl ? stageEl.querySelectorAll('.dnth-fgl-box') : [];
+				var flexJustify = justify === 'stretch' ? 'flex-start' : justify;
+				var flexAlign = align === 'stretch' ? 'stretch' : (align === 'start' ? 'flex-start' : (align === 'end' ? 'flex-end' : align));
 
 				if (currentMode === 'flex') {
 					if (modeNoteEl) modeNoteEl.textContent = 'CSS Flexbox wrapping layout';
+					var basis = cols === 1
+						? '100%'
+						: 'calc((100% - ' + ((cols - 1) * gap) + 'px) / ' + cols + ')';
+
 					if (stageEl) {
 						stageEl.style.display = 'flex';
 						stageEl.style.flexWrap = 'wrap';
 						stageEl.style.gridTemplateColumns = '';
 						stageEl.style.gap = gap + 'px';
-						stageEl.style.justifyContent = justify === 'stretch' ? 'flex-start' : justify;
+						stageEl.style.justifyContent = flexJustify;
+						stageEl.style.alignItems = flexAlign;
 					}
-					var basis = cols === 1 ? '100%' : 'calc(' + (100 / cols).toFixed(2) + '% - ' + gap + 'px)';
+
 					boxes.forEach(function(b) {
 						b.style.flex = '0 0 ' + basis;
 						b.style.width = basis;
 					});
+
 					if (codeEl) {
 						codeEl.value = [
 							'.layout-container {',
 							'  display: flex;',
 							'  flex-wrap: wrap;',
 							'  gap: ' + gap + 'px;',
-							'  justify-content: ' + (justify === 'stretch' ? 'flex-start' : justify) + ';',
+							'  justify-content: ' + flexJustify + ';',
+							'  align-items: ' + flexAlign + ';',
 							'}',
 							'.layout-item {',
 							'  flex: 0 0 ' + basis + ';',
@@ -832,11 +938,14 @@ $schema_data = array(
 						stageEl.style.gridTemplateColumns = 'repeat(' + cols + ', minmax(0, 1fr))';
 						stageEl.style.gap = gap + 'px';
 						stageEl.style.justifyContent = justify;
+						stageEl.style.alignItems = align;
 					}
+
 					boxes.forEach(function(b) {
 						b.style.flex = '';
 						b.style.width = '';
 					});
+
 					if (codeEl) {
 						codeEl.value = [
 							'.layout-container {',
@@ -844,6 +953,7 @@ $schema_data = array(
 							'  grid-template-columns: repeat(' + cols + ', minmax(0, 1fr));',
 							'  gap: ' + gap + 'px;',
 							'  justify-content: ' + justify + ';',
+							'  align-items: ' + align + ';',
 							'}'
 						].join('\n');
 					}
@@ -859,7 +969,18 @@ $schema_data = array(
 				});
 			});
 
-			[colsEl, gapEl, justifyEl].forEach(function(el) {
+			itemCountBtns.forEach(function(btn) {
+				btn.addEventListener('click', function() {
+					var cnt = parseInt(btn.getAttribute('data-icount') || '6', 10);
+					if ([3, 4, 6, 8].indexOf(cnt) === -1) return;
+					itemCount = cnt;
+					itemCountBtns.forEach(function(b) { b.classList.remove('is-active'); });
+					btn.classList.add('is-active');
+					renderLayout();
+				});
+			});
+
+			[colsEl, gapEl, justifyEl, alignEl].forEach(function(el) {
 				if (!el) return;
 				el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', renderLayout);
 			});
@@ -867,7 +988,6 @@ $schema_data = array(
 			if (copyBtn && codeEl) {
 				copyBtn.addEventListener('click', function() {
 					if (!codeEl.value.trim()) return;
-					bumpUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
@@ -877,8 +997,14 @@ $schema_data = array(
 						}, 1500);
 					};
 					if (navigator.clipboard && navigator.clipboard.writeText) {
-						navigator.clipboard.writeText(codeEl.value).then(done).catch(function() { done(); });
+						navigator.clipboard.writeText(codeEl.value).then(done).catch(function() {
+							codeEl.select();
+							try { document.execCommand('copy'); } catch (e) {}
+							done();
+						});
 					} else {
+						codeEl.select();
+						try { document.execCommand('copy'); } catch (e) {}
 						done();
 					}
 				});

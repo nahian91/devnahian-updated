@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - Stopwatch, Countdown Timer & Interval Tracker
- * Description: Client-side stopwatch with lap splits, countdown timer, and interval round tracker with one-click log copy, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side stopwatch with lap split deltas, countdown timer with quick presets, and interval round tracker with Web Audio chime alerts and one-click log copy with mobile-first UI, accordion FAQ, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_sct_slug   = 'stopwatch_countdown_interval_tr';
-$dnth_sct_option = 'dnth_tool_usage_' . $dnth_sct_slug;
-$dnth_sct_base   = 3890;
-
-if ( false === get_option( $dnth_sct_option ) ) {
-	add_option( $dnth_sct_option, $dnth_sct_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_sct_usage'] ) && '1' === $_POST['dnth_bump_sct_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_sct_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_sct_option, $dnth_sct_base );
-		if ( $current < $dnth_sct_base ) {
-			$current = $dnth_sct_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_sct_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'Stopwatch, Countdown Timer & Interval Tracker', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'Stopwatch, Countdown Timer & Interval Tracker', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,8 +30,6 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$server_sct_count = max( $dnth_sct_base, (int) get_option( $dnth_sct_option, $dnth_sct_base ) );
-$sct_usage_nonce  = wp_create_nonce( 'dnth_sct_usage_nonce' );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -71,9 +47,9 @@ $schema_data = array(
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'Stopwatch with start, pause, reset, and lap split recording',
-				'Countdown timer with custom minutes and seconds',
-				'Repeating interval round tracker with work and rest durations',
+				'Stopwatch with start, pause, reset, and lap split delta recording',
+				'Countdown timer with custom minutes/seconds and quick presets',
+				'Repeating interval round tracker with work and rest durations and optional chime alerts',
 				'One-click session log copy with zero server upload',
 			),
 		),
@@ -109,7 +85,7 @@ $schema_data = array(
 					'name'           => 'Are my lap splits or timer sessions stored on a server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. All timing and lap records stay locally in your browser; only an anonymous usage counter increments when you copy.',
+						'text'  => 'No. All timing and lap records stay locally in your browser with zero server upload.',
 					),
 				),
 				array(
@@ -129,31 +105,41 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-sct-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(14, 165, 233, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(16, 185, 129, 0.07), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-sct-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-sct-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-sct-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-sct-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-sct-pills {
 			display: flex;
@@ -165,29 +151,23 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #f0f9ff;
 			border: 1px solid #bae6fd;
 			color: #0369a1;
+			line-height: 1.2;
 		}
 		.dnth-sct-pill.is-green {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
 		}
-		.dnth-sct-dot {
-			width: 8px;
-			height: 8px;
-			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
-		}
 		.dnth-sct-note {
 			font-size: 12.5px;
-			font-weight: 600;
+			font-weight: 700;
 			color: #64748b;
 		}
 
@@ -198,37 +178,61 @@ $schema_data = array(
 			justify-content: space-between;
 			gap: 12px;
 			flex-wrap: wrap;
-			background: #f8fafc;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 16px;
-			padding: 14px 18px;
+			border-radius: 18px;
+			padding: 14px 16px;
 			margin-bottom: 22px;
 		}
+		@media (max-width: 640px) {
+			.dnth-sct-bar {
+				padding: 12px;
+				border-radius: 14px;
+			}
+		}
 		.dnth-sct-modes {
-			display: inline-flex;
+			display: flex;
 			gap: 8px;
 			flex-wrap: wrap;
+			width: 100%;
+		}
+		@media (min-width: 641px) {
+			.dnth-sct-modes {
+				width: auto;
+			}
 		}
 		.dnth-sct-mode-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
-			padding: 7px 15px;
+			padding: 8px 16px;
+			min-height: 40px;
 			border-radius: 999px;
 			font-size: 12.5px;
 			font-weight: 800;
 			cursor: pointer;
 			transition: all 0.15s ease;
 		}
-		.dnth-sct-mode-btn:hover {
+		@media (max-width: 640px) {
+			.dnth-sct-mode-btn {
+				flex: 1 1 auto;
+				text-align: center;
+				padding: 8px 12px;
+			}
+		}
+		.dnth-sct-mode-btn:hover,
+		.dnth-sct-mode-btn:focus-visible {
 			border-color: #0284c7;
 			color: #0284c7;
+			background: #f0f9ff;
+			outline: none;
 		}
 		.dnth-sct-mode-btn.is-active {
-			background: #0f172a;
+			background: linear-gradient(135deg, #0f172a 0%, #172554 100%);
 			border-color: #0f172a;
 			color: #ffffff;
+			box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
 		}
 
 		/* Grid */
@@ -236,89 +240,147 @@ $schema_data = array(
 			display: grid;
 			grid-template-columns: 1.05fr 1fr;
 			gap: 24px;
-			align-items: start;
+			align-items: stretch;
 		}
 		@media (max-width: 960px) {
 			.dnth-sct-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 		.dnth-sct-panel {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 20px;
+			border-radius: 20px;
+			padding: 22px;
 			display: flex;
 			flex-direction: column;
 			gap: 14px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-sct-panel {
+				padding: 15px;
+				border-radius: 16px;
+				gap: 12px;
+			}
 		}
 		.dnth-sct-panel h2 {
 			margin: 0;
-			font-size: 1.06rem;
+			font-size: 1.08rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
 		.dnth-sct-clock-box {
-			background: #ffffff;
-			border: 1px solid #e2e8f0;
-			border-radius: 16px;
-			padding: 22px 18px;
+			background: linear-gradient(135deg, #0f172a 0%, #172554 100%);
+			border: 1px solid #1e293b;
+			border-radius: 18px;
+			padding: 24px 18px;
 			text-align: center;
 			display: flex;
 			flex-direction: column;
 			gap: 6px;
+			box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
 		}
 		.dnth-sct-phase {
 			font-size: 12px;
 			font-weight: 800;
 			text-transform: uppercase;
-			letter-spacing: 0.04em;
-			color: #0284c7;
+			letter-spacing: 0.06em;
+			color: #7dd3fc;
 		}
 		.dnth-sct-clock {
-			font-size: 2.3rem;
+			font-size: 2.55rem;
 			font-weight: 900;
-			color: #0f172a;
+			color: #ffffff;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-			line-height: 1.2;
+			font-variant-numeric: tabular-nums;
+			line-height: 1.18;
+		}
+		@media (max-width: 480px) {
+			.dnth-sct-clock {
+				font-size: 2.15rem;
+			}
 		}
 		.dnth-sct-ctrl-row {
 			display: flex;
-			gap: 8px;
+			gap: 9px;
 			flex-wrap: wrap;
 			justify-content: center;
 		}
+		@media (max-width: 480px) {
+			.dnth-sct-ctrl-row {
+				width: 100%;
+			}
+		}
 		.dnth-sct-btn-dark {
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 18px;
+			min-height: 42px;
+			border-radius: 11px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
-			font-size: 12.5px;
-			font-weight: 700;
+			font-size: 13px;
+			font-weight: 800;
 			cursor: pointer;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			transition: all 0.15s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-sct-btn-dark,
+			.dnth-sct-btn-light {
+				flex: 1 1 auto;
+				text-align: center;
+			}
 		}
 		.dnth-sct-btn-dark:hover {
-			background: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
+			transform: translateY(-1px);
 		}
 		.dnth-sct-btn-light {
-			padding: 9px 14px;
-			border-radius: 10px;
+			padding: 9px 15px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			transition: all 0.15s ease;
 		}
 		.dnth-sct-btn-light:hover {
 			border-color: #0284c7;
-			color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
 		}
 		.dnth-sct-btn-light.is-copied {
 			background: #15803d;
 			border-color: #15803d;
 			color: #ffffff;
+		}
+		.dnth-sct-presets {
+			display: flex;
+			gap: 7px;
+			flex-wrap: wrap;
+			justify-content: center;
+		}
+		.dnth-sct-preset {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #334155;
+			padding: 6px 11px;
+			min-height: 34px;
+			border-radius: 999px;
+			font-size: 11.8px;
+			font-weight: 700;
+			cursor: pointer;
+		}
+		.dnth-sct-preset:hover {
+			border-color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
 		}
 		.dnth-sct-row-2,
 		.dnth-sct-row-3 {
@@ -343,8 +405,10 @@ $schema_data = array(
 			gap: 6px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
+			border-radius: 14px;
 			padding: 11px 13px;
+			min-width: 0;
+			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
 		.dnth-sct-field label {
 			font-size: 12px;
@@ -353,62 +417,118 @@ $schema_data = array(
 		}
 		.dnth-sct-input {
 			width: 100%;
-			height: 36px;
-			padding: 0 10px;
-			border-radius: 9px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			height: 40px;
+			padding: 0 11px;
+			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
 			color: #0f172a;
 			font-size: 13px;
 			font-weight: 700;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
 		.dnth-sct-input:focus {
 			outline: none;
 			background: #ffffff;
 			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+		}
+		.dnth-sct-check {
+			display: flex;
+			align-items: center;
+			gap: 9px;
+			font-size: 12.8px;
+			font-weight: 700;
+			color: #334155;
+			cursor: pointer;
+			padding: 10px 12px;
+			border-radius: 12px;
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+		}
+		.dnth-sct-check input {
+			accent-color: #0284c7;
+			width: 16px;
+			height: 16px;
+			flex-shrink: 0;
 		}
 		.dnth-sct-out-head {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
 			gap: 10px;
+			flex-wrap: wrap;
+		}
+		.dnth-sct-out-actions {
+			display: flex;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+		@media (max-width: 480px) {
+			.dnth-sct-out-actions {
+				width: 100%;
+			}
 		}
 		.dnth-sct-log {
 			width: 100%;
-			min-height: 220px;
-			padding: 13px;
-			border-radius: 13px;
-			border: 1px solid #cbd5e1;
-			background: #ffffff;
-			color: #0f172a;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			min-height: 245px;
+			padding: 14px;
+			border-radius: 14px;
+			border: 1px solid #1e293b;
+			background: #0f172a;
+			color: #f8fafc;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-			font-size: 12.2px;
-			line-height: 1.6;
+			font-size: 12.4px;
+			line-height: 1.65;
 			resize: vertical;
+		}
+		@media (max-width: 640px) {
+			.dnth-sct-log {
+				min-height: 195px;
+				padding: 13px;
+				font-size: 12px;
+			}
+		}
+		.dnth-sct-log:focus {
+			outline: none;
+			border-color: #38bdf8;
+			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
 		}
 
 		/* SEO & FAQ */
 		.dnth-sct-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-sct-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-sct-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-sct-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-sct-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -430,7 +550,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-scfaq-list {
 			display: flex;
 			flex-direction: column;
@@ -438,7 +558,7 @@ $schema_data = array(
 		}
 		.dnth-scfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -446,20 +566,27 @@ $schema_data = array(
 		.dnth-scfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-scfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-scfaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-scfaq-item summary::-webkit-details-marker {
 			display: none;
@@ -468,11 +595,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-scfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #f0f9ff;
 			color: #0369a1;
 			display: inline-flex;
@@ -485,9 +613,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-scfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -504,11 +632,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-scfaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-scfaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-scfaq-answer p {
@@ -520,7 +648,7 @@ $schema_data = array(
 		.dnth-scfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -537,9 +665,11 @@ $schema_data = array(
 		.dnth-scfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -568,7 +698,7 @@ $schema_data = array(
 				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
 			</nav>
 			<h1><?php echo esc_html( $display_title ); ?></h1>
-			<p><?php esc_html_e( 'Use a stopwatch with lap splits, a countdown timer, or a repeating interval tracker locally in your browser.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Use a stopwatch with lap split deltas, a countdown timer, or a repeating interval tracker locally in your browser.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
@@ -577,12 +707,8 @@ $schema_data = array(
 			<div class="dnth-sct-card">
 				<div class="dnth-sct-topbar">
 					<div class="dnth-sct-pills">
-						<span class="dnth-sct-pill"><?php esc_html_e( 'Timer & Intervals', 'devnahian' ); ?></span>
+						<span class="dnth-sct-pill"><?php esc_html_e( 'Timer & Intervals Pro', 'devnahian' ); ?></span>
 						<span class="dnth-sct-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-sct-pill is-green" title="<?php esc_attr_e( 'Total timer logs copied', 'devnahian' ); ?>">
-							<span class="dnth-sct-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-sct-usage-num"><?php echo esc_html( number_format_i18n( $server_sct_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
 					<span class="dnth-sct-note"><?php esc_html_e( 'Stopwatch, countdown & interval rounds', 'devnahian' ); ?></span>
 				</div>
@@ -590,9 +716,9 @@ $schema_data = array(
 				<!-- Mode Bar -->
 				<div class="dnth-sct-bar">
 					<div class="dnth-sct-modes" role="group" aria-label="<?php esc_attr_e( 'Timer mode', 'devnahian' ); ?>">
-						<button type="button" class="dnth-sct-mode-btn is-active" data-tmode="stopwatch">Stopwatch</button>
-						<button type="button" class="dnth-sct-mode-btn" data-tmode="countdown">Countdown</button>
-						<button type="button" class="dnth-sct-mode-btn" data-tmode="interval">Interval</button>
+						<button type="button" class="dnth-sct-mode-btn is-active" data-tmode="stopwatch"><?php esc_html_e( 'Stopwatch', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-sct-mode-btn" data-tmode="countdown"><?php esc_html_e( 'Countdown', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-sct-mode-btn" data-tmode="interval"><?php esc_html_e( 'Interval', 'devnahian' ); ?></button>
 					</div>
 					<span class="dnth-sct-note" id="dnth-t-status-note"><?php esc_html_e( 'Ready', 'devnahian' ); ?></span>
 				</div>
@@ -601,25 +727,33 @@ $schema_data = array(
 				<div class="dnth-sct-grid">
 					<div class="dnth-sct-panel">
 						<div class="dnth-sct-clock-box">
-							<div class="dnth-sct-phase" id="dnth-t-phase">Stopwatch</div>
+							<div class="dnth-sct-phase" id="dnth-t-phase"><?php esc_html_e( 'Stopwatch', 'devnahian' ); ?></div>
 							<div class="dnth-sct-clock" id="dnth-t-display">00:00.0</div>
 						</div>
 
 						<div class="dnth-sct-ctrl-row">
-							<button type="button" class="dnth-sct-btn-dark" id="dnth-t-start-btn">Start</button>
-							<button type="button" class="dnth-sct-btn-light" id="dnth-t-lap-btn">Lap</button>
-							<button type="button" class="dnth-sct-btn-light" id="dnth-t-reset-btn">Reset</button>
+							<button type="button" class="dnth-sct-btn-dark" id="dnth-t-start-btn"><?php esc_html_e( 'Start', 'devnahian' ); ?></button>
+							<button type="button" class="dnth-sct-btn-light" id="dnth-t-lap-btn"><?php esc_html_e( 'Lap', 'devnahian' ); ?></button>
+							<button type="button" class="dnth-sct-btn-light" id="dnth-t-reset-btn"><?php esc_html_e( 'Reset', 'devnahian' ); ?></button>
 						</div>
 
 						<!-- Countdown Setup -->
-						<div class="dnth-sct-row-2" id="dnth-t-cd-cfg" style="display:none;">
-							<div class="dnth-sct-field">
-								<label for="dnth-t-cd-min"><?php esc_html_e( 'Minutes', 'devnahian' ); ?></label>
-								<input type="number" id="dnth-t-cd-min" class="dnth-sct-input" min="0" max="999" value="5" />
+						<div id="dnth-t-cd-wrap" style="display:none;flex-direction:column;gap:10px;">
+							<div class="dnth-sct-presets" role="group" aria-label="<?php esc_attr_e( 'Quick countdown presets', 'devnahian' ); ?>">
+								<button type="button" class="dnth-sct-preset" data-min="1">1m</button>
+								<button type="button" class="dnth-sct-preset" data-min="5">5m</button>
+								<button type="button" class="dnth-sct-preset" data-min="15">15m</button>
+								<button type="button" class="dnth-sct-preset" data-min="25">25m Focus</button>
 							</div>
-							<div class="dnth-sct-field">
-								<label for="dnth-t-cd-sec"><?php esc_html_e( 'Seconds', 'devnahian' ); ?></label>
-								<input type="number" id="dnth-t-cd-sec" class="dnth-sct-input" min="0" max="59" value="0" />
+							<div class="dnth-sct-row-2" id="dnth-t-cd-cfg">
+								<div class="dnth-sct-field">
+									<label for="dnth-t-cd-min"><?php esc_html_e( 'Minutes', 'devnahian' ); ?></label>
+									<input type="number" id="dnth-t-cd-min" class="dnth-sct-input" min="0" max="999" value="5" />
+								</div>
+								<div class="dnth-sct-field">
+									<label for="dnth-t-cd-sec"><?php esc_html_e( 'Seconds', 'devnahian' ); ?></label>
+									<input type="number" id="dnth-t-cd-sec" class="dnth-sct-input" min="0" max="59" value="0" />
+								</div>
 							</div>
 						</div>
 
@@ -638,14 +772,22 @@ $schema_data = array(
 								<input type="number" id="dnth-t-rounds" class="dnth-sct-input" min="1" max="99" value="4" />
 							</div>
 						</div>
+
+						<label class="dnth-sct-check">
+							<input type="checkbox" id="dnth-t-sound" checked />
+							<span><?php esc_html_e( 'Play gentle chime alert on phase or countdown completion', 'devnahian' ); ?></span>
+						</label>
 					</div>
 
 					<div class="dnth-sct-panel">
 						<div class="dnth-sct-out-head">
 							<h2><?php esc_html_e( 'Splits & Session Log', 'devnahian' ); ?></h2>
-							<button type="button" class="dnth-sct-btn-light" id="dnth-t-copy-btn">
-								<span id="dnth-t-copy-label"><?php esc_html_e( 'Copy Log', 'devnahian' ); ?></span>
-							</button>
+							<div class="dnth-sct-out-actions">
+								<button type="button" class="dnth-sct-btn-light" id="dnth-t-clear-log"><?php esc_html_e( 'Clear Log', 'devnahian' ); ?></button>
+								<button type="button" class="dnth-sct-btn-light" id="dnth-t-copy-btn">
+									<span id="dnth-t-copy-label"><?php esc_html_e( 'Copy Log', 'devnahian' ); ?></span>
+								</button>
+							</div>
 						</div>
 						<textarea id="dnth-t-log" class="dnth-sct-log" aria-label="<?php esc_attr_e( 'Stopwatch lap splits and session log', 'devnahian' ); ?>"></textarea>
 					</div>
@@ -659,7 +801,7 @@ $schema_data = array(
 						<h2><?php esc_html_e( 'How to Use Stopwatch, Countdown & Intervals', 'devnahian' ); ?></h2>
 						<ol>
 							<li><strong><?php esc_html_e( 'Choose a Timer Mode:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Switch between Stopwatch for elapsed timing and splits, Countdown for a set duration, or Interval for rounds.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Set Durations When Needed:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Adjust minutes/seconds for Countdown or work/rest/rounds for Interval mode.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Set Durations When Needed:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Adjust minutes/seconds or use a preset for Countdown, or set work/rest/rounds for Interval mode.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Start, Record & Copy:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Use Start, Lap, and Reset controls, then copy your log when done.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
@@ -762,7 +904,7 @@ $schema_data = array(
 								<p><?php esc_html_e( 'Yes. If you need custom web tools, interactive utilities, or WordPress development, reach out via the contact page.', 'devnahian' ); ?></p>
 								<div class="dnth-scfaq-cta-box">
 									<span class="dnth-scfaq-cta-text"><?php esc_html_e( 'Need custom web tools or WordPress development?', 'devnahian' ); ?></span>
-									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-scfaq-cta-btn">
 										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
 										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
 									</a>
@@ -788,7 +930,8 @@ $schema_data = array(
 			var lapBtn = document.getElementById('dnth-t-lap-btn');
 			var resetBtn = document.getElementById('dnth-t-reset-btn');
 
-			var cdCfg = document.getElementById('dnth-t-cd-cfg');
+			var cdWrap = document.getElementById('dnth-t-cd-wrap');
+			var cdPresets = document.querySelectorAll('.dnth-sct-preset');
 			var cdMinEl = document.getElementById('dnth-t-cd-min');
 			var cdSecEl = document.getElementById('dnth-t-cd-sec');
 
@@ -796,44 +939,24 @@ $schema_data = array(
 			var workSEl = document.getElementById('dnth-t-work-s');
 			var restSEl = document.getElementById('dnth-t-rest-s');
 			var roundsEl = document.getElementById('dnth-t-rounds');
+			var soundChk = document.getElementById('dnth-t-sound');
 
 			var logEl = document.getElementById('dnth-t-log');
+			var clearLogBtn = document.getElementById('dnth-t-clear-log');
 			var copyBtn = document.getElementById('dnth-t-copy-btn');
 			var copyLabel = document.getElementById('dnth-t-copy-label');
-			var usageNumEl = document.getElementById('dnth-sct-usage-num');
 			var faqDetails = document.querySelectorAll('#dnth-sct-faq details.dnth-scfaq-item');
 
 			var mode = 'stopwatch';
 			var running = false;
 			var lastTick = 0;
 			var elapsedMs = 0;
+			var lastLapMs = 0;
 			var cdRemainingMs = 300000;
 			var intElapsedMs = 0;
+			var lastIntPhaseKey = '';
 			var laps = [];
 			var timerId = null;
-
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $sct_usage_nonce ); ?>;
-
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_sct_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
-					}
-				}).catch(function() {});
-			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -844,6 +967,26 @@ $schema_data = array(
 					}
 				});
 			});
+
+			function playChime() {
+				if (soundChk && !soundChk.checked) return;
+				try {
+					var AudioCtx = window.AudioContext || window.webkitAudioContext;
+					if (!AudioCtx) return;
+					var ctx = new AudioCtx();
+					var osc = ctx.createOscillator();
+					var gain = ctx.createGain();
+					osc.type = 'sine';
+					osc.frequency.setValueAtTime(880, ctx.currentTime);
+					osc.frequency.exponentialRampToValueAtTime(587.33, ctx.currentTime + 0.28);
+					gain.gain.setValueAtTime(0.16, ctx.currentTime);
+					gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.34);
+					osc.connect(gain);
+					gain.connect(ctx.destination);
+					osc.start();
+					osc.stop(ctx.currentTime + 0.35);
+				} catch (e) {}
+			}
 
 			function fmtTenths(ms) {
 				var totalTenths = Math.max(0, Math.floor(ms / 100));
@@ -906,12 +1049,18 @@ $schema_data = array(
 					cdRemainingMs = Math.max(0, cdRemainingMs - dt);
 					if (cdRemainingMs === 0) {
 						running = false;
+						playChime();
 						laps.unshift('Countdown finished');
 						updateLog();
 					}
 				} else if (mode === 'interval') {
 					intElapsedMs += dt;
 					var st = getIntervalState();
+					var phaseKey = st.phase + '-' + st.round;
+					if (phaseKey !== lastIntPhaseKey) {
+						lastIntPhaseKey = phaseKey;
+						playChime();
+					}
 					if (st.done) {
 						running = false;
 						laps.unshift('Interval session completed (' + st.rounds + ' rounds)');
@@ -929,6 +1078,10 @@ $schema_data = array(
 				running = nextRun;
 				if (running) {
 					lastTick = Date.now();
+					if (mode === 'interval') {
+						var st = getIntervalState();
+						lastIntPhaseKey = st.phase + '-' + st.round;
+					}
 					if (!timerId) {
 						timerId = setInterval(stepTick, 100);
 					}
@@ -942,8 +1095,10 @@ $schema_data = array(
 					cdRemainingMs = getCdTotalMs();
 				} else if (mode === 'interval') {
 					intElapsedMs = 0;
+					lastIntPhaseKey = '';
 				} else {
 					elapsedMs = 0;
+					lastLapMs = 0;
 				}
 				renderClock();
 			}
@@ -953,10 +1108,21 @@ $schema_data = array(
 					mode = btn.getAttribute('data-tmode') || 'stopwatch';
 					modeBtns.forEach(function(b) { b.classList.remove('is-active'); });
 					btn.classList.add('is-active');
-					if (cdCfg) cdCfg.style.display = mode === 'countdown' ? 'grid' : 'none';
+					if (cdWrap) cdWrap.style.display = mode === 'countdown' ? 'flex' : 'none';
 					if (intCfg) intCfg.style.display = mode === 'interval' ? 'grid' : 'none';
 					if (lapBtn) lapBtn.style.display = mode === 'stopwatch' ? '' : 'none';
 					resetCurrentMode();
+				});
+			});
+
+			cdPresets.forEach(function(btn) {
+				btn.addEventListener('click', function() {
+					var m = parseInt(btn.getAttribute('data-min') || '5', 10) || 5;
+					if (cdMinEl) cdMinEl.value = String(m);
+					if (cdSecEl) cdSecEl.value = '0';
+					setRunning(false);
+					cdRemainingMs = m * 60 * 1000;
+					renderClock();
 				});
 			});
 
@@ -975,13 +1141,22 @@ $schema_data = array(
 			if (lapBtn) {
 				lapBtn.addEventListener('click', function() {
 					if (mode !== 'stopwatch') return;
-					laps.unshift('Lap ' + (laps.length + 1) + ': ' + fmtTenths(elapsedMs));
+					var delta = Math.max(0, elapsedMs - lastLapMs);
+					lastLapMs = elapsedMs;
+					laps.unshift('Lap ' + (laps.length + 1) + ': ' + fmtTenths(elapsedMs) + ' (+' + fmtTenths(delta) + ')');
 					updateLog();
 				});
 			}
 
 			if (resetBtn) {
 				resetBtn.addEventListener('click', resetCurrentMode);
+			}
+
+			if (clearLogBtn) {
+				clearLogBtn.addEventListener('click', function() {
+					laps = [];
+					updateLog();
+				});
 			}
 
 			[cdMinEl, cdSecEl].forEach(function(el) {
@@ -1006,7 +1181,6 @@ $schema_data = array(
 				copyBtn.addEventListener('click', function() {
 					var txt = logEl.value || (phaseEl ? phaseEl.textContent : '') + ' — ' + (clockEl ? clockEl.textContent : '');
 					if (!txt) return;
-					bumpUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
@@ -1016,8 +1190,14 @@ $schema_data = array(
 						}, 1500);
 					};
 					if (navigator.clipboard && navigator.clipboard.writeText) {
-						navigator.clipboard.writeText(txt).then(done).catch(function() { done(); });
+						navigator.clipboard.writeText(txt).then(done).catch(function() {
+							logEl.select();
+							try { document.execCommand('copy'); } catch (e) {}
+							done();
+						});
 					} else {
+						logEl.select();
+						try { document.execCommand('copy'); } catch (e) {}
 						done();
 					}
 				});

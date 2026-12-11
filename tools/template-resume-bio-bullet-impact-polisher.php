@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - Resume & Bio Bullet Impact Polisher
- * Description: Client-side resume and profile bullet polisher that turns rough duties into action-oriented bullets with optional outcome/metric placeholders, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side resume and profile bullet polisher that turns rough duties into action-oriented bullets with auto-varied verbs, per-line or global outcome support, bullet format options, one-click copy, mobile-first UI, accordion FAQ, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_rbi_slug   = 'resume_bio_bullet_polisher';
-$dnth_rbi_option = 'dnth_tool_usage_' . $dnth_rbi_slug;
-$dnth_rbi_base   = 2890;
-
-if ( false === get_option( $dnth_rbi_option ) ) {
-	add_option( $dnth_rbi_option, $dnth_rbi_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_rbi_usage'] ) && '1' === $_POST['dnth_bump_rbi_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_rbi_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_rbi_option, $dnth_rbi_base );
-		if ( $current < $dnth_rbi_base ) {
-			$current = $dnth_rbi_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_rbi_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'Resume & Bio Bullet Impact Polisher', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'Resume & Bio Bullet Impact Polisher', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,8 +30,6 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$server_rbi_count = max( $dnth_rbi_base, (int) get_option( $dnth_rbi_option, $dnth_rbi_base ) );
-$rbi_usage_nonce  = wp_create_nonce( 'dnth_rbi_usage_nonce' );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -72,7 +48,7 @@ $schema_data = array(
 			),
 			'featureList'         => array(
 				'Polishes rough resume or bio lines into clear action-led bullets',
-				'Supports optional outcome or metric placeholders for tailored results',
+				'Supports auto-varied action verbs, per-line outcomes, and bullet format toggles',
 				'One-click copy with zero server upload',
 				'Browser-only career and profile writing utility',
 			),
@@ -85,15 +61,15 @@ $schema_data = array(
 					'name'           => 'How does this bullet polisher improve rough resume or bio lines?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'It removes passive filler phrasing, leads with a strong action verb you pick, and structures the statement around what you built or improved and the outcome.',
+						'text'  => 'It removes passive filler phrasing, leads with a strong action verb, and structures the statement around what you built or improved and the outcome.',
 					),
 				),
 				array(
 					'@type'          => 'Question',
-					'name'           => 'Should I replace metric placeholders with real numbers?',
+					'name'           => 'Should I customize the generated wording before sending my resume?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Yes. Always replace bracketed placeholders with genuine numbers or concrete outcomes from your actual work, or remove the outcome clause if no metric applies.',
+						'text'  => 'Yes. Always replace placeholders or generic clauses with genuine numbers and concrete outcomes from your actual work.',
 					),
 				),
 				array(
@@ -109,7 +85,7 @@ $schema_data = array(
 					'name'           => 'Are my resume notes or personal details stored on this server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. Formatting runs locally inside your browser; only an anonymous usage counter increments when you copy.',
+						'text'  => 'No. Formatting runs locally inside your browser with zero server upload.',
 					),
 				),
 				array(
@@ -129,31 +105,41 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-rbi-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(37, 99, 235, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(16, 185, 129, 0.07), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-rbi-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-rbi-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-rbi-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-rbi-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-rbi-pills {
 			display: flex;
@@ -165,25 +151,19 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #eff6ff;
 			border: 1px solid #bfdbfe;
 			color: #1d4ed8;
+			line-height: 1.2;
 		}
 		.dnth-rbi-pill.is-green {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
-		}
-		.dnth-rbi-dot {
-			width: 8px;
-			height: 8px;
-			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
 		}
 		.dnth-rbi-note {
 			font-size: 12.5px;
@@ -196,25 +176,34 @@ $schema_data = array(
 			display: grid;
 			grid-template-columns: 1.05fr 1fr;
 			gap: 24px;
-			align-items: start;
+			align-items: stretch;
 		}
 		@media (max-width: 960px) {
 			.dnth-rbi-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 		.dnth-rbi-panel {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 20px;
+			border-radius: 20px;
+			padding: 22px;
 			display: flex;
 			flex-direction: column;
 			gap: 14px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-rbi-panel {
+				padding: 15px;
+				border-radius: 16px;
+				gap: 12px;
+			}
 		}
 		.dnth-rbi-panel h2 {
 			margin: 0;
-			font-size: 1.06rem;
+			font-size: 1.08rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -234,36 +223,47 @@ $schema_data = array(
 			gap: 6px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
+			border-radius: 14px;
 			padding: 12px 14px;
+			min-width: 0;
+			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
 		.dnth-rbi-field label {
 			font-size: 12.5px;
 			font-weight: 800;
 			color: #0f172a;
 		}
+		.dnth-rbi-hint {
+			font-size: 11.5px;
+			color: #64748b;
+			font-weight: 600;
+		}
 		.dnth-rbi-input,
 		.dnth-rbi-select,
 		.dnth-rbi-textarea {
 			width: 100%;
-			border-radius: 9px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
 			color: #0f172a;
 			font-size: 13px;
 			font-weight: 600;
+			font-family: inherit;
+			transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 		}
 		.dnth-rbi-input,
 		.dnth-rbi-select {
-			height: 36px;
-			padding: 0 10px;
+			height: 40px;
+			padding: 0 11px;
 		}
 		.dnth-rbi-textarea {
 			min-height: 150px;
 			padding: 12px;
 			line-height: 1.58;
 			resize: vertical;
-			font-family: inherit;
 		}
 		.dnth-rbi-input:focus,
 		.dnth-rbi-select:focus,
@@ -271,65 +271,116 @@ $schema_data = array(
 			outline: none;
 			background: #ffffff;
 			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+		}
+		.dnth-rbi-check {
+			display: flex;
+			align-items: center;
+			gap: 9px;
+			font-size: 13px;
+			font-weight: 700;
+			color: #334155;
+			cursor: pointer;
+			padding: 10px 12px;
+			border-radius: 12px;
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+		}
+		.dnth-rbi-check input {
+			accent-color: #0284c7;
+			width: 16px;
+			height: 16px;
+			flex-shrink: 0;
 		}
 		.dnth-rbi-out-head {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
 			gap: 10px;
+			flex-wrap: wrap;
 		}
 		.dnth-rbi-copy {
-			padding: 8px 15px;
-			border-radius: 10px;
+			padding: 9px 15px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			transition: all 0.15s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-rbi-copy {
+				width: 100%;
+			}
 		}
 		.dnth-rbi-copy:hover {
-			background: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
+			transform: translateY(-1px);
 		}
 		.dnth-rbi-copy.is-copied {
 			background: #15803d;
 		}
 		.dnth-rbi-out-area {
 			width: 100%;
-			min-height: 255px;
-			padding: 14px;
-			border-radius: 13px;
-			border: 1px solid #cbd5e1;
-			background: #ffffff;
-			color: #0f172a;
-			font-family: inherit;
-			font-size: 13.5px;
-			line-height: 1.65;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			min-height: 280px;
+			padding: 15px;
+			border-radius: 14px;
+			border: 1px solid #1e293b;
+			background: #0f172a;
+			color: #f8fafc;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			font-size: 12.8px;
+			line-height: 1.68;
 			resize: vertical;
+		}
+		@media (max-width: 640px) {
+			.dnth-rbi-out-area {
+				min-height: 225px;
+				padding: 13px;
+				font-size: 12.2px;
+			}
+		}
+		.dnth-rbi-out-area:focus {
+			outline: none;
+			border-color: #38bdf8;
+			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
 		}
 
 		/* SEO & FAQ */
 		.dnth-rbi-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-rbi-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-rbi-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-rbi-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-rbi-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -351,7 +402,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-rfaq-list {
 			display: flex;
 			flex-direction: column;
@@ -359,7 +410,7 @@ $schema_data = array(
 		}
 		.dnth-rfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -367,20 +418,27 @@ $schema_data = array(
 		.dnth-rfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-rfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-rfaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-rfaq-item summary::-webkit-details-marker {
 			display: none;
@@ -389,11 +447,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-rfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #eff6ff;
 			color: #1d4ed8;
 			display: inline-flex;
@@ -406,9 +465,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-rfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -425,11 +484,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-rfaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-rfaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-rfaq-answer p {
@@ -441,7 +500,7 @@ $schema_data = array(
 		.dnth-rfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -458,9 +517,11 @@ $schema_data = array(
 		.dnth-rfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -498,12 +559,8 @@ $schema_data = array(
 			<div class="dnth-rbi-card">
 				<div class="dnth-rbi-topbar">
 					<div class="dnth-rbi-pills">
-						<span class="dnth-rbi-pill"><?php esc_html_e( 'Bullet Polisher', 'devnahian' ); ?></span>
+						<span class="dnth-rbi-pill"><?php esc_html_e( 'Bullet Polisher Pro', 'devnahian' ); ?></span>
 						<span class="dnth-rbi-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-rbi-pill is-green" title="<?php esc_attr_e( 'Total polished bullets copied', 'devnahian' ); ?>">
-							<span class="dnth-rbi-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-rbi-usage-num"><?php echo esc_html( number_format_i18n( $server_rbi_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
 					<span class="dnth-rbi-note"><?php esc_html_e( 'Action-first phrasing for resumes & bios', 'devnahian' ); ?></span>
 				</div>
@@ -515,24 +572,41 @@ $schema_data = array(
 
 						<div class="dnth-rbi-row-2">
 							<div class="dnth-rbi-field">
-								<label for="dnth-r-verb"><?php esc_html_e( 'Lead Action Verb', 'devnahian' ); ?></label>
+								<label for="dnth-r-verb"><?php esc_html_e( 'Primary Action Verb', 'devnahian' ); ?></label>
 								<select id="dnth-r-verb" class="dnth-rbi-select">
 									<option value="Built" selected>Built</option>
 									<option value="Improved">Improved</option>
 									<option value="Streamlined">Streamlined</option>
 									<option value="Delivered">Delivered</option>
 									<option value="Led">Led</option>
+									<option value="Engineered">Engineered</option>
+									<option value="Optimized">Optimized</option>
 								</select>
 							</div>
 							<div class="dnth-rbi-field">
-								<label for="dnth-r-outcome"><?php esc_html_e( 'Outcome / Result Note', 'devnahian' ); ?></label>
-								<input type="text" id="dnth-r-outcome" class="dnth-rbi-input" value="faster load times and clearer workflows" />
+								<label for="dnth-r-marker"><?php esc_html_e( 'List Prefix Style', 'devnahian' ); ?></label>
+								<select id="dnth-r-marker" class="dnth-rbi-select">
+									<option value="bullet" selected>• Bullet</option>
+									<option value="dash">- Markdown Dash</option>
+									<option value="number">1. Numbered</option>
+								</select>
 							</div>
 						</div>
 
+						<label class="dnth-rbi-check">
+							<input type="checkbox" id="dnth-r-vary" checked />
+							<span><?php esc_html_e( 'Auto-vary action verbs across multiple bullets', 'devnahian' ); ?></span>
+						</label>
+
 						<div class="dnth-rbi-field">
-							<label for="dnth-r-lines"><?php esc_html_e( 'Rough Notes (One Line Per Bullet)', 'devnahian' ); ?></label>
-							<textarea id="dnth-r-lines" class="dnth-rbi-textarea" aria-label="<?php esc_attr_e( 'Rough resume or bio notes', 'devnahian' ); ?>"><?php echo esc_textarea( "was responsible for redesigning landing pages\nhelped speed up client websites and clean up code\norganized weekly project handoffs with design team" ); ?></textarea>
+							<label for="dnth-r-outcome"><?php esc_html_e( 'Default Outcome / Result Note (Optional)', 'devnahian' ); ?></label>
+							<input type="text" id="dnth-r-outcome" class="dnth-rbi-input" value="faster load times and clearer workflows" placeholder="<?php esc_attr_e( 'Leave blank or use | per line below', 'devnahian' ); ?>" />
+						</div>
+
+						<div class="dnth-rbi-field">
+							<label for="dnth-r-lines"><?php esc_html_e( 'Rough Notes (Task or Task | Custom Outcome)', 'devnahian' ); ?></label>
+							<span class="dnth-rbi-hint"><?php esc_html_e( 'Tip: Add | after any line to specify a custom result for that bullet', 'devnahian' ); ?></span>
+							<textarea id="dnth-r-lines" class="dnth-rbi-textarea" aria-label="<?php esc_attr_e( 'Rough resume or bio notes', 'devnahian' ); ?>"><?php echo esc_textarea( "was responsible for redesigning landing pages | higher visitor engagement\nhelped speed up client websites and clean up code\norganized weekly project handoffs with design team | on-time sprint releases" ); ?></textarea>
 						</div>
 					</div>
 
@@ -554,8 +628,8 @@ $schema_data = array(
 					<div class="dnth-rbi-seo-card">
 						<h2><?php esc_html_e( 'How to Polish Resume & Bio Bullets', 'devnahian' ); ?></h2>
 						<ol>
-							<li><strong><?php esc_html_e( 'Paste Your Rough Lines:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Enter raw notes or past job duties—one item per line.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Pick an Action Verb & Outcome:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Choose a direct verb and add a concrete result or context note.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Paste Your Rough Lines:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Enter raw notes or past job duties—one item per line, optionally followed by | and a specific outcome.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Pick Action Verb & Prefix Style:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Choose a direct verb, toggle verb variation, and select bullet, dash, or numbered formatting.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Fine-Tune & Copy:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Adjust wording in the output box so every bullet reflects your actual experience.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
@@ -587,7 +661,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-rfaq-answer">
-								<p><?php esc_html_e( 'It trims common filler openers, leads with your selected action verb, and pairs the work with an outcome note.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'It trims common filler openers, leads with strong action verbs, and pairs the work with an outcome note.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -658,7 +732,7 @@ $schema_data = array(
 								<p><?php esc_html_e( 'Yes. If you need custom web tools, portfolio sites, or WordPress development, reach out via the contact page.', 'devnahian' ); ?></p>
 								<div class="dnth-rfaq-cta-box">
 									<span class="dnth-rfaq-cta-text"><?php esc_html_e( 'Need custom web tools or WordPress development?', 'devnahian' ); ?></span>
-									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-rfaq-cta-btn">
 										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
 										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
 									</a>
@@ -676,36 +750,16 @@ $schema_data = array(
 	<script>
 		(function() {
 			var verbEl = document.getElementById('dnth-r-verb');
+			var markerEl = document.getElementById('dnth-r-marker');
+			var varyChk = document.getElementById('dnth-r-vary');
 			var outcomeEl = document.getElementById('dnth-r-outcome');
 			var linesEl = document.getElementById('dnth-r-lines');
 			var outEl = document.getElementById('dnth-r-output');
 			var copyBtn = document.getElementById('dnth-r-copy-btn');
 			var copyLabel = document.getElementById('dnth-r-copy-label');
-			var usageNumEl = document.getElementById('dnth-rbi-usage-num');
 			var faqDetails = document.querySelectorAll('#dnth-rbi-faq details.dnth-rfaq-item');
 
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $rbi_usage_nonce ); ?>;
-
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_rbi_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
-					}
-				}).catch(function() {});
-			}
+			var verbPool = ['Built', 'Improved', 'Streamlined', 'Delivered', 'Led', 'Engineered', 'Optimized'];
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -721,41 +775,60 @@ $schema_data = array(
 				return line
 					.trim()
 					.replace(/^[-*•\d.)]+\s*/, '')
-					.replace(/^(was responsible for|responsible for|helped to|helped with|worked on|assisted with)\s+/i, '')
+					.replace(/^(was responsible for|responsible for|helped to|helped with|worked on|assisted with|tasked with)\s+/i, '')
 					.replace(/[.]+$/, '')
 					.trim();
 			}
 
 			function polishBullets() {
 				if (!linesEl || !outEl) return;
-				var verb = (verbEl ? verbEl.value : 'Built') || 'Built';
-				var outcome = (outcomeEl ? outcomeEl.value.trim() : '');
+				var primaryVerb = (verbEl && verbEl.value) || 'Built';
+				var markerType = (markerEl && markerEl.value) || 'bullet';
+				var autoVary = !!(varyChk && varyChk.checked);
+				var defaultOutcome = (outcomeEl && outcomeEl.value.trim()) || '';
 				var rawLines = (linesEl.value || '').split(/\r?\n/);
 
+				var startIdx = verbPool.indexOf(primaryVerb);
+				if (startIdx < 0) startIdx = 0;
+
 				var bullets = [];
-				rawLines.forEach(function(l) {
-					var cleaned = cleanClause(l);
+				var bulletIdx = 0;
+				rawLines.forEach(function(rawLine) {
+					var parts = rawLine.split('|');
+					var cleaned = cleanClause(parts[0] || '');
 					if (!cleaned) return;
+
+					var lineOutcome = parts.length > 1 ? parts.slice(1).join('|').trim().replace(/[.]+$/, '') : defaultOutcome;
+					var verb = autoVary
+						? verbPool[(startIdx + bulletIdx) % verbPool.length]
+						: primaryVerb;
+
 					var lowerBody = cleaned.charAt(0).toLowerCase() + cleaned.slice(1);
 					var sentence = verb + ' ' + lowerBody;
-					if (outcome) {
-						sentence += ', supporting ' + outcome;
+					if (lineOutcome) {
+						sentence += ', supporting ' + lineOutcome;
 					}
-					bullets.push('• ' + sentence + '.');
+
+					var prefix = '• ';
+					if (markerType === 'dash') prefix = '- ';
+					else if (markerType === 'number') prefix = (bulletIdx + 1) + '. ';
+
+					bullets.push(prefix + sentence + '.');
+					bulletIdx++;
 				});
 
 				outEl.value = bullets.join('\n');
 			}
 
-			[verbEl, outcomeEl, linesEl].forEach(function(el) {
+			[verbEl, markerEl, varyChk, outcomeEl, linesEl].forEach(function(el) {
 				if (!el) return;
-				el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', polishBullets);
+				var evt = (el.tagName === 'SELECT' || el.type === 'checkbox') ? 'change' : 'input';
+				el.addEventListener(evt, polishBullets);
 			});
 
 			if (copyBtn && outEl) {
 				copyBtn.addEventListener('click', function() {
 					if (!outEl.value) return;
-					bumpUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';

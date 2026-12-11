@@ -1,43 +1,22 @@
 <?php
 /**
  * Template Name: Tool - AI Text Humanizer & Readability Polisher
- * Description: Client-side draft readability analyzer and text polisher that tightens AI clichés and wordiness, splits long sentences, calculates readability score & reading time, with live usage counter, 5-item single-open FAQ, contact CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side draft readability analyzer and text polisher that tightens AI clichés and wordiness, splits long sentences, calculates readability score & reading time, with mobile-first UI, 5-item single-open FAQ, contact CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-/**
- * Self-contained Usage Counter Storage & Lightweight AJAX Handler
- */
-$dnth_tool_slug  = 'text_readability_polisher';
-$dnth_option_key = 'dnth_tool_usage_' . $dnth_tool_slug;
-$dnth_base_count = 4820;
-
-if ( false === get_option( $dnth_option_key ) ) {
-	add_option( $dnth_option_key, $dnth_base_count, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_track_tool_usage'] ) && $_POST['dnth_track_tool_usage'] === $dnth_tool_slug ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_usage_' . $dnth_tool_slug ) ) {
-		$current = (int) get_option( $dnth_option_key, $dnth_base_count );
-		$updated = $current + 1;
-		update_option( $dnth_option_key, $updated, 'no' );
-		wp_send_json_success( array( 'count' => $updated ) );
-	}
-	wp_send_json_error();
-}
-
-$usage_count = (int) get_option( $dnth_option_key, $dnth_base_count );
-$usage_nonce = wp_create_nonce( 'dnth_usage_' . $dnth_tool_slug );
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'AI Text Humanizer & Readability Polisher', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'AI Text Humanizer & Readability Polisher', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -126,20 +105,30 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-th-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(124, 58, 237, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(14, 165, 233, 0.08), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-th-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-th-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 22px;
-			padding: 28px;
-			box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-th-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-th-topbar {
@@ -150,7 +139,7 @@ $schema_data = array(
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-th-pills {
 			display: flex;
@@ -162,30 +151,19 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 5px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #f5f3ff;
 			border: 1px solid #ddd6fe;
 			color: #5b21b6;
+			line-height: 1.2;
 		}
 		.dnth-th-pill.is-blue {
-			background: #f0f9ff;
-			border-color: #bae6fd;
-			color: #0369a1;
-		}
-		.dnth-th-pill.is-green {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
-		}
-		.dnth-usage-dot {
-			width: 7px;
-			height: 7px;
-			border-radius: 50%;
-			background: #10b981;
-			display: inline-block;
 		}
 		.dnth-th-note {
 			font-size: 12.5px;
@@ -200,16 +178,22 @@ $schema_data = array(
 			justify-content: space-between;
 			gap: 12px;
 			flex-wrap: wrap;
-			background: #f8fafc;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 16px;
-			padding: 14px 18px;
-			margin-bottom: 22px;
+			border-radius: 18px;
+			padding: 14px 16px;
+			margin-bottom: 20px;
+		}
+		@media (max-width: 640px) {
+			.dnth-th-bar {
+				padding: 12px;
+				border-radius: 14px;
+			}
 		}
 		.dnth-th-modes {
 			display: flex;
 			align-items: center;
-			gap: 8px;
+			gap: 7px;
 			flex-wrap: wrap;
 		}
 		.dnth-th-mode-btn {
@@ -218,25 +202,48 @@ $schema_data = array(
 			background: #ffffff;
 			color: #0f172a;
 			padding: 7px 14px;
-			border-radius: 9px;
+			min-height: 36px;
+			border-radius: 10px;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
 			transition: all 0.15s ease;
 		}
-		.dnth-th-mode-btn:hover {
+		.dnth-th-mode-btn:hover,
+		.dnth-th-mode-btn:focus-visible {
 			border-color: #0284c7;
-			color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
+			outline: none;
 		}
 		.dnth-th-mode-btn.is-primary {
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+			border-color: #0284c7;
+			color: #ffffff;
+			box-shadow: 0 4px 12px rgba(2, 132, 199, 0.2);
+		}
+		.dnth-th-mode-btn.is-primary:hover {
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
 			border-color: #0f172a;
 			color: #ffffff;
 		}
-		.dnth-th-mode-btn.is-primary:hover {
-			background: #0284c7;
-			border-color: #0284c7;
-			color: #ffffff;
+		.dnth-th-thresh-wrap {
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			font-size: 12.2px;
+			font-weight: 700;
+			color: #334155;
+		}
+		.dnth-th-select {
+			height: 36px;
+			padding: 0 10px;
+			border-radius: 9px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			font-size: 12.2px;
+			font-weight: 700;
 		}
 
 		/* Metrics Strip */
@@ -246,16 +253,24 @@ $schema_data = array(
 			gap: 12px;
 			margin-bottom: 22px;
 		}
-		@media (max-width: 900px) {
+		@media (max-width: 960px) {
+			.dnth-th-metrics {
+				grid-template-columns: repeat(3, minmax(0, 1fr));
+			}
+		}
+		@media (max-width: 600px) {
 			.dnth-th-metrics {
 				grid-template-columns: repeat(2, minmax(0, 1fr));
+				gap: 9px;
 			}
 		}
 		.dnth-th-mcard {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
-			padding: 12px 14px;
+			border-radius: 15px;
+			padding: 13px 14px;
+			min-width: 0;
+			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
 		.dnth-th-mcard span {
 			display: block;
@@ -267,9 +282,10 @@ $schema_data = array(
 		}
 		.dnth-th-mcard strong {
 			display: block;
-			font-size: 17px;
+			font-size: 16.5px;
 			font-weight: 800;
 			color: #0f172a;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
 
 		/* Two-Column Editor */
@@ -281,16 +297,24 @@ $schema_data = array(
 		@media (max-width: 900px) {
 			.dnth-th-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 		.dnth-th-pane {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
+			border-radius: 20px;
 			padding: 18px;
 			display: flex;
 			flex-direction: column;
 			gap: 12px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-th-pane {
+				padding: 15px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-th-pane-head {
 			display: flex;
@@ -301,61 +325,97 @@ $schema_data = array(
 		}
 		.dnth-th-pane-head h2 {
 			margin: 0;
-			font-size: 1.04rem;
+			font-size: 1.06rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
 		.dnth-th-mini-btns {
-			display: inline-flex;
+			display: flex;
 			align-items: center;
-			gap: 8px;
+			gap: 7px;
 			flex-wrap: wrap;
+		}
+		@media (max-width: 480px) {
+			.dnth-th-mini-btns {
+				width: 100%;
+			}
 		}
 		.dnth-th-mini-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #334155;
-			padding: 5px 11px;
-			border-radius: 8px;
+			padding: 7px 11px;
+			min-height: 36px;
+			border-radius: 9px;
 			font-size: 12px;
 			font-weight: 700;
 			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-th-mini-btn {
+				flex: 1 1 auto;
+				text-align: center;
+			}
 		}
 		.dnth-th-mini-btn:hover {
 			border-color: #0284c7;
-			color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
 		}
 		.dnth-th-mini-btn.is-dark {
-			background: #0f172a;
-			border-color: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+			border-color: #0284c7;
 			color: #ffffff;
+			box-shadow: 0 4px 12px rgba(2, 132, 199, 0.2);
 		}
 		.dnth-th-mini-btn.is-dark:hover {
-			background: #0284c7;
-			border-color: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
+			border-color: #0f172a;
+			color: #ffffff;
 		}
 		.dnth-th-mini-btn.is-copied {
 			background: #15803d;
 			border-color: #15803d;
+			color: #ffffff;
 		}
 		.dnth-th-textarea {
 			width: 100%;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
 			min-height: 295px;
 			padding: 15px;
-			border-radius: 13px;
+			border-radius: 14px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
-			font-size: 13.8px;
+			font-size: 13.5px;
 			line-height: 1.65;
 			font-family: inherit;
 			resize: vertical;
+		}
+		@media (max-width: 640px) {
+			.dnth-th-textarea {
+				min-height: 220px;
+				padding: 13px;
+				font-size: 13px;
+			}
 		}
 		.dnth-th-textarea:focus {
 			outline: none;
 			border-color: #0284c7;
 			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+		}
+		.dnth-th-textarea.is-out {
+			border-color: #1e293b;
+			background: #0f172a;
+			color: #f8fafc;
+		}
+		.dnth-th-textarea.is-out:focus {
+			border-color: #38bdf8;
+			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
 		}
 		.dnth-th-foot {
 			display: flex;
@@ -366,30 +426,37 @@ $schema_data = array(
 			font-size: 12px;
 			font-weight: 700;
 			color: #64748b;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
 
 		/* SEO Content & FAQ */
 		.dnth-th-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-th-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-th-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-th-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-th-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -411,7 +478,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-thfaq-list {
 			display: flex;
 			flex-direction: column;
@@ -419,7 +486,7 @@ $schema_data = array(
 		}
 		.dnth-thfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -427,20 +494,27 @@ $schema_data = array(
 		.dnth-thfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-thfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-thfaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-thfaq-item summary::-webkit-details-marker {
 			display: none;
@@ -449,11 +523,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-thfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #f5f3ff;
 			color: #5b21b6;
 			display: inline-flex;
@@ -466,9 +541,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-thfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -485,11 +560,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-thfaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-thfaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-thfaq-answer p {
@@ -501,7 +576,7 @@ $schema_data = array(
 		.dnth-thfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -518,9 +593,11 @@ $schema_data = array(
 		.dnth-thfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -558,12 +635,8 @@ $schema_data = array(
 			<div class="dnth-th-card">
 				<div class="dnth-th-topbar">
 					<div class="dnth-th-pills">
-						<span class="dnth-th-pill"><?php esc_html_e( 'Readability & Draft Polisher', 'devnahian' ); ?></span>
+						<span class="dnth-th-pill"><?php esc_html_e( 'Readability & Draft Polisher Pro', 'devnahian' ); ?></span>
 						<span class="dnth-th-pill is-blue"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-th-pill is-green" title="<?php esc_attr_e( 'Total drafts polished by visitors', 'devnahian' ); ?>">
-							<span class="dnth-usage-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-usage-counter"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
 					<span class="dnth-th-note"><?php esc_html_e( 'Trims filler & checks sentence length locally in your browser', 'devnahian' ); ?></span>
 				</div>
@@ -576,6 +649,15 @@ $schema_data = array(
 						<button type="button" class="dnth-th-mode-btn" data-pmode="shorten-sentences"><?php esc_html_e( 'Break Long Sentences', 'devnahian' ); ?></button>
 						<button type="button" class="dnth-th-mode-btn" data-pmode="dedup-lines"><?php esc_html_e( 'Remove Duplicate Lines', 'devnahian' ); ?></button>
 						<button type="button" class="dnth-th-mode-btn" data-pmode="spacing"><?php esc_html_e( 'Tidy Paragraph Spacing', 'devnahian' ); ?></button>
+					</div>
+
+					<div class="dnth-th-thresh-wrap">
+						<label for="dnth-th-thresh"><?php esc_html_e( 'Long Sentence:', 'devnahian' ); ?></label>
+						<select id="dnth-th-thresh" class="dnth-th-select">
+							<option value="18">18+ words</option>
+							<option value="22" selected>22+ words</option>
+							<option value="28">28+ words</option>
+						</select>
 					</div>
 				</div>
 
@@ -594,7 +676,7 @@ $schema_data = array(
 						<strong id="dnth-th-avg-len">0.0</strong>
 					</div>
 					<div class="dnth-th-mcard">
-						<span><?php esc_html_e( 'Long Sentences (22+ w)', 'devnahian' ); ?></span>
+						<span id="dnth-th-long-lbl"><?php esc_html_e( 'Long Sentences (22+ w)', 'devnahian' ); ?></span>
 						<strong id="dnth-th-long-cnt">0</strong>
 					</div>
 					<div class="dnth-th-mcard">
@@ -630,7 +712,7 @@ $schema_data = array(
 								</button>
 							</div>
 						</div>
-						<textarea id="dnth-th-output" class="dnth-th-textarea" aria-label="<?php esc_attr_e( 'Polished text output', 'devnahian' ); ?>"></textarea>
+						<textarea id="dnth-th-output" class="dnth-th-textarea is-out" aria-label="<?php esc_attr_e( 'Polished text output', 'devnahian' ); ?>"></textarea>
 						<div class="dnth-th-foot">
 							<span id="dnth-th-out-info">0 chars</span>
 							<span id="dnth-th-status-lbl"><?php esc_html_e( 'Ready', 'devnahian' ); ?></span>
@@ -769,6 +851,7 @@ $schema_data = array(
 			var inputEl = document.getElementById('dnth-th-input');
 			var outputEl = document.getElementById('dnth-th-output');
 			var modeBtns = document.querySelectorAll('.dnth-th-mode-btn');
+			var threshEl = document.getElementById('dnth-th-thresh');
 			var resetInBtn = document.getElementById('dnth-th-reset-in');
 			var clearInBtn = document.getElementById('dnth-th-clear-in');
 			var useOutBtn = document.getElementById('dnth-th-use-out');
@@ -779,42 +862,13 @@ $schema_data = array(
 			var wordsEl = document.getElementById('dnth-th-words');
 			var sentencesEl = document.getElementById('dnth-th-sentences');
 			var avgLenEl = document.getElementById('dnth-th-avg-len');
+			var longLblEl = document.getElementById('dnth-th-long-lbl');
 			var longCntEl = document.getElementById('dnth-th-long-cnt');
 			var gradeEl = document.getElementById('dnth-th-grade');
 			var inInfoEl = document.getElementById('dnth-th-in-info');
 			var outInfoEl = document.getElementById('dnth-th-out-info');
 			var statusLbl = document.getElementById('dnth-th-status-lbl');
-			var usageCounterEl = document.getElementById('dnth-usage-counter');
 			var faqDetails = document.querySelectorAll('#dnth-th-faq details.dnth-thfaq-item');
-
-			var usageTrackedThisSession = false;
-			var trackingConfig = {
-				url: <?php echo wp_json_encode( $page_permalink ); ?>,
-				slug: <?php echo wp_json_encode( $dnth_tool_slug ); ?>,
-				nonce: <?php echo wp_json_encode( $usage_nonce ); ?>
-			};
-
-			function trackToolUsage() {
-				if (usageTrackedThisSession) return;
-				usageTrackedThisSession = true;
-
-				var formData = new URLSearchParams();
-				formData.append('dnth_track_tool_usage', trackingConfig.slug);
-				formData.append('nonce', trackingConfig.nonce);
-
-				fetch(trackingConfig.url, {
-					method: 'POST',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: formData.toString()
-				})
-				.then(function(res) { return res.json(); })
-				.then(function(data) {
-					if (data && data.success && data.data && data.data.count && usageCounterEl) {
-						usageCounterEl.textContent = Number(data.data.count).toLocaleString() + '+';
-					}
-				})
-				.catch(function() {});
-			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -831,6 +885,10 @@ $schema_data = array(
 			var sampleDraft = 'In order to make your website load faster for visitors on mobile devices, it is important to note that large images and cluttered layouts can slow down rendering, and furthermore they hurt user engagement over time.';
 			var currentMode = 'full';
 
+			function getThreshold() {
+				return threshEl ? (parseInt(threshEl.value, 10) || 22) : 22;
+			}
+
 			function countWords(str) {
 				var m = String(str || '').trim().match(/\S+/g);
 				return m ? m.length : 0;
@@ -845,12 +903,16 @@ $schema_data = array(
 			function updateMetrics() {
 				var inText = inputEl ? inputEl.value : '';
 				var outText = outputEl ? outputEl.value : '';
+				var thresh = getThreshold();
 
 				if (inInfoEl) {
 					inInfoEl.textContent = inText.length + ' chars • ' + countWords(inText) + ' words';
 				}
 				if (outInfoEl) {
 					outInfoEl.textContent = outText.length + ' chars';
+				}
+				if (longLblEl) {
+					longLblEl.textContent = 'Long Sentences (' + thresh + '+ w)';
 				}
 
 				var totalWords = countWords(outText);
@@ -862,7 +924,7 @@ $schema_data = array(
 				var sCount = rawSentences.length;
 				var longCount = 0;
 				rawSentences.forEach(function(sent) {
-					if (countWords(sent) >= 22) {
+					if (countWords(sent) >= thresh) {
 						longCount++;
 					}
 				});
@@ -916,6 +978,7 @@ $schema_data = array(
 			}
 
 			function breakLongSentences(raw) {
+				var thresh = getThreshold();
 				var paragraphs = String(raw || '').split(/\n\s*\n/);
 				var res = paragraphs.map(function(para) {
 					var parts = para.split(/([.!?]+(?:\s+|$))/);
@@ -925,7 +988,7 @@ $schema_data = array(
 						var punct = parts[i + 1] || '';
 						if (!sent) continue;
 						var wCount = countWords(sent);
-						if (wCount >= 22) {
+						if (wCount >= thresh) {
 							var splitCandidate = sent.replace(/,\s+(and|but|so|yet|while|whereas|which)\s+/gi, function(_, conj) {
 								var starter = conj.toLowerCase() === 'which' ? 'This' : (conj.charAt(0).toUpperCase() + conj.slice(1));
 								return '. ' + starter + ' ';
@@ -966,7 +1029,7 @@ $schema_data = array(
 					.join('\n\n');
 			}
 
-			function runPolish(mode, isInit) {
+			function runPolish(mode) {
 				if (mode) currentMode = mode;
 				if (!inputEl || !outputEl) return;
 
@@ -992,9 +1055,6 @@ $schema_data = array(
 				}
 
 				outputEl.value = res;
-				if (!isInit) {
-					trackToolUsage();
-				}
 				if (statusLbl) statusLbl.textContent = 'Mode: ' + lbl;
 				updateMetrics();
 			}
@@ -1003,12 +1063,16 @@ $schema_data = array(
 				btn.addEventListener('click', function() {
 					modeBtns.forEach(function(b) { b.classList.remove('is-primary'); });
 					btn.classList.add('is-primary');
-					runPolish(btn.getAttribute('data-pmode') || 'full', false);
+					runPolish(btn.getAttribute('data-pmode') || 'full');
 				});
 			});
 
+			if (threshEl) {
+				threshEl.addEventListener('change', function() { runPolish(null); });
+			}
+
 			if (inputEl) {
-				inputEl.addEventListener('input', function() { runPolish(null, true); });
+				inputEl.addEventListener('input', function() { runPolish(null); });
 			}
 			if (outputEl) {
 				outputEl.addEventListener('input', updateMetrics);
@@ -1017,7 +1081,7 @@ $schema_data = array(
 			if (resetInBtn && inputEl) {
 				resetInBtn.addEventListener('click', function() {
 					inputEl.value = sampleDraft;
-					runPolish(null, true);
+					runPolish(null);
 				});
 			}
 
@@ -1034,7 +1098,7 @@ $schema_data = array(
 				useOutBtn.addEventListener('click', function() {
 					if (!outputEl.value) return;
 					inputEl.value = outputEl.value;
-					runPolish(null, false);
+					runPolish(null);
 				});
 			}
 
@@ -1042,7 +1106,6 @@ $schema_data = array(
 				copyBtn.addEventListener('click', function() {
 					var val = outputEl.value;
 					if (!val) return;
-					trackToolUsage();
 
 					var onCopied = function() {
 						copyBtn.classList.add('is-copied');
@@ -1071,7 +1134,6 @@ $schema_data = array(
 				dlBtn.addEventListener('click', function() {
 					var val = outputEl.value;
 					if (!val) return;
-					trackToolUsage();
 					var blob = new Blob([val], { type: 'text/plain;charset=utf-8' });
 					var url = URL.createObjectURL(blob);
 					var a = document.createElement('a');
@@ -1080,11 +1142,11 @@ $schema_data = array(
 					document.body.appendChild(a);
 					a.click();
 					document.body.removeChild(a);
-					URL.revokeObjectURL(url);
+					setTimeout(function() { URL.revokeObjectURL(url); }, 1500);
 				});
 			}
 
-			runPolish('full', true);
+			runPolish('full');
 		})();
 	</script>
 </main><!-- #main -->

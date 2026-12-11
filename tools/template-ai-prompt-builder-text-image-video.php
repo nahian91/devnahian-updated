@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - AI Prompt Builder (Text, Image & Video)
- * Description: Client-side structured AI prompt builder for text assistants, image generators, and video scenes with live copy, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side structured AI prompt builder for text assistants, image generators, and video scenes with presets, negative/constraint controls, one-click copy, mobile-first UI, accordion FAQ, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_prb_slug   = 'ai_prompt_builder_tiv';
-$dnth_prb_option = 'dnth_tool_usage_' . $dnth_prb_slug;
-$dnth_prb_base   = 3690;
-
-if ( false === get_option( $dnth_prb_option ) ) {
-	add_option( $dnth_prb_option, $dnth_prb_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_prb_usage'] ) && '1' === $_POST['dnth_bump_prb_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_prb_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_prb_option, $dnth_prb_base );
-		if ( $current < $dnth_prb_base ) {
-			$current = $dnth_prb_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_prb_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'AI Prompt Builder (Text, Image & Video)', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'AI Prompt Builder (Text, Image & Video)', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,8 +30,6 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$server_prb_count = max( $dnth_prb_base, (int) get_option( $dnth_prb_option, $dnth_prb_base ) );
-$prb_usage_nonce  = wp_create_nonce( 'dnth_prb_usage_nonce' );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -72,9 +48,9 @@ $schema_data = array(
 			),
 			'featureList'         => array(
 				'Structured prompt builder for text tasks, image scenes, and video shots',
-				'Customizable subject, style/mood, and format or camera details',
-				'One-click prompt copy with zero server upload',
-				'Browser-only prompt helper for creators and marketers',
+				'Customizable subject, style/mood, framing/format, and negative/avoid details',
+				'Quick preset chips and one-click prompt copy with zero server upload',
+				'Mobile-first browser utility for creators, marketers, and builders',
 			),
 		),
 		array(
@@ -85,7 +61,7 @@ $schema_data = array(
 					'name'           => 'How does this AI prompt builder help if I do not want to write code?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'You fill in simple fields like goal or subject, style or mood, and format or motion, and the tool assembles a clear prompt you can copy straight into your preferred AI tool.',
+						'text'  => 'You fill in clear fields like subject or goal, style or lighting, framing or format, and optional things to avoid, then copy a structured prompt ready for your AI tool.',
 					),
 				),
 				array(
@@ -93,7 +69,7 @@ $schema_data = array(
 					'name'           => 'Can I use the same builder for text, image, and video prompts?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Yes. Switch between Text, Image, and Video modes at the top to tailor the prompt structure for each type of output.',
+						'text'  => 'Yes. Switch between Text Prompt, Image Prompt, and Video Prompt at the top to tailor the prompt structure for each format.',
 					),
 				),
 				array(
@@ -101,7 +77,7 @@ $schema_data = array(
 					'name'           => 'Why include style, format, or camera/motion details in a prompt?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Clear context reduces guesswork and helps AI tools return outputs closer to the tone, framing, or format you need on the first try.',
+						'text'  => 'Clear context reduces guesswork and helps AI tools return outputs closer to the tone, composition, or motion you need on the first try.',
 					),
 				),
 				array(
@@ -109,7 +85,7 @@ $schema_data = array(
 					'name'           => 'Are my prompt ideas or inputs stored on this server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. Prompts are assembled locally inside your browser; only an anonymous usage counter increments when you copy.',
+						'text'  => 'No. Prompts are assembled locally inside your browser with zero server upload.',
 					),
 				),
 				array(
@@ -117,7 +93,7 @@ $schema_data = array(
 					'name'           => 'Can I request custom web tools or WordPress solutions?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Yes. If you need custom web tools, content workflows, or WordPress development, reach out via the contact page.',
+						'text'  => 'Yes. Reach out through the contact page for custom web tools, content workflows, or WordPress development.',
 					),
 				),
 			),
@@ -129,31 +105,41 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-prb-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(37, 99, 235, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(14, 165, 233, 0.08), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-prb-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-prb-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-prb-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-prb-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-prb-pills {
 			display: flex;
@@ -165,25 +151,19 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #eff6ff;
 			border: 1px solid #bfdbfe;
 			color: #1d4ed8;
+			line-height: 1.2;
 		}
 		.dnth-prb-pill.is-green {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
-		}
-		.dnth-prb-dot {
-			width: 8px;
-			height: 8px;
-			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
 		}
 		.dnth-prb-note {
 			font-size: 12.5px;
@@ -198,37 +178,63 @@ $schema_data = array(
 			justify-content: space-between;
 			gap: 12px;
 			flex-wrap: wrap;
-			background: #f8fafc;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 16px;
-			padding: 14px 18px;
+			border-radius: 18px;
+			padding: 14px 16px;
 			margin-bottom: 22px;
 		}
+		@media (max-width: 640px) {
+			.dnth-prb-bar {
+				padding: 12px;
+				border-radius: 14px;
+			}
+		}
 		.dnth-prb-modes {
-			display: inline-flex;
+			display: flex;
 			gap: 8px;
 			flex-wrap: wrap;
+			width: 100%;
+		}
+		@media (min-width: 641px) {
+			.dnth-prb-modes {
+				width: auto;
+			}
 		}
 		.dnth-prb-mode-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
-			padding: 7px 15px;
+			padding: 8px 16px;
+			min-height: 40px;
 			border-radius: 999px;
 			font-size: 12.5px;
 			font-weight: 800;
 			cursor: pointer;
-			transition: all 0.15s ease;
+			transition: all 0.16s ease;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
 		}
-		.dnth-prb-mode-btn:hover {
+		@media (max-width: 640px) {
+			.dnth-prb-mode-btn {
+				flex: 1 1 auto;
+				padding: 8px 12px;
+			}
+		}
+		.dnth-prb-mode-btn:hover,
+		.dnth-prb-mode-btn:focus-visible {
 			border-color: #0284c7;
 			color: #0284c7;
+			background: #f0f9ff;
+			outline: none;
 		}
 		.dnth-prb-mode-btn.is-active {
-			background: #0f172a;
+			background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
 			border-color: #0f172a;
 			color: #ffffff;
+			box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
 		}
 
 		/* Grid */
@@ -236,26 +242,61 @@ $schema_data = array(
 			display: grid;
 			grid-template-columns: 1.05fr 1fr;
 			gap: 24px;
-			align-items: start;
+			align-items: stretch;
 		}
 		@media (max-width: 960px) {
 			.dnth-prb-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 		.dnth-prb-panel {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 20px;
+			border-radius: 20px;
+			padding: 22px;
 			display: flex;
 			flex-direction: column;
-			gap: 14px;
+			gap: 15px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-prb-panel {
+				padding: 15px;
+				border-radius: 16px;
+				gap: 13px;
+			}
+		}
+		.dnth-prb-presets {
+			display: flex;
+			gap: 7px;
+			flex-wrap: wrap;
+		}
+		.dnth-prb-chip {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #334155;
+			padding: 6px 12px;
+			min-height: 34px;
+			border-radius: 999px;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-prb-chip:hover,
+		.dnth-prb-chip:focus-visible {
+			border-color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
+			outline: none;
 		}
 		.dnth-prb-field {
 			display: flex;
 			flex-direction: column;
 			gap: 6px;
+			min-width: 0;
 		}
 		.dnth-prb-field label {
 			font-size: 12.5px;
@@ -264,14 +305,18 @@ $schema_data = array(
 		}
 		.dnth-prb-input {
 			width: 100%;
-			height: 38px;
-			padding: 0 11px;
-			border-radius: 10px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			height: 42px;
+			padding: 0 12px;
+			border-radius: 11px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
-			font-size: 13px;
+			font-size: 13.5px;
 			font-weight: 600;
+			transition: border-color 0.15s ease, box-shadow 0.15s ease;
 		}
 		.dnth-prb-input:focus,
 		.dnth-prb-textarea:focus {
@@ -284,65 +329,129 @@ $schema_data = array(
 			align-items: center;
 			justify-content: space-between;
 			gap: 10px;
+			flex-wrap: wrap;
 		}
 		.dnth-prb-out-head h2 {
 			margin: 0;
-			font-size: 1.05rem;
+			font-size: 1.08rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
-		.dnth-prb-copy {
-			padding: 8px 15px;
+		.dnth-prb-out-actions {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+		}
+		@media (max-width: 480px) {
+			.dnth-prb-out-actions {
+				width: 100%;
+			}
+		}
+		.dnth-prb-reset {
+			padding: 8px 13px;
+			min-height: 40px;
 			border-radius: 10px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #334155;
+			font-size: 12.5px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-prb-reset:hover {
+			border-color: #0f172a;
+			color: #0f172a;
+		}
+		.dnth-prb-copy {
+			padding: 9px 15px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			transition: all 0.15s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-prb-reset,
+			.dnth-prb-copy {
+				flex: 1 1 auto;
+			}
 		}
 		.dnth-prb-copy:hover {
-			background: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
+			transform: translateY(-1px);
 		}
 		.dnth-prb-copy.is-copied {
 			background: #15803d;
 		}
 		.dnth-prb-textarea {
 			width: 100%;
-			min-height: 250px;
-			padding: 14px;
-			border-radius: 13px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			min-height: 275px;
+			padding: 15px;
+			border-radius: 14px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
 			font-family: inherit;
-			font-size: 13.5px;
-			line-height: 1.65;
+			font-size: 13.8px;
+			line-height: 1.68;
 			resize: vertical;
+			box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.03);
+		}
+		@media (max-width: 640px) {
+			.dnth-prb-textarea {
+				min-height: 230px;
+				padding: 13px;
+				font-size: 13.2px;
+			}
+		}
+		.dnth-prb-meta {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
+			font-size: 12px;
+			font-weight: 700;
+			color: #64748b;
 		}
 
 		/* SEO & FAQ */
 		.dnth-prb-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-prb-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-prb-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-prb-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-prb-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -364,7 +473,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-pfaq-list {
 			display: flex;
 			flex-direction: column;
@@ -372,7 +481,7 @@ $schema_data = array(
 		}
 		.dnth-pfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -380,20 +489,27 @@ $schema_data = array(
 		.dnth-pfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-pfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-pfaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-pfaq-item summary::-webkit-details-marker {
 			display: none;
@@ -402,11 +518,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-pfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #eff6ff;
 			color: #1d4ed8;
 			display: inline-flex;
@@ -419,9 +536,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-pfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -438,11 +555,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-pfaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-pfaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-pfaq-answer p {
@@ -454,7 +571,7 @@ $schema_data = array(
 		.dnth-pfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -471,9 +588,11 @@ $schema_data = array(
 		.dnth-pfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -511,22 +630,18 @@ $schema_data = array(
 			<div class="dnth-prb-card">
 				<div class="dnth-prb-topbar">
 					<div class="dnth-prb-pills">
-						<span class="dnth-prb-pill"><?php esc_html_e( 'AI Prompt Builder', 'devnahian' ); ?></span>
+						<span class="dnth-prb-pill"><?php esc_html_e( 'AI Prompt Builder Pro', 'devnahian' ); ?></span>
 						<span class="dnth-prb-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-prb-pill is-green" title="<?php esc_attr_e( 'Total prompts copied', 'devnahian' ); ?>">
-							<span class="dnth-prb-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-prb-usage-num"><?php echo esc_html( number_format_i18n( $server_prb_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
-					<span class="dnth-prb-note"><?php esc_html_e( 'Ready-to-paste prompts for text, image & video', 'devnahian' ); ?></span>
+					<span class="dnth-prb-note"><?php esc_html_e( 'Structured prompts for text, image & video', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Mode Bar -->
 				<div class="dnth-prb-bar">
 					<div class="dnth-prb-modes" role="group" aria-label="<?php esc_attr_e( 'Prompt category', 'devnahian' ); ?>">
-						<button type="button" class="dnth-prb-mode-btn is-active" data-pmode="text">Text Prompt</button>
-						<button type="button" class="dnth-prb-mode-btn" data-pmode="image">Image Prompt</button>
-						<button type="button" class="dnth-prb-mode-btn" data-pmode="video">Video Prompt</button>
+						<button type="button" class="dnth-prb-mode-btn is-active" data-pmode="text"><?php esc_html_e( 'Text Prompt', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-prb-mode-btn" data-pmode="image"><?php esc_html_e( 'Image Prompt', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-prb-mode-btn" data-pmode="video"><?php esc_html_e( 'Video Prompt', 'devnahian' ); ?></button>
 					</div>
 					<span class="dnth-prb-note" id="dnth-p-hint"><?php esc_html_e( 'Structured task, tone & output format', 'devnahian' ); ?></span>
 				</div>
@@ -534,30 +649,46 @@ $schema_data = array(
 				<!-- Workspace -->
 				<div class="dnth-prb-grid">
 					<div class="dnth-prb-panel">
+						<div class="dnth-prb-presets" id="dnth-p-presets" aria-label="<?php esc_attr_e( 'Quick presets', 'devnahian' ); ?>"></div>
+
 						<div class="dnth-prb-field">
 							<label for="dnth-p-subject" id="dnth-p-lbl-1"><?php esc_html_e( 'Topic or Task', 'devnahian' ); ?></label>
-							<input type="text" id="dnth-p-subject" class="dnth-prb-input" value="Weekly newsletter outline on practical productivity habits" />
+							<input type="text" id="dnth-p-subject" class="dnth-prb-input" />
 						</div>
 
 						<div class="dnth-prb-field">
 							<label for="dnth-p-style" id="dnth-p-lbl-2"><?php esc_html_e( 'Tone or Style', 'devnahian' ); ?></label>
-							<input type="text" id="dnth-p-style" class="dnth-prb-input" value="clear, concise, and friendly" />
+							<input type="text" id="dnth-p-style" class="dnth-prb-input" />
 						</div>
 
 						<div class="dnth-prb-field">
 							<label for="dnth-p-extra" id="dnth-p-lbl-3"><?php esc_html_e( 'Output Format & Audience', 'devnahian' ); ?></label>
-							<input type="text" id="dnth-p-extra" class="dnth-prb-input" value="bulleted sections for busy creators" />
+							<input type="text" id="dnth-p-extra" class="dnth-prb-input" />
+						</div>
+
+						<div class="dnth-prb-field">
+							<label for="dnth-p-avoid" id="dnth-p-lbl-4"><?php esc_html_e( 'Things to Avoid (Optional)', 'devnahian' ); ?></label>
+							<input type="text" id="dnth-p-avoid" class="dnth-prb-input" />
 						</div>
 					</div>
 
 					<div class="dnth-prb-panel">
 						<div class="dnth-prb-out-head">
 							<h2><?php esc_html_e( 'Generated Prompt', 'devnahian' ); ?></h2>
-							<button type="button" class="dnth-prb-copy" id="dnth-p-copy-btn">
-								<span id="dnth-p-copy-label"><?php esc_html_e( 'Copy Prompt', 'devnahian' ); ?></span>
-							</button>
+							<div class="dnth-prb-out-actions">
+								<button type="button" class="dnth-prb-reset" id="dnth-p-reset-btn"><?php esc_html_e( 'Reset', 'devnahian' ); ?></button>
+								<button type="button" class="dnth-prb-copy" id="dnth-p-copy-btn">
+									<span id="dnth-p-copy-label"><?php esc_html_e( 'Copy Prompt', 'devnahian' ); ?></span>
+								</button>
+							</div>
 						</div>
+
 						<textarea id="dnth-p-output" class="dnth-prb-textarea" aria-label="<?php esc_attr_e( 'Generated AI prompt', 'devnahian' ); ?>"></textarea>
+
+						<div class="dnth-prb-meta">
+							<span id="dnth-p-stats">0 words • 0 chars</span>
+							<span id="dnth-p-mode-tag"><?php esc_html_e( 'Mode: Text', 'devnahian' ); ?></span>
+						</div>
 					</div>
 				</div>
 			</div>
@@ -569,7 +700,7 @@ $schema_data = array(
 						<h2><?php esc_html_e( 'How to Build Better Prompts Quickly', 'devnahian' ); ?></h2>
 						<ol>
 							<li><strong><?php esc_html_e( 'Pick Text, Image, or Video:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Select the mode that matches what you are creating.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Fill in Clear Details:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Describe your subject, style or lighting, and format or camera motion.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Fill in Clear Details:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Describe your subject, style or lighting, framing or format, and optional exclusions.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Copy & Refine:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Paste the prompt into your tool and tweak any detail after seeing the first result.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
@@ -669,10 +800,10 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-pfaq-answer">
-								<p><?php esc_html_e( 'Yes. If you need custom web tools, content workflows, or WordPress development, reach out via the contact page.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'Yes. Reach out through the contact page for custom web tools, content workflows, or WordPress development.', 'devnahian' ); ?></p>
 								<div class="dnth-pfaq-cta-box">
 									<span class="dnth-pfaq-cta-text"><?php esc_html_e( 'Need custom web tools or WordPress development?', 'devnahian' ); ?></span>
-									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-pfaq-cta-btn">
 										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
 										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
 									</a>
@@ -690,42 +821,76 @@ $schema_data = array(
 	<script>
 		(function() {
 			var modeBtns = document.querySelectorAll('.dnth-prb-mode-btn');
+			var presetsWrap = document.getElementById('dnth-p-presets');
 			var hintEl = document.getElementById('dnth-p-hint');
 			var lbl1 = document.getElementById('dnth-p-lbl-1');
 			var lbl2 = document.getElementById('dnth-p-lbl-2');
 			var lbl3 = document.getElementById('dnth-p-lbl-3');
+			var lbl4 = document.getElementById('dnth-p-lbl-4');
 			var subjEl = document.getElementById('dnth-p-subject');
 			var styleEl = document.getElementById('dnth-p-style');
 			var extraEl = document.getElementById('dnth-p-extra');
+			var avoidEl = document.getElementById('dnth-p-avoid');
 			var outEl = document.getElementById('dnth-p-output');
+			var resetBtn = document.getElementById('dnth-p-reset-btn');
 			var copyBtn = document.getElementById('dnth-p-copy-btn');
 			var copyLabel = document.getElementById('dnth-p-copy-label');
-			var usageNumEl = document.getElementById('dnth-prb-usage-num');
+			var statsEl = document.getElementById('dnth-p-stats');
+			var modeTagEl = document.getElementById('dnth-p-mode-tag');
 			var faqDetails = document.querySelectorAll('#dnth-prb-faq details.dnth-pfaq-item');
 
-			var mode = 'text';
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $prb_usage_nonce ); ?>;
-
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_prb_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
+			var presetsByMode = {
+				text: [
+					{
+						label: 'Newsletter Outline',
+						subject: 'Weekly newsletter outline on practical productivity habits',
+						style: 'clear, concise, and encouraging',
+						extra: 'bulleted sections with actionable takeaways for busy creators',
+						avoid: 'fluff, generic cliches, and overly long intros'
+					},
+					{
+						label: 'Product Comparison',
+						subject: 'Side-by-side comparison of two static site hosting workflows',
+						style: 'objective, technical, and easy to scan',
+						extra: 'markdown table followed by a short recommendation summary',
+						avoid: 'marketing hype or unverified claims'
 					}
-				}).catch(function() {});
-			}
+				],
+				image: [
+					{
+						label: 'Editorial Desk',
+						subject: 'Minimalist wooden desk setup beside a sunlit window with a laptop and ceramic cup',
+						style: 'warm natural daylight, editorial architectural photography',
+						extra: 'medium wide framing, 16:9 aspect ratio, sharp focus',
+						avoid: 'clutter, harsh flash, text overlays, watermarks'
+					},
+					{
+						label: '3D Isometric Icon',
+						subject: 'Clean isometric 3D studio render of a code editor window and cloud sync badge',
+						style: 'soft studio lighting, matte clay and glass textures, pastel sky backdrop',
+						extra: 'centered composition, 1:1 square, generous margin',
+						avoid: 'busy background noise, distorted geometry, low-res artifacts'
+					}
+				],
+				video: [
+					{
+						label: 'Cafe Pour Shot',
+						subject: 'Barista pouring steamed milk into a stoneware cup on a quiet morning counter',
+						style: 'soft golden morning sunlight, calm atmospheric mood',
+						extra: 'slow push-in camera movement, steady unhurried pacing',
+						avoid: 'jerky handheld shake, sudden jump cuts, harsh shadows'
+					},
+					{
+						label: 'Tech Workspace',
+						subject: 'Close-up of hands typing on a mechanical keyboard beside a glowing monitor at dusk',
+						style: 'cool ambient rim light with warm desk lamp accent',
+						extra: 'smooth lateral dolly pan, 24fps cinematic pacing',
+						avoid: 'motion blur smear, flickering lights, text distortion'
+					}
+				]
+			};
+
+			var mode = 'text';
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -737,39 +902,90 @@ $schema_data = array(
 				});
 			});
 
+			function renderPresets() {
+				if (!presetsWrap) return;
+				presetsWrap.innerHTML = '';
+				var list = presetsByMode[mode] || presetsByMode.text;
+				list.forEach(function(item) {
+					var btn = document.createElement('button');
+					btn.type = 'button';
+					btn.className = 'dnth-prb-chip';
+					btn.textContent = item.label;
+					btn.addEventListener('click', function() {
+						if (subjEl) subjEl.value = item.subject;
+						if (styleEl) styleEl.value = item.style;
+						if (extraEl) extraEl.value = item.extra;
+						if (avoidEl) avoidEl.value = item.avoid;
+						buildPrompt();
+					});
+					presetsWrap.appendChild(btn);
+				});
+			}
+
+			function applyModeDefaults() {
+				var list = presetsByMode[mode] || presetsByMode.text;
+				var first = list[0];
+				if (first) {
+					if (subjEl) subjEl.value = first.subject;
+					if (styleEl) styleEl.value = first.style;
+					if (extraEl) extraEl.value = first.extra;
+					if (avoidEl) avoidEl.value = first.avoid;
+				}
+				renderPresets();
+				buildPrompt();
+			}
+
 			function buildPrompt() {
 				var s = (subjEl ? subjEl.value.trim() : '') || 'your subject';
-				var st = (styleEl ? styleEl.value.trim() : '') || 'clean and clear';
-				var ex = (extraEl ? extraEl.value.trim() : '') || 'well-structured output';
+				var st = (styleEl ? styleEl.value.trim() : '') || 'clear and natural';
+				var ex = (extraEl ? extraEl.value.trim() : '') || 'clean structure';
+				var av = avoidEl ? avoidEl.value.trim() : '';
+				var promptText = '';
 
 				if (mode === 'image') {
-					if (hintEl) hintEl.textContent = 'Subject, visual mood & composition details';
+					if (hintEl) hintEl.textContent = 'Subject, lighting/style, framing & exclusions';
 					if (lbl1) lbl1.textContent = 'Main Subject & Setting';
 					if (lbl2) lbl2.textContent = 'Visual Style & Lighting';
 					if (lbl3) lbl3.textContent = 'Framing & Aspect Ratio';
-					if (outEl) {
-						outEl.value = s + ', ' + st + ' lighting and mood, composed with ' + ex + ', crisp detail, balanced composition.';
-					}
-					return;
-				}
+					if (lbl4) lbl4.textContent = 'Exclude / Avoid (Optional)';
+					if (modeTagEl) modeTagEl.textContent = 'Mode: Image';
 
-				if (mode === 'video') {
-					if (hintEl) hintEl.textContent = 'Scene action, lighting mood & camera motion';
+					promptText = s + '. Style and lighting: ' + st + '. Composition and format: ' + ex + '.';
+					if (av) {
+						promptText += ' Avoid: ' + av + '.';
+					}
+				} else if (mode === 'video') {
+					if (hintEl) hintEl.textContent = 'Scene action, mood/lighting & camera motion';
 					if (lbl1) lbl1.textContent = 'Scene Action & Setting';
 					if (lbl2) lbl2.textContent = 'Mood & Lighting';
 					if (lbl3) lbl3.textContent = 'Camera Motion & Pacing';
-					if (outEl) {
-						outEl.value = 'Short video scene showing ' + s + '. Mood and lighting: ' + st + '. Camera movement and pacing: ' + ex + '. Smooth natural motion.';
+					if (lbl4) lbl4.textContent = 'Avoid in Shot (Optional)';
+					if (modeTagEl) modeTagEl.textContent = 'Mode: Video';
+
+					promptText = 'Video clip of ' + s + '. Mood and lighting: ' + st + '. Camera motion and pacing: ' + ex + '.';
+					if (av) {
+						promptText += ' Avoid: ' + av + '.';
 					}
-					return;
+				} else {
+					if (hintEl) hintEl.textContent = 'Structured task, tone, format & constraints';
+					if (lbl1) lbl1.textContent = 'Topic or Task';
+					if (lbl2) lbl2.textContent = 'Tone or Style';
+					if (lbl3) lbl3.textContent = 'Output Format & Audience';
+					if (lbl4) lbl4.textContent = 'Constraints / Avoid (Optional)';
+					if (modeTagEl) modeTagEl.textContent = 'Mode: Text';
+
+					promptText = 'Create ' + s + '. Use a ' + st + ' tone and present the output as ' + ex + '.';
+					if (av) {
+						promptText += ' Avoid ' + av + '.';
+					}
 				}
 
-				if (hintEl) hintEl.textContent = 'Structured task, tone & output format';
-				if (lbl1) lbl1.textContent = 'Topic or Task';
-				if (lbl2) lbl2.textContent = 'Tone or Style';
-				if (lbl3) lbl3.textContent = 'Output Format & Audience';
 				if (outEl) {
-					outEl.value = 'Create ' + s + '. Keep the tone ' + st + ' and format the response as ' + ex + '.';
+					outEl.value = promptText;
+				}
+				if (statsEl) {
+					var words = promptText.trim() ? promptText.trim().split(/\s+/).length : 0;
+					statsEl.textContent = words + ' words • ' + promptText.length + ' chars';
 				}
 			}
 
@@ -778,32 +994,29 @@ $schema_data = array(
 					mode = btn.getAttribute('data-pmode') || 'text';
 					modeBtns.forEach(function(b) { b.classList.remove('is-active'); });
 					btn.classList.add('is-active');
-
-					if (mode === 'image') {
-						if (subjEl) subjEl.value = 'Minimalist desk workspace by a sunlit window with a laptop and ceramic mug';
-						if (styleEl) styleEl.value = 'warm natural daylight, editorial photography';
-						if (extraEl) extraEl.value = 'medium wide shot, 16:9 composition';
-					} else if (mode === 'video') {
-						if (subjEl) subjEl.value = 'Barista pouring steamed milk into a cup in a quiet morning cafe';
-						if (styleEl) styleEl.value = 'soft golden morning light, calm atmosphere';
-						if (extraEl) extraEl.value = 'slow push-in shot, steady unhurried pacing';
-					} else {
-						if (subjEl) subjEl.value = 'Weekly newsletter outline on practical productivity habits';
-						if (styleEl) styleEl.value = 'clear, concise, and friendly';
-						if (extraEl) extraEl.value = 'bulleted sections for busy creators';
-					}
-					buildPrompt();
+					applyModeDefaults();
 				});
 			});
 
-			[subjEl, styleEl, extraEl].forEach(function(el) {
+			[subjEl, styleEl, extraEl, avoidEl].forEach(function(el) {
 				if (el) el.addEventListener('input', buildPrompt);
 			});
+
+			if (resetBtn) {
+				resetBtn.addEventListener('click', function() {
+					if (subjEl) subjEl.value = '';
+					if (styleEl) styleEl.value = '';
+					if (extraEl) extraEl.value = '';
+					if (avoidEl) avoidEl.value = '';
+					if (outEl) outEl.value = '';
+					if (statsEl) statsEl.textContent = '0 words • 0 chars';
+					if (subjEl) subjEl.focus();
+				});
+			}
 
 			if (copyBtn && outEl) {
 				copyBtn.addEventListener('click', function() {
 					if (!outEl.value) return;
-					bumpUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
@@ -826,7 +1039,7 @@ $schema_data = array(
 				});
 			}
 
-			buildPrompt();
+			applyModeDefaults();
 		})();
 	</script>
 </main><!-- #main -->

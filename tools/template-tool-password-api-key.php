@@ -1,43 +1,22 @@
 <?php
 /**
  * Template Name: Tool - Strong Password & API Key Generator
- * Description: Client-side strong password, memorable passphrase, API key, and WordPress wp-config.php salts generator using Web Crypto API with entropy & crack-time meter, batch output, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side strong password, memorable passphrase, API key, and WordPress wp-config.php salts generator using Web Crypto API with entropy & crack-time meter, quick presets, batch output, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-/**
- * Self-contained Usage Counter Storage & Lightweight AJAX Handler
- */
-$dnth_tool_slug  = 'crypto_password_keygen';
-$dnth_option_key = 'dnth_tool_usage_' . $dnth_tool_slug;
-$dnth_base_count = 4150;
-
-if ( false === get_option( $dnth_option_key ) ) {
-	add_option( $dnth_option_key, $dnth_base_count, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_track_tool_usage'] ) && $_POST['dnth_track_tool_usage'] === $dnth_tool_slug ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_usage_' . $dnth_tool_slug ) ) {
-		$current = (int) get_option( $dnth_option_key, $dnth_base_count );
-		$updated = $current + 1;
-		update_option( $dnth_option_key, $updated, 'no' );
-		wp_send_json_success( array( 'count' => $updated ) );
-	}
-	wp_send_json_error();
-}
-
-$usage_count = (int) get_option( $dnth_option_key, $dnth_base_count );
-$usage_nonce = wp_create_nonce( 'dnth_usage_' . $dnth_tool_slug );
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'Strong Password & API Key Generator', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'Strong Password & API Key Generator', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -71,7 +50,7 @@ $schema_data = array(
 				'Cryptographically random password, passphrase, and API key generator',
 				'WordPress wp-config.php security salts generator',
 				'Customizable length, character pools, and prefix formats',
-				'Entropy and crack-time estimation with one-click copy or export',
+				'Entropy and crack-time estimation with one-click copy or export with zero server upload',
 			),
 		),
 		array(
@@ -126,20 +105,30 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-pk-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(225, 29, 72, 0.07), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(14, 165, 233, 0.08), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-pk-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-pk-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 22px;
-			padding: 28px;
-			box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-pk-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-pk-topbar {
@@ -150,7 +139,7 @@ $schema_data = array(
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-pk-pills {
 			display: flex;
@@ -162,30 +151,19 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 5px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #fff1f2;
 			border: 1px solid #fecdd3;
 			color: #be123c;
+			line-height: 1.2;
 		}
 		.dnth-pk-pill.is-blue {
-			background: #f0f9ff;
-			border-color: #bae6fd;
-			color: #0369a1;
-		}
-		.dnth-pk-pill.is-green {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
-		}
-		.dnth-usage-dot {
-			width: 7px;
-			height: 7px;
-			border-radius: 50%;
-			background: #10b981;
-			display: inline-block;
 		}
 		.dnth-pk-note {
 			font-size: 12.5px;
@@ -198,54 +176,85 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
-			background: #f8fafc;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 16px;
-			padding: 14px 18px;
+			border-radius: 18px;
+			padding: 14px 16px;
 			margin-bottom: 22px;
 		}
+		@media (max-width: 640px) {
+			.dnth-pk-bar {
+				padding: 12px;
+				border-radius: 14px;
+			}
+		}
 		.dnth-pk-modes {
-			display: inline-flex;
+			display: flex;
 			gap: 8px;
 			flex-wrap: wrap;
+			width: 100%;
+		}
+		@media (min-width: 720px) {
+			.dnth-pk-modes {
+				width: auto;
+			}
 		}
 		.dnth-pk-mode-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #334155;
-			padding: 7px 15px;
+			padding: 8px 15px;
+			min-height: 40px;
 			border-radius: 999px;
-			font-size: 12.8px;
+			font-size: 12.5px;
 			font-weight: 800;
 			cursor: pointer;
 			transition: all 0.15s ease;
 		}
-		.dnth-pk-mode-btn:hover {
+		@media (max-width: 640px) {
+			.dnth-pk-mode-btn {
+				flex: 1 1 calc(50% - 8px);
+				text-align: center;
+				padding: 8px 10px;
+			}
+		}
+		.dnth-pk-mode-btn:hover,
+		.dnth-pk-mode-btn:focus-visible {
 			border-color: #0284c7;
-			color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
+			outline: none;
 		}
 		.dnth-pk-mode-btn.is-active {
-			background: #0f172a;
+			background: linear-gradient(135deg, #0f172a 0%, #172554 100%);
 			border-color: #0f172a;
 			color: #ffffff;
+			box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
 		}
 		.dnth-pk-regen-btn {
 			appearance: none;
 			border: none;
-			background: #0284c7;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
-			padding: 8px 16px;
-			border-radius: 10px;
+			padding: 9px 18px;
+			min-height: 40px;
+			border-radius: 11px;
 			font-size: 13px;
 			font-weight: 700;
 			cursor: pointer;
-			transition: background 0.15s ease;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			transition: all 0.15s ease;
+		}
+		@media (max-width: 640px) {
+			.dnth-pk-regen-btn {
+				width: 100%;
+			}
 		}
 		.dnth-pk-regen-btn:hover {
-			background: #0369a1;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
 		}
 
 		/* Main Workspace */
@@ -258,33 +267,46 @@ $schema_data = array(
 		@media (max-width: 960px) {
 			.dnth-pk-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 
 		.dnth-pk-controls {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
+			border-radius: 20px;
 			padding: 20px;
 			display: flex;
 			flex-direction: column;
-			gap: 15px;
+			gap: 14px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-pk-controls {
+				padding: 15px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-pk-slider-row {
 			display: flex;
 			flex-direction: column;
-			gap: 7px;
+			gap: 8px;
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 14px;
+			padding: 13px 14px;
 		}
 		.dnth-pk-slider-top {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
+			gap: 8px;
 			font-size: 13px;
 			font-weight: 800;
 			color: #0f172a;
 		}
 		.dnth-pk-val-badge {
-			font-family: monospace;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 			font-size: 12px;
 			font-weight: 800;
 			background: #e0f2fe;
@@ -294,8 +316,33 @@ $schema_data = array(
 		}
 		.dnth-pk-range {
 			width: 100%;
+			max-width: 100%;
 			accent-color: #0284c7;
 			cursor: pointer;
+			min-height: 26px;
+		}
+		.dnth-pk-len-presets {
+			display: flex;
+			gap: 6px;
+			flex-wrap: wrap;
+		}
+		.dnth-pk-lpreset {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #f8fafc;
+			color: #334155;
+			padding: 5px 10px;
+			min-height: 30px;
+			border-radius: 8px;
+			font-size: 11.5px;
+			font-weight: 700;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			cursor: pointer;
+		}
+		.dnth-pk-lpreset:hover {
+			border-color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
 		}
 		.dnth-pk-checks {
 			display: grid;
@@ -303,7 +350,7 @@ $schema_data = array(
 			gap: 10px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
+			border-radius: 14px;
 			padding: 13px 14px;
 		}
 		@media (max-width: 520px) {
@@ -322,30 +369,35 @@ $schema_data = array(
 		}
 		.dnth-pk-check input {
 			accent-color: #0284c7;
-			width: 15px;
-			height: 15px;
+			width: 16px;
+			height: 16px;
+			flex-shrink: 0;
 			cursor: pointer;
 		}
 		.dnth-pk-field {
 			display: flex;
 			flex-direction: column;
 			gap: 6px;
+			min-width: 0;
 		}
 		.dnth-pk-field label {
-			font-size: 13px;
+			font-size: 12.5px;
 			font-weight: 800;
 			color: #0f172a;
 		}
 		.dnth-pk-input,
 		.dnth-pk-select {
 			width: 100%;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
 			height: 40px;
 			padding: 0 12px;
 			border-radius: 11px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
-			font-size: 13.5px;
+			font-size: 13px;
 			font-weight: 600;
 		}
 		.dnth-pk-input:focus,
@@ -367,18 +419,25 @@ $schema_data = array(
 
 		/* Results Panel */
 		.dnth-pk-results {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
+			border-radius: 20px;
 			padding: 20px;
 			display: flex;
 			flex-direction: column;
 			gap: 14px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-pk-results {
+				padding: 15px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-pk-strength-box {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			padding: 14px 16px;
 		}
 		.dnth-pk-strength-top {
@@ -414,7 +473,7 @@ $schema_data = array(
 		}
 		.dnth-pk-out-head h2 {
 			margin: 0;
-			font-size: 1.05rem;
+			font-size: 1.06rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -424,26 +483,39 @@ $schema_data = array(
 			gap: 8px;
 			flex-wrap: wrap;
 		}
+		@media (max-width: 480px) {
+			.dnth-pk-out-btns {
+				width: 100%;
+			}
+			.dnth-pk-copy-all,
+			.dnth-pk-dl-btn {
+				flex: 1 1 auto;
+				text-align: center;
+			}
+		}
 		.dnth-pk-copy-all {
-			padding: 8px 15px;
-			border-radius: 10px;
+			padding: 9px 15px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
-			transition: background 0.15s ease;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			transition: all 0.15s ease;
 		}
 		.dnth-pk-copy-all:hover {
-			background: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
 		}
 		.dnth-pk-copy-all.is-copied {
 			background: #15803d;
 		}
 		.dnth-pk-dl-btn {
 			padding: 8px 13px;
-			border-radius: 10px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #334155;
@@ -453,7 +525,8 @@ $schema_data = array(
 		}
 		.dnth-pk-dl-btn:hover {
 			border-color: #0284c7;
-			color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
 		}
 		.dnth-pk-list {
 			display: flex;
@@ -465,72 +538,85 @@ $schema_data = array(
 			align-items: center;
 			justify-content: space-between;
 			gap: 10px;
-			background: #ffffff;
-			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 10px 13px;
+			background: #0f172a;
+			border: 1px solid #1e293b;
+			border-radius: 13px;
+			padding: 11px 14px;
+			min-width: 0;
 		}
 		.dnth-pk-secret {
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-			font-size: 13px;
+			font-size: 12.8px;
 			font-weight: 700;
-			color: #0f172a;
+			color: #f8fafc;
 			word-break: break-all;
 			flex: 1;
+			min-width: 0;
 		}
 		.dnth-pk-item-copy {
 			appearance: none;
-			border: 1px solid #cbd5e1;
-			background: #f8fafc;
-			color: #0f172a;
-			padding: 5px 11px;
-			border-radius: 8px;
+			border: 1px solid #334155;
+			background: #1e293b;
+			color: #f8fafc;
+			padding: 6px 12px;
+			min-height: 34px;
+			border-radius: 9px;
 			font-size: 12px;
 			font-weight: 700;
 			cursor: pointer;
 			flex-shrink: 0;
 		}
 		.dnth-pk-item-copy:hover {
-			border-color: #0284c7;
-			color: #0284c7;
+			border-color: #38bdf8;
+			background: #0284c7;
+			color: #ffffff;
 		}
 		.dnth-pk-salts-area {
 			display: none;
 			width: 100%;
-			min-height: 220px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			min-height: 235px;
 			padding: 14px;
-			border-radius: 13px;
-			border: 1px solid #cbd5e1;
-			background: #ffffff;
-			color: #0f172a;
+			border-radius: 14px;
+			border: 1px solid #1e293b;
+			background: #0f172a;
+			color: #f8fafc;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 			font-size: 12px;
-			line-height: 1.6;
+			line-height: 1.65;
 			resize: vertical;
 		}
 
 		/* SEO Section Below Tool */
 		.dnth-pk-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-pk-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-pk-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-pk-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-pk-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -552,7 +638,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-pkfaq-list {
 			display: flex;
 			flex-direction: column;
@@ -560,7 +646,7 @@ $schema_data = array(
 		}
 		.dnth-pkfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -568,20 +654,27 @@ $schema_data = array(
 		.dnth-pkfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-pkfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-pkfaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-pkfaq-item summary::-webkit-details-marker {
 			display: none;
@@ -590,11 +683,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-pkfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #fff1f2;
 			color: #be123c;
 			display: inline-flex;
@@ -607,9 +701,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-pkfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -626,11 +720,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-pkfaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-pkfaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-pkfaq-answer p {
@@ -642,7 +736,7 @@ $schema_data = array(
 		.dnth-pkfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -659,9 +753,11 @@ $schema_data = array(
 		.dnth-pkfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -699,12 +795,8 @@ $schema_data = array(
 			<div class="dnth-pk-card">
 				<div class="dnth-pk-topbar">
 					<div class="dnth-pk-pills">
-						<span class="dnth-pk-pill"><?php esc_html_e( 'Web Crypto Generator', 'devnahian' ); ?></span>
+						<span class="dnth-pk-pill"><?php esc_html_e( 'Web Crypto Generator Pro', 'devnahian' ); ?></span>
 						<span class="dnth-pk-pill is-blue"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-pk-pill is-green" title="<?php esc_attr_e( 'Total passwords & API keys generated by visitors', 'devnahian' ); ?>">
-							<span class="dnth-usage-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-usage-counter"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
 					<span class="dnth-pk-note"><?php esc_html_e( 'Generated locally with crypto.getRandomValues()', 'devnahian' ); ?></span>
 				</div>
@@ -725,10 +817,16 @@ $schema_data = array(
 					<div class="dnth-pk-controls">
 						<div class="dnth-pk-slider-row" id="dnth-pk-len-wrap">
 							<div class="dnth-pk-slider-top">
-								<label for="dnth-pk-length" id="dnth-pk-len-title"><?php esc_html_e( 'Random Body Length', 'devnahian' ); ?></label>
+								<label for="dnth-pk-length" id="dnth-pk-len-title"><?php esc_html_e( 'Password Length', 'devnahian' ); ?></label>
 								<span class="dnth-pk-val-badge" id="dnth-pk-length-val">20</span>
 							</div>
 							<input type="range" id="dnth-pk-length" class="dnth-pk-range" min="8" max="64" step="1" value="20" />
+							<div class="dnth-pk-len-presets" id="dnth-pk-len-presets">
+								<button type="button" class="dnth-pk-lpreset" data-plen="16">16</button>
+								<button type="button" class="dnth-pk-lpreset" data-plen="24">24</button>
+								<button type="button" class="dnth-pk-lpreset" data-plen="32">32</button>
+								<button type="button" class="dnth-pk-lpreset" data-plen="48">48</button>
+							</div>
 						</div>
 
 						<!-- Password Character Options -->
@@ -762,11 +860,15 @@ $schema_data = array(
 								</select>
 							</div>
 							<div class="dnth-pk-field">
-								<label for="dnth-pk-phrase-num"><?php esc_html_e( 'Append Number', 'devnahian' ); ?></label>
-								<div class="dnth-pk-checks" style="padding:8px 11px;">
+								<label for="dnth-pk-phrase-num"><?php esc_html_e( 'Formatting Options', 'devnahian' ); ?></label>
+								<div class="dnth-pk-checks" style="padding:8px 11px;grid-template-columns:1fr;gap:6px;">
 									<label class="dnth-pk-check">
 										<input type="checkbox" id="dnth-pk-phrase-num" checked />
 										<span><?php esc_html_e( 'Add 2-digit suffix', 'devnahian' ); ?></span>
+									</label>
+									<label class="dnth-pk-check">
+										<input type="checkbox" id="dnth-pk-phrase-cap" />
+										<span><?php esc_html_e( 'Capitalize words', 'devnahian' ); ?></span>
 									</label>
 								</div>
 							</div>
@@ -776,7 +878,7 @@ $schema_data = array(
 						<div class="dnth-pk-row-2" id="dnth-pk-api-opts" style="display:none;">
 							<div class="dnth-pk-field">
 								<label for="dnth-pk-prefix"><?php esc_html_e( 'Key Prefix (Optional)', 'devnahian' ); ?></label>
-								<input type="text" id="dnth-pk-prefix" class="dnth-pk-input" value="dnth_live_" placeholder="e.g. sk_live_, api_" />
+								<input type="text" id="dnth-pk-prefix" class="dnth-pk-input" value="key_live_" placeholder="e.g. sk_live_, api_" />
 							</div>
 							<div class="dnth-pk-field">
 								<label for="dnth-pk-charset"><?php esc_html_e( 'Token Alphabet', 'devnahian' ); ?></label>
@@ -814,7 +916,7 @@ $schema_data = array(
 						<div class="dnth-pk-strength-box">
 							<div class="dnth-pk-strength-top">
 								<span id="dnth-pk-strength-label"><?php esc_html_e( 'Strength: Very Strong', 'devnahian' ); ?></span>
-								<span id="dnth-pk-entropy-label" class="dnth-pk-note">~131 bits • Est. crack time: Centuries</span>
+								<span id="dnth-pk-entropy-label" class="dnth-pk-note">~131 bits • Crack time: Centuries</span>
 							</div>
 							<div class="dnth-pk-meter">
 								<div class="dnth-pk-meter-fill" id="dnth-pk-meter-fill"></div>
@@ -822,7 +924,7 @@ $schema_data = array(
 						</div>
 
 						<div class="dnth-pk-out-head">
-							<h2 id="dnth-pk-out-title"><?php esc_html_e( 'Generated Keys / Passwords', 'devnahian' ); ?></h2>
+							<h2 id="dnth-pk-out-title"><?php esc_html_e( 'Generated Strong Passwords', 'devnahian' ); ?></h2>
 							<div class="dnth-pk-out-btns">
 								<button type="button" class="dnth-pk-copy-all" id="dnth-pk-copy-all">
 									<span id="dnth-pk-copy-all-label"><?php esc_html_e( 'Copy All', 'devnahian' ); ?></span>
@@ -947,7 +1049,7 @@ $schema_data = array(
 								<p><?php esc_html_e( 'Yes. If you need WordPress security configuration, custom development, or tailored browser utilities, reach out via the contact page.', 'devnahian' ); ?></p>
 								<div class="dnth-pkfaq-cta-box">
 									<span class="dnth-pkfaq-cta-text"><?php esc_html_e( 'Need WordPress security help, custom builds, or a tailored tool?', 'devnahian' ); ?></span>
-									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-pkfaq-cta-btn">
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
 										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
 										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
 									</a>
@@ -970,6 +1072,7 @@ $schema_data = array(
 			var lenTitle = document.getElementById('dnth-pk-len-title');
 			var lengthEl = document.getElementById('dnth-pk-length');
 			var lengthVal = document.getElementById('dnth-pk-length-val');
+			var lenPresetsWrap = document.getElementById('dnth-pk-len-presets');
 			var charChecksWrap = document.getElementById('dnth-pk-char-checks');
 			var phraseOptsWrap = document.getElementById('dnth-pk-phrase-opts');
 			var apiOptsWrap = document.getElementById('dnth-pk-api-opts');
@@ -982,6 +1085,7 @@ $schema_data = array(
 			var symbolsEl = document.getElementById('dnth-pk-symbols');
 			var sepEl = document.getElementById('dnth-pk-sep');
 			var phraseNumEl = document.getElementById('dnth-pk-phrase-num');
+			var phraseCapEl = document.getElementById('dnth-pk-phrase-cap');
 			var prefixEl = document.getElementById('dnth-pk-prefix');
 			var charsetEl = document.getElementById('dnth-pk-charset');
 			var countEl = document.getElementById('dnth-pk-count');
@@ -996,37 +1100,7 @@ $schema_data = array(
 			var copyAllBtn = document.getElementById('dnth-pk-copy-all');
 			var copyAllLabel = document.getElementById('dnth-pk-copy-all-label');
 			var dlBtn = document.getElementById('dnth-pk-dl-btn');
-			var usageCounterEl = document.getElementById('dnth-usage-counter');
 			var faqDetails = document.querySelectorAll('#dnth-pk-faq details.dnth-pkfaq-item');
-
-			var usageTrackedThisSession = false;
-			var trackingConfig = {
-				url: <?php echo wp_json_encode( $page_permalink ); ?>,
-				slug: <?php echo wp_json_encode( $dnth_tool_slug ); ?>,
-				nonce: <?php echo wp_json_encode( $usage_nonce ); ?>
-			};
-
-			function trackToolUsage() {
-				if (usageTrackedThisSession) return;
-				usageTrackedThisSession = true;
-
-				var formData = new URLSearchParams();
-				formData.append('dnth_track_tool_usage', trackingConfig.slug);
-				formData.append('nonce', trackingConfig.nonce);
-
-				fetch(trackingConfig.url, {
-					method: 'POST',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: formData.toString()
-				})
-				.then(function(res) { return res.json(); })
-				.then(function(data) {
-					if (data && data.success && data.data && data.data.count && usageCounterEl) {
-						usageCounterEl.textContent = Number(data.data.count).toLocaleString() + '+';
-					}
-				})
-				.catch(function() {});
-			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -1116,9 +1190,14 @@ $schema_data = array(
 			function generateSingleSecret(pool, len) {
 				if (activeMode === 'passphrase') {
 					var sep = sepEl ? sepEl.value : '-';
+					var cap = !!(phraseCapEl && phraseCapEl.checked);
 					var words = [];
 					for (var w = 0; w < len; w++) {
-						words.push(wordBank[randomIntBelow(wordBank.length)]);
+						var wrd = wordBank[randomIntBelow(wordBank.length)];
+						if (cap && wrd.length > 0) {
+							wrd = wrd.charAt(0).toUpperCase() + wrd.slice(1);
+						}
+						words.push(wrd);
 					}
 					var phrase = words.join(sep);
 					if (phraseNumEl && phraseNumEl.checked) {
@@ -1137,7 +1216,6 @@ $schema_data = array(
 					return pfx + body;
 				}
 
-				// Password mode: guarantee at least 1 char from each selected pool
 				var enabledPools = getEnabledPools();
 				var combined = enabledPools.join('');
 				var chars = [];
@@ -1149,7 +1227,6 @@ $schema_data = array(
 				while (chars.length < len) {
 					chars.push(combined.charAt(randomIntBelow(combined.length)));
 				}
-				// Fisher-Yates shuffle with Web Crypto
 				for (var j = chars.length - 1; j > 0; j--) {
 					var k = randomIntBelow(j + 1);
 					var tmp = chars[j];
@@ -1273,7 +1350,6 @@ $schema_data = array(
 
 			function copyTextToClipboard(text, onSuccess) {
 				if (!text) return;
-				trackToolUsage();
 
 				if (navigator.clipboard && navigator.clipboard.writeText) {
 					navigator.clipboard.writeText(text).then(onSuccess).catch(function() {
@@ -1293,6 +1369,7 @@ $schema_data = array(
 					btn.classList.add('is-active');
 
 					if (lenWrap) lenWrap.style.display = activeMode === 'wpsalts' ? 'none' : 'flex';
+					if (lenPresetsWrap) lenPresetsWrap.style.display = activeMode === 'passphrase' ? 'none' : 'flex';
 					if (charChecksWrap) charChecksWrap.style.display = activeMode === 'password' ? 'grid' : 'none';
 					if (phraseOptsWrap) phraseOptsWrap.style.display = activeMode === 'passphrase' ? 'grid' : 'none';
 					if (apiOptsWrap) apiOptsWrap.style.display = activeMode === 'apikey' ? 'grid' : 'none';
@@ -1329,14 +1406,22 @@ $schema_data = array(
 				});
 			});
 
-			if (regenBtn) {
-				regenBtn.addEventListener('click', function() {
-					trackToolUsage();
+			document.querySelectorAll('[data-plen]').forEach(function(pBtn) {
+				pBtn.addEventListener('click', function() {
+					if (!lengthEl) return;
+					var val = parseInt(pBtn.getAttribute('data-plen') || '20', 10) || 20;
+					var minV = parseInt(lengthEl.min, 10) || 8;
+					var maxV = parseInt(lengthEl.max, 10) || 64;
+					lengthEl.value = String(Math.max(minV, Math.min(maxV, val)));
 					regenerateBatch();
 				});
+			});
+
+			if (regenBtn) {
+				regenBtn.addEventListener('click', regenerateBatch);
 			}
 
-			[lengthEl, upperEl, lowerEl, digitsEl, symbolsEl, sepEl, phraseNumEl, prefixEl, charsetEl, countEl, excludeAmbEl].forEach(function(el) {
+			[lengthEl, upperEl, lowerEl, digitsEl, symbolsEl, sepEl, phraseNumEl, phraseCapEl, prefixEl, charsetEl, countEl, excludeAmbEl].forEach(function(el) {
 				if (!el) return;
 				var evt = (el.tagName === 'SELECT' || el.type === 'checkbox') ? 'change' : 'input';
 				el.addEventListener(evt, regenerateBatch);
@@ -1373,7 +1458,6 @@ $schema_data = array(
 				dlBtn.addEventListener('click', function() {
 					var joined = generatedItems.join('\n');
 					if (!joined) return;
-					trackToolUsage();
 					var fname = activeMode === 'wpsalts' ? 'wp-config-salts.php.txt' : (activeMode === 'apikey' ? 'generated-api-keys.txt' : 'generated-passwords.txt');
 					var blob = new Blob([joined + '\n'], { type: 'text/plain;charset=utf-8' });
 					var url = URL.createObjectURL(blob);
@@ -1383,7 +1467,7 @@ $schema_data = array(
 					document.body.appendChild(a);
 					a.click();
 					document.body.removeChild(a);
-					URL.revokeObjectURL(url);
+					setTimeout(function() { URL.revokeObjectURL(url); }, 1500);
 				});
 			}
 

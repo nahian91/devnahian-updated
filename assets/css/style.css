@@ -5310,3 +5310,41 @@ a.dnth-footer-contact-row:hover {
     border-radius: 10px;
     font-weight: 700;
 }
+
+/* 1. Status Badge & Eyebrow Labels (High Contrast on Light Mode) */
+[data-dnth-theme="light"] .dnth-status-badge,
+[data-dnth-theme="light"] .dnth-status-badge span,
+[data-dnth-theme="light"] .dnth-eyebrow,
+[data-dnth-theme="light"] #dnth-stack > span,
+[data-dnth-theme="light"] .dnth-stack-strip > span {
+	color: #0369a1 !important; /* Sky-700: >= 5.9:1 contrast on white/soft-sky */
+}
+
+/* 2. Code Window Comment Contrast (Dark Terminal Background) */
+.dnth-code-window .dnth-c-comment {
+	color: #94a3b8 !important; /* Slate-400: clear readable contrast on dark code block */
+}
+
+/* 3. WhatsApp Button High-Contrast Green */
+.dnth-btn.dnth-btn-wa {
+	background-color: #15803d !important; /* Green-700: >= 5.1:1 contrast with white text */
+	border-color: #15803d !important;
+	color: #ffffff !important;
+}
+.dnth-btn.dnth-btn-wa span {
+	color: #ffffff !important;
+}
+.dnth-btn.dnth-btn-wa:hover {
+	background-color: #166534 !important; /* Green-800 */
+	border-color: #166534 !important;
+}
+
+/* 4. Project Cards "Project Details ->" Link Contrast */
+[data-dnth-theme="light"] .dnth-project-card .dnth-project-link,
+.dnth-project-card .dnth-project-link {
+	color: #0369a1 !important; /* Sky-700: high contrast on white card */
+}
+[data-dnth-theme="light"] .dnth-project-card .dnth-project-link:hover,
+.dnth-project-card .dnth-project-link:hover {
+	color: #0f172a !important;
+}

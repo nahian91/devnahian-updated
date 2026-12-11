@@ -1,43 +1,22 @@
 <?php
 /**
  * Template Name: Tool - Freelance Rate & Website ROI Calculator
- * Description: Client-side Freelance Hourly Rate, Fixed Project Quote calculator and Website Conversion/Speed ROI estimator with multi-currency support, visual breakdown bars, live usage counter, 5-item single-open FAQ, contact CTA, copy/download summary, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side Freelance Hourly Rate, Fixed Project Quote calculator with customizable scope buffer, and Website Conversion/Speed ROI estimator with multi-currency support, visual breakdown bars, 5-item single-open FAQ, contact CTA, copy/download summary, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-/**
- * Self-contained Usage Counter Storage & Lightweight AJAX Handler
- */
-$dnth_tool_slug  = 'freelance_roi_calculator';
-$dnth_option_key = 'dnth_tool_usage_' . $dnth_tool_slug;
-$dnth_base_count = 2140;
-
-if ( false === get_option( $dnth_option_key ) ) {
-	add_option( $dnth_option_key, $dnth_base_count, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_track_tool_usage'] ) && $_POST['dnth_track_tool_usage'] === $dnth_tool_slug ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_usage_' . $dnth_tool_slug ) ) {
-		$current = (int) get_option( $dnth_option_key, $dnth_base_count );
-		$updated = $current + 1;
-		update_option( $dnth_option_key, $updated, 'no' );
-		wp_send_json_success( array( 'count' => $updated ) );
-	}
-	wp_send_json_error();
-}
-
-$usage_count = (int) get_option( $dnth_option_key, $dnth_base_count );
-$usage_nonce = wp_create_nonce( 'dnth_usage_' . $dnth_tool_slug );
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'Freelance Rate & Website ROI Calculator', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'Freelance Rate & Website ROI Calculator', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -68,10 +47,10 @@ $schema_data = array(
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'Freelance hourly rate and fixed-price project quote calculator',
-				'Website conversion and speed improvement ROI estimator',
+				'Freelance hourly rate and fixed-price project quote calculator with custom scope buffer',
+				'Website conversion and speed improvement ROI estimator with quick uplift presets',
 				'Multi-currency support (USD, EUR, GBP, BDT, INR)',
-				'Visual revenue breakdown and one-click summary export',
+				'Visual revenue breakdown and one-click summary export with zero server upload',
 			),
 		),
 		array(
@@ -126,20 +105,30 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-roi-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(16, 185, 129, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(14, 165, 233, 0.08), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-roi-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-roi-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 22px;
-			padding: 28px;
-			box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-roi-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-roi-topbar {
@@ -150,7 +139,7 @@ $schema_data = array(
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-roi-pills {
 			display: flex;
@@ -162,25 +151,19 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 5px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #ecfdf5;
 			border: 1px solid #a7f3d0;
 			color: #047857;
+			line-height: 1.2;
 		}
 		.dnth-roi-pill.is-blue {
 			background: #f0f9ff;
 			border-color: #bae6fd;
 			color: #0369a1;
-		}
-		.dnth-usage-dot {
-			width: 7px;
-			height: 7px;
-			border-radius: 50%;
-			background: #10b981;
-			display: inline-block;
 		}
 		.dnth-roi-note {
 			font-size: 12.5px;
@@ -195,48 +178,77 @@ $schema_data = array(
 			justify-content: space-between;
 			gap: 12px;
 			flex-wrap: wrap;
-			background: #f8fafc;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 16px;
-			padding: 14px 18px;
+			border-radius: 18px;
+			padding: 14px 16px;
 			margin-bottom: 22px;
 		}
+		@media (max-width: 640px) {
+			.dnth-roi-modebar {
+				padding: 12px;
+				border-radius: 14px;
+			}
+		}
 		.dnth-roi-modes {
-			display: inline-flex;
+			display: flex;
 			gap: 8px;
 			flex-wrap: wrap;
+			width: 100%;
+		}
+		@media (min-width: 680px) {
+			.dnth-roi-modes {
+				width: auto;
+			}
 		}
 		.dnth-roi-mode-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #334155;
-			padding: 7px 16px;
+			padding: 8px 16px;
+			min-height: 40px;
 			border-radius: 999px;
-			font-size: 13px;
+			font-size: 12.5px;
 			font-weight: 800;
 			cursor: pointer;
 			transition: all 0.15s ease;
 		}
-		.dnth-roi-mode-btn:hover {
+		@media (max-width: 640px) {
+			.dnth-roi-mode-btn {
+				flex: 1 1 auto;
+				text-align: center;
+				padding: 8px 12px;
+			}
+		}
+		.dnth-roi-mode-btn:hover,
+		.dnth-roi-mode-btn:focus-visible {
 			border-color: #0284c7;
 			color: #0284c7;
+			background: #f0f9ff;
+			outline: none;
 		}
 		.dnth-roi-mode-btn.is-active {
-			background: #0f172a;
+			background: linear-gradient(135deg, #0f172a 0%, #172554 100%);
 			border-color: #0f172a;
 			color: #ffffff;
+			box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
 		}
 		.dnth-roi-actions {
-			display: inline-flex;
+			display: flex;
 			align-items: center;
 			gap: 8px;
 			flex-wrap: wrap;
 		}
+		@media (max-width: 640px) {
+			.dnth-roi-actions {
+				width: 100%;
+			}
+		}
 		.dnth-roi-curr-select {
-			height: 34px;
+			height: 40px;
 			padding: 0 10px;
-			border-radius: 9px;
+			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
@@ -247,17 +259,19 @@ $schema_data = array(
 		.dnth-roi-copy-btn {
 			appearance: none;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
-			padding: 7px 14px;
-			border-radius: 9px;
+			padding: 9px 15px;
+			min-height: 40px;
+			border-radius: 11px;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
-			transition: background 0.15s ease;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			transition: all 0.15s ease;
 		}
 		.dnth-roi-copy-btn:hover {
-			background: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
 		}
 		.dnth-roi-copy-btn.is-copied {
 			background: #15803d;
@@ -267,51 +281,72 @@ $schema_data = array(
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #475569;
-			padding: 6px 13px;
-			border-radius: 9px;
+			padding: 8px 13px;
+			min-height: 40px;
+			border-radius: 11px;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
 		}
+		@media (max-width: 640px) {
+			.dnth-roi-copy-btn,
+			.dnth-roi-reset-btn {
+				flex: 1 1 auto;
+				text-align: center;
+			}
+		}
 		.dnth-roi-reset-btn:hover {
 			border-color: #0284c7;
-			color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
 		}
 
 		/* Grid Layout */
 		.dnth-roi-grid {
 			display: grid;
-			grid-template-columns: 1.1fr 1fr;
+			grid-template-columns: 1.08fr 1fr;
 			gap: 24px;
 			align-items: start;
 		}
 		@media (max-width: 960px) {
 			.dnth-roi-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 
 		.dnth-roi-form {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
+			border-radius: 20px;
 			padding: 20px;
 			display: flex;
 			flex-direction: column;
-			gap: 15px;
+			gap: 14px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-roi-form {
+				padding: 15px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-rfield {
 			display: flex;
 			flex-direction: column;
 			gap: 6px;
+			min-width: 0;
 		}
 		.dnth-rfield label {
-			font-size: 13px;
+			font-size: 12.5px;
 			font-weight: 800;
 			color: #0f172a;
 		}
 		.dnth-rinput {
 			width: 100%;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
 			height: 41px;
 			padding: 0 12px;
 			border-radius: 11px;
@@ -319,7 +354,8 @@ $schema_data = array(
 			background: #ffffff;
 			color: #0f172a;
 			font-size: 13.5px;
-			font-weight: 600;
+			font-weight: 700;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
 		.dnth-rinput:focus {
 			outline: none;
@@ -336,49 +372,87 @@ $schema_data = array(
 				grid-template-columns: 1fr;
 			}
 		}
+		.dnth-rpresets {
+			display: flex;
+			gap: 7px;
+			flex-wrap: wrap;
+		}
+		.dnth-rpreset-btn {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #334155;
+			padding: 6px 11px;
+			min-height: 34px;
+			border-radius: 999px;
+			font-size: 11.8px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-rpreset-btn:hover {
+			border-color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
+		}
 
 		/* Results Panel */
 		.dnth-roi-results {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
+			border-radius: 20px;
 			padding: 20px;
 			display: flex;
 			flex-direction: column;
 			gap: 14px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-roi-results {
+				padding: 15px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-roi-hero-stat {
-			background: #ffffff;
-			border: 1px solid #e2e8f0;
-			border-radius: 15px;
-			padding: 18px 20px;
+			background: linear-gradient(135deg, #0f172a 0%, #172554 100%);
+			border: 1px solid #1e293b;
+			border-radius: 16px;
+			padding: 20px;
+			box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
 		}
 		.dnth-roi-hero-label {
-			font-size: 12px;
+			font-size: 11.5px;
 			font-weight: 800;
 			text-transform: uppercase;
-			letter-spacing: 0.4px;
-			color: #64748b;
+			letter-spacing: 0.05em;
+			color: #93c5fd;
 			margin-bottom: 6px;
 		}
 		.dnth-roi-hero-val {
 			font-size: 34px;
-			font-weight: 800;
+			font-weight: 900;
 			line-height: 1.1;
-			color: #0284c7;
+			color: #ffffff;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			word-break: break-word;
+		}
+		@media (max-width: 480px) {
+			.dnth-roi-hero-val {
+				font-size: 28px;
+			}
 		}
 		.dnth-roi-hero-sub {
-			margin: 6px 0 0;
+			margin: 7px 0 0;
 			font-size: 13px;
 			font-weight: 600;
-			color: #475569;
+			color: #cbd5e1;
 		}
 
 		/* Visual Breakdown Bar */
 		.dnth-roi-bar-box {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 13px;
+			border-radius: 14px;
 			padding: 13px 16px;
 			display: flex;
 			flex-direction: column;
@@ -430,8 +504,9 @@ $schema_data = array(
 		.dnth-roi-mcard {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 13px;
+			border-radius: 14px;
 			padding: 14px 16px;
+			min-width: 0;
 		}
 		.dnth-roi-mcard span {
 			display: block;
@@ -445,6 +520,7 @@ $schema_data = array(
 			font-size: 17px;
 			font-weight: 800;
 			color: #0f172a;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
 		.dnth-roi-mcard strong.is-pos {
 			color: #15803d;
@@ -461,26 +537,32 @@ $schema_data = array(
 
 		/* SEO Section Below Tool */
 		.dnth-roi-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-roi-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-roi-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-roi-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-roi-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -502,7 +584,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-rfaq-list {
 			display: flex;
 			flex-direction: column;
@@ -510,7 +592,7 @@ $schema_data = array(
 		}
 		.dnth-rfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -518,20 +600,27 @@ $schema_data = array(
 		.dnth-rfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-rfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-rfaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-rfaq-item summary::-webkit-details-marker {
 			display: none;
@@ -540,11 +629,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-rfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #ecfdf5;
 			color: #047857;
 			display: inline-flex;
@@ -557,9 +647,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-rfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -576,11 +666,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-rfaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-rfaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-rfaq-answer p {
@@ -592,7 +682,7 @@ $schema_data = array(
 		.dnth-rfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -609,9 +699,11 @@ $schema_data = array(
 		.dnth-rfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -649,12 +741,8 @@ $schema_data = array(
 			<div class="dnth-roi-card">
 				<div class="dnth-roi-topbar">
 					<div class="dnth-roi-pills">
-						<span class="dnth-roi-pill"><?php esc_html_e( 'Rate & ROI Estimator', 'devnahian' ); ?></span>
+						<span class="dnth-roi-pill"><?php esc_html_e( 'Rate & ROI Estimator Pro', 'devnahian' ); ?></span>
 						<span class="dnth-roi-pill is-blue"><?php esc_html_e( '100% Client-Side • Instant Math', 'devnahian' ); ?></span>
-						<span class="dnth-roi-pill" title="<?php esc_attr_e( 'Total rate & ROI estimates run by visitors', 'devnahian' ); ?>">
-							<span class="dnth-usage-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-usage-counter"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
 					<span class="dnth-roi-note"><?php esc_html_e( 'Planning estimates only — not financial or tax advice', 'devnahian' ); ?></span>
 				</div>
@@ -713,8 +801,23 @@ $schema_data = array(
 								<input type="number" id="dnth-fr-hours" class="dnth-rinput" min="1" max="80" step="1" value="25" />
 							</div>
 							<div class="dnth-rfield">
-								<label for="dnth-fr-proj-hrs"><?php esc_html_e( 'Est. Project Hours (For Quote)', 'devnahian' ); ?></label>
+								<label for="dnth-fr-proj-hrs"><?php esc_html_e( 'Est. Project Hours', 'devnahian' ); ?></label>
 								<input type="number" id="dnth-fr-proj-hrs" class="dnth-rinput" min="1" max="2000" step="1" value="40" />
+							</div>
+						</div>
+
+						<div class="dnth-rrow-2">
+							<div class="dnth-rfield">
+								<label for="dnth-fr-buffer"><?php esc_html_e( 'Fixed-Scope Risk Buffer (%)', 'devnahian' ); ?></label>
+								<input type="number" id="dnth-fr-buffer" class="dnth-rinput" min="0" max="50" step="5" value="20" />
+							</div>
+							<div class="dnth-rfield">
+								<label><?php esc_html_e( 'Quick Project Scope', 'devnahian' ); ?></label>
+								<div class="dnth-rpresets">
+									<button type="button" class="dnth-rpreset-btn" data-phrs="15">Landing (15h)</button>
+									<button type="button" class="dnth-rpreset-btn" data-phrs="40">Site (40h)</button>
+									<button type="button" class="dnth-rpreset-btn" data-phrs="100">App (100h)</button>
+								</div>
 							</div>
 						</div>
 					</div>
@@ -740,6 +843,15 @@ $schema_data = array(
 							<div class="dnth-rfield">
 								<label for="dnth-wr-new-cr"><?php esc_html_e( 'Target Conversion Rate (%)', 'devnahian' ); ?></label>
 								<input type="number" id="dnth-wr-new-cr" class="dnth-rinput" min="0" max="100" step="0.1" value="2.5" />
+							</div>
+						</div>
+
+						<div class="dnth-rfield">
+							<label><?php esc_html_e( 'Quick Conversion Uplift Presets', 'devnahian' ); ?></label>
+							<div class="dnth-rpresets">
+								<button type="button" class="dnth-rpreset-btn" data-uplift="0.4">+0.4% Conservative</button>
+								<button type="button" class="dnth-rpreset-btn" data-uplift="0.8">+0.8% Moderate</button>
+								<button type="button" class="dnth-rpreset-btn" data-uplift="1.5">+1.5% High Impact</button>
 							</div>
 						</div>
 
@@ -779,7 +891,7 @@ $schema_data = array(
 						<h2><?php esc_html_e( 'How to Price Freelance Work & Estimate ROI', 'devnahian' ); ?></h2>
 						<ol>
 							<li><strong><?php esc_html_e( 'Count Realistic Billable Hours:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Most freelancers spend part of each week on sales, admin, and non-billable tasks—20 to 30 billable hours per week is a common planning benchmark.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Include Expenses, Taxes & Scope Buffer:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Software, hosting, equipment, and tax buffers come out of gross revenue before your personal take-home pay, while fixed quotes benefit from a 20% buffer.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Include Expenses, Taxes & Scope Buffer:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Software, hosting, equipment, and tax buffers come out of gross revenue before your personal take-home pay, while fixed quotes benefit from a custom risk buffer.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Model Conservative Website Gains:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Test realistic conversion rate improvements alongside your project investment to check payback time.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
@@ -907,7 +1019,6 @@ $schema_data = array(
 			var copyLabel = document.getElementById('dnth-roi-copy-label');
 			var dlBtn = document.getElementById('dnth-roi-dl');
 			var resetBtn = document.getElementById('dnth-roi-reset');
-			var usageCounterEl = document.getElementById('dnth-usage-counter');
 
 			var heroLabel = document.getElementById('dnth-res-hero-label');
 			var heroVal = document.getElementById('dnth-res-hero-val');
@@ -917,34 +1028,22 @@ $schema_data = array(
 			var metricsGrid = document.getElementById('dnth-res-metrics');
 			var faqDetails = document.querySelectorAll('#dnth-roi-faq details.dnth-rfaq-item');
 
-			var usageTrackedThisSession = false;
-			var trackingConfig = {
-				url: <?php echo wp_json_encode( $page_permalink ); ?>,
-				slug: <?php echo wp_json_encode( $dnth_tool_slug ); ?>,
-				nonce: <?php echo wp_json_encode( $usage_nonce ); ?>
-			};
+			var frIncome = document.getElementById('dnth-fr-income');
+			var frExpenses = document.getElementById('dnth-fr-expenses');
+			var frTax = document.getElementById('dnth-fr-tax');
+			var frWeeks = document.getElementById('dnth-fr-weeks');
+			var frHours = document.getElementById('dnth-fr-hours');
+			var frProjHrs = document.getElementById('dnth-fr-proj-hrs');
+			var frBuffer = document.getElementById('dnth-fr-buffer');
 
-			function trackToolUsage() {
-				if (usageTrackedThisSession) return;
-				usageTrackedThisSession = true;
+			var wrVisitors = document.getElementById('dnth-wr-visitors');
+			var wrValue = document.getElementById('dnth-wr-value');
+			var wrCurrCr = document.getElementById('dnth-wr-curr-cr');
+			var wrNewCr = document.getElementById('dnth-wr-new-cr');
+			var wrCost = document.getElementById('dnth-wr-cost');
 
-				var formData = new URLSearchParams();
-				formData.append('dnth_track_tool_usage', trackingConfig.slug);
-				formData.append('nonce', trackingConfig.nonce);
-
-				fetch(trackingConfig.url, {
-					method: 'POST',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: formData.toString()
-				})
-				.then(function(res) { return res.json(); })
-				.then(function(data) {
-					if (data && data.success && data.data && data.data.count && usageCounterEl) {
-						usageCounterEl.textContent = Number(data.data.count).toLocaleString() + '+';
-					}
-				})
-				.catch(function() {});
-			}
+			var activeMode = 'rate';
+			var latestSummaryText = '';
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -957,22 +1056,6 @@ $schema_data = array(
 					}
 				});
 			});
-
-			var frIncome = document.getElementById('dnth-fr-income');
-			var frExpenses = document.getElementById('dnth-fr-expenses');
-			var frTax = document.getElementById('dnth-fr-tax');
-			var frWeeks = document.getElementById('dnth-fr-weeks');
-			var frHours = document.getElementById('dnth-fr-hours');
-			var frProjHrs = document.getElementById('dnth-fr-proj-hrs');
-
-			var wrVisitors = document.getElementById('dnth-wr-visitors');
-			var wrValue = document.getElementById('dnth-wr-value');
-			var wrCurrCr = document.getElementById('dnth-wr-curr-cr');
-			var wrNewCr = document.getElementById('dnth-wr-new-cr');
-			var wrCost = document.getElementById('dnth-wr-cost');
-
-			var activeMode = 'rate';
-			var latestSummaryText = '';
 
 			function getCurr() {
 				return currencySelect ? currencySelect.value : '$';
@@ -998,14 +1081,14 @@ $schema_data = array(
 				var weeks = Math.max(1, num(frWeeks));
 				var hours = Math.max(1, num(frHours));
 				var projHrs = Math.max(1, num(frProjHrs));
+				var bufPct = Math.min(50, num(frBuffer));
 
 				var netAfterTaxFactor = Math.max(0.25, 1 - (taxPct / 100));
 				var grossNeeded = ((income + expenses) / netAfterTaxFactor);
-				var taxAmount = Math.max(0, grossNeeded - income - expenses);
 				var totalHours = weeks * hours;
 				var hourly = totalHours > 0 ? (grossNeeded / totalHours) : 0;
 				var dayRate = hourly * 8;
-				var fixedQuote = hourly * projHrs * 1.20; // Includes 20% fixed-scope risk buffer
+				var fixedQuote = hourly * projHrs * (1 + (bufPct / 100));
 
 				if (heroLabel) heroLabel.textContent = 'Recommended Hourly Rate';
 				if (heroVal) heroVal.textContent = fmtMoney(hourly) + '/hr';
@@ -1018,18 +1101,18 @@ $schema_data = array(
 
 					barTrack.innerHTML =
 						'<div class="dnth-roi-bar-seg" style="width:' + incPct + '%;background:#10b981;"></div>' +
-						'<div class="dnth-roi-bar-seg" style="width:' + expPct + '%;background:#0284c7;"></div>' +
+						'<div class="dnth-roi-bar-seg" style="width:' + expPct + '%;background:#38bdf8;"></div>' +
 						'<div class="dnth-roi-bar-seg" style="width:' + txPct + '%;background:#f59e0b;"></div>';
 
 					barLegend.innerHTML =
 						'<span class="dnth-legend-item"><span class="dnth-legend-dot" style="background:#10b981;"></span>Take-Home (' + incPct + '%)</span>' +
-						'<span class="dnth-legend-item"><span class="dnth-legend-dot" style="background:#0284c7;"></span>Overhead (' + expPct + '%)</span>' +
+						'<span class="dnth-legend-item"><span class="dnth-legend-dot" style="background:#38bdf8;"></span>Overhead (' + expPct + '%)</span>' +
 						'<span class="dnth-legend-item"><span class="dnth-legend-dot" style="background:#f59e0b;"></span>Tax Reserve (' + txPct + '%)</span>';
 				}
 
 				if (metricsGrid) {
 					metricsGrid.innerHTML = [
-						'<div class="dnth-roi-mcard"><span>Fixed Project Quote (' + projHrs + 'h +20%)</span><strong class="is-pos">' + fmtMoney(fixedQuote) + '</strong></div>',
+						'<div class="dnth-roi-mcard"><span>Fixed Project Quote (' + projHrs + 'h +' + bufPct + '%)</span><strong class="is-pos">' + fmtMoney(fixedQuote) + '</strong></div>',
 						'<div class="dnth-roi-mcard"><span>Estimated Day Rate (8h)</span><strong>' + fmtMoney(dayRate) + '</strong></div>',
 						'<div class="dnth-roi-mcard"><span>Gross Revenue Needed / Yr</span><strong>' + fmtMoney(grossNeeded) + '</strong></div>',
 						'<div class="dnth-roi-mcard"><span>Annual Billable Hours</span><strong>' + totalHours.toLocaleString() + ' hrs</strong></div>'
@@ -1039,7 +1122,7 @@ $schema_data = array(
 				latestSummaryText = [
 					'Freelance Rate & Project Quote Estimate',
 					'Recommended Hourly Rate: ' + fmtMoney(hourly) + '/hr',
-					'Fixed Project Quote (' + projHrs + 'h + 20% buffer): ' + fmtMoney(fixedQuote),
+					'Fixed Project Quote (' + projHrs + 'h + ' + bufPct + '% buffer): ' + fmtMoney(fixedQuote),
 					'Estimated Day Rate (8h): ' + fmtMoney(dayRate),
 					'Gross Revenue Needed / Yr: ' + fmtMoney(grossNeeded),
 					'Annual Billable Hours: ' + totalHours.toLocaleString() + ' hrs'
@@ -1056,6 +1139,7 @@ $schema_data = array(
 				var baseConv = visitors * (currCr / 100);
 				var targetConv = visitors * (newCr / 100);
 				var extraConv = Math.max(0, targetConv - baseConv);
+				var baseMonthlyRev = baseConv * avgVal;
 				var extraMonthlyRev = extraConv * avgVal;
 				var extraAnnualRev = extraMonthlyRev * 12;
 				var netFirstYear = extraAnnualRev - cost;
@@ -1066,7 +1150,7 @@ $schema_data = array(
 
 				if (heroLabel) heroLabel.textContent = 'Estimated Added Monthly Revenue';
 				if (heroVal) heroVal.textContent = '+' + fmtMoney(extraMonthlyRev) + '/mo';
-				if (heroSub) heroSub.textContent = '+' + extraConv.toFixed(1) + ' extra conversions/mo at ' + fmtMoney(avgVal) + ' avg value.';
+				if (heroSub) heroSub.textContent = '+' + extraConv.toFixed(1) + ' extra conversions/mo (baseline ' + fmtMoney(baseMonthlyRev) + '/mo).';
 
 				if (barTrack && barLegend) {
 					var totalBar = Math.max(1, extraAnnualRev + cost);
@@ -1093,6 +1177,7 @@ $schema_data = array(
 
 				latestSummaryText = [
 					'Website ROI Estimate',
+					'Current Monthly Baseline: ' + fmtMoney(baseMonthlyRev) + '/mo',
 					'Added Monthly Revenue: +' + fmtMoney(extraMonthlyRev) + '/mo',
 					'Added Annual Revenue: +' + fmtMoney(extraAnnualRev),
 					'1st-Year Net After Cost: ' + fmtMoney(netFirstYear),
@@ -1116,15 +1201,33 @@ $schema_data = array(
 					btn.classList.add('is-active');
 					if (formRate) formRate.style.display = activeMode === 'rate' ? 'flex' : 'none';
 					if (formRoi) formRoi.style.display = activeMode === 'roi' ? 'flex' : 'none';
-					trackToolUsage();
 					updateCalculator();
+				});
+			});
+
+			document.querySelectorAll('[data-phrs]').forEach(function(btn) {
+				btn.addEventListener('click', function() {
+					if (frProjHrs) {
+						frProjHrs.value = btn.getAttribute('data-phrs') || '40';
+						updateCalculator();
+					}
+				});
+			});
+
+			document.querySelectorAll('[data-uplift]').forEach(function(btn) {
+				btn.addEventListener('click', function() {
+					var delta = parseFloat(btn.getAttribute('data-uplift') || '0') || 0;
+					var base = num(wrCurrCr);
+					if (wrNewCr) {
+						wrNewCr.value = String(Math.min(100, Math.round((base + delta) * 10) / 10));
+						updateCalculator();
+					}
 				});
 			});
 
 			if (copyBtn) {
 				copyBtn.addEventListener('click', function() {
 					if (!latestSummaryText) return;
-					trackToolUsage();
 
 					var onCopied = function() {
 						copyBtn.classList.add('is-copied');
@@ -1160,7 +1263,6 @@ $schema_data = array(
 			if (dlBtn) {
 				dlBtn.addEventListener('click', function() {
 					if (!latestSummaryText) return;
-					trackToolUsage();
 					var blob = new Blob([latestSummaryText], { type: 'text/plain;charset=utf-8' });
 					var url = URL.createObjectURL(blob);
 					var a = document.createElement('a');
@@ -1181,6 +1283,7 @@ $schema_data = array(
 					if (frWeeks) frWeeks.value = '46';
 					if (frHours) frHours.value = '25';
 					if (frProjHrs) frProjHrs.value = '40';
+					if (frBuffer) frBuffer.value = '20';
 
 					if (wrVisitors) wrVisitors.value = '15000';
 					if (wrValue) wrValue.value = '120';
@@ -1196,7 +1299,7 @@ $schema_data = array(
 				currencySelect.addEventListener('change', updateCalculator);
 			}
 
-			[frIncome, frExpenses, frTax, frWeeks, frHours, frProjHrs, wrVisitors, wrValue, wrCurrCr, wrNewCr, wrCost].forEach(function(el) {
+			[frIncome, frExpenses, frTax, frWeeks, frHours, frProjHrs, frBuffer, wrVisitors, wrValue, wrCurrCr, wrNewCr, wrCost].forEach(function(el) {
 				if (el) el.addEventListener('input', updateCalculator);
 			});
 

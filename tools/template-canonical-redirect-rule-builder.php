@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - Canonical & Redirect Rule Builder
- * Description: Client-side canonical link tag and 301 redirect rule builder for HTML head, WordPress functions.php, and Apache .htaccess with one-click copy, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side canonical link tag and 301 redirect rule builder for HTML head, WordPress hooks, Apache .htaccess, and Nginx with one-click copy, mobile-first UI, accordion FAQ, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_crb_slug   = 'canonical_redirect_rule_builder';
-$dnth_crb_option = 'dnth_tool_usage_' . $dnth_crb_slug;
-$dnth_crb_base   = 2540;
-
-if ( false === get_option( $dnth_crb_option ) ) {
-	add_option( $dnth_crb_option, $dnth_crb_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_crb_usage'] ) && '1' === $_POST['dnth_bump_crb_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_crb_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_crb_option, $dnth_crb_base );
-		if ( $current < $dnth_crb_base ) {
-			$current = $dnth_crb_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_crb_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'Canonical & Redirect Rule Builder', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'Canonical & Redirect Rule Builder', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,8 +30,7 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$server_crb_count = max( $dnth_crb_base, (int) get_option( $dnth_crb_option, $dnth_crb_base ) );
-$crb_usage_nonce  = wp_create_nonce( 'dnth_crb_usage_nonce' );
+$site_home_url    = trailingslashit( home_url( '/' ) );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -71,9 +48,9 @@ $schema_data = array(
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'Generates rel="canonical" link tags for HTML head',
+				'Generates rel="canonical" link tags and WordPress wp_head snippets',
 				'Generates WordPress 301 redirect PHP snippets via template_redirect',
-				'Generates Apache .htaccess Redirect 301 rules',
+				'Generates Apache .htaccess Redirect 301 and Nginx return 301 rules',
 				'Zero server upload browser-only canonical and redirect builder',
 			),
 		),
@@ -98,10 +75,10 @@ $schema_data = array(
 				),
 				array(
 					'@type'          => 'Question',
-					'name'           => 'Can I generate both WordPress PHP and .htaccess 301 rules?',
+					'name'           => 'Can I generate WordPress PHP, .htaccess, and Nginx 301 rules?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Yes. In 301 Redirect Rule mode you can pick WordPress PHP (template_redirect) or Apache .htaccess Redirect 301.',
+						'text'  => 'Yes. In 301 Redirect Rule mode you can pick WordPress PHP (template_redirect), Apache .htaccess Redirect 301, or Nginx return 301.',
 					),
 				),
 				array(
@@ -109,7 +86,7 @@ $schema_data = array(
 					'name'           => 'Are my URLs or redirect rules stored on this server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. Rule generation runs locally inside your browser; only an anonymous usage counter increments when you copy.',
+						'text'  => 'No. Rule generation runs locally inside your browser with zero server upload.',
 					),
 				),
 				array(
@@ -117,7 +94,7 @@ $schema_data = array(
 					'name'           => 'Can I request technical SEO or WordPress redirect setup help?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Yes. If you need custom WordPress architecture, migrations, or web tools, reach out via the contact page.',
+						'text'  => 'Yes. Reach out through the contact page for custom WordPress architecture, migrations, or web tools.',
 					),
 				),
 			),
@@ -129,31 +106,41 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-crb-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(14, 165, 233, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(16, 185, 129, 0.07), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-crb-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-crb-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-crb-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-crb-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-crb-pills {
 			display: flex;
@@ -165,25 +152,19 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #f0f9ff;
 			border: 1px solid #bae6fd;
 			color: #0369a1;
+			line-height: 1.2;
 		}
 		.dnth-crb-pill.is-green {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
-		}
-		.dnth-crb-dot {
-			width: 8px;
-			height: 8px;
-			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
 		}
 		.dnth-crb-note {
 			font-size: 12.5px;
@@ -198,37 +179,63 @@ $schema_data = array(
 			justify-content: space-between;
 			gap: 12px;
 			flex-wrap: wrap;
-			background: #f8fafc;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 16px;
-			padding: 14px 18px;
+			border-radius: 18px;
+			padding: 14px 16px;
 			margin-bottom: 22px;
 		}
+		@media (max-width: 640px) {
+			.dnth-crb-bar {
+				padding: 12px;
+				border-radius: 14px;
+			}
+		}
 		.dnth-crb-modes {
-			display: inline-flex;
+			display: flex;
 			gap: 8px;
 			flex-wrap: wrap;
+			width: 100%;
+		}
+		@media (min-width: 641px) {
+			.dnth-crb-modes {
+				width: auto;
+			}
 		}
 		.dnth-crb-mode-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
-			padding: 7px 15px;
+			padding: 8px 16px;
+			min-height: 40px;
 			border-radius: 999px;
 			font-size: 12.5px;
 			font-weight: 800;
 			cursor: pointer;
 			transition: all 0.15s ease;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
 		}
-		.dnth-crb-mode-btn:hover {
+		@media (max-width: 640px) {
+			.dnth-crb-mode-btn {
+				flex: 1 1 auto;
+				padding: 8px 12px;
+			}
+		}
+		.dnth-crb-mode-btn:hover,
+		.dnth-crb-mode-btn:focus-visible {
 			border-color: #0284c7;
 			color: #0284c7;
+			background: #f0f9ff;
+			outline: none;
 		}
 		.dnth-crb-mode-btn.is-active {
-			background: #0f172a;
+			background: linear-gradient(135deg, #0f172a 0%, #172554 100%);
 			border-color: #0f172a;
 			color: #ffffff;
+			box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
 		}
 
 		/* Grid */
@@ -236,118 +243,164 @@ $schema_data = array(
 			display: grid;
 			grid-template-columns: 1fr 1.15fr;
 			gap: 24px;
-			align-items: start;
+			align-items: stretch;
 		}
 		@media (max-width: 960px) {
 			.dnth-crb-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 		.dnth-crb-panel {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 20px;
+			border-radius: 20px;
+			padding: 22px;
 			display: flex;
 			flex-direction: column;
-			gap: 13px;
+			gap: 14px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-crb-panel {
+				padding: 15px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-crb-panel h2 {
 			margin: 0;
-			font-size: 1.06rem;
+			font-size: 1.08rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
 		.dnth-crb-field {
 			display: flex;
 			flex-direction: column;
-			gap: 5px;
+			gap: 6px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 10px 12px;
+			border-radius: 14px;
+			padding: 12px 14px;
+			min-width: 0;
+			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
 		.dnth-crb-field label {
-			font-size: 12px;
+			font-size: 12.5px;
 			font-weight: 800;
 			color: #0f172a;
 		}
 		.dnth-crb-input,
 		.dnth-crb-select {
 			width: 100%;
-			height: 35px;
-			padding: 0 10px;
-			border-radius: 8px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			height: 42px;
+			padding: 0 12px;
+			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
 			color: #0f172a;
-			font-size: 12.8px;
+			font-size: 13px;
 			font-weight: 600;
+			transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 		}
 		.dnth-crb-input:focus,
 		.dnth-crb-select:focus {
 			outline: none;
 			background: #ffffff;
 			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 		}
 		.dnth-crb-out-head {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
 			gap: 10px;
+			flex-wrap: wrap;
 		}
 		.dnth-crb-copy {
-			padding: 8px 15px;
-			border-radius: 10px;
+			padding: 9px 15px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			transition: all 0.15s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-crb-copy {
+				width: 100%;
+			}
 		}
 		.dnth-crb-copy:hover {
-			background: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
+			transform: translateY(-1px);
 		}
 		.dnth-crb-copy.is-copied {
 			background: #15803d;
 		}
 		.dnth-crb-code {
 			width: 100%;
-			min-height: 240px;
-			padding: 14px;
-			border-radius: 13px;
-			border: 1px solid #cbd5e1;
-			background: #ffffff;
-			color: #0f172a;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			min-height: 250px;
+			padding: 15px;
+			border-radius: 14px;
+			border: 1px solid #1e293b;
+			background: #0f172a;
+			color: #f8fafc;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-			font-size: 12.2px;
-			line-height: 1.62;
+			font-size: 12.5px;
+			line-height: 1.65;
 			resize: vertical;
+		}
+		@media (max-width: 640px) {
+			.dnth-crb-code {
+				min-height: 205px;
+				padding: 13px;
+				font-size: 12px;
+			}
+		}
+		.dnth-crb-code:focus {
+			outline: none;
+			border-color: #38bdf8;
+			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
 		}
 
 		/* SEO & FAQ */
 		.dnth-crb-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-crb-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-crb-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-crb-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-crb-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -369,7 +422,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-crfaq-list {
 			display: flex;
 			flex-direction: column;
@@ -377,7 +430,7 @@ $schema_data = array(
 		}
 		.dnth-crfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -385,20 +438,27 @@ $schema_data = array(
 		.dnth-crfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-crfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-crfaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-crfaq-item summary::-webkit-details-marker {
 			display: none;
@@ -407,11 +467,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-crfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #f0f9ff;
 			color: #0369a1;
 			display: inline-flex;
@@ -424,9 +485,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-crfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -443,11 +504,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-crfaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-crfaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-crfaq-answer p {
@@ -459,7 +520,7 @@ $schema_data = array(
 		.dnth-crfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -476,9 +537,11 @@ $schema_data = array(
 		.dnth-crfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -507,7 +570,7 @@ $schema_data = array(
 				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
 			</nav>
 			<h1><?php echo esc_html( $display_title ); ?></h1>
-			<p><?php esc_html_e( 'Generate clean canonical link tags and 301 redirect rules for HTML, WordPress, or .htaccess locally in your browser.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Generate clean canonical link tags and 301 redirect rules for HTML, WordPress, .htaccess, or Nginx locally in your browser.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
@@ -516,23 +579,19 @@ $schema_data = array(
 			<div class="dnth-crb-card">
 				<div class="dnth-crb-topbar">
 					<div class="dnth-crb-pills">
-						<span class="dnth-crb-pill"><?php esc_html_e( 'Canonical & 301 Redirects', 'devnahian' ); ?></span>
+						<span class="dnth-crb-pill"><?php esc_html_e( 'Canonical & 301 Redirects Pro', 'devnahian' ); ?></span>
 						<span class="dnth-crb-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-crb-pill is-green" title="<?php esc_attr_e( 'Total rules copied', 'devnahian' ); ?>">
-							<span class="dnth-crb-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-crb-usage-num"><?php echo esc_html( number_format_i18n( $server_crb_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
-					<span class="dnth-crb-note"><?php esc_html_e( 'HTML head, WordPress PHP & .htaccess', 'devnahian' ); ?></span>
+					<span class="dnth-crb-note"><?php esc_html_e( 'HTML head, WordPress PHP, .htaccess & Nginx', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Mode Bar -->
 				<div class="dnth-crb-bar">
 					<div class="dnth-crb-modes" role="group" aria-label="<?php esc_attr_e( 'Rule mode', 'devnahian' ); ?>">
-						<button type="button" class="dnth-crb-mode-btn is-active" data-rmode="canonical">Canonical Tag</button>
-						<button type="button" class="dnth-crb-mode-btn" data-rmode="redirect">301 Redirect Rule</button>
+						<button type="button" class="dnth-crb-mode-btn is-active" data-rmode="canonical"><?php esc_html_e( 'Canonical Tag', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-crb-mode-btn" data-rmode="redirect"><?php esc_html_e( '301 Redirect Rule', 'devnahian' ); ?></button>
 					</div>
-					<span class="dnth-crb-note" id="dnth-r-mode-note"><?php esc_html_e( 'HTML canonical link tag for preferred URLs', 'devnahian' ); ?></span>
+					<span class="dnth-crb-note" id="dnth-r-mode-note"><?php esc_html_e( 'Canonical link tag or WordPress hook', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Workspace -->
@@ -540,10 +599,19 @@ $schema_data = array(
 					<div class="dnth-crb-panel">
 						<h2><?php esc_html_e( 'URL & Target Inputs', 'devnahian' ); ?></h2>
 
-						<!-- Canonical Input -->
-						<div id="dnth-r-can-box" class="dnth-crb-field">
-							<label for="dnth-r-can-url"><?php esc_html_e( 'Preferred Canonical URL', 'devnahian' ); ?></label>
-							<input type="text" id="dnth-r-can-url" class="dnth-crb-input" value="https://devnahian.com/sample-page/" />
+						<!-- Canonical Inputs -->
+						<div id="dnth-r-can-box" style="display:flex;flex-direction:column;gap:12px;">
+							<div class="dnth-crb-field">
+								<label for="dnth-r-can-url"><?php esc_html_e( 'Preferred Canonical URL', 'devnahian' ); ?></label>
+								<input type="text" id="dnth-r-can-url" class="dnth-crb-input" value="<?php echo esc_attr( $site_home_url . 'sample-page/' ); ?>" />
+							</div>
+							<div class="dnth-crb-field">
+								<label for="dnth-r-can-fmt"><?php esc_html_e( 'Output Format', 'devnahian' ); ?></label>
+								<select id="dnth-r-can-fmt" class="dnth-crb-select">
+									<option value="html" selected><?php esc_html_e( 'HTML Head (<link rel="canonical">)', 'devnahian' ); ?></option>
+									<option value="wp_head"><?php esc_html_e( 'WordPress PHP (wp_head hook)', 'devnahian' ); ?></option>
+								</select>
+							</div>
 						</div>
 
 						<!-- Redirect Inputs -->
@@ -554,13 +622,14 @@ $schema_data = array(
 							</div>
 							<div class="dnth-crb-field">
 								<label for="dnth-r-to"><?php esc_html_e( 'New Target URL', 'devnahian' ); ?></label>
-								<input type="text" id="dnth-r-to" class="dnth-crb-input" value="https://devnahian.com/new-page/" />
+								<input type="text" id="dnth-r-to" class="dnth-crb-input" value="<?php echo esc_attr( $site_home_url . 'new-page/' ); ?>" />
 							</div>
 							<div class="dnth-crb-field">
 								<label for="dnth-r-target"><?php esc_html_e( 'Output Format', 'devnahian' ); ?></label>
 								<select id="dnth-r-target" class="dnth-crb-select">
-									<option value="wp">WordPress PHP (template_redirect)</option>
-									<option value="htaccess">Apache .htaccess (Redirect 301)</option>
+									<option value="wp"><?php esc_html_e( 'WordPress PHP (template_redirect)', 'devnahian' ); ?></option>
+									<option value="htaccess"><?php esc_html_e( 'Apache .htaccess (Redirect 301)', 'devnahian' ); ?></option>
+									<option value="nginx"><?php esc_html_e( 'Nginx (return 301)', 'devnahian' ); ?></option>
 								</select>
 							</div>
 						</div>
@@ -585,8 +654,8 @@ $schema_data = array(
 						<h2><?php esc_html_e( 'How to Generate Canonical & 301 Rules', 'devnahian' ); ?></h2>
 						<ol>
 							<li><strong><?php esc_html_e( 'Select Canonical or Redirect:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Switch between Canonical Tag and 301 Redirect Rule in the top bar.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Enter Clean URLs:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Provide your preferred canonical URL or old path and new destination URL.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Copy & Deploy:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Click Copy Rule and place the output in your head template, WordPress snippet, or .htaccess.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Enter Clean URLs & Format:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Provide your preferred canonical URL or old path and new destination URL, then pick your target format.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Copy & Deploy:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Click Copy Rule and place the output in your head template, WordPress snippet, .htaccess, or Nginx config.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
 
@@ -644,14 +713,14 @@ $schema_data = array(
 									<span class="dnth-crfaq-q-icon" aria-hidden="true">
 										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
 									</span>
-									<span><?php esc_html_e( 'Can I generate both WordPress PHP and .htaccess 301 rules?', 'devnahian' ); ?></span>
+									<span><?php esc_html_e( 'Can I generate WordPress PHP, .htaccess, and Nginx 301 rules?', 'devnahian' ); ?></span>
 								</span>
 								<span class="dnth-crfaq-chevron" aria-hidden="true">
 									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
 								</span>
 							</summary>
 							<div class="dnth-crfaq-answer">
-								<p><?php esc_html_e( 'Yes. Choose WordPress PHP or Apache .htaccess under Output Format in 301 Redirect Rule mode.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'Yes. Choose WordPress PHP, Apache .htaccess, or Nginx under Output Format in 301 Redirect Rule mode.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -685,10 +754,10 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-crfaq-answer">
-								<p><?php esc_html_e( 'Yes. If you need custom WordPress architecture, migrations, or web tools, reach out via the contact page.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'Yes. Reach out through the contact page for custom WordPress architecture, migrations, or web tools.', 'devnahian' ); ?></p>
 								<div class="dnth-crfaq-cta-box">
 									<span class="dnth-crfaq-cta-text"><?php esc_html_e( 'Need custom WordPress setup or web tools?', 'devnahian' ); ?></span>
-									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-crfaq-cta-btn">
 										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
 										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
 									</a>
@@ -710,38 +779,16 @@ $schema_data = array(
 			var canBox = document.getElementById('dnth-r-can-box');
 			var redBox = document.getElementById('dnth-r-red-box');
 			var canUrlEl = document.getElementById('dnth-r-can-url');
+			var canFmtEl = document.getElementById('dnth-r-can-fmt');
 			var fromEl = document.getElementById('dnth-r-from');
 			var toEl = document.getElementById('dnth-r-to');
 			var targetEl = document.getElementById('dnth-r-target');
 			var codeEl = document.getElementById('dnth-r-code');
 			var copyBtn = document.getElementById('dnth-r-copy-btn');
 			var copyLabel = document.getElementById('dnth-r-copy-label');
-			var usageNumEl = document.getElementById('dnth-crb-usage-num');
 			var faqDetails = document.querySelectorAll('#dnth-crb-faq details.dnth-crfaq-item');
 
 			var currentMode = 'canonical';
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $crb_usage_nonce ); ?>;
-
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_crb_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
-					}
-				}).catch(function() {});
-			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -754,7 +801,11 @@ $schema_data = array(
 			});
 
 			function escAttr(str) {
-				return String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+				return String(str || '')
+					.replace(/&/g, '&amp;')
+					.replace(/"/g, '&quot;')
+					.replace(/</g, '&lt;')
+					.replace(/>/g, '&gt;');
 			}
 
 			function escPhp(str) {
@@ -776,19 +827,28 @@ $schema_data = array(
 
 			function renderRule() {
 				if (!codeEl) return;
+
 				if (currentMode === 'redirect') {
 					if (modeNoteEl) modeNoteEl.textContent = 'Permanent 301 redirect rule';
 					var fromPath = normPath(fromEl ? fromEl.value : '/old-page/');
-					var toUrl = (toEl ? toEl.value.trim() : '') || 'https://devnahian.com/new-page/';
+					var toUrl = (toEl ? toEl.value.trim() : '') || '/new-page/';
 					var fmt = (targetEl ? targetEl.value : 'wp') || 'wp';
 
 					if (fmt === 'htaccess') {
 						codeEl.value = 'Redirect 301 ' + fromPath + ' ' + toUrl;
+					} else if (fmt === 'nginx') {
+						var exactPath = fromPath === '/' ? '/' : fromPath.replace(/\/+$/, '');
+						codeEl.value = 'location = ' + exactPath + ' {\n\treturn 301 ' + toUrl + ';\n}';
 					} else {
+						var cleanCompare = fromPath.replace(/\/+$/, '');
 						codeEl.value = [
 							'add_action( \'template_redirect\', function() {',
-							'\t$req_path = wp_parse_url( add_arg( array() ), PHP_URL_PATH );',
-							'\tif ( rtrim( (string) $req_path, \'/\' ) === \'' + escPhp(fromPath.replace(/\/+$/, '')) + '\' ) {',
+							'\tif ( is_admin() || wp_doing_ajax() ) {',
+							'\t\treturn;',
+							'\t}',
+							'\t$raw_uri  = isset( $_SERVER[\'REQUEST_URI\'] ) ? wp_unslash( $_SERVER[\'REQUEST_URI\'] ) : \'\';',
+							'\t$req_path = wp_parse_url( (string) $raw_uri, PHP_URL_PATH );',
+							'\tif ( rtrim( (string) $req_path, \'/\' ) === \'' + escPhp(cleanCompare) + '\' ) {',
 							'\t\twp_safe_redirect( \'' + escPhp(toUrl) + '\', 301 );',
 							'\t\texit;',
 							'\t}',
@@ -796,9 +856,22 @@ $schema_data = array(
 						].join('\n');
 					}
 				} else {
-					if (modeNoteEl) modeNoteEl.textContent = 'HTML canonical link tag for preferred URLs';
-					var canUrl = (canUrlEl ? canUrlEl.value.trim() : '') || 'https://devnahian.com/sample-page/';
-					codeEl.value = '<link rel="canonical" href="' + escAttr(canUrl) + '" />';
+					if (modeNoteEl) modeNoteEl.textContent = 'Canonical link tag or WordPress hook';
+					var canUrl = (canUrlEl ? canUrlEl.value.trim() : '') || 'https://example.com/sample-page/';
+					var canFmt = canFmtEl ? canFmtEl.value : 'html';
+
+					if (canFmt === 'wp_head') {
+						codeEl.value = [
+							'add_action( \'wp_head\', function() {',
+							'\tif ( is_admin() ) {',
+							'\t\treturn;',
+							'\t}',
+							'\techo \'\\n<link rel="canonical" href="\' . esc_url( \'' + escPhp(canUrl) + '\' ) . \'" />\\n\';',
+							'}, 5 );'
+						].join('\n');
+					} else {
+						codeEl.value = '<link rel="canonical" href="' + escAttr(canUrl) + '" />';
+					}
 				}
 			}
 
@@ -813,7 +886,7 @@ $schema_data = array(
 				});
 			});
 
-			[canUrlEl, fromEl, toEl, targetEl].forEach(function(el) {
+			[canUrlEl, canFmtEl, fromEl, toEl, targetEl].forEach(function(el) {
 				if (!el) return;
 				el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', renderRule);
 			});
@@ -821,7 +894,6 @@ $schema_data = array(
 			if (copyBtn && codeEl) {
 				copyBtn.addEventListener('click', function() {
 					if (!codeEl.value.trim()) return;
-					bumpUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
@@ -831,8 +903,14 @@ $schema_data = array(
 						}, 1500);
 					};
 					if (navigator.clipboard && navigator.clipboard.writeText) {
-						navigator.clipboard.writeText(codeEl.value).then(done).catch(function() { done(); });
+						navigator.clipboard.writeText(codeEl.value).then(done).catch(function() {
+							codeEl.select();
+							try { document.execCommand('copy'); } catch (e) {}
+							done();
+						});
 					} else {
+						codeEl.select();
+						try { document.execCommand('copy'); } catch (e) {}
 						done();
 					}
 				});

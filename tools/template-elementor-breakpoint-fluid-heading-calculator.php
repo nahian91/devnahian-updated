@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - Elementor Breakpoint & Fluid Heading Calculator
- * Description: Client-side Elementor responsive breakpoint scaler and CSS clamp() fluid heading size calculator with one-click copy, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side Elementor responsive breakpoint scaler and CSS clamp() fluid heading size calculator with heading presets, live preview, one-click CSS copy, mobile-first UI, accordion FAQ, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_elb_slug   = 'elementor_breakpoint_fluid_calc';
-$dnth_elb_option = 'dnth_tool_usage_' . $dnth_elb_slug;
-$dnth_elb_base   = 2680;
-
-if ( false === get_option( $dnth_elb_option ) ) {
-	add_option( $dnth_elb_option, $dnth_elb_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_elb_usage'] ) && '1' === $_POST['dnth_bump_elb_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_elb_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_elb_option, $dnth_elb_base );
-		if ( $current < $dnth_elb_base ) {
-			$current = $dnth_elb_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_elb_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'Elementor Breakpoint & Fluid Heading Size Calculator', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'Elementor Breakpoint & Fluid Heading Size Calculator', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,8 +30,6 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$server_elb_count = max( $dnth_elb_base, (int) get_option( $dnth_elb_option, $dnth_elb_base ) );
-$elb_usage_nonce  = wp_create_nonce( 'dnth_elb_usage_nonce' );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -72,8 +48,8 @@ $schema_data = array(
 			),
 			'featureList'         => array(
 				'Fluid CSS clamp() heading font size generator across mobile and desktop viewports',
-				'Responsive tablet and mobile heading size estimator for Elementor breakpoints',
-				'One-click copy for clamp() CSS and breakpoint values',
+				'Responsive tablet and laptop heading size estimator for Elementor breakpoints',
+				'Heading scale presets (H1, H2, H3) and one-click CSS copy',
 				'Zero server upload browser-only typography and breakpoint calculator',
 			),
 		),
@@ -93,7 +69,7 @@ $schema_data = array(
 					'name'           => 'Where can I paste the generated clamp() value in Elementor?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'You can paste clamp(...) into a heading typography size field (when custom/CSS units are supported) or inside Elementor Custom CSS / theme stylesheet rules.',
+						'text'  => 'You can paste clamp(...) into Elementor Custom CSS or a theme stylesheet rule to control responsive heading sizes.',
 					),
 				),
 				array(
@@ -109,7 +85,7 @@ $schema_data = array(
 					'name'           => 'Are my typography values or layout settings stored on a server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. All calculations run locally inside your browser.',
+						'text'  => 'No. All calculations run locally inside your browser with zero server upload.',
 					),
 				),
 				array(
@@ -117,7 +93,7 @@ $schema_data = array(
 					'name'           => 'Can I request custom Elementor builds or WordPress frontend work?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Yes. If you need responsive Elementor sections, custom widgets, or WordPress development, reach out via the contact page.',
+						'text'  => 'Yes. Reach out through the contact page for responsive Elementor sections, custom widgets, or WordPress development.',
 					),
 				),
 			),
@@ -129,31 +105,41 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-elb-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(124, 58, 237, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(14, 165, 233, 0.08), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-elb-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-elb-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-elb-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-elb-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-elb-pills {
 			display: flex;
@@ -165,25 +151,19 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #f5f3ff;
 			border: 1px solid #ddd6fe;
 			color: #5b21b6;
+			line-height: 1.2;
 		}
 		.dnth-elb-pill.is-green {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
-		}
-		.dnth-elb-dot {
-			width: 8px;
-			height: 8px;
-			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
 		}
 		.dnth-elb-note {
 			font-size: 12.5px;
@@ -196,27 +176,60 @@ $schema_data = array(
 			display: grid;
 			grid-template-columns: 1.05fr 1fr;
 			gap: 24px;
-			align-items: start;
+			align-items: stretch;
 		}
 		@media (max-width: 960px) {
 			.dnth-elb-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 		.dnth-elb-panel {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 20px;
+			border-radius: 20px;
+			padding: 22px;
 			display: flex;
 			flex-direction: column;
 			gap: 14px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-elb-panel {
+				padding: 15px;
+				border-radius: 16px;
+				gap: 12px;
+			}
 		}
 		.dnth-elb-panel h2 {
 			margin: 0;
-			font-size: 1.06rem;
+			font-size: 1.08rem;
 			font-weight: 800;
 			color: #0f172a;
+		}
+		.dnth-elb-presets {
+			display: flex;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+		.dnth-elb-chip {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #334155;
+			padding: 6px 13px;
+			min-height: 36px;
+			border-radius: 999px;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-elb-chip:hover,
+		.dnth-elb-chip.is-active {
+			border-color: #0284c7;
+			color: #ffffff;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 		}
 		.dnth-elb-row-2 {
 			display: grid;
@@ -234,8 +247,10 @@ $schema_data = array(
 			gap: 6px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
+			border-radius: 14px;
 			padding: 12px 14px;
+			min-width: 0;
+			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
 		.dnth-elb-field label {
 			font-size: 12.5px;
@@ -244,64 +259,117 @@ $schema_data = array(
 		}
 		.dnth-elb-input {
 			width: 100%;
-			height: 36px;
-			padding: 0 10px;
-			border-radius: 9px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			height: 40px;
+			padding: 0 11px;
+			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
 			color: #0f172a;
 			font-size: 13px;
 			font-weight: 700;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 		}
 		.dnth-elb-input:focus,
 		.dnth-elb-code:focus {
 			outline: none;
-			border-color: #0284c7;
 			background: #ffffff;
+			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 		}
 		.dnth-elb-out-head {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
 			gap: 10px;
+			flex-wrap: wrap;
 		}
 		.dnth-elb-copy {
-			padding: 8px 15px;
-			border-radius: 10px;
+			padding: 9px 15px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			transition: all 0.15s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-elb-copy {
+				width: 100%;
+			}
 		}
 		.dnth-elb-copy:hover {
-			background: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
+			transform: translateY(-1px);
 		}
 		.dnth-elb-copy.is-copied {
 			background: #15803d;
 		}
+		.dnth-elb-sample-box {
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 14px;
+			padding: 14px 16px;
+			min-width: 0;
+			overflow: hidden;
+		}
+		.dnth-elb-sample-label {
+			font-size: 11px;
+			font-weight: 800;
+			text-transform: uppercase;
+			letter-spacing: 0.05em;
+			color: #64748b;
+			margin-bottom: 6px;
+		}
+		.dnth-elb-sample-heading {
+			margin: 0;
+			font-size: 1.35rem;
+			font-weight: 800;
+			line-height: 1.25;
+			color: #0f172a;
+			word-break: break-word;
+		}
 		.dnth-elb-code {
 			width: 100%;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
 			min-height: 155px;
-			padding: 14px;
-			border-radius: 13px;
-			border: 1px solid #cbd5e1;
-			background: #ffffff;
-			color: #0f172a;
+			padding: 15px;
+			border-radius: 14px;
+			border: 1px solid #1e293b;
+			background: #0f172a;
+			color: #f8fafc;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 			font-size: 12.5px;
-			line-height: 1.62;
+			line-height: 1.65;
 			resize: vertical;
+		}
+		@media (max-width: 640px) {
+			.dnth-elb-code {
+				min-height: 135px;
+				padding: 13px;
+				font-size: 12px;
+			}
+		}
+		.dnth-elb-code:focus {
+			border-color: #38bdf8;
+			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
 		}
 		.dnth-elb-bp-box {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
 			border-radius: 14px;
-			padding: 14px 16px;
+			padding: 8px 16px;
 			display: flex;
 			flex-direction: column;
-			gap: 8px;
 		}
 		.dnth-elb-bprow {
 			display: flex;
@@ -309,7 +377,7 @@ $schema_data = array(
 			justify-content: space-between;
 			gap: 10px;
 			font-size: 13px;
-			padding: 5px 0;
+			padding: 9px 0;
 			border-bottom: 1px solid #f1f5f9;
 		}
 		.dnth-elb-bprow:last-child {
@@ -327,26 +395,32 @@ $schema_data = array(
 
 		/* SEO & FAQ */
 		.dnth-elb-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-elb-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-elb-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-elb-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-elb-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -368,7 +442,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-efaq2-list {
 			display: flex;
 			flex-direction: column;
@@ -376,7 +450,7 @@ $schema_data = array(
 		}
 		.dnth-efaq2-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -384,20 +458,27 @@ $schema_data = array(
 		.dnth-efaq2-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-efaq2-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-efaq2-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-efaq2-item summary::-webkit-details-marker {
 			display: none;
@@ -406,11 +487,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-efaq2-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #f5f3ff;
 			color: #5b21b6;
 			display: inline-flex;
@@ -423,9 +505,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-efaq2-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -442,11 +524,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-efaq2-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-efaq2-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-efaq2-answer p {
@@ -458,7 +540,7 @@ $schema_data = array(
 		.dnth-efaq2-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -475,9 +557,11 @@ $schema_data = array(
 		.dnth-efaq2-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -515,12 +599,8 @@ $schema_data = array(
 			<div class="dnth-elb-card">
 				<div class="dnth-elb-topbar">
 					<div class="dnth-elb-pills">
-						<span class="dnth-elb-pill"><?php esc_html_e( 'Elementor & Fluid Type', 'devnahian' ); ?></span>
+						<span class="dnth-elb-pill"><?php esc_html_e( 'Elementor & Fluid Type Pro', 'devnahian' ); ?></span>
 						<span class="dnth-elb-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-elb-pill is-green" title="<?php esc_attr_e( 'Total clamp snippets copied', 'devnahian' ); ?>">
-							<span class="dnth-elb-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-elb-usage-num"><?php echo esc_html( number_format_i18n( $server_elb_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
 					<span class="dnth-elb-note"><?php esc_html_e( 'Smooth clamp() scaling for headings', 'devnahian' ); ?></span>
 				</div>
@@ -529,6 +609,12 @@ $schema_data = array(
 				<div class="dnth-elb-grid">
 					<div class="dnth-elb-panel">
 						<h2><?php esc_html_e( 'Viewport & Heading Size Inputs', 'devnahian' ); ?></h2>
+
+						<div class="dnth-elb-presets" role="group" aria-label="<?php esc_attr_e( 'Heading scale presets', 'devnahian' ); ?>">
+							<button type="button" class="dnth-elb-chip is-active" data-min="28" data-max="48">H1 Hero (28→48px)</button>
+							<button type="button" class="dnth-elb-chip" data-min="22" data-max="36">H2 Section (22→36px)</button>
+							<button type="button" class="dnth-elb-chip" data-min="18" data-max="24">H3 Card (18→24px)</button>
+						</div>
 
 						<div class="dnth-elb-row-2">
 							<div class="dnth-elb-field">
@@ -572,6 +658,11 @@ $schema_data = array(
 							</button>
 						</div>
 
+						<div class="dnth-elb-sample-box">
+							<div class="dnth-elb-sample-label" id="dnth-el-sample-meta">Fluid Ratio: 1.00x to 1.71x</div>
+							<p class="dnth-elb-sample-heading" id="dnth-el-sample-txt"><?php esc_html_e( 'Responsive Heading Scale Sample', 'devnahian' ); ?></p>
+						</div>
+
 						<textarea id="dnth-el-output" class="dnth-elb-code" aria-label="<?php esc_attr_e( 'Generated clamp CSS code', 'devnahian' ); ?>"></textarea>
 					</div>
 				</div>
@@ -583,9 +674,9 @@ $schema_data = array(
 					<div class="dnth-elb-seo-card">
 						<h2><?php esc_html_e( 'How to Generate Fluid Heading Sizes', 'devnahian' ); ?></h2>
 						<ol>
-							<li><strong><?php esc_html_e( 'Set Min & Max Font Sizes:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Enter your mobile minimum and desktop maximum heading sizes in pixels.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Pick a Preset or Set Min & Max Sizes:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Choose an H1/H2/H3 preset or enter your mobile minimum and desktop maximum heading sizes in pixels.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Choose Viewport Width Range:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Keep 375px to 1440px or adjust to match your target screens.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Copy & Apply CSS:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Copy the clamp() rule into your custom CSS or heading style.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Copy & Apply CSS:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Copy the clamp() rule into Elementor Custom CSS or your theme stylesheet.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
 
@@ -684,7 +775,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-efaq2-answer">
-								<p><?php esc_html_e( 'Yes. If you need responsive Elementor sections, custom widgets, or WordPress development, reach out via the contact page.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'Yes. Reach out through the contact page for responsive Elementor sections, custom widgets, or WordPress development.', 'devnahian' ); ?></p>
 								<div class="dnth-efaq2-cta-box">
 									<span class="dnth-efaq2-cta-text"><?php esc_html_e( 'Need custom Elementor layouts or WordPress development?', 'devnahian' ); ?></span>
 									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
@@ -704,40 +795,19 @@ $schema_data = array(
 
 	<script>
 		(function() {
+			var presetChips = document.querySelectorAll('.dnth-elb-chip');
 			var minPxEl = document.getElementById('dnth-el-min-px');
 			var maxPxEl = document.getElementById('dnth-el-max-px');
 			var minVwEl = document.getElementById('dnth-el-min-vw');
 			var maxVwEl = document.getElementById('dnth-el-max-vw');
 			var tabValEl = document.getElementById('dnth-el-tab-val');
 			var lapValEl = document.getElementById('dnth-el-lap-val');
+			var sampleMetaEl = document.getElementById('dnth-el-sample-meta');
+			var sampleTxtEl = document.getElementById('dnth-el-sample-txt');
 			var outEl = document.getElementById('dnth-el-output');
 			var copyBtn = document.getElementById('dnth-el-copy-btn');
 			var copyLabel = document.getElementById('dnth-el-copy-label');
-			var usageNumEl = document.getElementById('dnth-elb-usage-num');
 			var faqDetails = document.querySelectorAll('#dnth-elb-faq details.dnth-efaq2-item');
-
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $elb_usage_nonce ); ?>;
-
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_elb_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
-					}
-				}).catch(function() {});
-			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -755,11 +825,25 @@ $schema_data = array(
 				return minPx + (maxPx - minPx) * t;
 			}
 
+			function syncPresetButtons(minPx, maxPx) {
+				presetChips.forEach(function(chip) {
+					var pMin = parseInt(chip.getAttribute('data-min') || '0', 10);
+					var pMax = parseInt(chip.getAttribute('data-max') || '0', 10);
+					if (pMin === Math.round(minPx) && pMax === Math.round(maxPx)) {
+						chip.classList.add('is-active');
+					} else {
+						chip.classList.remove('is-active');
+					}
+				});
+			}
+
 			function updateClamp() {
 				var minPx = Math.max(8, parseFloat(minPxEl ? minPxEl.value : 28) || 28);
 				var maxPx = Math.max(minPx, parseFloat(maxPxEl ? maxPxEl.value : 48) || 48);
 				var minVw = Math.max(240, parseFloat(minVwEl ? minVwEl.value : 375) || 375);
 				var maxVw = Math.max(minVw + 100, parseFloat(maxVwEl ? maxVwEl.value : 1440) || 1440);
+
+				syncPresetButtons(minPx, maxPx);
 
 				var slopePxPerVw = (maxPx - minPx) / (maxVw - minVw);
 				var vwCoeff = (slopePxPerVw * 100).toFixed(3);
@@ -770,10 +854,27 @@ $schema_data = array(
 				if (tabValEl) tabValEl.textContent = interpPx(768, minPx, maxPx, minVw, maxVw).toFixed(1) + 'px';
 				if (lapValEl) lapValEl.textContent = interpPx(1024, minPx, maxPx, minVw, maxVw).toFixed(1) + 'px';
 
+				if (sampleMetaEl) {
+					var ratio = (maxPx / minPx).toFixed(2);
+					sampleMetaEl.textContent = 'Scale: ' + minPx + 'px → ' + maxPx + 'px (' + ratio + 'x)';
+				}
+				if (sampleTxtEl) {
+					var previewPx = Math.max(18, Math.min(34, interpPx(1024, minPx, maxPx, minVw, maxVw)));
+					sampleTxtEl.style.fontSize = previewPx.toFixed(1) + 'px';
+				}
+
 				if (outEl) {
 					outEl.value = 'selector h1,\n.dnth-fluid-heading {\n  font-size: ' + clampExpr + ';\n}';
 				}
 			}
+
+			presetChips.forEach(function(chip) {
+				chip.addEventListener('click', function() {
+					if (minPxEl) minPxEl.value = chip.getAttribute('data-min') || '28';
+					if (maxPxEl) maxPxEl.value = chip.getAttribute('data-max') || '48';
+					updateClamp();
+				});
+			});
 
 			[minPxEl, maxPxEl, minVwEl, maxVwEl].forEach(function(el) {
 				if (el) el.addEventListener('input', updateClamp);
@@ -782,7 +883,6 @@ $schema_data = array(
 			if (copyBtn && outEl) {
 				copyBtn.addEventListener('click', function() {
 					if (!outEl.value) return;
-					bumpUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';

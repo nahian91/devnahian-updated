@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - AI llms.txt & ai.txt Generator
- * Description: Client-side AI llms.txt, llms-full.txt, and ai.txt generator for ChatGPT, Claude, Perplexity, and AI crawlers with live usage counter, copy/download actions, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side AI llms.txt, llms-full.txt, and ai.txt generator for ChatGPT, Claude, Perplexity, and AI crawlers with WordPress content importer, copy/download actions, mobile-first UI, accordion FAQ, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_llms_slug   = 'ai_llms_txt_generator';
-$dnth_llms_option = 'dnth_tool_usage_' . $dnth_llms_slug;
-$dnth_llms_base   = 4320;
-
-if ( false === get_option( $dnth_llms_option ) ) {
-	add_option( $dnth_llms_option, $dnth_llms_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_llms_usage'] ) && '1' === $_POST['dnth_bump_llms_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_llms_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_llms_option, $dnth_llms_base );
-		if ( $current < $dnth_llms_base ) {
-			$current = $dnth_llms_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_llms_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'AI llms.txt & ai.txt Generator', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'AI llms.txt & ai.txt Generator', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -51,13 +29,62 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	? (string) get_permalink( $tools_hub_page->ID )
 	: home_url( '/free-tools/' );
 
-$contact_page_url    = home_url( '/contact/' );
-$server_llms_count   = max( $dnth_llms_base, (int) get_option( $dnth_llms_option, $dnth_llms_base ) );
-$llms_usage_nonce    = wp_create_nonce( 'dnth_llms_usage_nonce' );
-$site_name_default   = get_bloginfo( 'name' ) ?: 'DevNahian';
-$site_tagline_def    = get_bloginfo( 'description' ) ?: 'WordPress engineering, technical SEO, and client-side web tools.';
-$site_home_default   = home_url( '/' );
-$site_sitemap_def    = home_url( '/sitemap_index.xml' );
+$contact_page_url   = home_url( '/contact/' );
+$site_name_default  = trim( (string) get_bloginfo( 'name' ) );
+if ( '' === $site_name_default ) {
+	$site_name_default = wp_parse_url( home_url( '/' ), PHP_URL_HOST ) ?: 'Website';
+}
+
+$site_tagline_def = trim( (string) get_bloginfo( 'description' ) );
+if ( '' === $site_tagline_def ) {
+	$site_tagline_def = 'Clear resources, guides, and tools structured for human readers and AI assistants.';
+}
+
+$site_home_default = home_url( '/' );
+$site_sitemap_def  = home_url( '/wp-sitemap.xml' );
+
+// Gather real published pages & posts for optional one-click import.
+$wp_content_items = array();
+$recent_query     = new WP_Query(
+	array(
+		'post_type'              => array( 'page', 'post' ),
+		'post_status'            => 'publish',
+		'posts_per_page'         => 12,
+		'post__not_in'           => $current_page_id > 0 ? array( $current_page_id ) : array(),
+		'orderby'                => 'date',
+		'order'                  => 'DESC',
+		'no_found_rows'          => true,
+		'update_post_term_cache' => false,
+		'update_post_meta_cache' => false,
+	)
+);
+
+if ( $recent_query->have_posts() ) {
+	foreach ( $recent_query->posts as $wp_item ) {
+		if ( ! ( $wp_item instanceof WP_Post ) ) {
+			continue;
+		}
+		$item_url = get_permalink( $wp_item->ID );
+		if ( ! is_string( $item_url ) || '' === $item_url ) {
+			continue;
+		}
+		$item_title = get_the_title( $wp_item->ID );
+		$item_title = '' !== trim( (string) $item_title ) ? wp_strip_all_tags( $item_title ) : ucfirst( $wp_item->post_type );
+		$item_type  = 'page' === $wp_item->post_type ? 'Page' : 'Article';
+
+		$wp_content_items[] = array(
+			'title' => $item_title,
+			'url'   => $item_url,
+			'note'  => 'Published ' . $item_type,
+		);
+	}
+}
+wp_reset_postdata();
+
+$default_links_lines = array(
+	'Free Tools Hub | ' . $tools_hub_url . ' | Browser-based SEO, AI, and developer utilities',
+	'Contact & Support | ' . $contact_page_url . ' | Inquiries, collaboration, and custom development',
+);
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -77,8 +104,8 @@ $schema_data = array(
 			'featureList'         => array(
 				'Markdown-structured llms.txt generator for AI crawlers and assistants',
 				'Detailed llms-full.txt and AI crawler policy ai.txt builder',
-				'Dynamic key links and documentation sections',
-				'One-click copy and direct file download with zero server upload',
+				'One-click import of published WordPress pages and posts',
+				'Instant copy and file download running 100% locally in browser',
 			),
 		),
 		array(
@@ -113,7 +140,7 @@ $schema_data = array(
 					'name'           => 'Are my site details saved on this server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. File generation and copying run locally inside your browser.',
+						'text'  => 'No. File generation, content import formatting, and copying run locally inside your browser.',
 					),
 				),
 				array(
@@ -133,31 +160,41 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-llms-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 10% 8%, rgba(124, 58, 237, 0.08), transparent 42%),
+				radial-gradient(circle at 90% 16%, rgba(14, 165, 233, 0.08), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-llms-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-llms-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-llms-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-llms-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-llms-pills {
 			display: flex;
@@ -169,13 +206,14 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #f5f3ff;
 			border: 1px solid #ddd6fe;
 			color: #5b21b6;
+			line-height: 1.2;
 		}
 		.dnth-llms-pill.is-blue {
 			background: #f0f9ff;
@@ -186,13 +224,6 @@ $schema_data = array(
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
-		}
-		.dnth-llms-dot {
-			width: 8px;
-			height: 8px;
-			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
 		}
 		.dnth-llms-note {
 			font-size: 12.5px;
@@ -207,37 +238,63 @@ $schema_data = array(
 			justify-content: space-between;
 			gap: 14px;
 			flex-wrap: wrap;
-			background: #f8fafc;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 16px;
-			padding: 14px 18px;
+			border-radius: 18px;
+			padding: 14px 16px;
 			margin-bottom: 22px;
 		}
+		@media (max-width: 640px) {
+			.dnth-llms-modebar {
+				padding: 12px;
+				border-radius: 14px;
+			}
+		}
 		.dnth-llms-modes {
-			display: inline-flex;
+			display: flex;
 			gap: 8px;
 			flex-wrap: wrap;
+			width: 100%;
+		}
+		@media (min-width: 641px) {
+			.dnth-llms-modes {
+				width: auto;
+			}
 		}
 		.dnth-llms-mode-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #334155;
-			padding: 7px 15px;
+			padding: 8px 16px;
+			min-height: 40px;
 			border-radius: 999px;
 			font-size: 12.5px;
 			font-weight: 800;
 			cursor: pointer;
-			transition: all 0.15s ease;
+			transition: all 0.16s ease;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
 		}
-		.dnth-llms-mode-btn:hover {
+		@media (max-width: 640px) {
+			.dnth-llms-mode-btn {
+				flex: 1 1 auto;
+				padding: 8px 12px;
+			}
+		}
+		.dnth-llms-mode-btn:hover,
+		.dnth-llms-mode-btn:focus-visible {
 			border-color: #6d28d9;
-			color: #6d28d9;
+			color: #5b21b6;
+			background: #f5f3ff;
+			outline: none;
 		}
 		.dnth-llms-mode-btn.is-active {
-			background: #0f172a;
+			background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
 			border-color: #0f172a;
 			color: #ffffff;
+			box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
 		}
 
 		/* Main Grid */
@@ -250,40 +307,83 @@ $schema_data = array(
 		@media (max-width: 960px) {
 			.dnth-llms-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 
 		.dnth-llms-form {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 20px;
+			border-radius: 20px;
+			padding: 22px;
 			display: flex;
 			flex-direction: column;
-			gap: 14px;
+			gap: 15px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-llms-form {
+				padding: 15px;
+				border-radius: 16px;
+				gap: 13px;
+			}
 		}
 		.dnth-lfield {
 			display: flex;
 			flex-direction: column;
 			gap: 6px;
+			min-width: 0;
+		}
+		.dnth-lfield-top {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			flex-wrap: wrap;
 		}
 		.dnth-lfield label {
 			font-size: 13px;
 			font-weight: 800;
 			color: #0f172a;
 		}
+		.dnth-lmini-btn {
+			appearance: none;
+			border: 1px solid #ddd6fe;
+			background: #f5f3ff;
+			color: #5b21b6;
+			padding: 4px 10px;
+			min-height: 30px;
+			border-radius: 999px;
+			font-size: 11.5px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-lmini-btn:hover,
+		.dnth-lmini-btn:focus-visible {
+			background: #6d28d9;
+			border-color: #6d28d9;
+			color: #ffffff;
+			outline: none;
+		}
 		.dnth-linput,
-		.dnth-ltextarea {
+		.dnth-ltextarea,
+		.dnth-lselect {
 			width: 100%;
-			border-radius: 11px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			border-radius: 12px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
 			font-size: 13.5px;
 			font-family: inherit;
+			transition: border-color 0.15s ease, box-shadow 0.15s ease;
 		}
-		.dnth-linput {
-			height: 40px;
+		.dnth-linput,
+		.dnth-lselect {
+			height: 42px;
 			padding: 0 12px;
 		}
 		.dnth-ltextarea {
@@ -294,7 +394,8 @@ $schema_data = array(
 			font-size: 12.2px;
 		}
 		.dnth-linput:focus,
-		.dnth-ltextarea:focus {
+		.dnth-ltextarea:focus,
+		.dnth-lselect:focus {
 			outline: none;
 			border-color: #0284c7;
 			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
@@ -311,28 +412,42 @@ $schema_data = array(
 		}
 		.dnth-lcheck {
 			display: flex;
-			align-items: center;
-			gap: 8px;
-			font-size: 12.8px;
+			align-items: flex-start;
+			gap: 9px;
+			font-size: 13px;
 			font-weight: 700;
 			color: #334155;
 			cursor: pointer;
+			line-height: 1.45;
+			padding: 10px 12px;
+			border-radius: 12px;
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
 		}
 		.dnth-lcheck input {
 			accent-color: #0284c7;
-			width: 15px;
-			height: 15px;
+			width: 16px;
+			height: 16px;
+			margin-top: 2px;
+			flex-shrink: 0;
 		}
 
 		/* Output Panel */
 		.dnth-llms-out {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 20px;
+			border-radius: 20px;
+			padding: 22px;
 			display: flex;
 			flex-direction: column;
 			gap: 14px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-llms-out {
+				padding: 15px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-llms-out-head {
 			display: flex;
@@ -353,53 +468,80 @@ $schema_data = array(
 			gap: 8px;
 			flex-wrap: wrap;
 		}
+		@media (max-width: 480px) {
+			.dnth-llms-btns {
+				width: 100%;
+			}
+		}
 		.dnth-llms-copy {
-			padding: 8px 15px;
-			border-radius: 10px;
+			padding: 9px 15px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
 			color: #ffffff;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
-			transition: background 0.15s ease;
+			transition: all 0.15s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-llms-copy,
+			.dnth-llms-dl {
+				flex: 1 1 auto;
+				justify-content: center;
+			}
 		}
 		.dnth-llms-copy:hover {
-			background: #0284c7;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 		}
 		.dnth-llms-copy.is-copied {
 			background: #15803d;
 		}
 		.dnth-llms-dl {
-			padding: 8px 13px;
-			border-radius: 10px;
+			padding: 9px 14px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
-			color: #334155;
+			color: #0f172a;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			transition: all 0.15s ease;
 		}
 		.dnth-llms-dl:hover {
 			border-color: #0284c7;
-			color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
 		}
 		.dnth-llms-code {
 			width: 100%;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
 			min-height: 390px;
 			padding: 16px;
 			border-radius: 14px;
 			border: 1px solid #cbd5e1;
-			background: #ffffff;
-			color: #0f172a;
+			background: #0f172a;
+			color: #f8fafc;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 			font-size: 12.5px;
-			line-height: 1.62;
+			line-height: 1.65;
 			resize: vertical;
+		}
+		@media (max-width: 640px) {
+			.dnth-llms-code {
+				min-height: 300px;
+				padding: 13px;
+				font-size: 12px;
+			}
 		}
 		.dnth-llms-code:focus {
 			outline: none;
-			border-color: #0284c7;
+			border-color: #38bdf8;
+			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
 		}
 		.dnth-llms-foot {
 			display: flex;
@@ -412,7 +554,7 @@ $schema_data = array(
 			color: #64748b;
 		}
 		.dnth-llms-badge {
-			padding: 3px 10px;
+			padding: 4px 11px;
 			border-radius: 999px;
 			font-size: 11.5px;
 			font-weight: 800;
@@ -422,26 +564,32 @@ $schema_data = array(
 
 		/* SEO & FAQ */
 		.dnth-llms-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-llms-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-llms-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-llms-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-llms-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -463,7 +611,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-lfaq-list {
 			display: flex;
 			flex-direction: column;
@@ -471,7 +619,7 @@ $schema_data = array(
 		}
 		.dnth-lfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -479,20 +627,27 @@ $schema_data = array(
 		.dnth-lfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-lfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-lfaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-lfaq-item summary::-webkit-details-marker {
 			display: none;
@@ -501,11 +656,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-lfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #f5f3ff;
 			color: #5b21b6;
 			display: inline-flex;
@@ -518,9 +674,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-lfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -537,11 +693,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-lfaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-lfaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-lfaq-answer p {
@@ -553,7 +709,7 @@ $schema_data = array(
 		.dnth-lfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -570,9 +726,11 @@ $schema_data = array(
 		.dnth-lfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -612,10 +770,7 @@ $schema_data = array(
 					<div class="dnth-llms-pills">
 						<span class="dnth-llms-pill"><?php esc_html_e( 'AI Discovery & GEO', 'devnahian' ); ?></span>
 						<span class="dnth-llms-pill is-blue"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-llms-pill is-green" title="<?php esc_attr_e( 'Total llms.txt files generated', 'devnahian' ); ?>">
-							<span class="dnth-llms-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-llms-usage-num"><?php echo esc_html( number_format_i18n( $server_llms_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
+						<span class="dnth-llms-pill is-green"><?php esc_html_e( 'Live WordPress Context', 'devnahian' ); ?></span>
 					</div>
 					<span class="dnth-llms-note"><?php esc_html_e( 'Ready for ChatGPT, Claude, Perplexity & AI Search', 'devnahian' ); ?></span>
 				</div>
@@ -627,7 +782,7 @@ $schema_data = array(
 						<button type="button" class="dnth-llms-mode-btn" data-lmode="full">llms-full.txt</button>
 						<button type="button" class="dnth-llms-mode-btn" data-lmode="ai">ai.txt</button>
 					</div>
-					<span class="dnth-llms-note"><?php esc_html_e( 'Upload to your domain root folder', 'devnahian' ); ?></span>
+					<span class="dnth-llms-note"><?php esc_html_e( 'Upload generated file to your domain root', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Workspace -->
@@ -649,24 +804,39 @@ $schema_data = array(
 							<textarea id="dnth-l-summary" class="dnth-ltextarea" rows="2"><?php echo esc_textarea( $site_tagline_def ); ?></textarea>
 						</div>
 
-						<div class="dnth-lfield">
-							<label for="dnth-l-sitemap"><?php esc_html_e( 'XML Sitemap URL', 'devnahian' ); ?></label>
-							<input type="url" id="dnth-l-sitemap" class="dnth-linput" value="<?php echo esc_attr( $site_sitemap_def ); ?>" />
+						<div class="dnth-lrow-2">
+							<div class="dnth-lfield">
+								<label for="dnth-l-sitemap"><?php esc_html_e( 'XML Sitemap URL', 'devnahian' ); ?></label>
+								<input type="url" id="dnth-l-sitemap" class="dnth-linput" value="<?php echo esc_attr( $site_sitemap_def ); ?>" />
+							</div>
+							<div class="dnth-lfield">
+								<label for="dnth-l-policy"><?php esc_html_e( 'AI Crawler Policy', 'devnahian' ); ?></label>
+								<select id="dnth-l-policy" class="dnth-lselect">
+									<option value="allow" selected><?php esc_html_e( 'Allow AI Discovery & Indexing', 'devnahian' ); ?></option>
+									<option value="attribution"><?php esc_html_e( 'Allow With Source Attribution', 'devnahian' ); ?></option>
+									<option value="disallow"><?php esc_html_e( 'Disallow Automated AI Crawlers', 'devnahian' ); ?></option>
+								</select>
+							</div>
 						</div>
 
 						<div class="dnth-lfield">
-							<label for="dnth-l-links"><?php esc_html_e( 'Key Pages (Format: Title | URL | Short Note — one per line)', 'devnahian' ); ?></label>
-							<textarea id="dnth-l-links" class="dnth-ltextarea" rows="4"><?php echo esc_textarea( "Free Tools Hub | " . $tools_hub_url . " | Browser-based SEO, AI, and developer utilities\nContact & Custom Work | " . $contact_page_url . " | Custom WordPress and web development inquiries" ); ?></textarea>
+							<div class="dnth-lfield-top">
+								<label for="dnth-l-links"><?php esc_html_e( 'Key Pages (Title | URL | Note — one per line)', 'devnahian' ); ?></label>
+								<?php if ( ! empty( $wp_content_items ) ) : ?>
+									<button type="button" class="dnth-lmini-btn" id="dnth-l-import-wp">+ <?php esc_html_e( 'Import Published WP Links', 'devnahian' ); ?></button>
+								<?php endif; ?>
+							</div>
+							<textarea id="dnth-l-links" class="dnth-ltextarea" rows="4"><?php echo esc_textarea( implode( "\n", $default_links_lines ) ); ?></textarea>
 						</div>
 
 						<div class="dnth-lfield">
 							<label for="dnth-l-notes"><?php esc_html_e( 'Additional Context / Notes for AI Assistants', 'devnahian' ); ?></label>
-							<textarea id="dnth-l-notes" class="dnth-ltextarea" rows="2">All tools run client-side in the browser without uploading user files to external servers.</textarea>
+							<textarea id="dnth-l-notes" class="dnth-ltextarea" rows="2"><?php esc_textarea( 'Prefer canonical URLs and factual summaries from primary documentation and published pages.' ); ?></textarea>
 						</div>
 
 						<label class="dnth-lcheck">
-							<input type="checkbox" id="dnth-l-allow-ai" checked />
-							<span><?php esc_html_e( 'Allow AI search & assistant indexing of public documentation and tools', 'devnahian' ); ?></span>
+							<input type="checkbox" id="dnth-l-include-meta" checked />
+							<span><?php esc_html_e( 'Include generated date and site domain metadata in extended sections', 'devnahian' ); ?></span>
 						</label>
 					</div>
 
@@ -698,7 +868,7 @@ $schema_data = array(
 						<h2><?php esc_html_e( 'How to Create & Publish llms.txt', 'devnahian' ); ?></h2>
 						<ol>
 							<li><strong><?php esc_html_e( 'Add Site Identity & Summary:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Enter your site name, URL, and a clear one-sentence description of what your website covers.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'List Priority Pages & Sitemap:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Add your most helpful hubs, guides, or tools along with concise descriptions so AI models prioritize accurate links.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'List Priority Pages & Sitemap:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Add key pages or import published WordPress links so AI models prioritize accurate URLs.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Download & Upload to Root:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Save the file as llms.txt (or llms-full.txt / ai.txt) and upload it to your site root directory.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
@@ -823,9 +993,11 @@ $schema_data = array(
 			var urlInput = document.getElementById('dnth-l-url');
 			var summaryInput = document.getElementById('dnth-l-summary');
 			var sitemapInput = document.getElementById('dnth-l-sitemap');
+			var policySelect = document.getElementById('dnth-l-policy');
 			var linksInput = document.getElementById('dnth-l-links');
 			var notesInput = document.getElementById('dnth-l-notes');
-			var allowAiCheck = document.getElementById('dnth-l-allow-ai');
+			var includeMetaCheck = document.getElementById('dnth-l-include-meta');
+			var importWpBtn = document.getElementById('dnth-l-import-wp');
 
 			var outTitle = document.getElementById('dnth-l-out-title');
 			var outArea = document.getElementById('dnth-l-output');
@@ -834,32 +1006,10 @@ $schema_data = array(
 			var dlBtn = document.getElementById('dnth-l-dl-btn');
 			var statsEl = document.getElementById('dnth-l-stats');
 			var badgeEl = document.getElementById('dnth-l-badge');
-			var usageNumEl = document.getElementById('dnth-llms-usage-num');
 			var faqDetails = document.querySelectorAll('#dnth-llms-faq details.dnth-lfaq-item');
 
+			var wpItems = <?php echo wp_json_encode( $wp_content_items, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ); ?>;
 			var mode = 'llms';
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $llms_usage_nonce ); ?>;
-
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_llms_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
-					}
-				}).catch(function() {});
-			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -871,16 +1021,26 @@ $schema_data = array(
 				});
 			});
 
+			function sanitizeHttpUrl(rawUrl) {
+				var val = String(rawUrl || '').trim();
+				if (!val) return '';
+				if (/^(javascript|data|vbscript):/i.test(val)) return '';
+				return val;
+			}
+
 			function parseLinks(raw) {
 				var out = [];
+				var seen = {};
 				String(raw || '').split(/\r?\n/).forEach(function(line) {
 					var t = line.trim();
 					if (!t) return;
 					var parts = t.split('|').map(function(p) { return p.trim(); });
-					if (parts.length >= 2 && parts[1]) {
+					var cleanUrl = sanitizeHttpUrl(parts[1] || '');
+					if (cleanUrl && !seen[cleanUrl]) {
+						seen[cleanUrl] = true;
 						out.push({
-							title: parts[0] || parts[1],
-							url: parts[1],
+							title: (parts[0] || cleanUrl).replace(/[\[\]]/g, ''),
+							url: cleanUrl,
 							note: parts[2] || ''
 						});
 					}
@@ -888,22 +1048,30 @@ $schema_data = array(
 				return out;
 			}
 
+			function getPolicyLabel(val) {
+				if (val === 'disallow') return 'disallow';
+				if (val === 'attribution') return 'allow-with-attribution';
+				return 'allow';
+			}
+
 			function buildContent() {
 				var name = (nameInput ? nameInput.value.trim() : '') || 'Website';
-				var homeUrl = (urlInput ? urlInput.value.trim() : '') || 'https://example.com/';
+				var homeUrl = sanitizeHttpUrl(urlInput ? urlInput.value : '') || 'https://example.com/';
 				var summary = (summaryInput ? summaryInput.value.trim() : '') || 'Website overview and resources.';
-				var sitemap = sitemapInput ? sitemapInput.value.trim() : '';
+				var sitemap = sanitizeHttpUrl(sitemapInput ? sitemapInput.value : '');
+				var policy = policySelect ? getPolicyLabel(policySelect.value) : 'allow';
 				var notes = notesInput ? notesInput.value.trim() : '';
-				var allowAi = allowAiCheck ? allowAiCheck.checked : true;
+				var includeMeta = includeMetaCheck ? includeMetaCheck.checked : true;
 				var links = parseLinks(linksInput ? linksInput.value : '');
+				var normalizedRoot = homeUrl.replace(/\/+$/, '');
 
 				if (mode === 'ai') {
 					var aiLines = [
 						'# ai.txt — AI Crawler & Assistant Guidance',
 						'Site: ' + name,
 						'URL: ' + homeUrl,
-						'Policy: ' + (allowAi ? 'allow' : 'disallow'),
-						'LLMs-Index: ' + homeUrl.replace(/\/+$/, '') + '/llms.txt'
+						'Policy: ' + policy,
+						'LLMs-Index: ' + normalizedRoot + '/llms.txt'
 					];
 					if (sitemap) aiLines.push('Sitemap: ' + sitemap);
 					if (notes) aiLines.push('Notes: ' + notes);
@@ -930,8 +1098,11 @@ $schema_data = array(
 						'',
 						'## Extended Site Profile',
 						'- Primary Domain: ' + homeUrl,
-						'- AI Indexing Preference: ' + (allowAi ? 'Permitted for public reference and discovery' : 'Restricted')
+						'- AI Crawler Policy: ' + policy
 					);
+					if (includeMeta) {
+						md.push('- Generated Date: ' + new Date().toISOString().slice(0, 10));
+					}
 				}
 				return md.join('\n');
 			}
@@ -950,8 +1121,26 @@ $schema_data = array(
 				if (badgeEl) badgeEl.textContent = fname;
 				if (statsEl) {
 					var lines = text ? text.split(/\r?\n/).length : 0;
-					statsEl.textContent = lines + ' lines • ' + text.length + ' chars';
+					var words = text.trim() ? text.trim().split(/\s+/).length : 0;
+					statsEl.textContent = lines + ' lines • ' + words + ' words • ' + text.length + ' chars';
 				}
+			}
+
+			if (importWpBtn && linksInput && Array.isArray(wpItems) && wpItems.length) {
+				importWpBtn.addEventListener('click', function() {
+					var existing = linksInput.value.trim();
+					var additions = [];
+					wpItems.forEach(function(item) {
+						var row = item.title + ' | ' + item.url + ' | ' + item.note;
+						if (existing.indexOf(item.url) === -1) {
+							additions.push(row);
+						}
+					});
+					if (additions.length) {
+						linksInput.value = existing ? (existing + '\n' + additions.join('\n')) : additions.join('\n');
+						updateOutput();
+					}
+				});
 			}
 
 			modeBtns.forEach(function(btn) {
@@ -963,15 +1152,15 @@ $schema_data = array(
 				});
 			});
 
-			[nameInput, urlInput, summaryInput, sitemapInput, linksInput, notesInput, allowAiCheck].forEach(function(el) {
+			[nameInput, urlInput, summaryInput, sitemapInput, policySelect, linksInput, notesInput, includeMetaCheck].forEach(function(el) {
 				if (!el) return;
-				el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', updateOutput);
+				var evt = (el.type === 'checkbox' || el.tagName === 'SELECT') ? 'change' : 'input';
+				el.addEventListener(evt, updateOutput);
 			});
 
 			if (copyBtn && outArea) {
 				copyBtn.addEventListener('click', function() {
 					if (!outArea.value) return;
-					bumpUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
@@ -997,7 +1186,6 @@ $schema_data = array(
 			if (dlBtn && outArea) {
 				dlBtn.addEventListener('click', function() {
 					if (!outArea.value) return;
-					bumpUsage();
 					var blob = new Blob([outArea.value], { type: 'text/plain;charset=utf-8' });
 					var u = URL.createObjectURL(blob);
 					var a = document.createElement('a');

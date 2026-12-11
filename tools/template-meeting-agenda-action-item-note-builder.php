@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - Meeting Agenda & Action-Item Note Builder
- * Description: Client-side meeting agenda and action-item note builder turning topics, key decisions, and owner/due-date action lines into a clean shareable summary with one-click copy, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side meeting agenda and action-item note builder turning topics, attendees, key decisions, and owner/due-date action lines into a clean plain-text or Markdown summary with one-click copy, mobile-first UI, accordion FAQ, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_mna_slug   = 'meeting_agenda_action_notes';
-$dnth_mna_option = 'dnth_tool_usage_' . $dnth_mna_slug;
-$dnth_mna_base   = 2670;
-
-if ( false === get_option( $dnth_mna_option ) ) {
-	add_option( $dnth_mna_option, $dnth_mna_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_mna_usage'] ) && '1' === $_POST['dnth_bump_mna_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_mna_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_mna_option, $dnth_mna_base );
-		if ( $current < $dnth_mna_base ) {
-			$current = $dnth_mna_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_mna_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'Meeting Agenda & Action-Item Note Builder', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'Meeting Agenda & Action-Item Note Builder', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,8 +30,7 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$server_mna_count = max( $dnth_mna_base, (int) get_option( $dnth_mna_option, $dnth_mna_base ) );
-$mna_usage_nonce  = wp_create_nonce( 'dnth_mna_usage_nonce' );
+$default_date_str = wp_date( 'M j, Y' );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -71,10 +48,10 @@ $schema_data = array(
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'Formats meeting title, date, agenda items, decisions, and action items',
+				'Formats meeting title, date, attendees, agenda items, decisions, and action items',
 				'Supports owner and due-date formatting using Task | Owner | Due syntax',
-				'One-click copy for chat, email, or docs with zero server upload',
-				'Browser-only productivity utility for teams and freelancers',
+				'Plain Text and Markdown output formats with one-click copy',
+				'Zero server upload browser-only productivity utility for teams and freelancers',
 			),
 		),
 		array(
@@ -109,7 +86,7 @@ $schema_data = array(
 					'name'           => 'Are my meeting notes or client details stored on this server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. Formatting runs locally inside your browser; only an anonymous usage counter increments when you copy.',
+						'text'  => 'No. Formatting runs locally inside your browser with zero server upload.',
 					),
 				),
 				array(
@@ -129,31 +106,41 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-mna-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(14, 165, 233, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(16, 185, 129, 0.07), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-mna-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-mna-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-mna-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-mna-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-mna-pills {
 			display: flex;
@@ -165,25 +152,19 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #f0f9ff;
 			border: 1px solid #bae6fd;
 			color: #0369a1;
+			line-height: 1.2;
 		}
 		.dnth-mna-pill.is-green {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
-		}
-		.dnth-mna-dot {
-			width: 8px;
-			height: 8px;
-			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
 		}
 		.dnth-mna-note {
 			font-size: 12.5px;
@@ -196,25 +177,34 @@ $schema_data = array(
 			display: grid;
 			grid-template-columns: 1.05fr 1fr;
 			gap: 24px;
-			align-items: start;
+			align-items: stretch;
 		}
 		@media (max-width: 960px) {
 			.dnth-mna-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 		.dnth-mna-panel {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 20px;
+			border-radius: 20px;
+			padding: 22px;
 			display: flex;
 			flex-direction: column;
 			gap: 14px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-mna-panel {
+				padding: 15px;
+				border-radius: 16px;
+				gap: 12px;
+			}
 		}
 		.dnth-mna-panel h2 {
 			margin: 0;
-			font-size: 1.06rem;
+			font-size: 1.08rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -234,8 +224,10 @@ $schema_data = array(
 			gap: 6px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
+			border-radius: 14px;
 			padding: 12px 14px;
+			min-width: 0;
+			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
 		.dnth-mna-field label {
 			font-size: 12.5px;
@@ -250,23 +242,27 @@ $schema_data = array(
 		.dnth-mna-input,
 		.dnth-mna-textarea {
 			width: 100%;
-			border-radius: 9px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
 			color: #0f172a;
 			font-size: 13px;
 			font-weight: 600;
+			font-family: inherit;
+			transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 		}
 		.dnth-mna-input {
-			height: 36px;
-			padding: 0 10px;
+			height: 40px;
+			padding: 0 11px;
 		}
 		.dnth-mna-textarea {
 			min-height: 82px;
-			padding: 10px 11px;
+			padding: 10px 12px;
 			line-height: 1.55;
 			resize: vertical;
-			font-family: inherit;
 		}
 		.dnth-mna-input:focus,
 		.dnth-mna-textarea:focus,
@@ -274,65 +270,160 @@ $schema_data = array(
 			outline: none;
 			background: #ffffff;
 			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 		}
 		.dnth-mna-out-head {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
 			gap: 10px;
+			flex-wrap: wrap;
+		}
+		.dnth-mna-fmt-bar {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
+		}
+		.dnth-mna-fmt-group {
+			display: flex;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+		.dnth-mna-fmt-btn {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #334155;
+			padding: 6px 13px;
+			min-height: 36px;
+			border-radius: 999px;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-mna-fmt-btn:hover,
+		.dnth-mna-fmt-btn.is-active {
+			border-color: #0284c7;
+			color: #ffffff;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+		}
+		.dnth-mna-stat-chip {
+			font-size: 12px;
+			font-weight: 700;
+			color: #475569;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		}
+		.dnth-mna-out-actions {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+		}
+		@media (max-width: 480px) {
+			.dnth-mna-out-actions {
+				width: 100%;
+			}
+		}
+		.dnth-mna-reset {
+			padding: 8px 13px;
+			min-height: 40px;
+			border-radius: 10px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #334155;
+			font-size: 12.5px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-mna-reset:hover {
+			border-color: #0f172a;
+			color: #0f172a;
 		}
 		.dnth-mna-copy {
-			padding: 8px 15px;
-			border-radius: 10px;
+			padding: 9px 15px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			transition: all 0.15s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-mna-reset,
+			.dnth-mna-copy {
+				flex: 1 1 auto;
+			}
 		}
 		.dnth-mna-copy:hover {
-			background: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
+			transform: translateY(-1px);
 		}
 		.dnth-mna-copy.is-copied {
 			background: #15803d;
 		}
 		.dnth-mna-out-area {
 			width: 100%;
-			min-height: 410px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			min-height: 390px;
 			padding: 15px;
 			border-radius: 14px;
-			border: 1px solid #cbd5e1;
-			background: #ffffff;
-			color: #0f172a;
+			border: 1px solid #1e293b;
+			background: #0f172a;
+			color: #f8fafc;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-			font-size: 12.3px;
-			line-height: 1.62;
+			font-size: 12.4px;
+			line-height: 1.65;
 			resize: vertical;
+		}
+		@media (max-width: 640px) {
+			.dnth-mna-out-area {
+				min-height: 300px;
+				padding: 13px;
+				font-size: 12px;
+			}
+		}
+		.dnth-mna-out-area:focus {
+			border-color: #38bdf8;
+			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
 		}
 
 		/* SEO & FAQ */
 		.dnth-mna-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-mna-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-mna-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-mna-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-mna-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -354,7 +445,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-mfaq-list {
 			display: flex;
 			flex-direction: column;
@@ -362,7 +453,7 @@ $schema_data = array(
 		}
 		.dnth-mfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -370,20 +461,27 @@ $schema_data = array(
 		.dnth-mfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-mfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-mfaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-mfaq-item summary::-webkit-details-marker {
 			display: none;
@@ -392,11 +490,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-mfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #f0f9ff;
 			color: #0369a1;
 			display: inline-flex;
@@ -409,9 +508,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-mfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -428,11 +527,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-mfaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-mfaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-mfaq-answer p {
@@ -444,7 +543,7 @@ $schema_data = array(
 		.dnth-mfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -461,9 +560,11 @@ $schema_data = array(
 		.dnth-mfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -501,12 +602,8 @@ $schema_data = array(
 			<div class="dnth-mna-card">
 				<div class="dnth-mna-topbar">
 					<div class="dnth-mna-pills">
-						<span class="dnth-mna-pill"><?php esc_html_e( 'Meeting Notes Builder', 'devnahian' ); ?></span>
+						<span class="dnth-mna-pill"><?php esc_html_e( 'Meeting Notes Builder Pro', 'devnahian' ); ?></span>
 						<span class="dnth-mna-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-mna-pill is-green" title="<?php esc_attr_e( 'Total meeting summaries copied', 'devnahian' ); ?>">
-							<span class="dnth-mna-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-mna-usage-num"><?php echo esc_html( number_format_i18n( $server_mna_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
 					<span class="dnth-mna-note"><?php esc_html_e( 'Ready for chat, email, or docs', 'devnahian' ); ?></span>
 				</div>
@@ -523,8 +620,13 @@ $schema_data = array(
 							</div>
 							<div class="dnth-mna-field">
 								<label for="dnth-a-date"><?php esc_html_e( 'Date', 'devnahian' ); ?></label>
-								<input type="text" id="dnth-a-date" class="dnth-mna-input" value="Dec 6, 2026" />
+								<input type="text" id="dnth-a-date" class="dnth-mna-input" value="<?php echo esc_attr( $default_date_str ); ?>" />
 							</div>
+						</div>
+
+						<div class="dnth-mna-field">
+							<label for="dnth-a-attendees"><?php esc_html_e( 'Attendees (Optional)', 'devnahian' ); ?></label>
+							<input type="text" id="dnth-a-attendees" class="dnth-mna-input" value="Sarah, Nahian" placeholder="<?php esc_attr_e( 'Comma-separated names', 'devnahian' ); ?>" />
 						</div>
 
 						<div class="dnth-mna-field">
@@ -547,10 +649,22 @@ $schema_data = array(
 					<div class="dnth-mna-panel">
 						<div class="dnth-mna-out-head">
 							<h2><?php esc_html_e( 'Formatted Notes', 'devnahian' ); ?></h2>
-							<button type="button" class="dnth-mna-copy" id="dnth-a-copy-btn">
-								<span id="dnth-a-copy-label"><?php esc_html_e( 'Copy Notes', 'devnahian' ); ?></span>
-							</button>
+							<div class="dnth-mna-out-actions">
+								<button type="button" class="dnth-mna-reset" id="dnth-a-reset-btn"><?php esc_html_e( 'Rebuild', 'devnahian' ); ?></button>
+								<button type="button" class="dnth-mna-copy" id="dnth-a-copy-btn">
+									<span id="dnth-a-copy-label"><?php esc_html_e( 'Copy Notes', 'devnahian' ); ?></span>
+								</button>
+							</div>
 						</div>
+
+						<div class="dnth-mna-fmt-bar">
+							<div class="dnth-mna-fmt-group" role="group" aria-label="<?php esc_attr_e( 'Output format', 'devnahian' ); ?>">
+								<button type="button" class="dnth-mna-fmt-btn is-active" data-afmt="plain"><?php esc_html_e( 'Plain Text', 'devnahian' ); ?></button>
+								<button type="button" class="dnth-mna-fmt-btn" data-afmt="markdown"><?php esc_html_e( 'Markdown', 'devnahian' ); ?></button>
+							</div>
+							<span class="dnth-mna-stat-chip" id="dnth-a-stat-chip">0 items</span>
+						</div>
+
 						<textarea id="dnth-a-output" class="dnth-mna-out-area" aria-label="<?php esc_attr_e( 'Formatted meeting notes', 'devnahian' ); ?>"></textarea>
 					</div>
 				</div>
@@ -562,9 +676,9 @@ $schema_data = array(
 					<div class="dnth-mna-seo-card">
 						<h2><?php esc_html_e( 'How to Build Clear Meeting Notes', 'devnahian' ); ?></h2>
 						<ol>
-							<li><strong><?php esc_html_e( 'Add Meeting Title & Date:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Give the session a clear label and date so notes stay easy to search later.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Add Meeting Title, Date & Attendees:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Give the session a clear label, date, and attendee list so notes stay easy to search later.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'List Agenda, Decisions & Actions:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Enter one item per line, and optionally use Task | Owner | Due for action items.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Copy & Share:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Click Copy Notes to paste into Slack, email, or a project doc.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Copy & Share:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Switch between Plain Text and Markdown, then click Copy Notes to paste into Slack, email, or docs.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
 
@@ -685,37 +799,19 @@ $schema_data = array(
 		(function() {
 			var titleEl = document.getElementById('dnth-a-title');
 			var dateEl = document.getElementById('dnth-a-date');
+			var attendeesEl = document.getElementById('dnth-a-attendees');
 			var agendaEl = document.getElementById('dnth-a-agenda');
 			var decisionsEl = document.getElementById('dnth-a-decisions');
 			var actionsEl = document.getElementById('dnth-a-actions');
+			var fmtBtns = document.querySelectorAll('.dnth-mna-fmt-btn');
+			var statChip = document.getElementById('dnth-a-stat-chip');
+			var resetBtn = document.getElementById('dnth-a-reset-btn');
 			var outEl = document.getElementById('dnth-a-output');
 			var copyBtn = document.getElementById('dnth-a-copy-btn');
 			var copyLabel = document.getElementById('dnth-a-copy-label');
-			var usageNumEl = document.getElementById('dnth-mna-usage-num');
 			var faqDetails = document.querySelectorAll('#dnth-mna-faq details.dnth-mfaq-item');
 
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $mna_usage_nonce ); ?>;
-
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_mna_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
-					}
-				}).catch(function() {});
-			}
+			var outFormat = 'plain';
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -736,53 +832,105 @@ $schema_data = array(
 
 			function buildMeetingNotes() {
 				if (!outEl) return;
-				var mTitle = (titleEl ? titleEl.value.trim() : '') || 'Meeting Notes';
-				var mDate = (dateEl ? dateEl.value.trim() : '');
+				var mTitle = (titleEl && titleEl.value.trim()) || 'Meeting Notes';
+				var mDate = (dateEl && dateEl.value.trim()) || '';
+				var mAttendees = (attendeesEl && attendeesEl.value.trim()) || '';
 				var agendaLines = splitNonEmptyLines(agendaEl ? agendaEl.value : '');
 				var decisionLines = splitNonEmptyLines(decisionsEl ? decisionsEl.value : '');
 				var actionLines = splitNonEmptyLines(actionsEl ? actionsEl.value : '');
 
-				var out = [mTitle + (mDate ? ' — ' + mDate : '')];
-
-				if (agendaLines.length) {
-					out.push('', 'Agenda:');
-					agendaLines.forEach(function(item, idx) {
-						out.push((idx + 1) + '. ' + item);
-					});
+				if (statChip) {
+					statChip.textContent = agendaLines.length + ' agenda • ' + decisionLines.length + ' decisions • ' + actionLines.length + ' actions';
 				}
 
-				if (decisionLines.length) {
-					out.push('', 'Decisions:');
-					decisionLines.forEach(function(item) {
-						out.push('• ' + item);
-					});
-				}
+				var out = [];
+				if (outFormat === 'markdown') {
+					out.push('# ' + mTitle + (mDate ? ' (' + mDate + ')' : ''));
+					if (mAttendees) out.push('**Attendees:** ' + mAttendees);
 
-				if (actionLines.length) {
-					out.push('', 'Action Items:');
-					actionLines.forEach(function(line) {
-						var parts = line.split('|').map(function(p) { return p.trim(); });
-						var task = parts[0] || '';
-						var owner = parts[1] || '';
-						var due = parts[2] || '';
-						var meta = [];
-						if (owner) meta.push('Owner: ' + owner);
-						if (due) meta.push('Due: ' + due);
-						out.push('• ' + task + (meta.length ? ' (' + meta.join(', ') + ')' : ''));
-					});
+					if (agendaLines.length) {
+						out.push('', '## Agenda');
+						agendaLines.forEach(function(item, idx) {
+							out.push((idx + 1) + '. ' + item);
+						});
+					}
+
+					if (decisionLines.length) {
+						out.push('', '## Key Decisions');
+						decisionLines.forEach(function(item) {
+							out.push('- ' + item);
+						});
+					}
+
+					if (actionLines.length) {
+						out.push('', '## Action Items');
+						actionLines.forEach(function(line) {
+							var parts = line.split('|').map(function(p) { return p.trim(); });
+							var task = parts[0] || '';
+							var owner = parts[1] || '';
+							var due = parts[2] || '';
+							var meta = [];
+							if (owner) meta.push('@' + owner);
+							if (due) meta.push('Due: ' + due);
+							out.push('- [ ] ' + task + (meta.length ? ' _(' + meta.join(' | ') + ')_' : ''));
+						});
+					}
+				} else {
+					out.push(mTitle + (mDate ? ' — ' + mDate : ''));
+					if (mAttendees) out.push('Attendees: ' + mAttendees);
+
+					if (agendaLines.length) {
+						out.push('', 'Agenda:');
+						agendaLines.forEach(function(item, idx) {
+							out.push((idx + 1) + '. ' + item);
+						});
+					}
+
+					if (decisionLines.length) {
+						out.push('', 'Decisions:');
+						decisionLines.forEach(function(item) {
+							out.push('• ' + item);
+						});
+					}
+
+					if (actionLines.length) {
+						out.push('', 'Action Items:');
+						actionLines.forEach(function(line) {
+							var parts = line.split('|').map(function(p) { return p.trim(); });
+							var task = parts[0] || '';
+							var owner = parts[1] || '';
+							var due = parts[2] || '';
+							var meta = [];
+							if (owner) meta.push('Owner: ' + owner);
+							if (due) meta.push('Due: ' + due);
+							out.push('• ' + task + (meta.length ? ' (' + meta.join(', ') + ')' : ''));
+						});
+					}
 				}
 
 				outEl.value = out.join('\n');
 			}
 
-			[titleEl, dateEl, agendaEl, decisionsEl, actionsEl].forEach(function(el) {
+			fmtBtns.forEach(function(btn) {
+				btn.addEventListener('click', function() {
+					outFormat = btn.getAttribute('data-afmt') || 'plain';
+					fmtBtns.forEach(function(b) { b.classList.remove('is-active'); });
+					btn.classList.add('is-active');
+					buildMeetingNotes();
+				});
+			});
+
+			[titleEl, dateEl, attendeesEl, agendaEl, decisionsEl, actionsEl].forEach(function(el) {
 				if (el) el.addEventListener('input', buildMeetingNotes);
 			});
+
+			if (resetBtn) {
+				resetBtn.addEventListener('click', buildMeetingNotes);
+			}
 
 			if (copyBtn && outEl) {
 				copyBtn.addEventListener('click', function() {
 					if (!outEl.value) return;
-					bumpUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';

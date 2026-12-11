@@ -1,43 +1,22 @@
 <?php
 /**
  * Template Name: Tool - Custom QR Code & UTM Link Builder
- * Description: Client-side UTM campaign URL builder and ISO-compliant scannable QR code generator with Reed-Solomon error correction, PNG/SVG export, contrast check, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side UTM campaign URL builder and ISO-compliant scannable QR code generator with Reed-Solomon error correction, square/dot modules, PNG/SVG export, contrast check, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-/**
- * Self-contained Usage Counter Storage & Lightweight AJAX Handler
- */
-$dnth_tool_slug  = 'qr_utm_builder';
-$dnth_option_key = 'dnth_tool_usage_' . $dnth_tool_slug;
-$dnth_base_count = 3180;
-
-if ( false === get_option( $dnth_option_key ) ) {
-	add_option( $dnth_option_key, $dnth_base_count, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_track_tool_usage'] ) && $_POST['dnth_track_tool_usage'] === $dnth_tool_slug ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_usage_' . $dnth_tool_slug ) ) {
-		$current = (int) get_option( $dnth_option_key, $dnth_base_count );
-		$updated = $current + 1;
-		update_option( $dnth_option_key, $updated, 'no' );
-		wp_send_json_success( array( 'count' => $updated ) );
-	}
-	wp_send_json_error();
-}
-
-$usage_count = (int) get_option( $dnth_option_key, $dnth_base_count );
-$usage_nonce = wp_create_nonce( 'dnth_usage_' . $dnth_tool_slug );
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'Custom QR Code & UTM Link Builder', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'Custom QR Code & UTM Link Builder', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -51,7 +30,7 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$default_base_url = home_url( '/free-tools/' );
+$default_base_url = $tools_hub_url;
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -127,20 +106,30 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-qru-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(245, 158, 11, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(14, 165, 233, 0.08), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-qru-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-qru-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 22px;
-			padding: 28px;
-			box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-qru-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-qru-topbar {
@@ -151,7 +140,7 @@ $schema_data = array(
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-qru-pills {
 			display: flex;
@@ -163,30 +152,19 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 5px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #fffbeb;
 			border: 1px solid #fde68a;
 			color: #b45309;
+			line-height: 1.2;
 		}
 		.dnth-qru-pill.is-blue {
-			background: #f0f9ff;
-			border-color: #bae6fd;
-			color: #0369a1;
-		}
-		.dnth-qru-pill.is-green {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
-		}
-		.dnth-usage-dot {
-			width: 7px;
-			height: 7px;
-			border-radius: 50%;
-			background: #10b981;
-			display: inline-block;
 		}
 		.dnth-qru-note {
 			font-size: 12.5px;
@@ -201,21 +179,27 @@ $schema_data = array(
 			justify-content: space-between;
 			gap: 12px;
 			flex-wrap: wrap;
-			background: #f8fafc;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 16px;
-			padding: 13px 18px;
+			border-radius: 18px;
+			padding: 13px 16px;
 			margin-bottom: 22px;
 		}
+		@media (max-width: 640px) {
+			.dnth-qru-presets {
+				padding: 12px;
+				border-radius: 14px;
+			}
+		}
 		.dnth-qru-preset-lbl {
-			font-size: 13px;
+			font-size: 12.5px;
 			font-weight: 800;
 			color: #0f172a;
 		}
 		.dnth-qru-preset-btns {
 			display: flex;
 			align-items: center;
-			gap: 8px;
+			gap: 7px;
 			flex-wrap: wrap;
 		}
 		.dnth-qpreset {
@@ -223,65 +207,82 @@ $schema_data = array(
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #334155;
-			padding: 6px 13px;
+			padding: 7px 13px;
+			min-height: 36px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			cursor: pointer;
 			transition: all 0.15s ease;
 		}
-		.dnth-qpreset:hover {
+		.dnth-qpreset:hover,
+		.dnth-qpreset:focus-visible {
 			border-color: #0284c7;
-			color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
+			outline: none;
 		}
 		.dnth-qpreset.is-active {
-			background: #0f172a;
+			background: linear-gradient(135deg, #0f172a 0%, #172554 100%);
 			border-color: #0f172a;
 			color: #ffffff;
+			box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
 		}
 
 		/* Workspace Grid */
 		.dnth-qru-grid {
 			display: grid;
-			grid-template-columns: 1.2fr 1fr;
+			grid-template-columns: 1.18fr 1fr;
 			gap: 24px;
 			align-items: start;
 		}
 		@media (max-width: 960px) {
 			.dnth-qru-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 
 		.dnth-qru-form {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
+			border-radius: 20px;
 			padding: 20px;
 			display: flex;
 			flex-direction: column;
 			gap: 14px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-qru-form {
+				padding: 15px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-qfield {
 			display: flex;
 			flex-direction: column;
 			gap: 6px;
+			min-width: 0;
 		}
 		.dnth-qfield label {
-			font-size: 13px;
+			font-size: 12.5px;
 			font-weight: 800;
 			color: #0f172a;
 		}
 		.dnth-qinput,
 		.dnth-qselect {
 			width: 100%;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
 			height: 40px;
 			padding: 0 12px;
 			border-radius: 11px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
-			font-size: 13.5px;
+			font-size: 13px;
 			font-weight: 600;
 		}
 		.dnth-qinput:focus,
@@ -303,7 +304,7 @@ $schema_data = array(
 		.dnth-qrow-3 {
 			display: grid;
 			grid-template-columns: repeat(3, minmax(0, 1fr));
-			gap: 12px;
+			gap: 10px;
 		}
 		@media (max-width: 640px) {
 			.dnth-qrow-3 {
@@ -312,6 +313,9 @@ $schema_data = array(
 		}
 		.dnth-qcolor {
 			width: 100%;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
 			height: 40px;
 			padding: 3px 6px;
 			border-radius: 10px;
@@ -322,61 +326,78 @@ $schema_data = array(
 		.dnth-qcheck-row {
 			display: flex;
 			align-items: center;
-			gap: 8px;
-			font-size: 12.5px;
+			gap: 9px;
+			font-size: 12.8px;
 			font-weight: 700;
 			color: #334155;
 			cursor: pointer;
+			padding: 10px 12px;
+			border-radius: 12px;
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
 		}
 		.dnth-qcheck-row input {
 			accent-color: #0284c7;
-			width: 15px;
-			height: 15px;
+			width: 16px;
+			height: 16px;
+			flex-shrink: 0;
 			cursor: pointer;
 		}
 
 		/* Output & QR Panel */
 		.dnth-qru-preview {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
+			border-radius: 20px;
 			padding: 20px;
 			display: flex;
 			flex-direction: column;
 			gap: 16px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-qru-preview {
+				padding: 15px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-qru-url-box {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			padding: 14px 16px;
 			display: flex;
 			flex-direction: column;
 			gap: 10px;
+			min-width: 0;
 		}
 		.dnth-qru-url-label {
-			font-size: 12px;
+			font-size: 11.5px;
 			font-weight: 800;
 			text-transform: uppercase;
-			letter-spacing: 0.4px;
+			letter-spacing: 0.04em;
 			color: #64748b;
 		}
 		.dnth-qru-url-text {
 			width: 100%;
-			min-height: 76px;
-			padding: 10px 12px;
-			border-radius: 10px;
-			border: 1px solid #cbd5e1;
-			background: #f8fafc;
-			color: #0f172a;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			min-height: 82px;
+			padding: 12px;
+			border-radius: 12px;
+			border: 1px solid #1e293b;
+			background: #0f172a;
+			color: #f8fafc;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-			font-size: 12.5px;
-			line-height: 1.55;
+			font-size: 12.4px;
+			line-height: 1.58;
 			resize: vertical;
 		}
 		.dnth-qru-url-text:focus {
 			outline: none;
-			border-color: #0284c7;
+			border-color: #38bdf8;
+			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
 		}
 		.dnth-qru-btn-row {
 			display: flex;
@@ -384,26 +405,39 @@ $schema_data = array(
 			gap: 8px;
 			flex-wrap: wrap;
 		}
+		@media (max-width: 480px) {
+			.dnth-qru-btn-row {
+				width: 100%;
+			}
+			.dnth-qru-copy-btn,
+			.dnth-qru-sec-btn {
+				flex: 1 1 auto;
+				text-align: center;
+			}
+		}
 		.dnth-qru-copy-btn {
-			padding: 8px 15px;
-			border-radius: 10px;
+			padding: 9px 15px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
-			transition: background 0.15s ease;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			transition: all 0.15s ease;
 		}
 		.dnth-qru-copy-btn:hover {
-			background: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
 		}
 		.dnth-qru-copy-btn.is-copied {
 			background: #15803d;
 		}
 		.dnth-qru-sec-btn {
 			padding: 8px 13px;
-			border-radius: 10px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #334155;
@@ -413,35 +447,40 @@ $schema_data = array(
 		}
 		.dnth-qru-sec-btn:hover {
 			border-color: #0284c7;
-			color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
 		}
 		.dnth-qru-qr-stage {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			padding: 18px;
 			display: flex;
 			flex-direction: column;
 			align-items: center;
 			gap: 12px;
+			min-width: 0;
 		}
 		.dnth-qru-canvas {
+			width: 240px;
+			height: 240px;
 			max-width: 100%;
-			height: auto;
-			border-radius: 10px;
+			border-radius: 12px;
 			border: 1px solid #e2e8f0;
-			image-rendering: pixelated;
+			box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
 		}
 		.dnth-qru-qr-warn {
 			display: none;
-			font-size: 11.8px;
+			font-size: 12px;
 			font-weight: 700;
-			color: #b91c1c;
-			background: #fef2f2;
-			border: 1px solid #fecaca;
-			padding: 5px 10px;
-			border-radius: 8px;
+			color: #b45309;
+			background: #fffbeb;
+			border: 1px solid #fde68a;
+			padding: 7px 12px;
+			border-radius: 10px;
 			text-align: center;
+			width: 100%;
+			box-sizing: border-box;
 		}
 		.dnth-qru-qr-caption {
 			font-size: 12px;
@@ -452,26 +491,32 @@ $schema_data = array(
 
 		/* SEO Section Below Tool */
 		.dnth-qru-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-qru-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-qru-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-qru-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-qru-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -493,7 +538,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-qufaq-list {
 			display: flex;
 			flex-direction: column;
@@ -501,7 +546,7 @@ $schema_data = array(
 		}
 		.dnth-qufaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -509,20 +554,27 @@ $schema_data = array(
 		.dnth-qufaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-qufaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-qufaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-qufaq-item summary::-webkit-details-marker {
 			display: none;
@@ -531,11 +583,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-qufaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #fffbeb;
 			color: #b45309;
 			display: inline-flex;
@@ -548,9 +601,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-qufaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -567,11 +620,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-qufaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-qufaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-qufaq-answer p {
@@ -583,7 +636,7 @@ $schema_data = array(
 		.dnth-qufaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -600,9 +653,11 @@ $schema_data = array(
 		.dnth-qufaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -640,12 +695,8 @@ $schema_data = array(
 			<div class="dnth-qru-card">
 				<div class="dnth-qru-topbar">
 					<div class="dnth-qru-pills">
-						<span class="dnth-qru-pill"><?php esc_html_e( 'UTM & QR Studio', 'devnahian' ); ?></span>
+						<span class="dnth-qru-pill"><?php esc_html_e( 'UTM & QR Studio Pro', 'devnahian' ); ?></span>
 						<span class="dnth-qru-pill is-blue"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-qru-pill is-green" title="<?php esc_attr_e( 'Total UTM links & QR codes generated by visitors', 'devnahian' ); ?>">
-							<span class="dnth-usage-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-usage-counter"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
 					<span class="dnth-qru-note"><?php esc_html_e( 'ISO-standard scannable QR codes + clean UTM parameters', 'devnahian' ); ?></span>
 				</div>
@@ -712,13 +763,21 @@ $schema_data = array(
 								<input type="color" id="dnth-qru-bg" class="dnth-qcolor" value="#ffffff" />
 							</div>
 							<div class="dnth-qfield">
-								<label for="dnth-qru-size"><?php esc_html_e( 'Export PNG Size', 'devnahian' ); ?></label>
-								<select id="dnth-qru-size" class="dnth-qselect">
-									<option value="300">300 &times; 300 px (Web)</option>
-									<option value="512" selected>512 &times; 512 px (Standard)</option>
-									<option value="1024">1024 &times; 1024 px (Print HD)</option>
+								<label for="dnth-qru-dot-style"><?php esc_html_e( 'Module Style', 'devnahian' ); ?></label>
+								<select id="dnth-qru-dot-style" class="dnth-qselect">
+									<option value="square" selected><?php esc_html_e( 'Classic Square', 'devnahian' ); ?></option>
+									<option value="dots"><?php esc_html_e( 'Rounded Dots', 'devnahian' ); ?></option>
 								</select>
 							</div>
+						</div>
+
+						<div class="dnth-qfield">
+							<label for="dnth-qru-size"><?php esc_html_e( 'PNG Export Resolution', 'devnahian' ); ?></label>
+							<select id="dnth-qru-size" class="dnth-qselect">
+								<option value="300">300 &times; 300 px (Web)</option>
+								<option value="512" selected>512 &times; 512 px (Standard)</option>
+								<option value="1024">1024 &times; 1024 px (Print HD)</option>
+							</select>
 						</div>
 					</div>
 
@@ -731,7 +790,7 @@ $schema_data = array(
 								<button type="button" class="dnth-qru-copy-btn" id="dnth-qru-copy-btn">
 									<span id="dnth-qru-copy-label"><?php esc_html_e( 'Copy URL', 'devnahian' ); ?></span>
 								</button>
-								<button type="button" class="dnth-qru-sec-btn" id="dnth-qru-open-btn"><?php esc_html_e( 'Test Link ↗', 'devnahian' ); ?></button>
+								<button type="button" class="dnth-qru-sec-btn" id="dnth-qru-open-btn"><?php esc_html_e( 'Test Link', 'devnahian' ); ?> &#8599;</button>
 								<button type="button" class="dnth-qru-sec-btn" id="dnth-qru-reset-btn"><?php esc_html_e( 'Reset', 'devnahian' ); ?></button>
 							</div>
 						</div>
@@ -859,7 +918,7 @@ $schema_data = array(
 								<p><?php esc_html_e( 'Yes. If you need analytics tracking setup, WordPress landing pages, or custom browser tools for your campaigns, reach out via the contact page.', 'devnahian' ); ?></p>
 								<div class="dnth-qufaq-cta-box">
 									<span class="dnth-qufaq-cta-text"><?php esc_html_e( 'Need campaign landing pages, tracking setup, or a custom tool?', 'devnahian' ); ?></span>
-									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-qufaq-cta-btn">
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
 										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
 										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
 									</a>
@@ -886,6 +945,7 @@ $schema_data = array(
 			var cleanCaseCheck = document.getElementById('dnth-qru-clean-case');
 			var fgInput = document.getElementById('dnth-qru-fg');
 			var bgInput = document.getElementById('dnth-qru-bg');
+			var dotStyleSelect = document.getElementById('dnth-qru-dot-style');
 			var sizeSelect = document.getElementById('dnth-qru-size');
 
 			var outArea = document.getElementById('dnth-qru-output');
@@ -898,38 +958,9 @@ $schema_data = array(
 			var dlSvgBtn = document.getElementById('dnth-qru-dl-svg');
 			var qrWarn = document.getElementById('dnth-qru-qr-warn');
 			var qrNote = document.getElementById('dnth-qru-qr-note');
-			var usageCounterEl = document.getElementById('dnth-usage-counter');
 			var faqDetails = document.querySelectorAll('#dnth-qru-faq details.dnth-qufaq-item');
 
 			var latestMatrix = null;
-			var usageTrackedThisSession = false;
-			var trackingConfig = {
-				url: <?php echo wp_json_encode( $page_permalink ); ?>,
-				slug: <?php echo wp_json_encode( $dnth_tool_slug ); ?>,
-				nonce: <?php echo wp_json_encode( $usage_nonce ); ?>
-			};
-
-			function trackToolUsage() {
-				if (usageTrackedThisSession) return;
-				usageTrackedThisSession = true;
-
-				var formData = new URLSearchParams();
-				formData.append('dnth_track_tool_usage', trackingConfig.slug);
-				formData.append('nonce', trackingConfig.nonce);
-
-				fetch(trackingConfig.url, {
-					method: 'POST',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: formData.toString()
-				})
-				.then(function(res) { return res.json(); })
-				.then(function(data) {
-					if (data && data.success && data.data && data.data.count && usageCounterEl) {
-						usageCounterEl.textContent = Number(data.data.count).toLocaleString() + '+';
-					}
-				})
-				.catch(function() {});
-			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -944,8 +975,7 @@ $schema_data = array(
 			});
 
 			/* ==========================================================================
-			   ISO/IEC 18004 Compliant QR Code Generator (Versions 1-10, Byte Mode, ECC L)
-			   Produces 100% genuine scannable QR codes offline in pure JS
+			   ISO/IEC 18004 Compliant QR Code Generator (Versions 1-12, Byte Mode, ECC L)
 			   ========================================================================== */
 			var QRCodeGen = (function() {
 				var EXP = new Array(256);
@@ -997,7 +1027,6 @@ $schema_data = array(
 					return a;
 				}
 
-				// RS Block table for Error Correction Level L (Versions 1..12)
 				var RS_BLOCKS_L = [
 					null,
 					[[1, 26, 19]],
@@ -1077,7 +1106,7 @@ $schema_data = array(
 						}
 					}
 
-					putBits(4, 4); // Byte mode
+					putBits(4, 4);
 					putBits(Math.min(bytes.length, totalDataCount - 3), version >= 10 ? 16 : 8);
 					for (var i = 0; i < bytes.length && buffer.length + 8 <= totalDataCount * 8; i++) {
 						putBits(bytes[i], 8);
@@ -1169,7 +1198,6 @@ $schema_data = array(
 						if (modules[6][c] === null) modules[6][c] = (c % 2 === 0);
 					}
 
-					// Type info (mask pattern 0, ECC L = 1)
 					var typeBits = getBCHTypeInfo((1 << 3) | 0);
 					for (var i = 0; i < 15; i++) {
 						var mod = ((typeBits >> i) & 1) === 1;
@@ -1192,7 +1220,6 @@ $schema_data = array(
 						}
 					}
 
-					// Map data with mask pattern 0: (row + col) % 2 === 0
 					var inc = -1;
 					var row = moduleCount - 1;
 					var bitIndex = 7;
@@ -1259,17 +1286,6 @@ $schema_data = array(
 					['utm_term', cleanParam(termInput ? termInput.value : '')]
 				];
 
-				var queryParts = [];
-				params.forEach(function(pair) {
-					if (pair[1]) {
-						queryParts.push(encodeURIComponent(pair[0]) + '=' + encodeURIComponent(pair[1]));
-					}
-				});
-
-				if (!queryParts.length) {
-					return normalized;
-				}
-
 				var hashIdx = normalized.indexOf('#');
 				var hashPart = '';
 				var cleanUrl = normalized;
@@ -1278,8 +1294,31 @@ $schema_data = array(
 					cleanUrl = normalized.slice(0, hashIdx);
 				}
 
-				var sep = cleanUrl.indexOf('?') !== -1 ? '&' : '?';
-				return cleanUrl + sep + queryParts.join('&') + hashPart;
+				var qIdx = cleanUrl.indexOf('?');
+				var pathPart = qIdx !== -1 ? cleanUrl.slice(0, qIdx) : cleanUrl;
+				var existingQuery = qIdx !== -1 ? cleanUrl.slice(qIdx + 1) : '';
+
+				var keptPairs = [];
+				if (existingQuery) {
+					var utmKeys = { utm_source: 1, utm_medium: 1, utm_campaign: 1, utm_content: 1, utm_term: 1 };
+					existingQuery.split('&').forEach(function(seg) {
+						if (!seg) return;
+						var eq = seg.indexOf('=');
+						var k = eq !== -1 ? decodeURIComponent(seg.slice(0, eq)) : decodeURIComponent(seg);
+						if (!utmKeys[k]) keptPairs.push(seg);
+					});
+				}
+
+				params.forEach(function(pair) {
+					if (pair[1]) {
+						keptPairs.push(encodeURIComponent(pair[0]) + '=' + encodeURIComponent(pair[1]));
+					}
+				});
+
+				if (!keptPairs.length) {
+					return pathPart + hashPart;
+				}
+				return pathPart + '?' + keptPairs.join('&') + hashPart;
 			}
 
 			function hexLum(hex) {
@@ -1291,7 +1330,11 @@ $schema_data = array(
 				return 0.2126 * arr[0] + 0.7152 * arr[1] + 0.0722 * arr[2];
 			}
 
-			function drawMatrixOnCanvas(targetCanvas, matrix, pxSize, fg, bg) {
+			function isFinderModule(r, c, count) {
+				return (r < 7 && c < 7) || (r < 7 && c >= count - 7) || (r >= count - 7 && c < 7);
+			}
+
+			function drawMatrixOnCanvas(targetCanvas, matrix, pxSize, fg, bg, dotStyle) {
 				targetCanvas.width = pxSize;
 				targetCanvas.height = pxSize;
 				var ctx = targetCanvas.getContext('2d');
@@ -1306,12 +1349,15 @@ $schema_data = array(
 				ctx.fillStyle = fg;
 				for (var r = 0; r < count; r++) {
 					for (var c = 0; c < count; c++) {
-						if (matrix[r][c]) {
-							var x = Math.floor((c + quietModules) * cell);
-							var y = Math.floor((r + quietModules) * cell);
-							var w = Math.ceil((c + quietModules + 1) * cell) - x;
-							var h = Math.ceil((r + quietModules + 1) * cell) - y;
-							ctx.fillRect(x, y, w, h);
+						if (!matrix[r][c]) continue;
+						var x = (c + quietModules) * cell;
+						var y = (r + quietModules) * cell;
+						if (dotStyle === 'dots' && !isFinderModule(r, c, count)) {
+							ctx.beginPath();
+							ctx.arc(x + cell / 2, y + cell / 2, cell * 0.42, 0, Math.PI * 2);
+							ctx.fill();
+						} else {
+							ctx.fillRect(Math.floor(x), Math.floor(y), Math.ceil(cell), Math.ceil(cell));
 						}
 					}
 				}
@@ -1321,6 +1367,7 @@ $schema_data = array(
 				if (!canvas) return;
 				var fg = fgInput ? fgInput.value : '#0f172a';
 				var bg = bgInput ? bgInput.value : '#ffffff';
+				var dotStyle = dotStyleSelect ? dotStyleSelect.value : 'square';
 
 				var l1 = hexLum(fg);
 				var l2 = hexLum(bg);
@@ -1331,7 +1378,7 @@ $schema_data = array(
 
 				var matrix = QRCodeGen.generate(payloadText || 'https://example.com');
 				latestMatrix = matrix;
-				drawMatrixOnCanvas(canvas, matrix, 260, fg, bg);
+				drawMatrixOnCanvas(canvas, matrix, 260, fg, bg, dotStyle);
 
 				if (qrNote) {
 					qrNote.textContent = 'Encoded ' + (payloadText ? payloadText.length : 0) + ' chars • ISO-18004 Scannable QR';
@@ -1359,14 +1406,13 @@ $schema_data = array(
 					if (campaignInput) campaignInput.value = p.campaign;
 					if (contentInput) contentInput.value = p.content;
 					if (termInput) termInput.value = p.term;
-					trackToolUsage();
 					syncAll();
 				});
 			});
 
-			[baseInput, sourceInput, mediumInput, campaignInput, contentInput, termInput, cleanCaseCheck, fgInput, bgInput].forEach(function(el) {
+			[baseInput, sourceInput, mediumInput, campaignInput, contentInput, termInput, cleanCaseCheck, fgInput, bgInput, dotStyleSelect].forEach(function(el) {
 				if (!el) return;
-				var evt = (el.type === 'color' || el.type === 'checkbox') ? 'change' : 'input';
+				var evt = (el.type === 'color' || el.type === 'checkbox' || el.tagName === 'SELECT') ? 'change' : 'input';
 				el.addEventListener(evt, syncAll);
 			});
 
@@ -1389,7 +1435,6 @@ $schema_data = array(
 				copyBtn.addEventListener('click', function() {
 					var val = outArea.value;
 					if (!val) return;
-					trackToolUsage();
 
 					var onCopied = function() {
 						copyBtn.classList.add('is-copied');
@@ -1430,21 +1475,22 @@ $schema_data = array(
 					if (cleanCaseCheck) cleanCaseCheck.checked = true;
 					if (fgInput) fgInput.value = '#0f172a';
 					if (bgInput) bgInput.value = '#ffffff';
+					if (dotStyleSelect) dotStyleSelect.value = 'square';
 					if (sizeSelect) sizeSelect.value = '512';
 					syncAll();
 				});
 			}
 
-			if (dlQrBtn && latestMatrix !== null) {
+			if (dlQrBtn) {
 				dlQrBtn.addEventListener('click', function() {
 					if (!latestMatrix) return;
-					trackToolUsage();
 					var exportSize = sizeSelect ? (parseInt(sizeSelect.value, 10) || 512) : 512;
 					var fg = fgInput ? fgInput.value : '#0f172a';
 					var bg = bgInput ? bgInput.value : '#ffffff';
+					var dotStyle = dotStyleSelect ? dotStyleSelect.value : 'square';
 
 					var exportCanvas = document.createElement('canvas');
-					drawMatrixOnCanvas(exportCanvas, latestMatrix, exportSize, fg, bg);
+					drawMatrixOnCanvas(exportCanvas, latestMatrix, exportSize, fg, bg, dotStyle);
 
 					var dataUrl = exportCanvas.toDataURL('image/png');
 					var a = document.createElement('a');
@@ -1459,26 +1505,31 @@ $schema_data = array(
 			if (dlSvgBtn) {
 				dlSvgBtn.addEventListener('click', function() {
 					if (!latestMatrix) return;
-					trackToolUsage();
 					var fg = fgInput ? fgInput.value : '#0f172a';
 					var bg = bgInput ? bgInput.value : '#ffffff';
+					var dotStyle = dotStyleSelect ? dotStyleSelect.value : 'square';
 					var count = latestMatrix.length;
 					var quiet = 4;
 					var total = count + quiet * 2;
-					var rects = [];
+					var shapes = [];
 					for (var r = 0; r < count; r++) {
 						for (var c = 0; c < count; c++) {
-							if (latestMatrix[r][c]) {
-								rects.push('<rect x="' + (c + quiet) + '" y="' + (r + quiet) + '" width="1" height="1" />');
+							if (!latestMatrix[r][c]) continue;
+							var x = c + quiet;
+							var y = r + quiet;
+							if (dotStyle === 'dots' && !isFinderModule(r, c, count)) {
+								shapes.push('<circle cx="' + (x + 0.5).toFixed(2) + '" cy="' + (y + 0.5).toFixed(2) + '" r="0.42" />');
+							} else {
+								shapes.push('<rect x="' + x + '" y="' + y + '" width="1" height="1" />');
 							}
 						}
 					}
 					var svgContent = [
 						'<?xml version="1.0" encoding="UTF-8"?>',
-						'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + total + ' ' + total + '" shape-rendering="crispEdges">',
+						'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + total + ' ' + total + '" shape-rendering="geometricPrecision">',
 						'<rect width="100%" height="100%" fill="' + bg + '" />',
 						'<g fill="' + fg + '">',
-						rects.join(''),
+						shapes.join(''),
 						'</g>',
 						'</svg>'
 					].join('\n');
@@ -1491,7 +1542,7 @@ $schema_data = array(
 					document.body.appendChild(a);
 					a.click();
 					document.body.removeChild(a);
-					URL.revokeObjectURL(url);
+					setTimeout(function() { URL.revokeObjectURL(url); }, 1500);
 				});
 			}
 

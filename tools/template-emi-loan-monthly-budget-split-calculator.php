@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - EMI, Loan & Monthly Budget Split Calculator
- * Description: Client-side monthly loan EMI, total interest, and total repayment calculator paired with a 50/30/20 monthly budget split helper, one-click copy, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side monthly loan EMI, total interest, and total repayment calculator with currency selector, EMI-to-income ratio, and 50/30/20 monthly budget split helper with one-click copy, mobile-first UI, accordion FAQ, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_emi_slug   = 'emi_loan_budget_split_calc';
-$dnth_emi_option = 'dnth_tool_usage_' . $dnth_emi_slug;
-$dnth_emi_base   = 4120;
-
-if ( false === get_option( $dnth_emi_option ) ) {
-	add_option( $dnth_emi_option, $dnth_emi_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_emi_usage'] ) && '1' === $_POST['dnth_bump_emi_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_emi_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_emi_option, $dnth_emi_base );
-		if ( $current < $dnth_emi_base ) {
-			$current = $dnth_emi_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_emi_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'EMI, Loan & Monthly Budget Split Calculator', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'EMI, Loan & Monthly Budget Split Calculator', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,8 +30,6 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$server_emi_count = max( $dnth_emi_base, (int) get_option( $dnth_emi_option, $dnth_emi_base ) );
-$emi_usage_nonce  = wp_create_nonce( 'dnth_emi_usage_nonce' );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -71,10 +47,10 @@ $schema_data = array(
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'Calculates monthly EMI, total interest, and total repayment from principal, rate, and tenure',
+				'Calculates monthly EMI, total interest, total repayment, and EMI-to-income ratio',
 				'Splits monthly net income into Needs (50%), Wants (30%), and Savings/Debt (20%)',
-				'One-click summary copy with zero server upload',
-				'Browser-only personal loan and budget calculator',
+				'Supports currency symbol selection, tenure presets, and one-click summary copy',
+				'Zero server upload browser-only personal loan and budget calculator',
 			),
 		),
 		array(
@@ -109,7 +85,7 @@ $schema_data = array(
 					'name'           => 'Are my loan or income figures stored on this server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. All calculations run locally inside your browser; only an anonymous usage counter increments when you copy.',
+						'text'  => 'No. All calculations run locally inside your browser with zero server upload.',
 					),
 				),
 				array(
@@ -129,31 +105,41 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-emi-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(14, 165, 233, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(16, 185, 129, 0.08), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-emi-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-emi-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-emi-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-emi-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-emi-pills {
 			display: flex;
@@ -165,25 +151,19 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #f0f9ff;
 			border: 1px solid #bae6fd;
 			color: #0369a1;
+			line-height: 1.2;
 		}
 		.dnth-emi-pill.is-green {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
-		}
-		.dnth-emi-dot {
-			width: 8px;
-			height: 8px;
-			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
 		}
 		.dnth-emi-note {
 			font-size: 12.5px;
@@ -196,27 +176,60 @@ $schema_data = array(
 			display: grid;
 			grid-template-columns: 1.05fr 1fr;
 			gap: 24px;
-			align-items: start;
+			align-items: stretch;
 		}
 		@media (max-width: 960px) {
 			.dnth-emi-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 		.dnth-emi-panel {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 20px;
+			border-radius: 20px;
+			padding: 22px;
 			display: flex;
 			flex-direction: column;
 			gap: 14px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-emi-panel {
+				padding: 15px;
+				border-radius: 16px;
+				gap: 12px;
+			}
 		}
 		.dnth-emi-panel h2 {
 			margin: 0;
-			font-size: 1.06rem;
+			font-size: 1.08rem;
 			font-weight: 800;
 			color: #0f172a;
+		}
+		.dnth-emi-presets {
+			display: flex;
+			gap: 7px;
+			flex-wrap: wrap;
+		}
+		.dnth-emi-chip {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #334155;
+			padding: 6px 12px;
+			min-height: 36px;
+			border-radius: 999px;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-emi-chip:hover,
+		.dnth-emi-chip.is-active {
+			border-color: #0284c7;
+			color: #ffffff;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 		}
 		.dnth-emi-row-2 {
 			display: grid;
@@ -234,48 +247,131 @@ $schema_data = array(
 			gap: 6px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
+			border-radius: 14px;
 			padding: 12px 14px;
+			min-width: 0;
+			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
 		.dnth-emi-field label {
 			font-size: 12.5px;
 			font-weight: 800;
 			color: #0f172a;
 		}
-		.dnth-emi-input {
+		.dnth-emi-input,
+		.dnth-emi-select {
 			width: 100%;
-			height: 36px;
-			padding: 0 10px;
-			border-radius: 9px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			height: 40px;
+			padding: 0 11px;
+			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
 			color: #0f172a;
 			font-size: 13px;
 			font-weight: 700;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 		}
-		.dnth-emi-input:focus {
+		.dnth-emi-input:focus,
+		.dnth-emi-select:focus {
 			outline: none;
 			background: #ffffff;
 			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+		}
+		.dnth-emi-hero-stat {
+			background: linear-gradient(135deg, #0f172a 0%, #172554 100%);
+			color: #ffffff;
+			border-radius: 16px;
+			padding: 15px 17px;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			flex-wrap: wrap;
+			box-shadow: 0 10px 24px -6px rgba(15, 23, 42, 0.25);
+		}
+		.dnth-emi-hero-label {
+			font-size: 11px;
+			text-transform: uppercase;
+			letter-spacing: 0.06em;
+			color: #93c5fd;
+			font-weight: 800;
+			margin-bottom: 3px;
+		}
+		.dnth-emi-hero-val {
+			font-size: 1.35rem;
+			font-weight: 800;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			color: #ffffff;
+		}
+		.dnth-emi-hero-badge {
+			font-size: 12px;
+			color: #e0f2fe;
+			background: rgba(255, 255, 255, 0.12);
+			border: 1px solid rgba(255, 255, 255, 0.18);
+			padding: 5px 10px;
+			border-radius: 999px;
+			font-weight: 700;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
 		.dnth-emi-out-head {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
 			gap: 10px;
+			flex-wrap: wrap;
+		}
+		.dnth-emi-out-actions {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+		}
+		@media (max-width: 480px) {
+			.dnth-emi-out-actions {
+				width: 100%;
+			}
+		}
+		.dnth-emi-reset {
+			padding: 8px 13px;
+			min-height: 40px;
+			border-radius: 10px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #334155;
+			font-size: 12.5px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-emi-reset:hover {
+			border-color: #0f172a;
+			color: #0f172a;
 		}
 		.dnth-emi-copy {
-			padding: 8px 15px;
-			border-radius: 10px;
+			padding: 9px 15px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			transition: all 0.15s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-emi-reset,
+			.dnth-emi-copy {
+				flex: 1 1 auto;
+			}
 		}
 		.dnth-emi-copy:hover {
-			background: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
+			transform: translateY(-1px);
 		}
 		.dnth-emi-copy.is-copied {
 			background: #15803d;
@@ -283,19 +379,19 @@ $schema_data = array(
 		.dnth-emi-box {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
-			padding: 14px 16px;
+			border-radius: 16px;
+			padding: 8px 16px;
 			display: flex;
 			flex-direction: column;
-			gap: 8px;
+			box-shadow: 0 2px 8px rgba(15, 23, 42, 0.02);
 		}
 		.dnth-emi-rrow {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 10px;
+			gap: 12px;
 			font-size: 13px;
-			padding: 5px 0;
+			padding: 10px 0;
 			border-bottom: 1px solid #f1f5f9;
 		}
 		.dnth-emi-rrow:last-child {
@@ -309,30 +405,37 @@ $schema_data = array(
 			color: #0f172a;
 			font-weight: 800;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			text-align: right;
 		}
 
 		/* SEO & FAQ */
 		.dnth-emi-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-emi-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-emi-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-emi-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-emi-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -354,7 +457,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-mbfaq-list {
 			display: flex;
 			flex-direction: column;
@@ -362,7 +465,7 @@ $schema_data = array(
 		}
 		.dnth-mbfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -370,20 +473,27 @@ $schema_data = array(
 		.dnth-mbfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-mbfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-mbfaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-mbfaq-item summary::-webkit-details-marker {
 			display: none;
@@ -392,11 +502,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-mbfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #f0f9ff;
 			color: #0369a1;
 			display: inline-flex;
@@ -409,9 +520,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-mbfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -428,11 +539,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-mbfaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-mbfaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-mbfaq-answer p {
@@ -444,7 +555,7 @@ $schema_data = array(
 		.dnth-mbfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -461,9 +572,11 @@ $schema_data = array(
 		.dnth-mbfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -501,12 +614,8 @@ $schema_data = array(
 			<div class="dnth-emi-card">
 				<div class="dnth-emi-topbar">
 					<div class="dnth-emi-pills">
-						<span class="dnth-emi-pill"><?php esc_html_e( 'EMI & Budget Calc', 'devnahian' ); ?></span>
+						<span class="dnth-emi-pill"><?php esc_html_e( 'EMI & Budget Calc Pro', 'devnahian' ); ?></span>
 						<span class="dnth-emi-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-emi-pill is-green" title="<?php esc_attr_e( 'Total EMI and budget summaries copied', 'devnahian' ); ?>">
-							<span class="dnth-emi-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-emi-usage-num"><?php echo esc_html( number_format_i18n( $server_emi_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
 					<span class="dnth-emi-note"><?php esc_html_e( 'Loan installment + 50/30/20 split', 'devnahian' ); ?></span>
 				</div>
@@ -515,6 +624,13 @@ $schema_data = array(
 				<div class="dnth-emi-grid">
 					<div class="dnth-emi-panel">
 						<h2><?php esc_html_e( 'Loan & Income Inputs', 'devnahian' ); ?></h2>
+
+						<div class="dnth-emi-presets" role="group" aria-label="<?php esc_attr_e( 'Tenure presets', 'devnahian' ); ?>">
+							<button type="button" class="dnth-emi-chip" data-months="12">12m</button>
+							<button type="button" class="dnth-emi-chip is-active" data-months="24">24m</button>
+							<button type="button" class="dnth-emi-chip" data-months="36">36m</button>
+							<button type="button" class="dnth-emi-chip" data-months="60">60m</button>
+						</div>
 
 						<div class="dnth-emi-row-2">
 							<div class="dnth-emi-field">
@@ -537,18 +653,38 @@ $schema_data = array(
 								<input type="number" id="dnth-m-income" class="dnth-emi-input" min="0" step="50" value="3200" />
 							</div>
 						</div>
+
+						<div class="dnth-emi-field">
+							<label for="dnth-m-currency"><?php esc_html_e( 'Currency Symbol', 'devnahian' ); ?></label>
+							<select id="dnth-m-currency" class="dnth-emi-select">
+								<option value="$" selected>$ (USD)</option>
+								<option value="৳">৳ (BDT)</option>
+								<option value="€">€ (EUR)</option>
+								<option value="£">£ (GBP)</option>
+							</select>
+						</div>
 					</div>
 
 					<div class="dnth-emi-panel">
 						<div class="dnth-emi-out-head">
 							<h2><?php esc_html_e( 'EMI & Budget Breakdown', 'devnahian' ); ?></h2>
-							<button type="button" class="dnth-emi-copy" id="dnth-m-copy-btn">
-								<span id="dnth-m-copy-label"><?php esc_html_e( 'Copy Summary', 'devnahian' ); ?></span>
-							</button>
+							<div class="dnth-emi-out-actions">
+								<button type="button" class="dnth-emi-reset" id="dnth-m-reset-btn"><?php esc_html_e( 'Reset', 'devnahian' ); ?></button>
+								<button type="button" class="dnth-emi-copy" id="dnth-m-copy-btn">
+									<span id="dnth-m-copy-label"><?php esc_html_e( 'Copy Summary', 'devnahian' ); ?></span>
+								</button>
+							</div>
+						</div>
+
+						<div class="dnth-emi-hero-stat">
+							<div>
+								<div class="dnth-emi-hero-label"><?php esc_html_e( 'Monthly EMI', 'devnahian' ); ?></div>
+								<div class="dnth-emi-hero-val" id="dnth-m-emi">$681.75</div>
+							</div>
+							<div class="dnth-emi-hero-badge" id="dnth-m-emi-share">21.3% of income</div>
 						</div>
 
 						<div class="dnth-emi-box">
-							<div class="dnth-emi-rrow"><span><?php esc_html_e( 'Monthly EMI', 'devnahian' ); ?></span><strong id="dnth-m-emi">$681.75</strong></div>
 							<div class="dnth-emi-rrow"><span><?php esc_html_e( 'Total Interest', 'devnahian' ); ?></span><strong id="dnth-m-int">$1,362.00</strong></div>
 							<div class="dnth-emi-rrow"><span><?php esc_html_e( 'Total Repayment', 'devnahian' ); ?></span><strong id="dnth-m-tot">$16,362.00</strong></div>
 							<div class="dnth-emi-rrow"><span><?php esc_html_e( 'Needs (50%)', 'devnahian' ); ?></span><strong id="dnth-m-needs">$1,600.00</strong></div>
@@ -565,8 +701,8 @@ $schema_data = array(
 					<div class="dnth-emi-seo-card">
 						<h2><?php esc_html_e( 'How to Plan EMI & Monthly Budget', 'devnahian' ); ?></h2>
 						<ol>
-							<li><strong><?php esc_html_e( 'Enter Loan Principal, Rate & Tenure:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Input the loan amount, annual interest rate, and repayment term in months.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Add Monthly Net Income:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Enter monthly take-home pay to see a 50/30/20 budget split alongside your EMI.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Enter Loan Principal, Rate & Tenure:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Input the loan amount, annual interest rate, and repayment term in months or pick a preset.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Add Monthly Net Income:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Enter monthly take-home pay to see a 50/30/20 budget split and EMI share.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Compare & Copy:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Check how the monthly installment fits your budget and copy the summary.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
@@ -665,10 +801,10 @@ $schema_data = array(
 									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
 								</span>
 							</summary>
-							<div class="dnth-mfaq-answer">
+							<div class="dnth-mbfaq-answer">
 								<p><?php esc_html_e( 'Yes. If you need custom calculators, interactive tools, or WordPress development, reach out via the contact page.', 'devnahian' ); ?></p>
-								<div class="dnth-mfaq-cta-box">
-									<span class="dnth-mfaq-cta-text"><?php esc_html_e( 'Need custom calculators or WordPress development?', 'devnahian' ); ?></span>
+								<div class="dnth-mbfaq-cta-box">
+									<span class="dnth-mbfaq-cta-text"><?php esc_html_e( 'Need custom calculators or WordPress development?', 'devnahian' ); ?></span>
 									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
 										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
 										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
@@ -686,46 +822,27 @@ $schema_data = array(
 
 	<script>
 		(function() {
+			var tenureChips = document.querySelectorAll('.dnth-emi-chip');
 			var pEl = document.getElementById('dnth-m-principal');
 			var rEl = document.getElementById('dnth-m-rate');
 			var nEl = document.getElementById('dnth-m-months');
 			var incEl = document.getElementById('dnth-m-income');
+			var currEl = document.getElementById('dnth-m-currency');
 
 			var emiEl = document.getElementById('dnth-m-emi');
+			var shareEl = document.getElementById('dnth-m-emi-share');
 			var intEl = document.getElementById('dnth-m-int');
 			var totEl = document.getElementById('dnth-m-tot');
 			var needsEl = document.getElementById('dnth-m-needs');
 			var wantsEl = document.getElementById('dnth-m-wants');
 			var savEl = document.getElementById('dnth-m-sav');
 
+			var resetBtn = document.getElementById('dnth-m-reset-btn');
 			var copyBtn = document.getElementById('dnth-m-copy-btn');
 			var copyLabel = document.getElementById('dnth-m-copy-label');
-			var usageNumEl = document.getElementById('dnth-emi-usage-num');
 			var faqDetails = document.querySelectorAll('#dnth-emi-faq details.dnth-mbfaq-item');
 
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $emi_usage_nonce ); ?>;
 			var summaryStr = '';
-
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_emi_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
-					}
-				}).catch(function() {});
-			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -737,15 +854,30 @@ $schema_data = array(
 				});
 			});
 
-			function fmt(n) {
-				return '$' + Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+			function getSymbol() {
+				return (currEl && currEl.value) ? currEl.value : '$';
+			}
+
+			function fmt(n, sym) {
+				return sym + Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+			}
+
+			function syncTenureChips(months) {
+				tenureChips.forEach(function(chip) {
+					var val = parseInt(chip.getAttribute('data-months') || '0', 10);
+					if (val === months) chip.classList.add('is-active');
+					else chip.classList.remove('is-active');
+				});
 			}
 
 			function calcEmiAndBudget() {
+				var sym = getSymbol();
 				var P = Math.max(0, parseFloat(pEl ? pEl.value : 0) || 0);
 				var annualRate = Math.max(0, parseFloat(rEl ? rEl.value : 0) || 0);
 				var n = Math.max(1, parseInt(nEl ? nEl.value : 1, 10) || 1);
 				var inc = Math.max(0, parseFloat(incEl ? incEl.value : 0) || 0);
+
+				syncTenureChips(n);
 
 				var r = (annualRate / 100) / 12;
 				var emi = 0;
@@ -763,30 +895,54 @@ $schema_data = array(
 				var needs = inc * 0.5;
 				var wants = inc * 0.3;
 				var savings = inc * 0.2;
+				var sharePct = inc > 0 ? ((emi / inc) * 100).toFixed(1) + '% of income' : '0.0% of income';
 
-				if (emiEl) emiEl.textContent = fmt(emi);
-				if (intEl) intEl.textContent = fmt(totalInterest);
-				if (totEl) totEl.textContent = fmt(totalRepay);
-				if (needsEl) needsEl.textContent = fmt(needs);
-				if (wantsEl) wantsEl.textContent = fmt(wants);
-				if (savEl) savEl.textContent = fmt(savings);
+				if (emiEl) emiEl.textContent = fmt(emi, sym);
+				if (shareEl) shareEl.textContent = sharePct;
+				if (intEl) intEl.textContent = fmt(totalInterest, sym);
+				if (totEl) totEl.textContent = fmt(totalRepay, sym);
+				if (needsEl) needsEl.textContent = fmt(needs, sym);
+				if (wantsEl) wantsEl.textContent = fmt(wants, sym);
+				if (savEl) savEl.textContent = fmt(savings, sym);
 
 				summaryStr = [
-					'Monthly EMI: ' + fmt(emi),
-					'Total Interest: ' + fmt(totalInterest),
-					'Total Repayment: ' + fmt(totalRepay),
-					'Monthly Budget (50/30/20): Needs ' + fmt(needs) + ' | Wants ' + fmt(wants) + ' | Savings/Debt ' + fmt(savings)
+					'Monthly EMI: ' + fmt(emi, sym) + ' (' + sharePct + ')',
+					'Total Interest: ' + fmt(totalInterest, sym),
+					'Total Repayment: ' + fmt(totalRepay, sym),
+					'Monthly Budget (50/30/20): Needs ' + fmt(needs, sym) + ' | Wants ' + fmt(wants, sym) + ' | Savings/Debt ' + fmt(savings, sym)
 				].join('\n');
 			}
+
+			tenureChips.forEach(function(chip) {
+				chip.addEventListener('click', function() {
+					var val = parseInt(chip.getAttribute('data-months') || '24', 10);
+					if (nEl) nEl.value = String(val);
+					calcEmiAndBudget();
+				});
+			});
 
 			[pEl, rEl, nEl, incEl].forEach(function(el) {
 				if (el) el.addEventListener('input', calcEmiAndBudget);
 			});
 
+			if (currEl) {
+				currEl.addEventListener('change', calcEmiAndBudget);
+			}
+
+			if (resetBtn) {
+				resetBtn.addEventListener('click', function() {
+					if (pEl) pEl.value = '15000';
+					if (rEl) rEl.value = '8.5';
+					if (nEl) nEl.value = '24';
+					if (incEl) incEl.value = '3200';
+					if (currEl) currEl.value = '$';
+					calcEmiAndBudget();
+				});
+			}
+
 			if (copyBtn) {
 				copyBtn.addEventListener('click', function() {
 					if (!summaryStr) return;
-					bumpUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
@@ -796,7 +952,15 @@ $schema_data = array(
 						}, 1500);
 					};
 					if (navigator.clipboard && navigator.clipboard.writeText) {
-						navigator.clipboard.writeText(summaryStr).then(done).catch(function() { done(); });
+						navigator.clipboard.writeText(summaryStr).then(done).catch(function() {
+							var ta = document.createElement('textarea');
+							ta.value = summaryStr;
+							document.body.appendChild(ta);
+							ta.select();
+							try { document.execCommand('copy'); } catch (e) {}
+							document.body.removeChild(ta);
+							done();
+						});
 					} else {
 						done();
 					}

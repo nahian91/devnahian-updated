@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - Elementor Page Bloat & Widget Weight Estimator
- * Description: Client-side Elementor page bloat estimator evaluating widget count, nested containers, custom fonts, motion effects, and hero media to highlight DOM/CSS/JS weight risks with report copy, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side Elementor page bloat estimator evaluating widget count, nested containers, custom fonts, motion effects, and hero media to highlight DOM/CSS/JS weight risks with profile presets, report copy, mobile-first UI, accordion FAQ, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_elw_slug   = 'elementor_page_bloat_estimator';
-$dnth_elw_option = 'dnth_tool_usage_' . $dnth_elw_slug;
-$dnth_elw_base   = 2140;
-
-if ( false === get_option( $dnth_elw_option ) ) {
-	add_option( $dnth_elw_option, $dnth_elw_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_elw_usage'] ) && '1' === $_POST['dnth_bump_elw_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_elw_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_elw_option, $dnth_elw_base );
-		if ( $current < $dnth_elw_base ) {
-			$current = $dnth_elw_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_elw_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'Elementor Page Bloat & Widget Weight Estimator', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'Elementor Page Bloat & Widget Weight Estimator', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,8 +30,6 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$server_elw_count = max( $dnth_elw_base, (int) get_option( $dnth_elw_option, $dnth_elw_base ) );
-$elw_usage_nonce  = wp_create_nonce( 'dnth_elw_usage_nonce' );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -73,7 +49,7 @@ $schema_data = array(
 			'featureList'         => array(
 				'Estimates Elementor page DOM and asset weight from widgets, containers, and media',
 				'Flags entrance animations, extra font families, and above-the-fold media risks',
-				'Actionable cleanup tips and one-click report copy',
+				'Includes quick page profile presets, reset control, and one-click report copy',
 				'Zero server upload browser-only layout performance estimator',
 			),
 		),
@@ -109,7 +85,7 @@ $schema_data = array(
 					'name'           => 'Are my page estimates stored on this server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. Calculations run locally inside your browser.',
+						'text'  => 'No. Calculations run locally inside your browser with zero server upload.',
 					),
 				),
 				array(
@@ -129,31 +105,41 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-elw-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(37, 99, 235, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(16, 185, 129, 0.07), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-elw-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-elw-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-elw-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-elw-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-elw-pills {
 			display: flex;
@@ -165,25 +151,19 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #eff6ff;
 			border: 1px solid #bfdbfe;
 			color: #1d4ed8;
+			line-height: 1.2;
 		}
 		.dnth-elw-pill.is-green {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
-		}
-		.dnth-elw-dot {
-			width: 8px;
-			height: 8px;
-			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
 		}
 		.dnth-elw-note {
 			font-size: 12.5px;
@@ -196,27 +176,60 @@ $schema_data = array(
 			display: grid;
 			grid-template-columns: 1.05fr 1fr;
 			gap: 24px;
-			align-items: start;
+			align-items: stretch;
 		}
 		@media (max-width: 960px) {
 			.dnth-elw-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 		.dnth-elw-panel {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 20px;
+			border-radius: 20px;
+			padding: 22px;
 			display: flex;
 			flex-direction: column;
 			gap: 14px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-elw-panel {
+				padding: 15px;
+				border-radius: 16px;
+				gap: 12px;
+			}
 		}
 		.dnth-elw-panel h2 {
 			margin: 0;
-			font-size: 1.06rem;
+			font-size: 1.08rem;
 			font-weight: 800;
 			color: #0f172a;
+		}
+		.dnth-elw-presets {
+			display: flex;
+			gap: 7px;
+			flex-wrap: wrap;
+		}
+		.dnth-elw-chip {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #334155;
+			padding: 6px 12px;
+			min-height: 36px;
+			border-radius: 999px;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-elw-chip:hover,
+		.dnth-elw-chip.is-active {
+			border-color: #0284c7;
+			color: #ffffff;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 		}
 		.dnth-elw-row-2 {
 			display: grid;
@@ -234,8 +247,10 @@ $schema_data = array(
 			gap: 6px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
+			border-radius: 14px;
 			padding: 12px 14px;
+			min-width: 0;
+			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
 		.dnth-elw-field label {
 			font-size: 12.5px;
@@ -244,19 +259,25 @@ $schema_data = array(
 		}
 		.dnth-elw-input {
 			width: 100%;
-			height: 36px;
-			padding: 0 10px;
-			border-radius: 9px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			height: 40px;
+			padding: 0 11px;
+			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
 			color: #0f172a;
 			font-size: 13px;
 			font-weight: 700;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 		}
 		.dnth-elw-input:focus {
 			outline: none;
 			background: #ffffff;
 			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 		}
 		.dnth-elw-checks {
 			display: flex;
@@ -264,8 +285,9 @@ $schema_data = array(
 			gap: 10px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			padding: 14px 16px;
+			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
 		.dnth-elw-check {
 			display: flex;
@@ -273,15 +295,15 @@ $schema_data = array(
 			gap: 9px;
 			font-size: 13px;
 			line-height: 1.45;
-			font-weight: 600;
+			font-weight: 700;
 			color: #334155;
 			cursor: pointer;
 		}
 		.dnth-elw-check input {
 			margin-top: 2px;
 			accent-color: #0284c7;
-			width: 15px;
-			height: 15px;
+			width: 16px;
+			height: 16px;
 			flex-shrink: 0;
 			cursor: pointer;
 		}
@@ -290,19 +312,56 @@ $schema_data = array(
 			align-items: center;
 			justify-content: space-between;
 			gap: 10px;
+			flex-wrap: wrap;
+		}
+		.dnth-elw-out-actions {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+		}
+		@media (max-width: 480px) {
+			.dnth-elw-out-actions {
+				width: 100%;
+			}
+		}
+		.dnth-elw-reset {
+			padding: 8px 13px;
+			min-height: 40px;
+			border-radius: 10px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #334155;
+			font-size: 12.5px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-elw-reset:hover {
+			border-color: #0f172a;
+			color: #0f172a;
 		}
 		.dnth-elw-copy {
-			padding: 8px 15px;
-			border-radius: 10px;
+			padding: 9px 15px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			transition: all 0.15s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-elw-reset,
+			.dnth-elw-copy {
+				flex: 1 1 auto;
+			}
 		}
 		.dnth-elw-copy:hover {
-			background: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
+			transform: translateY(-1px);
 		}
 		.dnth-elw-copy.is-copied {
 			background: #15803d;
@@ -310,19 +369,19 @@ $schema_data = array(
 		.dnth-elw-summary-box {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
-			padding: 14px 16px;
+			border-radius: 15px;
+			padding: 8px 16px;
 			display: flex;
 			flex-direction: column;
-			gap: 8px;
+			box-shadow: 0 2px 8px rgba(15, 23, 42, 0.02);
 		}
 		.dnth-elw-srow {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 10px;
+			gap: 12px;
 			font-size: 13px;
-			padding: 5px 0;
+			padding: 10px 0;
 			border-bottom: 1px solid #f1f5f9;
 		}
 		.dnth-elw-srow:last-child {
@@ -336,40 +395,53 @@ $schema_data = array(
 			color: #0f172a;
 			font-weight: 800;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			text-align: right;
+		}
+		.dnth-elw-tips-card {
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 15px;
+			padding: 14px 16px;
 		}
 		.dnth-elw-tips {
 			margin: 0;
 			padding-left: 18px;
 			font-size: 13px;
-			line-height: 1.6;
+			line-height: 1.65;
 			color: #334155;
 		}
 		.dnth-elw-tips li + li {
-			margin-top: 6px;
+			margin-top: 7px;
 		}
 
 		/* SEO & FAQ */
 		.dnth-elw-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-elw-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-elw-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-elw-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-elw-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -391,7 +463,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-ewfaq-list {
 			display: flex;
 			flex-direction: column;
@@ -399,7 +471,7 @@ $schema_data = array(
 		}
 		.dnth-ewfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -407,20 +479,27 @@ $schema_data = array(
 		.dnth-ewfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-ewfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-ewfaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-ewfaq-item summary::-webkit-details-marker {
 			display: none;
@@ -429,11 +508,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-ewfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #eff6ff;
 			color: #1d4ed8;
 			display: inline-flex;
@@ -446,9 +526,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-ewfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -465,11 +545,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-ewfaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-ewfaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-ewfaq-answer p {
@@ -481,7 +561,7 @@ $schema_data = array(
 		.dnth-ewfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -498,9 +578,11 @@ $schema_data = array(
 		.dnth-ewfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -538,12 +620,8 @@ $schema_data = array(
 			<div class="dnth-elw-card">
 				<div class="dnth-elw-topbar">
 					<div class="dnth-elw-pills">
-						<span class="dnth-elw-pill"><?php esc_html_e( 'Elementor Bloat Estimator', 'devnahian' ); ?></span>
+						<span class="dnth-elw-pill"><?php esc_html_e( 'Elementor Bloat Estimator Pro', 'devnahian' ); ?></span>
 						<span class="dnth-elw-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-elw-pill is-green" title="<?php esc_attr_e( 'Total Elementor bloat estimates copied', 'devnahian' ); ?>">
-							<span class="dnth-elw-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-elw-usage-num"><?php echo esc_html( number_format_i18n( $server_elw_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
 					<span class="dnth-elw-note"><?php esc_html_e( 'Quick structural check for page builders', 'devnahian' ); ?></span>
 				</div>
@@ -552,6 +630,12 @@ $schema_data = array(
 				<div class="dnth-elw-grid">
 					<div class="dnth-elw-panel">
 						<h2><?php esc_html_e( 'Page Structure Inputs', 'devnahian' ); ?></h2>
+
+						<div class="dnth-elw-presets" role="group" aria-label="<?php esc_attr_e( 'Page profile presets', 'devnahian' ); ?>">
+							<button type="button" class="dnth-elb-chip" data-w="18" data-c="8" data-f="1" data-anim="0" data-vid="0">Lean Page</button>
+							<button type="button" class="dnth-elb-chip is-active" data-w="35" data-c="14" data-f="2" data-anim="1" data-vid="0">Standard Page</button>
+							<button type="button" class="dnth-elb-chip" data-w="75" data-c="28" data-f="4" data-anim="1" data-vid="1">Heavy Page</button>
+						</div>
 
 						<div class="dnth-elw-row-2">
 							<div class="dnth-elw-field">
@@ -584,9 +668,12 @@ $schema_data = array(
 					<div class="dnth-elw-panel">
 						<div class="dnth-elw-out-head">
 							<h2><?php esc_html_e( 'Estimated Weight & Recommendations', 'devnahian' ); ?></h2>
-							<button type="button" class="dnth-elw-copy" id="dnth-w-copy-btn">
-								<span id="dnth-w-copy-label"><?php esc_html_e( 'Copy Summary', 'devnahian' ); ?></span>
-							</button>
+							<div class="dnth-elw-out-actions">
+								<button type="button" class="dnth-elw-reset" id="dnth-w-reset-btn"><?php esc_html_e( 'Reset', 'devnahian' ); ?></button>
+								<button type="button" class="dnth-elw-copy" id="dnth-w-copy-btn">
+									<span id="dnth-w-copy-label"><?php esc_html_e( 'Copy Summary', 'devnahian' ); ?></span>
+								</button>
+							</div>
 						</div>
 
 						<div class="dnth-elw-summary-box">
@@ -595,12 +682,18 @@ $schema_data = array(
 								<strong id="dnth-w-est-dom">~740 nodes</strong>
 							</div>
 							<div class="dnth-elw-srow">
+								<span><?php esc_html_e( 'Bloat Index', 'devnahian' ); ?></span>
+								<strong id="dnth-w-score">0 / 100</strong>
+							</div>
+							<div class="dnth-elw-srow">
 								<span><?php esc_html_e( 'Bloat Rating', 'devnahian' ); ?></span>
 								<strong id="dnth-w-rating">Moderate</strong>
 							</div>
 						</div>
 
-						<ul class="dnth-elw-tips" id="dnth-w-tips"></ul>
+						<div class="dnth-elw-tips-card">
+							<ul class="dnth-elw-tips" id="dnth-w-tips"></ul>
+						</div>
 					</div>
 				</div>
 			</div>
@@ -611,7 +704,7 @@ $schema_data = array(
 					<div class="dnth-elw-seo-card">
 						<h2><?php esc_html_e( 'How to Keep Elementor Pages Lean', 'devnahian' ); ?></h2>
 						<ol>
-							<li><strong><?php esc_html_e( 'Enter Page Counts & Flags:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Add widget count, containers, font families, and hero/animation settings.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Enter Page Counts & Flags:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Add widget count, containers, font families, and hero/animation settings or pick a preset.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Review Estimated DOM & Rating:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Spot whether wrapper nesting or extra media is pushing page complexity up.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Simplify Heavy Sections First:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Flatten redundant containers and trim unnecessary animations before tuning fine details.', 'devnahian' ); ?></li>
 						</ol>
@@ -705,7 +798,7 @@ $schema_data = array(
 									<span class="dnth-ewfaq-q-icon" aria-hidden="true">
 										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
 									</span>
-									<span><?php esc_html_e( 'Can I get help optimizing a heavy Elementor page?', 'devnahian' ); ?></span>
+									<span><?php esc_html_e( 'Can I request custom Elementor builds or WordPress frontend work?', 'devnahian' ); ?></span>
 								</span>
 								<span class="dnth-ewfaq-chevron" aria-hidden="true">
 									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
@@ -732,6 +825,7 @@ $schema_data = array(
 
 	<script>
 		(function() {
+			var presetChips = document.querySelectorAll('.dnth-elb-chip');
 			var widgetsEl = document.getElementById('dnth-w-widgets');
 			var containersEl = document.getElementById('dnth-w-containers');
 			var fontsEl = document.getElementById('dnth-w-fonts');
@@ -739,36 +833,15 @@ $schema_data = array(
 			var heroVidEl = document.getElementById('dnth-w-hero-video');
 
 			var estDomEl = document.getElementById('dnth-w-est-dom');
+			var scoreEl = document.getElementById('dnth-w-score');
 			var ratingEl = document.getElementById('dnth-w-rating');
 			var tipsEl = document.getElementById('dnth-w-tips');
+			var resetBtn = document.getElementById('dnth-w-reset-btn');
 			var copyBtn = document.getElementById('dnth-w-copy-btn');
 			var copyLabel = document.getElementById('dnth-w-copy-label');
-			var usageNumEl = document.getElementById('dnth-elw-usage-num');
 			var faqDetails = document.querySelectorAll('#dnth-elw-faq details.dnth-ewfaq-item');
 
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $elw_usage_nonce ); ?>;
 			var summaryStr = '';
-
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_elw_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
-					}
-				}).catch(function() {});
-			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -791,7 +864,6 @@ $schema_data = array(
 				var hasAnim = !!(animEl && animEl.checked);
 				var hasHeroMedia = !!(heroVidEl && heroVidEl.checked);
 
-				// Base theme shell + estimated container/widget wrapper nodes
 				var estDom = 160 + (c * 5) + (w * 9);
 				var score = 0;
 				score += Math.min(40, Math.round((w / 80) * 40));
@@ -799,6 +871,7 @@ $schema_data = array(
 				if (f > 2) score += 10;
 				if (hasAnim) score += 10;
 				if (hasHeroMedia) score += 10;
+				score = Math.min(100, score);
 
 				var rating = score >= 60 ? 'Heavy' : (score >= 30 ? 'Moderate' : 'Lean');
 				var tips = [];
@@ -823,6 +896,7 @@ $schema_data = array(
 				}
 
 				if (estDomEl) estDomEl.textContent = '~' + estDom.toLocaleString() + ' nodes';
+				if (scoreEl) scoreEl.textContent = score + ' / 100';
 				if (ratingEl) ratingEl.textContent = rating;
 				if (tipsEl) {
 					tipsEl.innerHTML = tips.map(function(t) { return '<li>' + esc(t) + '</li>'; }).join('');
@@ -830,21 +904,54 @@ $schema_data = array(
 
 				summaryStr = [
 					'Estimated DOM Nodes: ~' + estDom + ' nodes',
+					'Bloat Index: ' + score + ' / 100',
 					'Bloat Rating: ' + rating,
 					'Recommendations:',
 					tips.map(function(t) { return '- ' + t; }).join('\n')
 				].join('\n');
 			}
 
+			function applyStandardDefaults() {
+				if (widgetsEl) widgetsEl.value = '35';
+				if (containersEl) containersEl.value = '14';
+				if (fontsEl) fontsEl.value = '2';
+				if (animEl) animEl.checked = true;
+				if (heroVidEl) heroVidEl.checked = false;
+				presetChips.forEach(function(c, idx) {
+					if (idx === 1) c.classList.add('is-active');
+					else c.classList.remove('is-active');
+				});
+				estimateBloat();
+			}
+
+			presetChips.forEach(function(chip) {
+				chip.addEventListener('click', function() {
+					if (widgetsEl) widgetsEl.value = chip.getAttribute('data-w') || '35';
+					if (containersEl) containersEl.value = chip.getAttribute('data-c') || '14';
+					if (fontsEl) fontsEl.value = chip.getAttribute('data-f') || '2';
+					if (animEl) animEl.checked = chip.getAttribute('data-anim') === '1';
+					if (heroVidEl) heroVidEl.checked = chip.getAttribute('data-vid') === '1';
+					presetChips.forEach(function(other) { other.classList.remove('is-active'); });
+					chip.classList.add('is-active');
+					estimateBloat();
+				});
+			});
+
 			[widgetsEl, containersEl, fontsEl, animEl, heroVidEl].forEach(function(el) {
 				if (!el) return;
-				el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', estimateBloat);
+				el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', function() {
+					presetChips.forEach(function(c) { c.classList.remove('is-active'); });
+					estimateBloat();
+				});
 			});
+
+			if (resetBtn) {
+				resetBtn.addEventListener('click', applyStandardDefaults);
+			}
 
 			if (copyBtn) {
 				copyBtn.addEventListener('click', function() {
 					if (!summaryStr) return;
-					bumpUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
@@ -854,7 +961,15 @@ $schema_data = array(
 						}, 1500);
 					};
 					if (navigator.clipboard && navigator.clipboard.writeText) {
-						navigator.clipboard.writeText(summaryStr).then(done).catch(function() { done(); });
+						navigator.clipboard.writeText(summaryStr).then(done).catch(function() {
+							var ta = document.createElement('textarea');
+							ta.value = summaryStr;
+							document.body.appendChild(ta);
+							ta.select();
+							try { document.execCommand('copy'); } catch (e) {}
+							document.body.removeChild(ta);
+							done();
+						});
 					} else {
 						done();
 					}

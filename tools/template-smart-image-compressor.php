@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - TinyPNG & TinyJPG Smart Image Compressor
- * Description: Client-side TinyPNG & TinyJPG style smart image compressor with alpha-preserving PNG color quantization, smart JPEG/WebP compression, Before/After comparison modal, Ctrl+V paste, single-file ZIP export, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side TinyPNG & TinyJPG style smart image compressor with alpha-preserving PNG color quantization, smart JPEG/WebP compression, optional max-width resize, Before/After comparison modal, Ctrl+V paste, and single-file ZIP export with mobile-first UI, accordion FAQ, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_tiny_slug   = 'tiny_png_jpg_compressor';
-$dnth_tiny_option = 'dnth_tool_usage_' . $dnth_tiny_slug;
-$dnth_tiny_base   = 9480;
-
-if ( false === get_option( $dnth_tiny_option ) ) {
-	add_option( $dnth_tiny_option, $dnth_tiny_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_tiny_usage'] ) && '1' === $_POST['dnth_bump_tiny_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_tiny_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 0;
-		$current = (int) get_option( $dnth_tiny_option, $dnth_tiny_base );
-		if ( $current < $dnth_tiny_base ) {
-			$current = $dnth_tiny_base;
-		}
-		if ( $added > 0 && $added <= 200 ) {
-			$updated = $current + $added;
-			update_option( $dnth_tiny_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'TinyPNG & TinyJPG Smart Image Compressor', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'TinyPNG & TinyJPG Smart Image Compressor', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -51,9 +29,7 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	? (string) get_permalink( $tools_hub_page->ID )
 	: home_url( '/free-tools/' );
 
-$contact_page_url    = home_url( '/contact/' );
-$server_tiny_count   = max( $dnth_tiny_base, (int) get_option( $dnth_tiny_option, $dnth_tiny_base ) );
-$tiny_usage_nonce    = wp_create_nonce( 'dnth_tiny_usage_nonce' );
+$contact_page_url = home_url( '/contact/' );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -72,10 +48,9 @@ $schema_data = array(
 			),
 			'featureList'         => array(
 				'Smart PNG color quantization preserving alpha transparency',
-				'Smart JPEG and WebP lossy-balanced compression',
+				'Smart JPEG and WebP lossy-balanced compression with optional max-width scaling',
 				'Before and After visual comparison modal',
-				'Single-file ZIP archive export in browser',
-				'Zero server upload client-side privacy',
+				'Single-file ZIP archive export in browser with zero server upload',
 			),
 		),
 		array(
@@ -130,31 +105,41 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-tiny-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(16, 185, 129, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(14, 165, 233, 0.08), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-tiny-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-tiny-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-tiny-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-tiny-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-tiny-pills {
 			display: flex;
@@ -166,13 +151,14 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #ecfdf5;
 			border: 1px solid #a7f3d0;
 			color: #047857;
+			line-height: 1.2;
 		}
 		.dnth-tiny-pill.is-blue {
 			background: #f0f9ff;
@@ -185,94 +171,44 @@ $schema_data = array(
 			color: #64748b;
 		}
 
-		/* Live Counter Banner */
-		.dnth-tiny-counter-banner {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			gap: 16px;
-			flex-wrap: wrap;
-			background: linear-gradient(135deg, #ecfdf5 0%, #f0f9ff 60%, #eff6ff 100%);
-			border: 1px solid #a7f3d0;
-			border-radius: 18px;
-			padding: 16px 22px;
-			margin-bottom: 22px;
-		}
-		.dnth-tiny-counter-left {
-			display: flex;
-			align-items: center;
-			gap: 12px;
-		}
-		.dnth-tiny-dot {
-			width: 10px;
-			height: 10px;
-			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.22);
-			flex-shrink: 0;
-		}
-		.dnth-tiny-ctitle {
-			margin: 0;
-			font-size: 14px;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-tiny-csub {
-			margin: 2px 0 0;
-			font-size: 12.5px;
-			color: #475569;
-		}
-		.dnth-tiny-cstat {
-			display: inline-flex;
-			align-items: baseline;
-			gap: 8px;
-			background: #ffffff;
-			border: 1px solid #cbd5e1;
-			border-radius: 14px;
-			padding: 8px 16px;
-			box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
-		}
-		.dnth-tiny-cnum {
-			font-size: 22px;
-			font-weight: 800;
-			color: #047857;
-			font-variant-numeric: tabular-nums;
-		}
-		.dnth-tiny-cunit {
-			font-size: 11.5px;
-			font-weight: 800;
-			text-transform: uppercase;
-			color: #475569;
-		}
-
 		/* Controls */
 		.dnth-tiny-controls {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(255px, 1fr));
-			gap: 16px;
-			background: #f8fafc;
+			grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+			gap: 14px;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
 			border: 1px solid #e2e8f0;
 			border-radius: 18px;
-			padding: 18px 20px;
+			padding: 16px;
 			margin-bottom: 22px;
+		}
+		@media (max-width: 640px) {
+			.dnth-tiny-controls {
+				grid-template-columns: 1fr;
+				padding: 12px;
+				border-radius: 14px;
+			}
 		}
 		.dnth-tiny-cbox {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
 			border-radius: 14px;
-			padding: 14px 16px;
+			padding: 13px 15px;
 			display: flex;
 			flex-direction: column;
-			gap: 10px;
+			gap: 9px;
+			min-width: 0;
+			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
 		.dnth-tiny-ctop {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
 			gap: 8px;
+			flex-wrap: wrap;
 		}
 		.dnth-tiny-label {
-			font-size: 13px;
+			font-size: 12.5px;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -286,8 +222,10 @@ $schema_data = array(
 		}
 		.dnth-tiny-slider {
 			width: 100%;
+			max-width: 100%;
 			accent-color: #0284c7;
 			cursor: pointer;
+			min-height: 28px;
 		}
 		.dnth-tiny-presets {
 			display: flex;
@@ -300,11 +238,19 @@ $schema_data = array(
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
 			color: #475569;
-			padding: 5px 10px;
-			border-radius: 8px;
+			padding: 6px 11px;
+			min-height: 34px;
+			border-radius: 9px;
 			font-size: 11.5px;
 			font-weight: 700;
 			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-tiny-preset {
+				flex: 1 1 auto;
+				text-align: center;
+			}
 		}
 		.dnth-tiny-preset:hover {
 			border-color: #0284c7;
@@ -318,7 +264,10 @@ $schema_data = array(
 		.dnth-tiny-select,
 		.dnth-tiny-input {
 			width: 100%;
-			height: 38px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			height: 40px;
 			padding: 0 11px;
 			border-radius: 10px;
 			border: 1px solid #cbd5e1;
@@ -338,12 +287,18 @@ $schema_data = array(
 		/* Dropzone */
 		.dnth-tiny-dropzone {
 			border: 2px dashed #34d399;
-			border-radius: 20px;
-			padding: 38px 24px;
+			border-radius: 22px;
+			padding: 36px 22px;
 			text-align: center;
 			background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 100%);
 			cursor: pointer;
 			transition: all 0.2s ease;
+		}
+		@media (max-width: 640px) {
+			.dnth-tiny-dropzone {
+				padding: 26px 16px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-tiny-dropzone:hover,
 		.dnth-tiny-dropzone.is-dragover {
@@ -352,11 +307,11 @@ $schema_data = array(
 			transform: translateY(-2px);
 		}
 		.dnth-tiny-dropicon {
-			width: 58px;
-			height: 58px;
+			width: 56px;
+			height: 56px;
 			margin: 0 auto 14px;
-			border-radius: 17px;
-			background: #059669;
+			border-radius: 16px;
+			background: linear-gradient(135deg, #059669 0%, #047857 100%);
 			color: #ffffff;
 			display: inline-flex;
 			align-items: center;
@@ -365,9 +320,14 @@ $schema_data = array(
 		}
 		.dnth-tiny-dropzone h2 {
 			margin: 0 0 6px;
-			font-size: 1.28rem;
+			font-size: 1.24rem;
 			font-weight: 800;
 			color: #0f172a;
+		}
+		@media (max-width: 640px) {
+			.dnth-tiny-dropzone h2 {
+				font-size: 1.08rem;
+			}
 		}
 		.dnth-tiny-dropzone p {
 			margin: 0 0 18px;
@@ -377,8 +337,10 @@ $schema_data = array(
 		.dnth-tiny-btn-main {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 8px;
 			padding: 12px 24px;
+			min-height: 44px;
 			border-radius: 12px;
 			border: none;
 			background: #0f172a;
@@ -402,7 +364,7 @@ $schema_data = array(
 			background: #f0fdf4;
 			border: 1px solid #bbf7d0;
 			border-radius: 16px;
-			padding: 14px 20px;
+			padding: 14px 18px;
 			margin-top: 20px;
 		}
 		.dnth-tiny-batch-bar.is-visible {
@@ -416,17 +378,24 @@ $schema_data = array(
 		.dnth-tiny-compress-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 8px;
 			padding: 11px 22px;
+			min-height: 42px;
 			border-radius: 11px;
 			border: none;
-			background: #059669;
+			background: linear-gradient(135deg, #059669 0%, #047857 100%);
 			color: #ffffff;
 			font-size: 14px;
 			font-weight: 800;
 			cursor: pointer;
 			box-shadow: 0 6px 16px rgba(5, 150, 105, 0.24);
 			transition: background 0.16s ease, transform 0.16s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-tiny-compress-btn {
+				width: 100%;
+			}
 		}
 		.dnth-tiny-compress-btn:hover {
 			background: #047857;
@@ -435,6 +404,7 @@ $schema_data = array(
 		.dnth-tiny-compress-btn:disabled {
 			opacity: 0.65;
 			cursor: not-allowed;
+			transform: none;
 		}
 
 		/* Status & Summary */
@@ -459,10 +429,10 @@ $schema_data = array(
 			justify-content: space-between;
 			gap: 16px;
 			flex-wrap: wrap;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0f172a 0%, #172554 100%);
 			color: #ffffff;
-			border-radius: 16px;
-			padding: 16px 22px;
+			border-radius: 18px;
+			padding: 16px 20px;
 			margin-top: 20px;
 		}
 		.dnth-tiny-summary.is-visible {
@@ -471,7 +441,7 @@ $schema_data = array(
 		.dnth-tiny-stats {
 			display: flex;
 			align-items: center;
-			gap: 22px;
+			gap: 20px;
 			flex-wrap: wrap;
 		}
 		.dnth-tiny-stat span {
@@ -479,21 +449,38 @@ $schema_data = array(
 			font-size: 11px;
 			font-weight: 700;
 			text-transform: uppercase;
-			color: #94a3b8;
+			color: #93c5fd;
 		}
 		.dnth-tiny-stat strong {
-			font-size: 16px;
+			font-size: 15.5px;
 			font-weight: 800;
 			color: #ffffff;
 		}
 		.dnth-tiny-stat strong.is-green {
 			color: #34d399;
 		}
+		.dnth-tiny-sum-actions {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			flex-wrap: wrap;
+		}
+		@media (max-width: 480px) {
+			.dnth-tiny-sum-actions {
+				width: 100%;
+			}
+			.dnth-tiny-dl-all,
+			.dnth-tiny-clear {
+				flex: 1 1 auto;
+				justify-content: center;
+			}
+		}
 		.dnth-tiny-dl-all {
 			display: inline-flex;
 			align-items: center;
 			gap: 8px;
-			padding: 10px 20px;
+			padding: 10px 18px;
+			min-height: 40px;
 			border-radius: 11px;
 			border: none;
 			background: #34d399;
@@ -507,6 +494,7 @@ $schema_data = array(
 		}
 		.dnth-tiny-clear {
 			padding: 10px 15px;
+			min-height: 40px;
 			border-radius: 11px;
 			border: 1px solid rgba(148, 163, 184, 0.35);
 			background: transparent;
@@ -531,15 +519,16 @@ $schema_data = array(
 			flex-wrap: wrap;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
-			padding: 12px 16px;
+			border-radius: 15px;
+			padding: 12px 15px;
+			min-width: 0;
 		}
 		.dnth-tiny-row-left {
 			display: flex;
 			align-items: center;
 			gap: 12px;
-			flex: 1;
-			min-width: 220px;
+			flex: 1 1 220px;
+			min-width: 0;
 		}
 		.dnth-tiny-thumb {
 			width: 52px;
@@ -568,21 +557,27 @@ $schema_data = array(
 			gap: 8px;
 			flex-wrap: wrap;
 		}
+		@media (max-width: 600px) {
+			.dnth-tiny-row-right {
+				width: 100%;
+			}
+		}
 		.dnth-tiny-sizes {
 			font-size: 12.5px;
 			font-weight: 700;
 			color: #0f172a;
 			background: #f8fafc;
 			border: 1px solid #e2e8f0;
-			padding: 5px 11px;
+			padding: 6px 11px;
 			border-radius: 9px;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
 		.dnth-tiny-sizes del {
 			color: #94a3b8;
 			margin-right: 4px;
 		}
 		.dnth-tiny-saved-pill {
-			padding: 4px 10px;
+			padding: 5px 10px;
 			border-radius: 999px;
 			font-size: 11.5px;
 			font-weight: 800;
@@ -595,7 +590,8 @@ $schema_data = array(
 			color: #475569;
 		}
 		.dnth-tiny-small-btn {
-			padding: 7px 11px;
+			padding: 8px 12px;
+			min-height: 36px;
 			border-radius: 9px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
@@ -609,7 +605,11 @@ $schema_data = array(
 			color: #0284c7;
 		}
 		.dnth-tiny-dl-one {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
 			padding: 8px 15px;
+			min-height: 36px;
 			border-radius: 10px;
 			background: #0f172a;
 			color: #ffffff;
@@ -631,7 +631,7 @@ $schema_data = array(
 			background: rgba(15, 23, 42, 0.78);
 			align-items: center;
 			justify-content: center;
-			padding: 20px;
+			padding: 16px;
 		}
 		.dnth-tcmp-modal.is-open {
 			display: flex;
@@ -643,12 +643,13 @@ $schema_data = array(
 			width: 100%;
 			max-height: 90vh;
 			overflow: auto;
-			padding: 22px;
+			padding: 20px;
 		}
 		.dnth-tcmp-head {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
+			gap: 10px;
 			padding-bottom: 12px;
 			margin-bottom: 16px;
 			border-bottom: 1px solid #e2e8f0;
@@ -661,8 +662,9 @@ $schema_data = array(
 		.dnth-tcmp-close {
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
-			padding: 6px 12px;
-			border-radius: 8px;
+			padding: 7px 13px;
+			min-height: 36px;
+			border-radius: 9px;
 			font-weight: 700;
 			cursor: pointer;
 		}
@@ -699,26 +701,32 @@ $schema_data = array(
 
 		/* SEO & FAQ */
 		.dnth-tiny-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-tiny-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-tiny-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-tiny-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-tiny-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -740,7 +748,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-tfaq-list {
 			display: flex;
 			flex-direction: column;
@@ -748,7 +756,7 @@ $schema_data = array(
 		}
 		.dnth-tfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -756,20 +764,27 @@ $schema_data = array(
 		.dnth-tfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-tfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-tfaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-tfaq-item summary::-webkit-details-marker {
 			display: none;
@@ -778,11 +793,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-tfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #ecfdf5;
 			color: #047857;
 			display: inline-flex;
@@ -795,9 +811,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-tfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -814,11 +830,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-tfaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-tfaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-tfaq-answer p {
@@ -830,7 +846,7 @@ $schema_data = array(
 		.dnth-tfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -847,9 +863,11 @@ $schema_data = array(
 		.dnth-tfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -887,25 +905,10 @@ $schema_data = array(
 			<div class="dnth-tiny-card">
 				<div class="dnth-tiny-topbar">
 					<div class="dnth-tiny-pills">
-						<span class="dnth-tiny-pill"><?php esc_html_e( 'Smart PNG & JPG Engine', 'devnahian' ); ?></span>
+						<span class="dnth-tiny-pill"><?php esc_html_e( 'Smart PNG & JPG Engine Pro', 'devnahian' ); ?></span>
 						<span class="dnth-tiny-pill is-blue"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
 					</div>
 					<span class="dnth-tiny-note"><?php esc_html_e( 'Drag & Drop, File Picker, or Paste (Ctrl+V)', 'devnahian' ); ?></span>
-				</div>
-
-				<!-- Live Counter Banner -->
-				<div class="dnth-tiny-counter-banner" aria-live="polite">
-					<div class="dnth-tiny-counter-left">
-						<span class="dnth-tiny-dot" aria-hidden="true"></span>
-						<div>
-							<p class="dnth-tiny-ctitle"><?php esc_html_e( 'Live Lifetime Images Compressed', 'devnahian' ); ?></p>
-							<p class="dnth-tiny-csub"><?php esc_html_e( 'Updates automatically in WordPress after each batch compression finishes.', 'devnahian' ); ?></p>
-						</div>
-					</div>
-					<div class="dnth-tiny-cstat">
-						<span class="dnth-tiny-cnum" id="dnth-tiny-lifetime-num"><?php echo esc_html( number_format_i18n( $server_tiny_count ) ); ?></span>
-						<span class="dnth-tiny-cunit"><?php esc_html_e( 'Images Shrunk', 'devnahian' ); ?></span>
-					</div>
 				</div>
 
 				<!-- Controls -->
@@ -913,7 +916,7 @@ $schema_data = array(
 					<div class="dnth-tiny-cbox">
 						<label for="dnth-tiny-mode" class="dnth-tiny-label"><?php esc_html_e( 'Compression Mode:', 'devnahian' ); ?></label>
 						<select id="dnth-tiny-mode" class="dnth-tiny-select">
-							<option value="smart-png" data-ext="png" selected><?php esc_html_e( 'Smart PNG (TinyPNG Palette + Alpha)', 'devnahian' ); ?></option>
+							<option value="smart-png" data-ext="png" selected><?php esc_html_e( 'Smart PNG (Palette + Alpha)', 'devnahian' ); ?></option>
 							<option value="jpeg" data-ext="jpg"><?php esc_html_e( 'Smart JPEG (.jpg — Photos)', 'devnahian' ); ?></option>
 							<option value="webp" data-ext="webp"><?php esc_html_e( 'Next-Gen WebP (.webp — Web Speed)', 'devnahian' ); ?></option>
 						</select>
@@ -923,7 +926,7 @@ $schema_data = array(
 					<div class="dnth-tiny-cbox">
 						<div class="dnth-tiny-ctop">
 							<span class="dnth-tiny-label" id="dnth-tiny-q-title"><?php esc_html_e( 'Color / Quality Level:', 'devnahian' ); ?></span>
-							<span class="dnth-tiny-badge" id="dnth-tiny-q-badge">256 Colors (80%)</span>
+							<span class="dnth-tiny-badge" id="dnth-tiny-q-badge">~205 Colors (80%)</span>
 						</div>
 						<input type="range" id="dnth-tiny-quality" class="dnth-tiny-slider" min="20" max="100" step="5" value="80" />
 						<div class="dnth-tiny-presets">
@@ -931,6 +934,18 @@ $schema_data = array(
 							<button type="button" class="dnth-tiny-preset is-active" data-q="80"><?php esc_html_e( 'Balanced', 'devnahian' ); ?></button>
 							<button type="button" class="dnth-tiny-preset" data-q="95"><?php esc_html_e( 'Crisp', 'devnahian' ); ?></button>
 						</div>
+					</div>
+
+					<div class="dnth-tiny-cbox">
+						<label for="dnth-tiny-maxw" class="dnth-tiny-label"><?php esc_html_e( 'Max Width Resize (Optional):', 'devnahian' ); ?></label>
+						<select id="dnth-tiny-maxw" class="dnth-tiny-select">
+							<option value="0" selected><?php esc_html_e( 'Keep Original Dimensions', 'devnahian' ); ?></option>
+							<option value="2560">2560 px (2K Display)</option>
+							<option value="1920">1920 px (Full HD)</option>
+							<option value="1280">1280 px (Blog / Hero)</option>
+							<option value="800">800 px (Card / Content)</option>
+						</select>
+						<span class="dnth-tiny-note"><?php esc_html_e( 'Scales height proportionally; never upscales.', 'devnahian' ); ?></span>
 					</div>
 
 					<div class="dnth-tiny-cbox">
@@ -983,7 +998,7 @@ $schema_data = array(
 							<strong id="dnth-tstat-saved" class="is-green">0%</strong>
 						</div>
 					</div>
-					<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+					<div class="dnth-tiny-sum-actions">
 						<button type="button" class="dnth-tiny-dl-all" id="dnth-tiny-dl-all"><?php esc_html_e( 'Download All (.ZIP)', 'devnahian' ); ?></button>
 						<button type="button" class="dnth-tiny-clear" id="dnth-tiny-clear-all"><?php esc_html_e( 'Clear All', 'devnahian' ); ?></button>
 					</div>
@@ -999,7 +1014,7 @@ $schema_data = array(
 					<div class="dnth-tiny-seo-card">
 						<h2><?php esc_html_e( 'How Smart PNG & JPEG Compression Works', 'devnahian' ); ?></h2>
 						<ol>
-							<li><strong><?php esc_html_e( 'Pick Your Mode & Level:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Use Smart PNG for graphics and transparent images, or JPEG/WebP for photos and web delivery.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Pick Your Mode, Quality & Optional Width:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Use Smart PNG for graphics and transparent images, or JPEG/WebP for photos and web delivery.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Add Images & Click Compress Now:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Drag and drop, browse, or paste (Ctrl+V) images, then click Compress Now to process locally.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Compare & Download ZIP:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Inspect Before/After quality and download individual files or a single ZIP archive.', 'devnahian' ); ?></li>
 						</ol>
@@ -1083,7 +1098,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-tfaq-answer">
-								<p><?php esc_html_e( 'No. Original pixel dimensions and aspect ratios are preserved.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'No. Original pixel dimensions and aspect ratios are preserved unless you explicitly choose a max width limit.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -1148,6 +1163,7 @@ $schema_data = array(
 			var qualityInput = document.getElementById('dnth-tiny-quality');
 			var qualityBadge = document.getElementById('dnth-tiny-q-badge');
 			var presetBtns = document.querySelectorAll('.dnth-tiny-preset');
+			var maxWSelect = document.getElementById('dnth-tiny-maxw');
 			var suffixInput = document.getElementById('dnth-tiny-suffix');
 			var batchBar = document.getElementById('dnth-tiny-batch-bar');
 			var batchInfo = document.getElementById('dnth-tiny-batch-info');
@@ -1161,7 +1177,6 @@ $schema_data = array(
 			var statSaved = document.getElementById('dnth-tstat-saved');
 			var dlAllBtn = document.getElementById('dnth-tiny-dl-all');
 			var clearAllBtn = document.getElementById('dnth-tiny-clear-all');
-			var lifetimeNumEl = document.getElementById('dnth-tiny-lifetime-num');
 			var faqDetails = document.querySelectorAll('#dnth-tiny-faq details.dnth-tfaq-item');
 
 			var cmpModal = document.getElementById('dnth-tcmp-modal');
@@ -1175,11 +1190,6 @@ $schema_data = array(
 			var isBusy = false;
 			var items = [];
 
-			var storageKey = 'dnth_lifetime_tiny_compressed_v1';
-			var trackingUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var counterNonce = <?php echo wp_json_encode( $tiny_usage_nonce ); ?>;
-			var serverCount = <?php echo (int) $server_tiny_count; ?>;
-
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
 					if (detail.open) {
@@ -1189,47 +1199,6 @@ $schema_data = array(
 					}
 				});
 			});
-
-			function getLifetime() {
-				var loc = 0;
-				try { loc = parseInt(localStorage.getItem(storageKey) || '0', 10) || 0; } catch (e) {}
-				return Math.max(serverCount, loc);
-			}
-
-			function setLifetimeText(n) {
-				if (lifetimeNumEl) lifetimeNumEl.textContent = Number(n || 0).toLocaleString();
-			}
-
-			function bumpLifetime(delta) {
-				var add = parseInt(delta, 10) || 0;
-				if (add <= 0) return;
-				var next = getLifetime() + add;
-				serverCount = next;
-				try { localStorage.setItem(storageKey, String(next)); } catch (e) {}
-				setLifetimeText(next);
-
-				if (window.fetch && trackingUrl) {
-					var fd = new URLSearchParams();
-					fd.append('dnth_bump_tiny_usage', '1');
-					fd.append('nonce', counterNonce);
-					fd.append('added', String(add));
-					fetch(trackingUrl, {
-						method: 'POST',
-						credentials: 'same-origin',
-						headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-						body: fd.toString()
-					}).then(function(r) { return r.json(); }).then(function(d) {
-						if (d && d.success && d.data && typeof d.data.total === 'number') {
-							var synced = Math.max(next, d.data.total);
-							serverCount = synced;
-							try { localStorage.setItem(storageKey, String(synced)); } catch (e) {}
-							setLifetimeText(synced);
-						}
-					}).catch(function() {});
-				}
-			}
-
-			setLifetimeText(getLifetime());
 
 			// CRC-32 + ZIP Builder
 			var crcTable = (function() {
@@ -1300,7 +1269,6 @@ $schema_data = array(
 			function quantizeCanvasAlphaSafe(ctx, width, height, qPercent) {
 				var imgData = ctx.getImageData(0, 0, width, height);
 				var d = imgData.data;
-				// Map quality 20..100 to color bucket step 48..6
 				var step = Math.max(6, Math.round(52 - (qPercent * 0.45)));
 				for (var i = 0; i < d.length; i += 4) {
 					if (d[i + 3] < 16) {
@@ -1327,7 +1295,7 @@ $schema_data = array(
 				}
 				if (modeHint) {
 					if (mode === 'smart-png') {
-						modeHint.textContent = 'TinyPNG-style palette reduction keeping smooth transparency.';
+						modeHint.textContent = 'Palette reduction keeping smooth transparency.';
 					} else if (mode === 'jpeg') {
 						modeHint.textContent = 'Smart JPEG compression for photos and high-detail images.';
 					} else {
@@ -1343,15 +1311,12 @@ $schema_data = array(
 				return String(raw || '').toLowerCase().replace(/[^a-z0-9-_]+/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '');
 			}
 
-			function getOutExt() {
-				var opt = modeSelect && modeSelect.options[modeSelect.selectedIndex];
-				return (opt && opt.getAttribute('data-ext')) ? opt.getAttribute('data-ext') : 'png';
-			}
-
-			function buildOutName(origName, idx) {
+			function buildOutName(origName, idx, forcedExt) {
 				var base = sanitizePart(String(origName || 'image').replace(/\.[^/.]+$/, '')) || 'image';
 				var sfx = suffixInput ? sanitizePart(suffixInput.value) : '';
-				var ext = getOutExt();
+				var opt = modeSelect && modeSelect.options[modeSelect.selectedIndex];
+				var defaultExt = (opt && opt.getAttribute('data-ext')) ? opt.getAttribute('data-ext') : 'png';
+				var ext = forcedExt || defaultExt;
 				var stem = sfx ? (base + '-' + sfx) : (base + '-tiny');
 				var cand = stem + '.' + ext;
 				var used = {};
@@ -1383,8 +1348,15 @@ $schema_data = array(
 				return new Promise(function(resolve) {
 					var qPct = parseInt(qualityInput.value, 10) || 80;
 					var mode = modeSelect ? modeSelect.value : 'smart-png';
+					var maxW = maxWSelect ? (parseInt(maxWSelect.value, 10) || 0) : 0;
+
 					var w = entry.origWidth;
 					var h = entry.origHeight;
+					if (maxW > 0 && w > maxW) {
+						var ratio = maxW / w;
+						w = maxW;
+						h = Math.max(1, Math.round(h * ratio));
+					}
 
 					var canvas = document.createElement('canvas');
 					canvas.width = w;
@@ -1411,21 +1383,27 @@ $schema_data = array(
 
 					var qFloat = Math.max(0.15, Math.min(0.98, qPct / 100));
 					canvas.toBlob(function(blob) {
-						if (entry.blobUrl) URL.revokeObjectURL(entry.blobUrl);
-						// If quantized PNG turned out larger than original file, fall back to clean canvas PNG/WebP
+						if (entry.blobUrl) {
+							try { URL.revokeObjectURL(entry.blobUrl); } catch (e) {}
+						}
 						if (blob && blob.size >= entry.file.size && mode === 'smart-png') {
 							canvas.toBlob(function(fallbackBlob) {
-								var chosen = (fallbackBlob && fallbackBlob.size < blob.size) ? fallbackBlob : blob;
+								var useFallback = fallbackBlob && fallbackBlob.size < blob.size;
+								var chosen = useFallback ? fallbackBlob : blob;
 								entry.outBlob = chosen;
 								entry.outSize = chosen ? chosen.size : 0;
+								entry.outWidth = w;
+								entry.outHeight = h;
 								entry.blobUrl = chosen ? URL.createObjectURL(chosen) : '';
-								entry.outName = buildOutName(entry.file.name, idx);
+								entry.outName = buildOutName(entry.file.name, idx, useFallback ? 'webp' : 'png');
 								resolve();
 							}, 'image/webp', qFloat);
 							return;
 						}
 						entry.outBlob = blob;
 						entry.outSize = blob ? blob.size : 0;
+						entry.outWidth = w;
+						entry.outHeight = h;
 						entry.blobUrl = blob ? URL.createObjectURL(blob) : '';
 						entry.outName = buildOutName(entry.file.name, idx);
 						resolve();
@@ -1459,12 +1437,14 @@ $schema_data = array(
 					var pct = (ok && it.file.size > 0) ? Math.round((savedBytes / it.file.size) * 100) : 0;
 					var pillCls = !ok ? 'is-pending' : (pct > 0 ? '' : 'is-flat');
 					var pillTxt = !ok ? 'Queued' : (pct > 0 ? ('-' + pct + '% shrunk') : 'Optimized');
+					var dimW = ok ? it.outWidth : it.origWidth;
+					var dimH = ok ? it.outHeight : it.origHeight;
 
 					html += '<div class="dnth-tiny-row">';
 					html += '<div class="dnth-tiny-row-left">';
 					html += '<img class="dnth-tiny-thumb" src="' + esc(ok ? it.blobUrl : it.previewUrl) + '" alt="" />';
 					html += '<div><p class="dnth-tiny-name">' + esc(ok ? it.outName : it.file.name) + '</p>';
-					html += '<div class="dnth-tiny-meta">' + it.origWidth + '&times;' + it.origHeight + ' px • ' + fmtBytes(it.file.size) + '</div></div>';
+					html += '<div class="dnth-tiny-meta">' + dimW + '&times;' + dimH + ' px • ' + fmtBytes(it.file.size) + '</div></div>';
 					html += '</div>';
 					html += '<div class="dnth-tiny-row-right">';
 					if (ok) {
@@ -1475,7 +1455,7 @@ $schema_data = array(
 						html += '<button type="button" class="dnth-tiny-small-btn js-tcmp" data-idx="' + idx + '">Compare</button>';
 						html += '<a class="dnth-tiny-dl-one" href="' + esc(it.blobUrl) + '" download="' + esc(it.outName) + '">Download</a>';
 					}
-					html += '<button type="button" class="dnth-tiny-small-btn js-trem" data-idx="' + idx + '">&times;</button>';
+					html += '<button type="button" class="dnth-tiny-small-btn js-trem" data-idx="' + idx + '" aria-label="Remove">&times;</button>';
 					html += '</div></div>';
 				});
 				listWrap.innerHTML = html;
@@ -1498,17 +1478,10 @@ $schema_data = array(
 				if (compressBtn) compressBtn.disabled = true;
 				setStatus('Compressing ' + todo.length + ' image(s) locally...');
 
-				var newlyDone = 0;
 				Promise.all(todo.map(function(i) {
-					return compressOne(items[i], i).then(function() {
-						if (items[i] && items[i].outBlob && !items[i].counted) {
-							items[i].counted = true;
-							newlyDone++;
-						}
-					});
+					return compressOne(items[i], i);
 				})).then(function() {
 					isBusy = false;
-					if (newlyDone > 0) bumpLifetime(newlyDone);
 					setStatus('');
 					renderQueue();
 				});
@@ -1551,11 +1524,12 @@ $schema_data = array(
 								img: img,
 								origWidth: img.naturalWidth || img.width,
 								origHeight: img.naturalHeight || img.height,
+								outWidth: img.naturalWidth || img.width,
+								outHeight: img.naturalHeight || img.height,
 								outBlob: null,
 								outSize: 0,
 								blobUrl: '',
-								outName: '',
-								counted: false
+								outName: ''
 							});
 							res();
 						};
@@ -1586,6 +1560,12 @@ $schema_data = array(
 			}
 			if (dropzone && fileInput) {
 				dropzone.addEventListener('click', function() { fileInput.click(); });
+				dropzone.addEventListener('keydown', function(e) {
+					if (e.key === 'Enter' || e.key === ' ') {
+						e.preventDefault();
+						fileInput.click();
+					}
+				});
 				dropzone.addEventListener('dragover', function(e) { e.preventDefault(); dropzone.classList.add('is-dragover'); });
 				dropzone.addEventListener('dragleave', function() { dropzone.classList.remove('is-dragover'); });
 				dropzone.addEventListener('drop', function(e) {
@@ -1600,6 +1580,7 @@ $schema_data = array(
 
 			if (compressBtn) compressBtn.addEventListener('click', runCompress);
 			if (modeSelect) modeSelect.addEventListener('change', function() { syncQualityLabel(); recompressExisting(); });
+			if (maxWSelect) maxWSelect.addEventListener('change', recompressExisting);
 			if (qualityInput) {
 				qualityInput.addEventListener('input', syncQualityLabel);
 				qualityInput.addEventListener('change', recompressExisting);
@@ -1616,6 +1597,11 @@ $schema_data = array(
 			if (cmpClose && cmpModal) {
 				cmpClose.addEventListener('click', function() { cmpModal.classList.remove('is-open'); });
 				cmpModal.addEventListener('click', function(e) { if (e.target === cmpModal) cmpModal.classList.remove('is-open'); });
+				document.addEventListener('keydown', function(e) {
+					if (e.key === 'Escape' && cmpModal.classList.contains('is-open')) {
+						cmpModal.classList.remove('is-open');
+					}
+				});
 			}
 
 			if (listWrap) {
@@ -1627,8 +1613,8 @@ $schema_data = array(
 						if (it && it.outBlob) {
 							cmpOrig.src = it.previewUrl;
 							cmpNew.src = it.blobUrl;
-							cmpOrigCap.textContent = 'Before: ' + fmtBytes(it.file.size);
-							cmpNewCap.textContent = 'After: ' + fmtBytes(it.outSize);
+							cmpOrigCap.textContent = 'Before: ' + fmtBytes(it.file.size) + ' (' + it.origWidth + '×' + it.origHeight + ')';
+							cmpNewCap.textContent = 'After: ' + fmtBytes(it.outSize) + ' (' + it.outWidth + '×' + it.outHeight + ')';
 							cmpModal.classList.add('is-open');
 						}
 						return;

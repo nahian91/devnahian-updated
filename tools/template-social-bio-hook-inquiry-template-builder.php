@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - Social Bio, Hook & Inquiry Template Builder
- * Description: Client-side bio, content hook, and client inquiry template builder for creators, freelancers, and agencies with live usage counter, one-click copy, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side bio, content hook, and client inquiry template builder for creators, freelancers, and agencies with variation cycling, live character/word counter, one-click copy, mobile-first UI, accordion FAQ, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_bio_slug   = 'social_bio_hook_builder';
-$dnth_bio_option = 'dnth_tool_usage_' . $dnth_bio_slug;
-$dnth_bio_base   = 2190;
-
-if ( false === get_option( $dnth_bio_option ) ) {
-	add_option( $dnth_bio_option, $dnth_bio_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_bio_usage'] ) && '1' === $_POST['dnth_bump_bio_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_bio_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_bio_option, $dnth_bio_base );
-		if ( $current < $dnth_bio_base ) {
-			$current = $dnth_bio_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_bio_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'Social Bio, Hook & Inquiry Template Builder', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'Social Bio, Hook & Inquiry Template Builder', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,8 +30,6 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$server_bio_count = max( $dnth_bio_base, (int) get_option( $dnth_bio_option, $dnth_bio_base ) );
-$bio_usage_nonce  = wp_create_nonce( 'dnth_bio_usage_nonce' );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -71,7 +47,7 @@ $schema_data = array(
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'Profile bio generator for social and developer profiles',
+				'Profile bio generator for social and developer profiles with character counter',
 				'Headline and post hook starters for creators and writers',
 				'Structured project inquiry and scope message template builder',
 				'One-click copy with zero server upload browser-only utility',
@@ -109,7 +85,7 @@ $schema_data = array(
 					'name'           => 'Are my inputs saved or sent to an external AI API?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. Templates are assembled locally in your browser from structured fields.',
+						'text'  => 'No. Templates are assembled locally in your browser from structured fields with zero external API calls.',
 					),
 				),
 				array(
@@ -129,31 +105,41 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-bio-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(124, 58, 237, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(14, 165, 233, 0.08), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-bio-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-bio-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-bio-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-bio-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-bio-pills {
 			display: flex;
@@ -165,25 +151,19 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #f5f3ff;
 			border: 1px solid #ddd6fe;
 			color: #5b21b6;
+			line-height: 1.2;
 		}
 		.dnth-bio-pill.is-green {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
-		}
-		.dnth-bio-dot {
-			width: 8px;
-			height: 8px;
-			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
 		}
 		.dnth-bio-note {
 			font-size: 12.5px;
@@ -195,34 +175,65 @@ $schema_data = array(
 		.dnth-bio-bar {
 			display: flex;
 			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+			border: 1px solid #e2e8f0;
+			border-radius: 18px;
+			padding: 14px 16px;
+			margin-bottom: 22px;
+		}
+		@media (max-width: 640px) {
+			.dnth-bio-bar {
+				padding: 12px;
+				border-radius: 14px;
+			}
+		}
+		.dnth-bio-modes {
+			display: flex;
+			align-items: center;
 			gap: 8px;
 			flex-wrap: wrap;
-			background: #f8fafc;
-			border: 1px solid #e2e8f0;
-			border-radius: 16px;
-			padding: 14px 18px;
-			margin-bottom: 22px;
+			width: 100%;
+		}
+		@media (min-width: 641px) {
+			.dnth-bio-modes {
+				width: auto;
+			}
 		}
 		.dnth-bio-mode-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
-			padding: 7px 15px;
+			padding: 8px 16px;
+			min-height: 40px;
 			border-radius: 999px;
 			font-size: 12.5px;
 			font-weight: 800;
 			cursor: pointer;
 			transition: all 0.15s ease;
 		}
-		.dnth-bio-mode-btn:hover {
+		@media (max-width: 640px) {
+			.dnth-bio-mode-btn {
+				flex: 1 1 auto;
+				text-align: center;
+				padding: 8px 12px;
+			}
+		}
+		.dnth-bio-mode-btn:hover,
+		.dnth-bio-mode-btn:focus-visible {
 			border-color: #0284c7;
 			color: #0284c7;
+			background: #f0f9ff;
+			outline: none;
 		}
 		.dnth-bio-mode-btn.is-active {
-			background: #0f172a;
+			background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
 			border-color: #0f172a;
 			color: #ffffff;
+			box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
 		}
 
 		/* Grid */
@@ -230,26 +241,41 @@ $schema_data = array(
 			display: grid;
 			grid-template-columns: 1.05fr 1fr;
 			gap: 24px;
-			align-items: start;
+			align-items: stretch;
 		}
 		@media (max-width: 960px) {
 			.dnth-bio-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 		.dnth-bio-panel {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 20px;
+			border-radius: 20px;
+			padding: 22px;
 			display: flex;
 			flex-direction: column;
 			gap: 14px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-bio-panel {
+				padding: 15px;
+				border-radius: 16px;
+				gap: 12px;
+			}
 		}
 		.dnth-bio-field {
 			display: flex;
 			flex-direction: column;
 			gap: 6px;
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 14px;
+			padding: 12px 14px;
+			min-width: 0;
+			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
 		.dnth-bio-field label {
 			font-size: 12.5px;
@@ -258,18 +284,21 @@ $schema_data = array(
 		}
 		.dnth-bio-input {
 			width: 100%;
-			height: 38px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			height: 40px;
 			padding: 0 11px;
 			border-radius: 10px;
 			border: 1px solid #cbd5e1;
-			background: #ffffff;
+			background: #f8fafc;
 			color: #0f172a;
 			font-size: 13px;
 			font-weight: 600;
 		}
-		.dnth-bio-input:focus,
-		.dnth-bio-textarea:focus {
+		.dnth-bio-input:focus {
 			outline: none;
+			background: #ffffff;
 			border-color: #0284c7;
 			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 		}
@@ -278,65 +307,137 @@ $schema_data = array(
 			align-items: center;
 			justify-content: space-between;
 			gap: 10px;
+			flex-wrap: wrap;
 		}
 		.dnth-bio-out-head h2 {
 			margin: 0;
-			font-size: 1.05rem;
+			font-size: 1.08rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
-		.dnth-bio-copy {
-			padding: 8px 15px;
+		.dnth-bio-out-actions {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+		@media (max-width: 480px) {
+			.dnth-bio-out-actions {
+				width: 100%;
+			}
+		}
+		.dnth-bio-var-btn {
+			padding: 8px 13px;
+			min-height: 40px;
 			border-radius: 10px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #334155;
+			font-size: 12.5px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-bio-var-btn:hover {
+			border-color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
+		}
+		.dnth-bio-copy {
+			padding: 9px 15px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			transition: all 0.15s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-bio-var-btn,
+			.dnth-bio-copy {
+				flex: 1 1 auto;
+				text-align: center;
+			}
 		}
 		.dnth-bio-copy:hover {
-			background: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
+			transform: translateY(-1px);
 		}
 		.dnth-bio-copy.is-copied {
 			background: #15803d;
 		}
 		.dnth-bio-textarea {
 			width: 100%;
-			min-height: 250px;
-			padding: 14px;
-			border-radius: 13px;
-			border: 1px solid #cbd5e1;
-			background: #ffffff;
-			color: #0f172a;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			min-height: 235px;
+			padding: 15px;
+			border-radius: 14px;
+			border: 1px solid #1e293b;
+			background: #0f172a;
+			color: #f8fafc;
 			font-family: inherit;
 			font-size: 13.5px;
 			line-height: 1.65;
 			resize: vertical;
 		}
+		@media (max-width: 640px) {
+			.dnth-bio-textarea {
+				min-height: 195px;
+				padding: 13px;
+				font-size: 13px;
+			}
+		}
+		.dnth-bio-textarea:focus {
+			outline: none;
+			border-color: #38bdf8;
+			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+		}
+		.dnth-bio-metrics {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
+			font-size: 12px;
+			font-weight: 700;
+			color: #475569;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		}
 
 		/* SEO & FAQ */
 		.dnth-bio-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-bio-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-bio-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-bio-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-bio-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -358,7 +459,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-bfaq-list {
 			display: flex;
 			flex-direction: column;
@@ -366,7 +467,7 @@ $schema_data = array(
 		}
 		.dnth-bfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -374,20 +475,27 @@ $schema_data = array(
 		.dnth-bfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-bfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-bfaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-bfaq-item summary::-webkit-details-marker {
 			display: none;
@@ -396,11 +504,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-bfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #f5f3ff;
 			color: #5b21b6;
 			display: inline-flex;
@@ -413,9 +522,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-bfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -432,11 +541,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-bfaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-bfaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-bfaq-answer p {
@@ -448,7 +557,7 @@ $schema_data = array(
 		.dnth-bfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -465,9 +574,11 @@ $schema_data = array(
 		.dnth-bfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -505,21 +616,20 @@ $schema_data = array(
 			<div class="dnth-bio-card">
 				<div class="dnth-bio-topbar">
 					<div class="dnth-bio-pills">
-						<span class="dnth-bio-pill"><?php esc_html_e( 'Bio, Hook & Inquiry Builder', 'devnahian' ); ?></span>
+						<span class="dnth-bio-pill"><?php esc_html_e( 'Bio, Hook & Inquiry Builder Pro', 'devnahian' ); ?></span>
 						<span class="dnth-bio-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-bio-pill is-green" title="<?php esc_attr_e( 'Total templates generated and copied', 'devnahian' ); ?>">
-							<span class="dnth-bio-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-bio-usage-num"><?php echo esc_html( number_format_i18n( $server_bio_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
 					<span class="dnth-bio-note"><?php esc_html_e( 'Editable templates for profiles, posts & outreach', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Mode Bar -->
-				<div class="dnth-bio-bar" role="group" aria-label="<?php esc_attr_e( 'Template type', 'devnahian' ); ?>">
-					<button type="button" class="dnth-bio-mode-btn is-active" data-bmode="bio">Profile Bio</button>
-					<button type="button" class="dnth-bio-mode-btn" data-bmode="hook">Post Hook</button>
-					<button type="button" class="dnth-bio-mode-btn" data-bmode="inquiry">Client Inquiry</button>
+				<div class="dnth-bio-bar">
+					<div class="dnth-bio-modes" role="group" aria-label="<?php esc_attr_e( 'Template type', 'devnahian' ); ?>">
+						<button type="button" class="dnth-bio-mode-btn is-active" data-bmode="bio"><?php esc_html_e( 'Profile Bio', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-bio-mode-btn" data-bmode="hook"><?php esc_html_e( 'Post Hook', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-bio-mode-btn" data-bmode="inquiry"><?php esc_html_e( 'Client Inquiry', 'devnahian' ); ?></button>
+					</div>
+					<span class="dnth-bio-note" id="dnth-b-var-label"><?php esc_html_e( 'Variation 1 of 3', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Workspace -->
@@ -539,16 +649,28 @@ $schema_data = array(
 							<label for="dnth-b-outcome"><?php esc_html_e( 'Key Outcome / Deliverable', 'devnahian' ); ?></label>
 							<input type="text" id="dnth-b-outcome" class="dnth-bio-input" value="faster pages, clean structure & practical tools" />
 						</div>
+
+						<div class="dnth-bio-field">
+							<label for="dnth-b-cta"><?php esc_html_e( 'Call to Action / Next Step (Optional)', 'devnahian' ); ?></label>
+							<input type="text" id="dnth-b-cta" class="dnth-bio-input" value="Explore free browser tools & guides below." />
+						</div>
 					</div>
 
 					<div class="dnth-bio-panel">
 						<div class="dnth-bio-out-head">
-							<h2 id="dnth-b-out-title"><?php esc_html_e( 'Generated Template', 'devnahian' ); ?></h2>
-							<button type="button" class="dnth-bio-copy" id="dnth-b-copy-btn">
-								<span id="dnth-b-copy-label"><?php esc_html_e( 'Copy Text', 'devnahian' ); ?></span>
-							</button>
+							<h2 id="dnth-b-out-title"><?php esc_html_e( 'Generated Profile Bio', 'devnahian' ); ?></h2>
+							<div class="dnth-bio-out-actions">
+								<button type="button" class="dnth-bio-var-btn" id="dnth-b-next-var"><?php esc_html_e( 'Next Style', 'devnahian' ); ?></button>
+								<button type="button" class="dnth-bio-copy" id="dnth-b-copy-btn">
+									<span id="dnth-b-copy-label"><?php esc_html_e( 'Copy Text', 'devnahian' ); ?></span>
+								</button>
+							</div>
 						</div>
 						<textarea id="dnth-b-output" class="dnth-bio-textarea" aria-label="<?php esc_attr_e( 'Generated bio, hook, or inquiry text', 'devnahian' ); ?>"></textarea>
+						<div class="dnth-bio-metrics">
+							<span id="dnth-b-char-stat">0 chars • 0 words</span>
+							<span>X / Social Bio Limit: 160 chars</span>
+						</div>
 					</div>
 				</div>
 			</div>
@@ -560,8 +682,8 @@ $schema_data = array(
 						<h2><?php esc_html_e( 'How to Write Clear Bios, Hooks & Inquiries', 'devnahian' ); ?></h2>
 						<ol>
 							<li><strong><?php esc_html_e( 'Choose a Template Mode:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Pick Profile Bio for social/portfolio summaries, Post Hook for opening lines, or Client Inquiry for project briefs.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Fill in Concrete Details:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Specify your focus, audience, and real outcome rather than generic labels.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Personalize & Copy:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Adjust any line in the output editor so it sounds natural before copying.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Fill in Concrete Details:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Specify your focus, audience, real outcome, and next step rather than generic labels.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Cycle Styles, Personalize & Copy:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Switch variations or edit any line in the output editor before copying.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
 
@@ -663,7 +785,7 @@ $schema_data = array(
 								<p><?php esc_html_e( 'Yes. If you need custom web tools, landing pages, or WordPress engineering, reach out via the contact page.', 'devnahian' ); ?></p>
 								<div class="dnth-bfaq-cta-box">
 									<span class="dnth-bfaq-cta-text"><?php esc_html_e( 'Need custom web tools or WordPress engineering?', 'devnahian' ); ?></span>
-									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-bfaq-cta-btn">
 										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
 										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
 									</a>
@@ -684,36 +806,18 @@ $schema_data = array(
 			var roleEl = document.getElementById('dnth-b-role');
 			var audEl = document.getElementById('dnth-b-audience');
 			var outcEl = document.getElementById('dnth-b-outcome');
+			var ctaEl = document.getElementById('dnth-b-cta');
+			var varLabel = document.getElementById('dnth-b-var-label');
+			var nextVarBtn = document.getElementById('dnth-b-next-var');
 			var outTitle = document.getElementById('dnth-b-out-title');
 			var outArea = document.getElementById('dnth-b-output');
+			var charStat = document.getElementById('dnth-b-char-stat');
 			var copyBtn = document.getElementById('dnth-b-copy-btn');
 			var copyLabel = document.getElementById('dnth-b-copy-label');
-			var usageNumEl = document.getElementById('dnth-bio-usage-num');
 			var faqDetails = document.querySelectorAll('#dnth-bio-faq details.dnth-bfaq-item');
 
 			var currentMode = 'bio';
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $bio_usage_nonce ); ?>;
-
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_bio_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
-					}
-				}).catch(function() {});
-			}
+			var variationIdx = 0;
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -725,43 +829,105 @@ $schema_data = array(
 				});
 			});
 
+			function refreshMetrics() {
+				if (!charStat || !outArea) return;
+				var val = outArea.value || '';
+				var chars = val.length;
+				var words = val.trim() ? val.trim().split(/\s+/).length : 0;
+				charStat.textContent = chars + ' chars • ' + words + ' words';
+			}
+
 			function buildTemplate() {
-				var role = (roleEl ? roleEl.value.trim() : '') || 'Web & SEO';
-				var aud = (audEl ? audEl.value.trim() : '') || 'teams and creators';
-				var outc = (outcEl ? outcEl.value.trim() : '') || 'clear, reliable results';
+				var role = (roleEl && roleEl.value.trim()) || 'Web & SEO';
+				var aud = (audEl && audEl.value.trim()) || 'teams and creators';
+				var outc = (outcEl && outcEl.value.trim()) || 'clear, reliable results';
+				var cta = (ctaEl && ctaEl.value.trim()) || '';
+
+				if (varLabel) {
+					varLabel.textContent = 'Variation ' + ((variationIdx % 3) + 1) + ' of 3';
+				}
 
 				if (currentMode === 'hook') {
 					if (outTitle) outTitle.textContent = 'Generated Post Hooks';
-					return [
-						'1. Most ' + aud + ' focus on surface tweaks while overlooking ' + outc + ' in ' + role + '.',
-						'',
-						'2. If you work in ' + role + ', here is a practical way to deliver ' + outc + ' for ' + aud + '.',
-						'',
-						'3. What changes when you simplify ' + role + ' around ' + outc + '?'
-					].join('\n');
+					var hookSets = [
+						[
+							'1. Most ' + aud + ' focus on surface tweaks while overlooking ' + outc + ' in ' + role + '.',
+							'',
+							'2. If you work in ' + role + ', here is a practical way to deliver ' + outc + ' for ' + aud + '.',
+							'',
+							'3. What changes when you simplify ' + role + ' around ' + outc + '?'
+						],
+						[
+							'1. Three small ' + role + ' adjustments that consistently lead to ' + outc + ':',
+							'',
+							'2. Stop overcomplicating ' + role + '. Start with what gives ' + aud + ' ' + outc + '.',
+							'',
+							'3. A practical checklist for ' + aud + ' aiming for ' + outc + ':'
+						],
+						[
+							'1. Why many ' + role + ' setups stall before reaching ' + outc + ' (and how to fix it):',
+							'',
+							'2. Built for ' + aud + ': how to turn ' + role + ' into ' + outc + '.',
+							'',
+							'3. Before your next ' + role + ' launch, check these 3 steps for ' + outc + ':'
+						]
+					];
+					var lines = hookSets[variationIdx % 3].slice();
+					if (cta) lines.push('', cta);
+					return lines.join('\n');
 				}
 
 				if (currentMode === 'inquiry') {
 					if (outTitle) outTitle.textContent = 'Generated Client Inquiry';
-					return [
-						'Hi,',
-						'',
-						'I am reaching out regarding ' + role + ' for ' + aud + '.',
-						'Our main goal is ' + outc + '.',
-						'',
-						'Current URL / context: [paste link]',
-						'Target timeline: [e.g. 2-3 weeks]',
-						'',
-						'Would you be open to sharing your approach and availability?'
-					].join('\n');
+					var inquirySets = [
+						[
+							'Hi,',
+							'',
+							'I am reaching out regarding ' + role + ' for ' + aud + '.',
+							'Our main goal is ' + outc + '.',
+							'',
+							'Current URL / context: [paste link]',
+							'Target timeline: [e.g. 2-3 weeks]',
+							'',
+							cta || 'Would you be open to sharing your approach and availability?'
+						],
+						[
+							'Hello,',
+							'',
+							'We are looking for help with ' + role + ' tailored to ' + aud + '.',
+							'Specifically, we want to achieve ' + outc + '.',
+							'',
+							'Reference link: [paste URL]',
+							'Preferred start window: [e.g. next week]',
+							'',
+							cta || 'Let me know what details you need to estimate scope.'
+						],
+						[
+							'Hi there,',
+							'',
+							'Quick project note around ' + role + ': we serve ' + aud + ' and are focused on ' + outc + '.',
+							'',
+							'Site / asset link: [paste link]',
+							'Key priority: [main deliverable]',
+							'',
+							cta || 'Happy to share more context if you have availability this month.'
+						]
+					];
+					return inquirySets[variationIdx % 3].join('\n');
 				}
 
 				if (outTitle) outTitle.textContent = 'Generated Profile Bio';
-				return role + ' focused on helping ' + aud + ' achieve ' + outc + '. Sharing practical builds, guides, and browser tools.';
+				var bioTemplates = [
+					role + ' focused on helping ' + aud + ' achieve ' + outc + '.' + (cta ? ' ' + cta : ''),
+					'Helping ' + aud + ' get ' + outc + ' through ' + role + '.' + (cta ? ' ' + cta : ''),
+					role + ' for ' + aud + ' — building ' + outc + '.' + (cta ? ' ' + cta : '')
+				];
+				return bioTemplates[variationIdx % 3];
 			}
 
 			function updateText() {
 				if (outArea) outArea.value = buildTemplate();
+				refreshMetrics();
 			}
 
 			modeBtns.forEach(function(btn) {
@@ -773,14 +939,24 @@ $schema_data = array(
 				});
 			});
 
-			[roleEl, audEl, outcEl].forEach(function(el) {
+			if (nextVarBtn) {
+				nextVarBtn.addEventListener('click', function() {
+					variationIdx = (variationIdx + 1) % 3;
+					updateText();
+				});
+			}
+
+			[roleEl, audEl, outcEl, ctaEl].forEach(function(el) {
 				if (el) el.addEventListener('input', updateText);
 			});
+
+			if (outArea) {
+				outArea.addEventListener('input', refreshMetrics);
+			}
 
 			if (copyBtn && outArea) {
 				copyBtn.addEventListener('click', function() {
 					if (!outArea.value) return;
-					bumpUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';

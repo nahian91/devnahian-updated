@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - Daily Focus & Task Priority Planner
- * Description: Client-side daily focus and task priority planner with top priorities, secondary task queue, focus block notes, one-click plan copy, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side daily focus and task priority planner with top priorities, focus block presets, task queue, guardrail notes, one-click plan copy, mobile-first UI, accordion FAQ, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_dfp_slug   = 'daily_focus_task_planner';
-$dnth_dfp_option = 'dnth_tool_usage_' . $dnth_dfp_slug;
-$dnth_dfp_base   = 3150;
-
-if ( false === get_option( $dnth_dfp_option ) ) {
-	add_option( $dnth_dfp_option, $dnth_dfp_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_dfp_usage'] ) && '1' === $_POST['dnth_bump_dfp_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_dfp_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_dfp_option, $dnth_dfp_base );
-		if ( $current < $dnth_dfp_base ) {
-			$current = $dnth_dfp_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_dfp_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'Daily Focus & Task Priority Planner', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'Daily Focus & Task Priority Planner', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,8 +30,6 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$server_dfp_count = max( $dnth_dfp_base, (int) get_option( $dnth_dfp_option, $dnth_dfp_base ) );
-$dfp_usage_nonce  = wp_create_nonce( 'dnth_dfp_usage_nonce' );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -71,9 +47,9 @@ $schema_data = array(
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'Plans top 3 daily priorities alongside focus block minutes',
+				'Plans top 3 daily priorities alongside focus block minutes and presets',
 				'Organizes supporting tasks one per line with live checklist summary',
-				'Includes distraction/session notes and one-click plan copy',
+				'Includes distraction/session guardrail notes and one-click plan copy',
 				'Zero server upload browser-only daily planner',
 			),
 		),
@@ -101,7 +77,7 @@ $schema_data = array(
 					'name'           => 'Can I adjust the focus block length to fit my work style?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Yes. Enter any focus block duration in minutes (such as 25, 45, or 50 minutes) to match your preferred rhythm.',
+						'text'  => 'Yes. Enter any focus block duration in minutes (such as 25, 45, 60, or 90 minutes) to match your preferred rhythm.',
 					),
 				),
 				array(
@@ -109,7 +85,7 @@ $schema_data = array(
 					'name'           => 'Are my daily plans or tasks stored on this server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. Planning runs locally inside your browser; only an anonymous usage counter increments when you copy your plan.',
+						'text'  => 'No. Planning runs locally inside your browser with zero server upload.',
 					),
 				),
 				array(
@@ -117,7 +93,7 @@ $schema_data = array(
 					'name'           => 'Can I request custom productivity tools or WordPress development?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Yes. If you need custom web tools, productivity utilities, or WordPress development, reach out via the contact page.',
+						'text'  => 'Yes. Reach out through the contact page for custom web tools, productivity utilities, or WordPress development.',
 					),
 				),
 			),
@@ -129,31 +105,41 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-dfp-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(14, 165, 233, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(16, 185, 129, 0.07), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-dfp-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-dfp-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-dfp-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-dfp-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-dfp-pills {
 			display: flex;
@@ -165,25 +151,19 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #f0f9ff;
 			border: 1px solid #bae6fd;
 			color: #0369a1;
+			line-height: 1.2;
 		}
 		.dnth-dfp-pill.is-green {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
-		}
-		.dnth-dfp-dot {
-			width: 8px;
-			height: 8px;
-			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
 		}
 		.dnth-dfp-note {
 			font-size: 12.5px;
@@ -196,32 +176,41 @@ $schema_data = array(
 			display: grid;
 			grid-template-columns: 1.05fr 1fr;
 			gap: 24px;
-			align-items: start;
+			align-items: stretch;
 		}
 		@media (max-width: 960px) {
 			.dnth-dfp-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 		.dnth-dfp-panel {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 20px;
+			border-radius: 20px;
+			padding: 22px;
 			display: flex;
 			flex-direction: column;
-			gap: 13px;
+			gap: 14px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-dfp-panel {
+				padding: 15px;
+				border-radius: 16px;
+				gap: 12px;
+			}
 		}
 		.dnth-dfp-panel h2 {
 			margin: 0;
-			font-size: 1.06rem;
+			font-size: 1.08rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
 		.dnth-dfp-row-2 {
 			display: grid;
 			grid-template-columns: 1fr 1fr;
-			gap: 10px;
+			gap: 12px;
 		}
 		@media (max-width: 560px) {
 			.dnth-dfp-row-2 {
@@ -231,37 +220,67 @@ $schema_data = array(
 		.dnth-dfp-field {
 			display: flex;
 			flex-direction: column;
-			gap: 5px;
+			gap: 6px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 10px 12px;
+			border-radius: 14px;
+			padding: 12px 14px;
+			min-width: 0;
+			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
 		.dnth-dfp-field label {
-			font-size: 12px;
+			font-size: 12.5px;
 			font-weight: 800;
 			color: #0f172a;
+		}
+		.dnth-dfp-presets {
+			display: flex;
+			gap: 7px;
+			flex-wrap: wrap;
+		}
+		.dnth-dfp-chip {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #334155;
+			padding: 6px 12px;
+			min-height: 34px;
+			border-radius: 999px;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-dfp-chip:hover,
+		.dnth-dfp-chip.is-active {
+			border-color: #0284c7;
+			color: #ffffff;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 		}
 		.dnth-dfp-input,
 		.dnth-dfp-textarea {
 			width: 100%;
-			border-radius: 8px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
 			color: #0f172a;
-			font-size: 12.8px;
+			font-size: 13px;
 			font-weight: 600;
+			font-family: inherit;
+			transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 		}
 		.dnth-dfp-input {
-			height: 35px;
-			padding: 0 10px;
+			height: 40px;
+			padding: 0 11px;
 		}
 		.dnth-dfp-textarea {
 			min-height: 92px;
-			padding: 9px 10px;
+			padding: 10px 12px;
 			line-height: 1.55;
 			resize: vertical;
-			font-family: inherit;
 		}
 		.dnth-dfp-input:focus,
 		.dnth-dfp-textarea:focus,
@@ -269,65 +288,140 @@ $schema_data = array(
 			outline: none;
 			background: #ffffff;
 			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+		}
+		.dnth-dfp-summary-bar {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
+			background: #0f172a;
+			color: #f8fafc;
+			border-radius: 14px;
+			padding: 12px 15px;
+			font-size: 12px;
+			font-weight: 700;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		}
+		.dnth-dfp-summary-bar span {
+			color: #7dd3fc;
 		}
 		.dnth-dfp-out-head {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
 			gap: 10px;
+			flex-wrap: wrap;
+		}
+		.dnth-dfp-out-actions {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+		}
+		@media (max-width: 480px) {
+			.dnth-dfp-out-actions {
+				width: 100%;
+			}
+		}
+		.dnth-dfp-reset {
+			padding: 8px 13px;
+			min-height: 40px;
+			border-radius: 10px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #334155;
+			font-size: 12.5px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-dfp-reset:hover {
+			border-color: #0f172a;
+			color: #0f172a;
 		}
 		.dnth-dfp-copy {
-			padding: 8px 15px;
-			border-radius: 10px;
+			padding: 9px 15px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			transition: all 0.15s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-dfp-reset,
+			.dnth-dfp-copy {
+				flex: 1 1 auto;
+			}
 		}
 		.dnth-dfp-copy:hover {
-			background: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
+			transform: translateY(-1px);
 		}
 		.dnth-dfp-copy.is-copied {
 			background: #15803d;
 		}
 		.dnth-dfp-out-area {
 			width: 100%;
-			min-height: 340px;
-			padding: 14px;
-			border-radius: 13px;
-			border: 1px solid #cbd5e1;
-			background: #ffffff;
-			color: #0f172a;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			min-height: 330px;
+			padding: 15px;
+			border-radius: 14px;
+			border: 1px solid #1e293b;
+			background: #0f172a;
+			color: #f8fafc;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-			font-size: 12.4px;
+			font-size: 12.5px;
 			line-height: 1.65;
 			resize: vertical;
+		}
+		@media (max-width: 640px) {
+			.dnth-dfp-out-area {
+				min-height: 260px;
+				padding: 13px;
+				font-size: 12px;
+			}
+		}
+		.dnth-dfp-out-area:focus {
+			border-color: #38bdf8;
+			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
 		}
 
 		/* SEO & FAQ */
 		.dnth-dfp-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-dfp-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-dfp-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-dfp-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-dfp-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -349,7 +443,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-dffaq-list {
 			display: flex;
 			flex-direction: column;
@@ -357,7 +451,7 @@ $schema_data = array(
 		}
 		.dnth-dffaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -365,20 +459,27 @@ $schema_data = array(
 		.dnth-dffaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-dffaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-dffaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-dffaq-item summary::-webkit-details-marker {
 			display: none;
@@ -387,11 +488,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-dffaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #f0f9ff;
 			color: #0369a1;
 			display: inline-flex;
@@ -404,9 +506,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-dffaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -423,11 +525,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-dffaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-dffaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-dffaq-answer p {
@@ -439,7 +541,7 @@ $schema_data = array(
 		.dnth-dffaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -456,9 +558,11 @@ $schema_data = array(
 		.dnth-dffaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -496,12 +600,8 @@ $schema_data = array(
 			<div class="dnth-dfp-card">
 				<div class="dnth-dfp-topbar">
 					<div class="dnth-dfp-pills">
-						<span class="dnth-dfp-pill"><?php esc_html_e( 'Focus & Priorities', 'devnahian' ); ?></span>
+						<span class="dnth-dfp-pill"><?php esc_html_e( 'Focus & Priorities Pro', 'devnahian' ); ?></span>
 						<span class="dnth-dfp-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-dfp-pill is-green" title="<?php esc_attr_e( 'Total daily plans copied', 'devnahian' ); ?>">
-							<span class="dnth-dfp-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-dfp-usage-num"><?php echo esc_html( number_format_i18n( $server_dfp_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
 					<span class="dnth-dfp-note"><?php esc_html_e( 'Top 3 priorities, focus blocks & tasks', 'devnahian' ); ?></span>
 				</div>
@@ -520,6 +620,13 @@ $schema_data = array(
 								<label for="dnth-f-mins"><?php esc_html_e( 'Focus Block (min)', 'devnahian' ); ?></label>
 								<input type="number" id="dnth-f-mins" class="dnth-dfp-input" min="5" max="240" value="45" />
 							</div>
+						</div>
+
+						<div class="dnth-dfp-presets" role="group" aria-label="<?php esc_attr_e( 'Focus block presets', 'devnahian' ); ?>">
+							<button type="button" class="dnth-dfp-chip" data-mins="25">25m Sprint</button>
+							<button type="button" class="dnth-dfp-chip is-active" data-mins="45">45m Block</button>
+							<button type="button" class="dnth-dfp-chip" data-mins="60">60m Deep</button>
+							<button type="button" class="dnth-dfp-chip" data-mins="90">90m Session</button>
 						</div>
 
 						<div class="dnth-dfp-field">
@@ -551,10 +658,20 @@ $schema_data = array(
 					<div class="dnth-dfp-panel">
 						<div class="dnth-dfp-out-head">
 							<h2><?php esc_html_e( 'Formatted Daily Plan', 'devnahian' ); ?></h2>
-							<button type="button" class="dnth-dfp-copy" id="dnth-f-copy-btn">
-								<span id="dnth-f-copy-label"><?php esc_html_e( 'Copy Plan', 'devnahian' ); ?></span>
-							</button>
+							<div class="dnth-dfp-out-actions">
+								<button type="button" class="dnth-dfp-reset" id="dnth-f-reset-btn"><?php esc_html_e( 'Rebuild', 'devnahian' ); ?></button>
+								<button type="button" class="dnth-dfp-copy" id="dnth-f-copy-btn">
+									<span id="dnth-f-copy-label"><?php esc_html_e( 'Copy Plan', 'devnahian' ); ?></span>
+								</button>
+							</div>
 						</div>
+
+						<div class="dnth-dfp-summary-bar" id="dnth-f-summary-bar">
+							<span>0 Priorities</span>
+							<span>0 Tasks</span>
+							<span>0m Est.</span>
+						</div>
+
 						<textarea id="dnth-f-output" class="dnth-dfp-out-area" aria-label="<?php esc_attr_e( 'Formatted daily focus plan output', 'devnahian' ); ?>"></textarea>
 					</div>
 				</div>
@@ -567,7 +684,7 @@ $schema_data = array(
 						<h2><?php esc_html_e( 'How to Plan a Focused Day', 'devnahian' ); ?></h2>
 						<ol>
 							<li><strong><?php esc_html_e( 'Pick Top 3 Priorities:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Choose the three outcomes that matter most today, starting with your #1 must-do.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Set Focus Block & Supporting Tasks:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Pick a focus block duration and list smaller supporting tasks one per line.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Set Focus Block & Supporting Tasks:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Pick a focus block duration or preset and list smaller supporting tasks one per line.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Copy Your Plan:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Click Copy Plan to keep your checklist in your notes, doc, or task app.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
@@ -633,7 +750,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-dffaq-answer">
-								<p><?php esc_html_e( 'Yes. Enter any minute value in Focus Block to match your preferred session length.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'Yes. Enter any minute value in Focus Block or pick a preset to match your preferred session length.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -667,7 +784,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-dffaq-answer">
-								<p><?php esc_html_e( 'Yes. If you need custom web tools, productivity utilities, or WordPress development, reach out via the contact page.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'Yes. Reach out through the contact page for custom web tools, productivity utilities, or WordPress development.', 'devnahian' ); ?></p>
 								<div class="dnth-dffaq-cta-box">
 									<span class="dnth-dffaq-cta-text"><?php esc_html_e( 'Need custom web tools or WordPress development?', 'devnahian' ); ?></span>
 									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
@@ -689,39 +806,18 @@ $schema_data = array(
 		(function() {
 			var dateEl = document.getElementById('dnth-f-date');
 			var minsEl = document.getElementById('dnth-f-mins');
+			var presetChips = document.querySelectorAll('.dnth-dfp-chip');
 			var p1El = document.getElementById('dnth-f-p1');
 			var p2El = document.getElementById('dnth-f-p2');
 			var p3El = document.getElementById('dnth-f-p3');
 			var tasksEl = document.getElementById('dnth-f-tasks');
 			var noteEl = document.getElementById('dnth-f-note');
+			var summaryBar = document.getElementById('dnth-f-summary-bar');
+			var resetBtn = document.getElementById('dnth-f-reset-btn');
 			var outEl = document.getElementById('dnth-f-output');
 			var copyBtn = document.getElementById('dnth-f-copy-btn');
 			var copyLabel = document.getElementById('dnth-f-copy-label');
-			var usageNumEl = document.getElementById('dnth-dfp-usage-num');
 			var faqDetails = document.querySelectorAll('#dnth-dfp-faq details.dnth-dffaq-item');
-
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $dfp_usage_nonce ); ?>;
-
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_dfp_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
-					}
-				}).catch(function() {});
-			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -733,10 +829,27 @@ $schema_data = array(
 				});
 			});
 
+			function syncPresetButtons(mins) {
+				presetChips.forEach(function(chip) {
+					var val = parseInt(chip.getAttribute('data-mins') || '0', 10);
+					if (val === mins) chip.classList.add('is-active');
+					else chip.classList.remove('is-active');
+				});
+			}
+
+			function formatDurationLabel(totalMins) {
+				if (totalMins < 60) return totalMins + 'm';
+				var h = Math.floor(totalMins / 60);
+				var m = totalMins % 60;
+				return m > 0 ? (h + 'h ' + m + 'm') : (h + 'h');
+			}
+
 			function renderPlan() {
 				if (!outEl) return;
 				var heading = (dateEl ? dateEl.value.trim() : '') || 'Today’s Focus Plan';
-				var mins = Math.max(5, parseInt(minsEl ? minsEl.value : 45, 10) || 45);
+				var mins = Math.max(5, Math.min(240, parseInt(minsEl ? minsEl.value : 45, 10) || 45));
+				syncPresetButtons(mins);
+
 				var priorities = [
 					p1El ? p1El.value.trim() : '',
 					p2El ? p2El.value.trim() : '',
@@ -749,6 +862,14 @@ $schema_data = array(
 					.filter(Boolean);
 
 				var note = (noteEl ? noteEl.value.trim() : '');
+				var estTotalMins = priorities.length * mins;
+
+				if (summaryBar) {
+					summaryBar.innerHTML =
+						'<span>' + priorities.length + (priorities.length === 1 ? ' Priority' : ' Priorities') + '</span>' +
+						'<span>' + tasks.length + (tasks.length === 1 ? ' Task' : ' Tasks') + '</span>' +
+						'<span>' + formatDurationLabel(estTotalMins) + ' Focus</span>';
+				}
 
 				var lines = [
 					heading,
@@ -781,14 +902,25 @@ $schema_data = array(
 				outEl.value = lines.join('\n');
 			}
 
+			presetChips.forEach(function(chip) {
+				chip.addEventListener('click', function() {
+					var val = parseInt(chip.getAttribute('data-mins') || '45', 10);
+					if (minsEl) minsEl.value = String(val);
+					renderPlan();
+				});
+			});
+
 			[dateEl, minsEl, p1El, p2El, p3El, tasksEl, noteEl].forEach(function(el) {
 				if (el) el.addEventListener('input', renderPlan);
 			});
 
+			if (resetBtn) {
+				resetBtn.addEventListener('click', renderPlan);
+			}
+
 			if (copyBtn && outEl) {
 				copyBtn.addEventListener('click', function() {
 					if (!outEl.value.trim()) return;
-					bumpUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
@@ -798,8 +930,14 @@ $schema_data = array(
 						}, 1500);
 					};
 					if (navigator.clipboard && navigator.clipboard.writeText) {
-						navigator.clipboard.writeText(outEl.value).then(done).catch(function() { done(); });
+						navigator.clipboard.writeText(outEl.value).then(done).catch(function() {
+							outEl.select();
+							try { document.execCommand('copy'); } catch (e) {}
+							done();
+						});
 					} else {
+						outEl.select();
+						try { document.execCommand('copy'); } catch (e) {}
 						done();
 					}
 				});

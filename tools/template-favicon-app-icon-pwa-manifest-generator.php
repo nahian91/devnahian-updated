@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - Favicon, App Icon & PWA Manifest Generator
- * Description: Client-side favicon (16x16, 32x32, 180x180, 512x512 PNG), HTML head link tags, and site.webmanifest generator with single-file ZIP download, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side favicon (16x16, 32x32, 180x180, 192x192, 512x512 PNG), HTML head link tags, and site.webmanifest generator with single-file ZIP download, contain/cover fit, copy actions, mobile-first UI, accordion FAQ, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_fav_slug   = 'favicon_pwa_manifest_gen';
-$dnth_fav_option = 'dnth_tool_usage_' . $dnth_fav_slug;
-$dnth_fav_base   = 3120;
-
-if ( false === get_option( $dnth_fav_option ) ) {
-	add_option( $dnth_fav_option, $dnth_fav_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_fav_usage'] ) && '1' === $_POST['dnth_bump_fav_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_fav_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_fav_option, $dnth_fav_base );
-		if ( $current < $dnth_fav_base ) {
-			$current = $dnth_fav_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_fav_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'Favicon, App Icon & PWA Manifest Generator', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'Favicon, App Icon & PWA Manifest Generator', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,9 +30,10 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url  = home_url( '/contact/' );
-$server_fav_count  = max( $dnth_fav_base, (int) get_option( $dnth_fav_option, $dnth_fav_base ) );
-$fav_usage_nonce   = wp_create_nonce( 'dnth_fav_usage_nonce' );
-$site_name_default = get_bloginfo( 'name' ) ?: 'DevNahian';
+$site_name_default = trim( (string) get_bloginfo( 'name' ) );
+if ( '' === $site_name_default ) {
+	$site_name_default = wp_parse_url( home_url( '/' ), PHP_URL_HOST ) ?: 'Website';
+}
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -72,9 +51,9 @@ $schema_data = array(
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'Generates 16x16, 32x32, 180x180 Apple touch icon, and 512x512 PWA icon PNGs',
+				'Generates 16x16, 32x32, 180x180 Apple touch icon, 192x192, and 512x512 PWA icon PNGs',
 				'Builds site.webmanifest JSON with theme and background colors',
-				'Outputs HTML head link tags and single-file ZIP download',
+				'Outputs HTML head link tags, manifest JSON, and single-file ZIP download',
 				'Zero server upload browser-only icon pack utility',
 			),
 		),
@@ -110,7 +89,7 @@ $schema_data = array(
 					'name'           => 'Are my uploaded logos or brand colors stored on this server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. Icon resizing and manifest generation run locally inside your browser.',
+						'text'  => 'No. Icon resizing and manifest generation run locally inside your browser with zero server upload.',
 					),
 				),
 				array(
@@ -130,31 +109,41 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-fav-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(14, 165, 233, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(16, 185, 129, 0.07), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-fav-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-fav-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-fav-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-fav-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-fav-pills {
 			display: flex;
@@ -166,25 +155,19 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #f0f9ff;
 			border: 1px solid #bae6fd;
 			color: #0369a1;
+			line-height: 1.2;
 		}
 		.dnth-fav-pill.is-green {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
-		}
-		.dnth-fav-dot {
-			width: 8px;
-			height: 8px;
-			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
 		}
 		.dnth-fav-note {
 			font-size: 12.5px;
@@ -197,25 +180,34 @@ $schema_data = array(
 			display: grid;
 			grid-template-columns: 1.05fr 1fr;
 			gap: 24px;
-			align-items: start;
+			align-items: stretch;
 		}
 		@media (max-width: 960px) {
 			.dnth-fav-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 		.dnth-fav-panel {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 20px;
+			border-radius: 20px;
+			padding: 22px;
 			display: flex;
 			flex-direction: column;
 			gap: 14px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-fav-panel {
+				padding: 15px;
+				border-radius: 16px;
+				gap: 12px;
+			}
 		}
 		.dnth-fav-panel h2 {
 			margin: 0;
-			font-size: 1.06rem;
+			font-size: 1.08rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -225,30 +217,42 @@ $schema_data = array(
 			gap: 6px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
+			border-radius: 14px;
 			padding: 12px 14px;
+			min-width: 0;
+			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
 		.dnth-fav-field label {
 			font-size: 12.5px;
 			font-weight: 800;
 			color: #0f172a;
 		}
-		.dnth-fav-input {
+		.dnth-fav-input,
+		.dnth-fav-select {
 			width: 100%;
-			height: 38px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			height: 40px;
 			padding: 0 11px;
-			border-radius: 9px;
+			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
 			color: #0f172a;
 			font-size: 13px;
 			font-weight: 600;
 		}
+		.dnth-fav-file {
+			padding: 7px 10px;
+			line-height: 1.4;
+		}
 		.dnth-fav-input:focus,
+		.dnth-fav-select:focus,
 		.dnth-fav-code:focus {
 			outline: none;
 			border-color: #0284c7;
 			background: #ffffff;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 		}
 		.dnth-fav-row-2 {
 			display: grid;
@@ -262,9 +266,12 @@ $schema_data = array(
 		}
 		.dnth-fav-color {
 			width: 100%;
-			height: 36px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			height: 40px;
 			border: 1px solid #cbd5e1;
-			border-radius: 8px;
+			border-radius: 10px;
 			padding: 2px;
 			background: #ffffff;
 			cursor: pointer;
@@ -272,25 +279,27 @@ $schema_data = array(
 		.dnth-fav-previews {
 			display: flex;
 			align-items: center;
+			justify-content: space-around;
 			gap: 14px;
 			flex-wrap: wrap;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
-			padding: 14px 16px;
+			border-radius: 15px;
+			padding: 16px;
 		}
 		.dnth-fav-prev-box {
 			display: flex;
 			flex-direction: column;
 			align-items: center;
 			gap: 6px;
-			font-size: 11px;
+			font-size: 11.5px;
 			font-weight: 700;
 			color: #475569;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
 		.dnth-fav-prev-box img {
 			border: 1px solid #cbd5e1;
-			border-radius: 8px;
+			border-radius: 10px;
 			background: repeating-conic-gradient(#e2e8f0 0% 25%, #ffffff 0% 50%) 50% / 10px 10px;
 			object-fit: contain;
 		}
@@ -300,71 +309,119 @@ $schema_data = array(
 			flex-wrap: wrap;
 		}
 		.dnth-fav-btn-dark {
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 42px;
+			border-radius: 11px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			transition: all 0.15s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-fav-btn-dark,
+			.dnth-fav-btn-light {
+				flex: 1 1 auto;
+				text-align: center;
+			}
 		}
 		.dnth-fav-btn-dark:hover {
-			background: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
+			transform: translateY(-1px);
 		}
-		.dnth-fav-btn-dark.is-copied {
+		.dnth-fav-btn-dark.is-copied,
+		.dnth-fav-btn-light.is-copied {
 			background: #15803d;
+			border-color: #15803d;
+			color: #ffffff;
 		}
 		.dnth-fav-btn-light {
-			padding: 9px 16px;
+			padding: 9px 14px;
+			min-height: 40px;
 			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
-			font-size: 12.5px;
+			font-size: 12px;
 			font-weight: 700;
 			cursor: pointer;
+			transition: all 0.15s ease;
 		}
 		.dnth-fav-btn-light:hover {
 			border-color: #0284c7;
-			color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
+		}
+		.dnth-fav-code-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
+		}
+		.dnth-fav-code-label {
+			font-size: 12px;
+			font-weight: 800;
+			color: #475569;
 		}
 		.dnth-fav-code {
 			width: 100%;
-			min-height: 150px;
-			padding: 13px;
-			border-radius: 12px;
-			border: 1px solid #cbd5e1;
-			background: #ffffff;
-			color: #0f172a;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			padding: 14px;
+			border-radius: 14px;
+			border: 1px solid #1e293b;
+			background: #0f172a;
+			color: #f8fafc;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-			font-size: 12px;
-			line-height: 1.58;
+			font-size: 12.2px;
+			line-height: 1.62;
 			resize: vertical;
+		}
+		@media (max-width: 640px) {
+			.dnth-fav-code {
+				padding: 12px;
+				font-size: 11.8px;
+			}
+		}
+		.dnth-fav-code:focus {
+			outline: none;
+			border-color: #38bdf8;
+			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
 		}
 
 		/* SEO & FAQ */
 		.dnth-fav-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-fav-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-fav-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-fav-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-fav-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -386,7 +443,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-ffaq-list {
 			display: flex;
 			flex-direction: column;
@@ -394,7 +451,7 @@ $schema_data = array(
 		}
 		.dnth-ffaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -402,20 +459,27 @@ $schema_data = array(
 		.dnth-ffaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-ffaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-ffaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-ffaq-item summary::-webkit-details-marker {
 			display: none;
@@ -424,11 +488,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-ffaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #f0f9ff;
 			color: #0369a1;
 			display: inline-flex;
@@ -441,9 +506,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-ffaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -460,11 +525,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-ffaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-ffaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-ffaq-answer p {
@@ -476,7 +541,7 @@ $schema_data = array(
 		.dnth-ffaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -493,9 +558,11 @@ $schema_data = array(
 		.dnth-ffaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -533,12 +600,8 @@ $schema_data = array(
 			<div class="dnth-fav-card">
 				<div class="dnth-fav-topbar">
 					<div class="dnth-fav-pills">
-						<span class="dnth-fav-pill"><?php esc_html_e( 'Favicon & PWA Pack', 'devnahian' ); ?></span>
+						<span class="dnth-fav-pill"><?php esc_html_e( 'Favicon & PWA Pack Pro', 'devnahian' ); ?></span>
 						<span class="dnth-fav-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-fav-pill is-green" title="<?php esc_attr_e( 'Total favicon packs generated', 'devnahian' ); ?>">
-							<span class="dnth-fav-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-fav-usage-num"><?php echo esc_html( number_format_i18n( $server_fav_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
 					<span class="dnth-fav-note"><?php esc_html_e( 'Exports PNG sizes + site.webmanifest ZIP', 'devnahian' ); ?></span>
 				</div>
@@ -550,7 +613,7 @@ $schema_data = array(
 
 						<div class="dnth-fav-field">
 							<label for="dnth-f-file"><?php esc_html_e( 'Upload Logo / Square Artwork (PNG, JPG, WebP, SVG)', 'devnahian' ); ?></label>
-							<input type="file" id="dnth-f-file" class="dnth-fav-input" style="padding:7px 10px;" accept="image/png,image/jpeg,image/jpg,image/webp,image/svg+xml" />
+							<input type="file" id="dnth-f-file" class="dnth-fav-input dnth-fav-file" accept="image/png,image/jpeg,image/jpg,image/webp,image/svg+xml" />
 						</div>
 
 						<div class="dnth-fav-row-2">
@@ -559,22 +622,36 @@ $schema_data = array(
 								<input type="text" id="dnth-f-appname" class="dnth-fav-input" value="<?php echo esc_attr( $site_name_default ); ?>" />
 							</div>
 							<div class="dnth-fav-field">
+								<label for="dnth-f-fit"><?php esc_html_e( 'Artwork Fit', 'devnahian' ); ?></label>
+								<select id="dnth-f-fit" class="dnth-fav-select">
+									<option value="contain" selected><?php esc_html_e( 'Contain (No Clipping)', 'devnahian' ); ?></option>
+									<option value="cover"><?php esc_html_e( 'Cover (Fill Square)', 'devnahian' ); ?></option>
+								</select>
+							</div>
+						</div>
+
+						<div class="dnth-fav-row-2">
+							<div class="dnth-fav-field">
 								<label for="dnth-f-theme"><?php esc_html_e( 'Theme Color', 'devnahian' ); ?></label>
 								<input type="color" id="dnth-f-theme" class="dnth-fav-color" value="#0284c7" />
+							</div>
+							<div class="dnth-fav-field">
+								<label for="dnth-f-bg"><?php esc_html_e( 'Manifest Background', 'devnahian' ); ?></label>
+								<input type="color" id="dnth-f-bg" class="dnth-fav-color" value="#ffffff" />
 							</div>
 						</div>
 
 						<div class="dnth-fav-previews" id="dnth-f-previews">
 							<div class="dnth-fav-prev-box">
-								<img id="dnth-fp-32" src="" alt="32x32" width="32" height="32" />
+								<img id="dnth-fp-32" src="" alt="32x32 preview" width="32" height="32" />
 								<span>32&times;32</span>
 							</div>
 							<div class="dnth-fav-prev-box">
-								<img id="dnth-fp-180" src="" alt="180x180" width="60" height="60" />
+								<img id="dnth-fp-180" src="" alt="180x180 preview" width="60" height="60" />
 								<span>180&times;180</span>
 							</div>
 							<div class="dnth-fav-prev-box">
-								<img id="dnth-fp-512" src="" alt="512x512" width="76" height="76" />
+								<img id="dnth-fp-512" src="" alt="512x512 preview" width="76" height="76" />
 								<span>512&times;512</span>
 							</div>
 						</div>
@@ -585,13 +662,22 @@ $schema_data = array(
 					</div>
 
 					<div class="dnth-fav-panel">
-						<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
-							<h2><?php esc_html_e( 'HTML & site.webmanifest Snippets', 'devnahian' ); ?></h2>
-							<button type="button" class="dnth-fav-btn-dark" id="dnth-f-copy-html">
+						<h2><?php esc_html_e( 'HTML & site.webmanifest Snippets', 'devnahian' ); ?></h2>
+
+						<div class="dnth-fav-code-head">
+							<span class="dnth-fav-code-label"><?php esc_html_e( 'HTML Head Tags', 'devnahian' ); ?></span>
+							<button type="button" class="dnth-fav-btn-light" id="dnth-f-copy-html">
 								<span id="dnth-f-copy-html-lbl"><?php esc_html_e( 'Copy HTML Tags', 'devnahian' ); ?></span>
 							</button>
 						</div>
 						<textarea id="dnth-f-html-tags" class="dnth-fav-code" style="min-height:135px;" aria-label="<?php esc_attr_e( 'Generated HTML favicon tags', 'devnahian' ); ?>"></textarea>
+
+						<div class="dnth-fav-code-head">
+							<span class="dnth-fav-code-label"><?php esc_html_e( 'site.webmanifest JSON', 'devnahian' ); ?></span>
+							<button type="button" class="dnth-fav-btn-light" id="dnth-f-copy-manifest">
+								<span id="dnth-f-copy-manifest-lbl"><?php esc_html_e( 'Copy Manifest', 'devnahian' ); ?></span>
+							</button>
+						</div>
 						<textarea id="dnth-f-manifest" class="dnth-fav-code" style="min-height:175px;" aria-label="<?php esc_attr_e( 'Generated site.webmanifest JSON', 'devnahian' ); ?>"></textarea>
 					</div>
 				</div>
@@ -604,7 +690,7 @@ $schema_data = array(
 						<h2><?php esc_html_e( 'How to Generate Favicons & PWA Icons', 'devnahian' ); ?></h2>
 						<ol>
 							<li><strong><?php esc_html_e( 'Upload a Square Source Image:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Select a clean square logo or icon image (or use the default mark to test).', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Set Site Name & Theme Color:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Customize your app name and theme color for the web manifest and browser UI.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Set Site Name, Fit & Colors:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Customize your app name, contain/cover fit, theme color, and manifest background color.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Download ZIP & Add Head Tags:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Download the generated PNG icons and manifest inside a ZIP file and paste the link tags into your head.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
@@ -687,7 +773,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-ffaq-answer">
-								<p><?php esc_html_e( 'No. Icon resizing and manifest generation run locally inside your browser.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'No. Icon resizing and manifest generation run locally inside your browser with zero server upload.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -726,7 +812,9 @@ $schema_data = array(
 		(function() {
 			var fileInput = document.getElementById('dnth-f-file');
 			var appNameInput = document.getElementById('dnth-f-appname');
+			var fitSelect = document.getElementById('dnth-f-fit');
 			var themeInput = document.getElementById('dnth-f-theme');
+			var bgInput = document.getElementById('dnth-f-bg');
 			var p32 = document.getElementById('dnth-fp-32');
 			var p180 = document.getElementById('dnth-fp-180');
 			var p512 = document.getElementById('dnth-fp-512');
@@ -734,34 +822,14 @@ $schema_data = array(
 			var manifestEl = document.getElementById('dnth-f-manifest');
 			var copyHtmlBtn = document.getElementById('dnth-f-copy-html');
 			var copyHtmlLbl = document.getElementById('dnth-f-copy-html-lbl');
+			var copyManifestBtn = document.getElementById('dnth-f-copy-manifest');
+			var copyManifestLbl = document.getElementById('dnth-f-copy-manifest-lbl');
 			var dlZipBtn = document.getElementById('dnth-f-dl-zip');
-			var usageNumEl = document.getElementById('dnth-fav-usage-num');
 			var faqDetails = document.querySelectorAll('#dnth-fav-faq details.dnth-ffaq-item');
 
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $fav_usage_nonce ); ?>;
 			var activeImg = null;
-			var activeBlobUrl = '';
-
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_fav_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
-					}
-				}).catch(function() {});
-			}
+			var activeUploadUrl = '';
+			var previewUrls = [];
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -773,7 +841,13 @@ $schema_data = array(
 				});
 			});
 
-			// CRC-32 + ZIP builder
+			function revokePreviewUrls() {
+				previewUrls.forEach(function(u) {
+					try { URL.revokeObjectURL(u); } catch (e) {}
+				});
+				previewUrls = [];
+			}
+
 			var crcTable = (function() {
 				var t = new Uint32Array(256);
 				for (var i = 0; i < 256; i++) {
@@ -843,17 +917,22 @@ $schema_data = array(
 				c.width = 512;
 				c.height = 512;
 				var ctx = c.getContext('2d');
-				var color = themeInput ? themeInput.value : '#0284c7';
+				var color = (themeInput && themeInput.value) || '#0284c7';
 				ctx.fillStyle = color;
 				ctx.beginPath();
-				ctx.roundRect(0, 0, 512, 512, 96);
+				if (ctx.roundRect) {
+					ctx.roundRect(0, 0, 512, 512, 96);
+				} else {
+					ctx.rect(0, 0, 512, 512);
+				}
 				ctx.fill();
 				ctx.fillStyle = '#ffffff';
-				ctx.font = 'bold 210px system-ui, sans-serif';
+				ctx.font = 'bold 200px system-ui, -apple-system, sans-serif';
 				ctx.textAlign = 'center';
 				ctx.textBaseline = 'middle';
-				var initials = ((appNameInput ? appNameInput.value : 'DN') || 'DN').trim().slice(0, 2).toUpperCase();
-				ctx.fillText(initials, 256, 266);
+				var rawName = ((appNameInput && appNameInput.value) || 'WP').trim();
+				var initials = rawName.slice(0, 2).toUpperCase() || 'WP';
+				ctx.fillText(initials, 256, 264);
 				var img = new Image();
 				img.src = c.toDataURL('image/png');
 				return img;
@@ -867,14 +946,35 @@ $schema_data = array(
 					var ctx = c.getContext('2d');
 					ctx.imageSmoothingEnabled = true;
 					ctx.imageSmoothingQuality = 'high';
-					ctx.drawImage(img, 0, 0, size, size);
+
+					var iw = img.naturalWidth || img.width || size;
+					var ih = img.naturalHeight || img.height || size;
+					var mode = (fitSelect && fitSelect.value) || 'contain';
+
+					var dx = 0, dy = 0, dw = size, dh = size;
+					if (mode === 'cover') {
+						var scaleCover = Math.max(size / iw, size / ih);
+						dw = iw * scaleCover;
+						dh = ih * scaleCover;
+						dx = (size - dw) / 2;
+						dy = (size - dh) / 2;
+					} else {
+						var scaleContain = Math.min(size / iw, size / ih);
+						dw = iw * scaleContain;
+						dh = ih * scaleContain;
+						dx = (size - dw) / 2;
+						dy = (size - dh) / 2;
+					}
+
+					ctx.drawImage(img, dx, dy, dw, dh);
 					c.toBlob(function(blob) { resolve(blob); }, 'image/png');
 				});
 			}
 
 			function refreshSnippets() {
-				var name = (appNameInput ? appNameInput.value.trim() : '') || 'Website';
-				var theme = (themeInput ? themeInput.value : '') || '#0284c7';
+				var name = (appNameInput && appNameInput.value.trim()) || 'Website';
+				var theme = (themeInput && themeInput.value) || '#0284c7';
+				var bg = (bgInput && bgInput.value) || '#ffffff';
 
 				if (htmlTagsEl) {
 					htmlTagsEl.value = [
@@ -895,7 +995,7 @@ $schema_data = array(
 							{ src: '/icon-512.png', sizes: '512x512', type: 'image/png' }
 						],
 						theme_color: theme,
-						background_color: '#ffffff',
+						background_color: bg,
 						display: 'standalone'
 					}, null, 2);
 				}
@@ -909,9 +1009,22 @@ $schema_data = array(
 						renderSizedBlob(srcImg, 180),
 						renderSizedBlob(srcImg, 512)
 					]).then(function(blobs) {
-						if (blobs[0] && p32) p32.src = URL.createObjectURL(blobs[0]);
-						if (blobs[1] && p180) p180.src = URL.createObjectURL(blobs[1]);
-						if (blobs[2] && p512) p512.src = URL.createObjectURL(blobs[2]);
+						revokePreviewUrls();
+						if (blobs[0] && p32) {
+							var u32 = URL.createObjectURL(blobs[0]);
+							previewUrls.push(u32);
+							p32.src = u32;
+						}
+						if (blobs[1] && p180) {
+							var u180 = URL.createObjectURL(blobs[1]);
+							previewUrls.push(u180);
+							p180.src = u180;
+						}
+						if (blobs[2] && p512) {
+							var u512 = URL.createObjectURL(blobs[2]);
+							previewUrls.push(u512);
+							p512.src = u512;
+						}
 					});
 				};
 				if (srcImg.complete && srcImg.naturalWidth) run();
@@ -919,45 +1032,65 @@ $schema_data = array(
 				refreshSnippets();
 			}
 
+			function copyText(text, btn, lbl, defaultText) {
+				if (!text) return;
+				var done = function() {
+					if (!btn) return;
+					btn.classList.add('is-copied');
+					if (lbl) lbl.textContent = 'Copied!';
+					setTimeout(function() {
+						btn.classList.remove('is-copied');
+						if (lbl) lbl.textContent = defaultText;
+					}, 1500);
+				};
+				if (navigator.clipboard && navigator.clipboard.writeText) {
+					navigator.clipboard.writeText(text).then(done).catch(function() {
+						var ta = document.createElement('textarea');
+						ta.value = text;
+						document.body.appendChild(ta);
+						ta.select();
+						try { document.execCommand('copy'); } catch (e) {}
+						document.body.removeChild(ta);
+						done();
+					});
+				} else {
+					done();
+				}
+			}
+
 			if (fileInput) {
 				fileInput.addEventListener('change', function() {
 					var f = fileInput.files && fileInput.files[0];
 					if (!f) return;
-					if (activeBlobUrl) URL.revokeObjectURL(activeBlobUrl);
-					activeBlobUrl = URL.createObjectURL(f);
+					if (activeUploadUrl) {
+						try { URL.revokeObjectURL(activeUploadUrl); } catch (e) {}
+					}
+					activeUploadUrl = URL.createObjectURL(f);
 					var img = new Image();
 					img.onload = function() {
 						activeImg = img;
 						refreshPreviews();
 					};
-					img.src = activeBlobUrl;
+					img.src = activeUploadUrl;
 				});
 			}
 
-			[appNameInput, themeInput].forEach(function(el) {
-				if (el) el.addEventListener('input', function() {
-					if (!activeImg) activeImg = null;
+			[appNameInput, fitSelect, themeInput, bgInput].forEach(function(el) {
+				if (!el) return;
+				el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', function() {
 					refreshPreviews();
 				});
 			});
 
 			if (copyHtmlBtn && htmlTagsEl) {
 				copyHtmlBtn.addEventListener('click', function() {
-					if (!htmlTagsEl.value) return;
-					bumpUsage();
-					var done = function() {
-						copyHtmlBtn.classList.add('is-copied');
-						if (copyHtmlLbl) copyHtmlLbl.textContent = 'Copied!';
-						setTimeout(function() {
-							copyHtmlBtn.classList.remove('is-copied');
-							if (copyHtmlLbl) copyHtmlLbl.textContent = 'Copy HTML Tags';
-						}, 1500);
-					};
-					if (navigator.clipboard && navigator.clipboard.writeText) {
-						navigator.clipboard.writeText(htmlTagsEl.value).then(done).catch(function() { done(); });
-					} else {
-						done();
-					}
+					copyText(htmlTagsEl.value, copyHtmlBtn, copyHtmlLbl, 'Copy HTML Tags');
+				});
+			}
+
+			if (copyManifestBtn && manifestEl) {
+				copyManifestBtn.addEventListener('click', function() {
+					copyText(manifestEl.value, copyManifestBtn, copyManifestLbl, 'Copy Manifest');
 				});
 			}
 
@@ -965,7 +1098,6 @@ $schema_data = array(
 				dlZipBtn.addEventListener('click', function() {
 					var srcImg = activeImg || createDefaultMarkImage();
 					var buildPack = function() {
-						bumpUsage();
 						Promise.all([
 							renderSizedBlob(srcImg, 16),
 							renderSizedBlob(srcImg, 32),

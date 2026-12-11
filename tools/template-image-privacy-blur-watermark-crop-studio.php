@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - Image Privacy Blur, Watermark & Social Crop Studio
- * Description: Client-side image privacy blur/pixelate tool, custom watermark overlay, and aspect-ratio cropper (Original, 16:9, 4:5, 1:1) with PNG/WebP export, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side image privacy pixelate/blur/solid mask tool, custom watermark overlay with position & opacity controls, and aspect-ratio cropper (Original, 16:9, 4:5, 1:1) with PNG/WebP export, mobile-first UI, accordion FAQ, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_priv_slug   = 'image_privacy_blur_studio';
-$dnth_priv_option = 'dnth_tool_usage_' . $dnth_priv_slug;
-$dnth_priv_base   = 5190;
-
-if ( false === get_option( $dnth_priv_option ) ) {
-	add_option( $dnth_priv_option, $dnth_priv_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_priv_usage'] ) && '1' === $_POST['dnth_bump_priv_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_priv_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_priv_option, $dnth_priv_base );
-		if ( $current < $dnth_priv_base ) {
-			$current = $dnth_priv_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_priv_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'Image Privacy Blur, Watermark & Social Crop Studio', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'Image Privacy Blur, Watermark & Social Crop Studio', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,8 +30,6 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$server_priv_count = max( $dnth_priv_base, (int) get_option( $dnth_priv_option, $dnth_priv_base ) );
-$priv_usage_nonce  = wp_create_nonce( 'dnth_priv_usage_nonce' );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -71,8 +47,8 @@ $schema_data = array(
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'Interactive drag-to-blur and pixelate privacy masking on images and screenshots',
-				'Custom text watermark placement with opacity control',
+				'Interactive drag-to-pixelate, blur, or mask privacy redaction on images and screenshots',
+				'Custom text watermark placement and opacity control',
 				'Aspect-ratio cropping for Original, 16:9, 4:5, and 1:1 layouts',
 				'PNG and WebP export with zero server upload privacy',
 			),
@@ -93,7 +69,7 @@ $schema_data = array(
 					'name'           => 'Are my screenshots or photos uploaded to a server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. All image masking, watermarking, cropping, and exporting happen locally inside your browser.',
+						'text'  => 'No. All image masking, watermarking, cropping, and exporting happen locally inside your browser with zero server upload.',
 					),
 				),
 				array(
@@ -101,7 +77,7 @@ $schema_data = array(
 					'name'           => 'Can I add a custom watermark and crop for social media?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Yes. Enter custom watermark text, adjust opacity, and choose Original, 16:9, 4:5, or 1:1 framing before exporting.',
+						'text'  => 'Yes. Enter custom watermark text, adjust opacity and position, and choose Original, 16:9, 4:5, or 1:1 framing before exporting.',
 					),
 				),
 				array(
@@ -129,31 +105,41 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-priv-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(37, 99, 235, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(16, 185, 129, 0.07), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-priv-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-priv-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-priv-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-priv-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-priv-pills {
 			display: flex;
@@ -165,25 +151,19 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #eff6ff;
 			border: 1px solid #bfdbfe;
 			color: #1d4ed8;
+			line-height: 1.2;
 		}
 		.dnth-priv-pill.is-green {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
-		}
-		.dnth-priv-dot {
-			width: 8px;
-			height: 8px;
-			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
 		}
 		.dnth-priv-note {
 			font-size: 12.5px;
@@ -194,32 +174,54 @@ $schema_data = array(
 		/* Controls Bar */
 		.dnth-priv-controls {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-			gap: 14px;
-			background: #f8fafc;
+			grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+			gap: 12px;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
 			border: 1px solid #e2e8f0;
 			border-radius: 18px;
-			padding: 18px;
+			padding: 16px;
 			margin-bottom: 22px;
+		}
+		@media (max-width: 640px) {
+			.dnth-priv-controls {
+				grid-template-columns: 1fr;
+				padding: 12px;
+				border-radius: 14px;
+			}
 		}
 		.dnth-priv-box {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
 			border-radius: 14px;
-			padding: 13px 15px;
+			padding: 12px 14px;
 			display: flex;
 			flex-direction: column;
-			gap: 8px;
+			gap: 7px;
+			min-width: 0;
+			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
 		.dnth-priv-box label {
 			font-size: 12.5px;
 			font-weight: 800;
 			color: #0f172a;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+		}
+		.dnth-priv-val-tag {
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			font-size: 11.5px;
+			color: #475569;
+			font-weight: 700;
 		}
 		.dnth-priv-input,
 		.dnth-priv-select {
 			width: 100%;
-			height: 38px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			height: 40px;
 			padding: 0 11px;
 			border-radius: 10px;
 			border: 1px solid #cbd5e1;
@@ -233,19 +235,29 @@ $schema_data = array(
 			outline: none;
 			background: #ffffff;
 			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 		}
 		.dnth-priv-slider {
 			width: 100%;
+			max-width: 100%;
 			accent-color: #0284c7;
 			cursor: pointer;
+			min-height: 28px;
 		}
 
 		/* Studio Stage */
 		.dnth-priv-stage-wrap {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 18px;
+			border-radius: 20px;
+			padding: 20px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-priv-stage-wrap {
+				padding: 14px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-priv-stage-head {
 			display: flex;
@@ -261,30 +273,51 @@ $schema_data = array(
 			gap: 8px;
 			flex-wrap: wrap;
 		}
+		@media (max-width: 640px) {
+			.dnth-priv-stage-btns {
+				width: 100%;
+			}
+		}
 		.dnth-priv-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
-			padding: 7px 14px;
+			padding: 8px 14px;
+			min-height: 40px;
 			border-radius: 10px;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
 			transition: all 0.15s ease;
 		}
-		.dnth-priv-btn:hover {
+		@media (max-width: 640px) {
+			.dnth-priv-btn {
+				flex: 1 1 auto;
+				text-align: center;
+			}
+		}
+		.dnth-priv-btn:hover,
+		.dnth-priv-btn:focus-visible {
 			border-color: #0284c7;
-			color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
+			outline: none;
 		}
 		.dnth-priv-btn.is-primary {
-			background: #0f172a;
-			border-color: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+			border-color: #0284c7;
 			color: #ffffff;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+		}
+		@media (max-width: 640px) {
+			.dnth-priv-btn.is-primary {
+				width: 100%;
+			}
 		}
 		.dnth-priv-btn.is-primary:hover {
-			background: #0284c7;
-			border-color: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
+			border-color: #0f172a;
 			color: #ffffff;
 		}
 		.dnth-priv-btn.is-saved {
@@ -294,51 +327,68 @@ $schema_data = array(
 		}
 		.dnth-priv-canvas-box {
 			position: relative;
-			background: #e2e8f0;
+			background: repeating-conic-gradient(#e2e8f0 0% 25%, #f8fafc 0% 50%) 50% / 18px 18px;
 			border: 1px solid #cbd5e1;
-			border-radius: 14px;
+			border-radius: 16px;
 			padding: 14px;
 			text-align: center;
-			overflow: auto;
+			overflow: hidden;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-priv-canvas-box {
+				padding: 10px;
+				border-radius: 12px;
+			}
 		}
 		.dnth-priv-canvas {
+			display: block;
+			margin: 0 auto;
 			max-width: 100%;
+			width: auto;
 			height: auto;
-			border-radius: 8px;
+			border-radius: 10px;
 			cursor: crosshair;
 			touch-action: none;
-			box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+			box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
 			background: #ffffff;
 		}
 		.dnth-priv-help {
-			margin: 10px 0 0;
+			margin: 12px 0 0;
 			font-size: 12.5px;
 			font-weight: 600;
 			color: #475569;
+			line-height: 1.5;
 		}
 
 		/* SEO & FAQ */
 		.dnth-priv-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-priv-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-priv-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-priv-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-priv-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -360,7 +410,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-pfaq-list {
 			display: flex;
 			flex-direction: column;
@@ -368,7 +418,7 @@ $schema_data = array(
 		}
 		.dnth-pfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -376,20 +426,27 @@ $schema_data = array(
 		.dnth-pfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-pfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-pfaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-pfaq-item summary::-webkit-details-marker {
 			display: none;
@@ -398,11 +455,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-pfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #eff6ff;
 			color: #1d4ed8;
 			display: inline-flex;
@@ -415,9 +473,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-pfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -434,11 +492,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-pfaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-pfaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-pfaq-answer p {
@@ -450,7 +508,7 @@ $schema_data = array(
 		.dnth-pfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -467,9 +525,11 @@ $schema_data = array(
 		.dnth-pfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -498,7 +558,7 @@ $schema_data = array(
 				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
 			</nav>
 			<h1><?php echo esc_html( $display_title ); ?></h1>
-			<p><?php esc_html_e( 'Mask sensitive details with pixelation/blur, add a watermark, and crop images for social feeds locally in your browser.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Mask sensitive details with pixelation, blur, or solid blocks, add a watermark, and crop images for social feeds locally in your browser.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
@@ -507,12 +567,8 @@ $schema_data = array(
 			<div class="dnth-priv-card">
 				<div class="dnth-priv-topbar">
 					<div class="dnth-priv-pills">
-						<span class="dnth-priv-pill"><?php esc_html_e( 'Privacy & Crop Studio', 'devnahian' ); ?></span>
+						<span class="dnth-priv-pill"><?php esc_html_e( 'Privacy & Crop Studio Pro', 'devnahian' ); ?></span>
 						<span class="dnth-priv-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-priv-pill is-green" title="<?php esc_attr_e( 'Total images edited & exported', 'devnahian' ); ?>">
-							<span class="dnth-priv-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-priv-usage-num"><?php echo esc_html( number_format_i18n( $server_priv_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
 					<span class="dnth-priv-note"><?php esc_html_e( 'Drag on canvas to redact • Supports Ctrl+V image paste', 'devnahian' ); ?></span>
 				</div>
@@ -523,6 +579,7 @@ $schema_data = array(
 						<label for="dnth-priv-redact-style"><?php esc_html_e( 'Redaction Style', 'devnahian' ); ?></label>
 						<select id="dnth-priv-redact-style" class="dnth-priv-select">
 							<option value="pixelate" selected><?php esc_html_e( 'Pixelate Mosaic', 'devnahian' ); ?></option>
+							<option value="blur"><?php esc_html_e( 'Soft Blur', 'devnahian' ); ?></option>
 							<option value="solid"><?php esc_html_e( 'Solid Dark Mask', 'devnahian' ); ?></option>
 						</select>
 					</div>
@@ -539,11 +596,20 @@ $schema_data = array(
 
 					<div class="dnth-priv-box">
 						<label for="dnth-priv-wm-text"><?php esc_html_e( 'Watermark Text (Optional)', 'devnahian' ); ?></label>
-						<input type="text" id="dnth-priv-wm-text" class="dnth-priv-input" value="" placeholder="<?php esc_attr_e( 'e.g. devnahian.com', 'devnahian' ); ?>" />
+						<input type="text" id="dnth-priv-wm-text" class="dnth-priv-input" value="" placeholder="<?php esc_attr_e( 'e.g. yoursite.com', 'devnahian' ); ?>" />
 					</div>
 
 					<div class="dnth-priv-box">
-						<label for="dnth-priv-wm-alpha"><?php esc_html_e( 'Watermark Opacity', 'devnahian' ); ?></label>
+						<label for="dnth-priv-wm-pos"><?php esc_html_e( 'Watermark Position', 'devnahian' ); ?></label>
+						<select id="dnth-priv-wm-pos" class="dnth-priv-select">
+							<option value="bottom-right" selected><?php esc_html_e( 'Bottom Right', 'devnahian' ); ?></option>
+							<option value="bottom-left"><?php esc_html_e( 'Bottom Left', 'devnahian' ); ?></option>
+							<option value="center"><?php esc_html_e( 'Center', 'devnahian' ); ?></option>
+						</select>
+					</div>
+
+					<div class="dnth-priv-box">
+						<label for="dnth-priv-wm-alpha"><span><?php esc_html_e( 'Watermark Opacity', 'devnahian' ); ?></span><span class="dnth-priv-val-tag" id="dnth-priv-alpha-tag">35%</span></label>
 						<input type="range" id="dnth-priv-wm-alpha" class="dnth-priv-slider" min="10" max="80" step="5" value="35" />
 					</div>
 
@@ -564,6 +630,7 @@ $schema_data = array(
 							<input type="file" id="dnth-priv-file" accept="image/png,image/jpeg,image/jpg,image/webp" hidden />
 							<button type="button" class="dnth-priv-btn" id="dnth-priv-undo-btn"><?php esc_html_e( 'Undo Mask', 'devnahian' ); ?></button>
 							<button type="button" class="dnth-priv-btn" id="dnth-priv-clear-masks-btn"><?php esc_html_e( 'Clear Masks', 'devnahian' ); ?></button>
+							<button type="button" class="dnth-priv-btn" id="dnth-priv-reset-all-btn"><?php esc_html_e( 'Reset All', 'devnahian' ); ?></button>
 						</div>
 
 						<button type="button" class="dnth-priv-btn is-primary" id="dnth-priv-dl-btn">
@@ -586,8 +653,8 @@ $schema_data = array(
 						<h2><?php esc_html_e( 'How to Redact, Watermark & Crop Images', 'devnahian' ); ?></h2>
 						<ol>
 							<li><strong><?php esc_html_e( 'Load an Image:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Click Choose Image or press Ctrl+V to paste a screenshot or photo directly into the editor.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Mask Sensitive Details:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Drag over private emails, IDs, or text using Pixelate Mosaic or Solid Dark Mask.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Set Ratio, Watermark & Export:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Choose a crop aspect ratio, optionally add a watermark, and download as PNG or WebP.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Mask Sensitive Details:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Drag over private emails, IDs, or text using Pixelate Mosaic, Soft Blur, or Solid Dark Mask.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Set Ratio, Watermark & Export:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Choose a crop aspect ratio, optionally add a watermark and position, and download as PNG or WebP.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
 
@@ -618,7 +685,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-pfaq-answer">
-								<p><?php esc_html_e( 'Load or paste your image and drag across any area on the canvas to apply pixelation or a solid privacy mask.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'Load or paste your image and drag across any area on the canvas to apply pixelation, blur, or a solid privacy mask.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -652,7 +719,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-pfaq-answer">
-								<p><?php esc_html_e( 'Yes. Enter custom watermark text, adjust opacity, and choose Original, 16:9, 4:5, or 1:1 framing before exporting.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'Yes. Enter custom watermark text, adjust opacity and position, and choose Original, 16:9, 4:5, or 1:1 framing before exporting.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -711,20 +778,18 @@ $schema_data = array(
 			var redactStyleSel = document.getElementById('dnth-priv-redact-style');
 			var cropSel = document.getElementById('dnth-priv-crop');
 			var wmTextInput = document.getElementById('dnth-priv-wm-text');
+			var wmPosSel = document.getElementById('dnth-priv-wm-pos');
 			var wmAlphaInput = document.getElementById('dnth-priv-wm-alpha');
+			var alphaTag = document.getElementById('dnth-priv-alpha-tag');
 			var exportFmtSel = document.getElementById('dnth-priv-export-fmt');
 			var uploadBtn = document.getElementById('dnth-priv-upload-btn');
 			var fileInput = document.getElementById('dnth-priv-file');
 			var undoBtn = document.getElementById('dnth-priv-undo-btn');
 			var clearMasksBtn = document.getElementById('dnth-priv-clear-masks-btn');
+			var resetAllBtn = document.getElementById('dnth-priv-reset-all-btn');
 			var dlBtn = document.getElementById('dnth-priv-dl-btn');
 			var dlLabel = document.getElementById('dnth-priv-dl-label');
-			var usageNumEl = document.getElementById('dnth-priv-usage-num');
 			var faqDetails = document.querySelectorAll('#dnth-priv-faq details.dnth-pfaq-item');
-
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $priv_usage_nonce ); ?>;
 
 			var sourceImg = null;
 			var sourceBlobUrl = '';
@@ -732,25 +797,6 @@ $schema_data = array(
 			var isDragging = false;
 			var startPt = null;
 			var activeDraftRect = null;
-
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_priv_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
-					}
-				}).catch(function() {});
-			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -772,12 +818,12 @@ $schema_data = array(
 				ctx.fillStyle = grad;
 				ctx.fillRect(0, 0, 760, 420);
 				ctx.fillStyle = '#0f172a';
-				ctx.font = 'bold 22px system-ui, sans-serif';
+				ctx.font = 'bold 21px system-ui, -apple-system, sans-serif';
 				ctx.textAlign = 'center';
 				ctx.fillText('Upload or Paste (Ctrl+V) an Image to Begin', 380, 196);
 				ctx.fillStyle = '#475569';
-				ctx.font = '14px system-ui, sans-serif';
-				ctx.fillText('Drag across any area to blur or pixelate private info', 380, 228);
+				ctx.font = '14px system-ui, -apple-system, sans-serif';
+				ctx.fillText('Drag across any area to pixelate, blur, or mask private info', 380, 228);
 			}
 
 			function computeCropRect(imgW, imgH, ratioStr) {
@@ -822,7 +868,34 @@ $schema_data = array(
 				ctx.restore();
 			}
 
+			function applySoftBlur(rx, ry, rw, rh) {
+				var x0 = Math.max(0, Math.floor(rx));
+				var y0 = Math.max(0, Math.floor(ry));
+				var x1 = Math.min(canvas.width, Math.ceil(rx + rw));
+				var y1 = Math.min(canvas.height, Math.ceil(ry + rh));
+				var w = x1 - x0;
+				var h = y1 - y0;
+				if (w <= 1 || h <= 1) return;
+
+				var off = document.createElement('canvas');
+				off.width = canvas.width;
+				off.height = canvas.height;
+				var octx = off.getContext('2d');
+				octx.drawImage(canvas, 0, 0);
+
+				ctx.save();
+				ctx.beginPath();
+				ctx.rect(x0, y0, w, h);
+				ctx.clip();
+				ctx.filter = 'blur(12px)';
+				ctx.drawImage(off, 0, 0);
+				ctx.restore();
+			}
+
 			function renderCanvas() {
+				var alphaPct = wmAlphaInput ? (parseInt(wmAlphaInput.value, 10) || 35) : 35;
+				if (alphaTag) alphaTag.textContent = alphaPct + '%';
+
 				if (!sourceImg || !ctx || !canvas) {
 					drawPlaceholder();
 					return;
@@ -847,6 +920,8 @@ $schema_data = array(
 					if (m.style === 'solid') {
 						ctx.fillStyle = '#0f172a';
 						ctx.fillRect(x, y, w, h);
+					} else if (m.style === 'blur') {
+						applySoftBlur(x, y, w, h);
 					} else {
 						applyPixelate(x, y, w, h, 12);
 					}
@@ -863,16 +938,28 @@ $schema_data = array(
 
 				var wmText = wmTextInput ? wmTextInput.value.trim() : '';
 				if (wmText) {
-					var alpha = (wmAlphaInput ? parseInt(wmAlphaInput.value, 10) : 35) / 100;
+					var alpha = alphaPct / 100;
+					var pos = wmPosSel ? wmPosSel.value : 'bottom-right';
 					ctx.save();
 					ctx.globalAlpha = alpha;
-					ctx.font = 'bold ' + Math.max(16, Math.round(canvas.width * 0.028)) + 'px system-ui, sans-serif';
+					ctx.font = 'bold ' + Math.max(16, Math.round(canvas.width * 0.028)) + 'px system-ui, -apple-system, sans-serif';
 					ctx.fillStyle = '#ffffff';
-					ctx.textAlign = 'right';
-					ctx.textBaseline = 'bottom';
-					ctx.shadowColor = 'rgba(0,0,0,0.45)';
+					ctx.shadowColor = 'rgba(0,0,0,0.5)';
 					ctx.shadowBlur = 4;
-					ctx.fillText(wmText, canvas.width - 16, canvas.height - 14);
+
+					if (pos === 'bottom-left') {
+						ctx.textAlign = 'left';
+						ctx.textBaseline = 'bottom';
+						ctx.fillText(wmText, 16, canvas.height - 14);
+					} else if (pos === 'center') {
+						ctx.textAlign = 'center';
+						ctx.textBaseline = 'middle';
+						ctx.fillText(wmText, canvas.width / 2, canvas.height / 2);
+					} else {
+						ctx.textAlign = 'right';
+						ctx.textBaseline = 'bottom';
+						ctx.fillText(wmText, canvas.width - 16, canvas.height - 14);
+					}
 					ctx.restore();
 				}
 			}
@@ -881,15 +968,19 @@ $schema_data = array(
 				var rect = canvas.getBoundingClientRect();
 				var clientX = evt.touches && evt.touches[0] ? evt.touches[0].clientX : evt.clientX;
 				var clientY = evt.touches && evt.touches[0] ? evt.touches[0].clientY : evt.clientY;
+				var x = ((clientX - rect.left) / Math.max(1, rect.width)) * canvas.width;
+				var y = ((clientY - rect.top) / Math.max(1, rect.height)) * canvas.height;
 				return {
-					x: ((clientX - rect.left) / rect.width) * canvas.width,
-					y: ((clientY - rect.top) / rect.height) * canvas.height
+					x: Math.max(0, Math.min(canvas.width, x)),
+					y: Math.max(0, Math.min(canvas.height, y))
 				};
 			}
 
 			function loadImageFile(file) {
 				if (!file || !/^image\//i.test(file.type || '')) return;
-				if (sourceBlobUrl) URL.revokeObjectURL(sourceBlobUrl);
+				if (sourceBlobUrl) {
+					try { URL.revokeObjectURL(sourceBlobUrl); } catch (e) {}
+				}
 				sourceBlobUrl = URL.createObjectURL(file);
 				var img = new Image();
 				img.onload = function() {
@@ -972,9 +1063,22 @@ $schema_data = array(
 				});
 			}
 
-			[cropSel, wmTextInput, wmAlphaInput, redactStyleSel].forEach(function(el) {
-				if (el) el.addEventListener('input', renderCanvas);
-				if (el) el.addEventListener('change', renderCanvas);
+			if (resetAllBtn) {
+				resetAllBtn.addEventListener('click', function() {
+					masks = [];
+					if (redactStyleSel) redactStyleSel.value = 'pixelate';
+					if (cropSel) cropSel.value = 'original';
+					if (wmTextInput) wmTextInput.value = '';
+					if (wmPosSel) wmPosSel.value = 'bottom-right';
+					if (wmAlphaInput) wmAlphaInput.value = '35';
+					renderCanvas();
+				});
+			}
+
+			[cropSel, wmTextInput, wmPosSel, wmAlphaInput, redactStyleSel].forEach(function(el) {
+				if (!el) return;
+				el.addEventListener('input', renderCanvas);
+				el.addEventListener('change', renderCanvas);
 			});
 
 			if (dlBtn && canvas) {
@@ -982,8 +1086,7 @@ $schema_data = array(
 					if (!sourceImg) return;
 					activeDraftRect = null;
 					renderCanvas();
-					bumpUsage();
-					var mime = exportFmtSel ? exportFmtSel.value : 'image/png';
+					var mime = (exportFmtSel && exportFmtSel.value) || 'image/png';
 					var opt = exportFmtSel && exportFmtSel.options[exportFmtSel.selectedIndex];
 					var ext = (opt && opt.getAttribute('data-ext')) ? opt.getAttribute('data-ext') : 'png';
 					canvas.toBlob(function(blob) {

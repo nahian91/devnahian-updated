@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - Regex Tester & Common SEO/Dev Pattern Library
- * Description: Client-side regular expression tester with live match and group breakdown, common SEO, URL, slug, and developer regex presets, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side regular expression tester with live match, highlight preview, and capture group breakdown, common SEO, URL, slug, and developer regex presets, one-click copy, mobile-first UI, accordion FAQ, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_rgx_slug   = 'regex_tester_pattern_lib';
-$dnth_rgx_option = 'dnth_tool_usage_' . $dnth_rgx_slug;
-$dnth_rgx_base   = 2890;
-
-if ( false === get_option( $dnth_rgx_option ) ) {
-	add_option( $dnth_rgx_option, $dnth_rgx_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_rgx_usage'] ) && '1' === $_POST['dnth_bump_rgx_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_rgx_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_rgx_option, $dnth_rgx_base );
-		if ( $current < $dnth_rgx_base ) {
-			$current = $dnth_rgx_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_rgx_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'Regex Tester & Common SEO/Dev Pattern Library', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'Regex Tester & Common SEO/Dev Pattern Library', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,8 +30,6 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$server_rgx_count = max( $dnth_rgx_base, (int) get_option( $dnth_rgx_option, $dnth_rgx_base ) );
-$rgx_usage_nonce  = wp_create_nonce( 'dnth_rgx_usage_nonce' );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -73,7 +49,7 @@ $schema_data = array(
 			'featureList'         => array(
 				'Real-time JavaScript regular expression tester with flag controls',
 				'Curated SEO, URL slug, email, and hex color pattern library',
-				'Detailed match index and capture group inspector',
+				'Detailed match index, inline highlight preview, and capture group inspector',
 				'One-click pattern copy with zero server upload',
 			),
 		),
@@ -109,7 +85,7 @@ $schema_data = array(
 					'name'           => 'Is my test text sent to or stored on a server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. All pattern matching and inspection run locally inside your browser.',
+						'text'  => 'No. All pattern matching and inspection run locally inside your browser with zero server upload.',
 					),
 				),
 				array(
@@ -129,31 +105,41 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-rgx-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(124, 58, 237, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(14, 165, 233, 0.08), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-rgx-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-rgx-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-rgx-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-rgx-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-rgx-pills {
 			display: flex;
@@ -165,25 +151,19 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #f5f3ff;
 			border: 1px solid #ddd6fe;
 			color: #5b21b6;
+			line-height: 1.2;
 		}
 		.dnth-rgx-pill.is-green {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
-		}
-		.dnth-rgx-dot {
-			width: 8px;
-			height: 8px;
-			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
 		}
 		.dnth-rgx-note {
 			font-size: 12.5px;
@@ -197,93 +177,131 @@ $schema_data = array(
 			align-items: center;
 			gap: 8px;
 			flex-wrap: wrap;
-			background: #f8fafc;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 16px;
-			padding: 14px 18px;
+			border-radius: 18px;
+			padding: 14px 16px;
 			margin-bottom: 22px;
 		}
+		@media (max-width: 640px) {
+			.dnth-rgx-presets {
+				padding: 12px;
+				border-radius: 14px;
+			}
+		}
 		.dnth-rgx-plabel {
-			font-size: 12px;
+			font-size: 11.5px;
 			font-weight: 800;
 			text-transform: uppercase;
-			letter-spacing: 0.4px;
+			letter-spacing: 0.04em;
 			color: #64748b;
-			margin-right: 4px;
+			margin-right: 2px;
 		}
 		.dnth-rgx-preset-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
-			padding: 6px 12px;
-			border-radius: 9px;
+			padding: 7px 13px;
+			min-height: 36px;
+			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			cursor: pointer;
 			transition: all 0.15s ease;
 		}
-		.dnth-rgx-preset-btn:hover {
+		.dnth-rgx-preset-btn:hover,
+		.dnth-rgx-preset-btn:focus-visible {
 			border-color: #0284c7;
-			color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
+			outline: none;
 		}
 		.dnth-rgx-preset-btn.is-active {
-			background: #0f172a;
+			background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
 			border-color: #0f172a;
 			color: #ffffff;
+			box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
 		}
 
 		/* Grid */
 		.dnth-rgx-grid {
 			display: grid;
-			grid-template-columns: 1.15fr 0.95fr;
+			grid-template-columns: 1.12fr 0.98fr;
 			gap: 24px;
-			align-items: start;
+			align-items: stretch;
 		}
 		@media (max-width: 960px) {
 			.dnth-rgx-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 		.dnth-rgx-panel {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 20px;
+			border-radius: 20px;
+			padding: 22px;
 			display: flex;
 			flex-direction: column;
 			gap: 14px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-rgx-panel {
+				padding: 15px;
+				border-radius: 16px;
+				gap: 12px;
+			}
+		}
+		.dnth-rgx-field {
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 15px;
+			padding: 13px 14px;
+			min-width: 0;
+			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
+		}
+		.dnth-rgx-field label {
+			display: block;
+			font-size: 13px;
+			font-weight: 800;
+			color: #0f172a;
+			margin-bottom: 7px;
 		}
 		.dnth-rgx-expr-row {
 			display: flex;
-			gap: 10px;
+			gap: 8px;
 			flex-wrap: wrap;
 			align-items: center;
+			min-width: 0;
 		}
 		.dnth-rgx-input,
 		.dnth-rgx-flags {
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
 			height: 40px;
 			padding: 0 12px;
 			border-radius: 10px;
 			border: 1px solid #cbd5e1;
-			background: #ffffff;
+			background: #f8fafc;
 			color: #0f172a;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 			font-size: 13px;
 			font-weight: 700;
 		}
 		.dnth-rgx-input {
-			flex: 1;
-			min-width: 190px;
+			flex: 1 1 180px;
 		}
 		.dnth-rgx-flags {
-			width: 84px;
+			width: 78px;
 			text-align: center;
 		}
 		.dnth-rgx-input:focus,
-		.dnth-rgx-flags:focus,
-		.dnth-rgx-textarea:focus {
+		.dnth-rgx-flags:focus {
 			outline: none;
+			background: #ffffff;
 			border-color: #0284c7;
 			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 		}
@@ -292,40 +310,99 @@ $schema_data = array(
 			padding: 0 15px;
 			border-radius: 10px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			box-shadow: 0 4px 12px rgba(2, 132, 199, 0.2);
+			transition: all 0.15s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-rgx-copy-btn {
+				width: 100%;
+			}
 		}
 		.dnth-rgx-copy-btn:hover {
-			background: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
 		}
 		.dnth-rgx-copy-btn.is-copied {
 			background: #15803d;
 		}
-		.dnth-rgx-field label {
-			display: block;
-			font-size: 13px;
-			font-weight: 800;
-			color: #0f172a;
-			margin-bottom: 6px;
+		.dnth-rgx-flag-chips {
+			display: flex;
+			gap: 6px;
+			flex-wrap: wrap;
+			margin-top: 9px;
+		}
+		.dnth-rgx-fchip {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #f8fafc;
+			color: #475569;
+			padding: 4px 10px;
+			min-height: 30px;
+			border-radius: 8px;
+			font-size: 11.5px;
+			font-weight: 700;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			cursor: pointer;
+		}
+		.dnth-rgx-fchip.is-on {
+			background: #e0f2fe;
+			border-color: #38bdf8;
+			color: #0369a1;
 		}
 		.dnth-rgx-textarea {
 			width: 100%;
-			min-height: 220px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			min-height: 175px;
 			padding: 13px;
-			border-radius: 12px;
-			border: 1px solid #cbd5e1;
-			background: #ffffff;
-			color: #0f172a;
+			border-radius: 13px;
+			border: 1px solid #1e293b;
+			background: #0f172a;
+			color: #f8fafc;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 			font-size: 12.5px;
-			line-height: 1.6;
+			line-height: 1.62;
 			resize: vertical;
 		}
+		@media (max-width: 640px) {
+			.dnth-rgx-textarea {
+				min-height: 145px;
+				font-size: 12px;
+			}
+		}
+		.dnth-rgx-textarea:focus {
+			outline: none;
+			border-color: #38bdf8;
+			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+		}
+		.dnth-rgx-highlight {
+			background: #ffffff;
+			border: 1px solid #cbd5e1;
+			border-radius: 12px;
+			padding: 11px 13px;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			font-size: 12.2px;
+			line-height: 1.65;
+			color: #1e293b;
+			white-space: pre-wrap;
+			word-break: break-word;
+			max-height: 145px;
+			overflow: auto;
+		}
+		.dnth-rgx-highlight mark {
+			background: #bae6fd;
+			color: #0c4a6e;
+			border-radius: 4px;
+			padding: 1px 3px;
+			font-weight: 800;
+		}
 		.dnth-rgx-err {
-			margin: 0;
+			margin: 6px 0 0;
 			font-size: 12.5px;
 			font-weight: 700;
 			color: #dc2626;
@@ -338,15 +415,16 @@ $schema_data = array(
 			align-items: center;
 			justify-content: space-between;
 			gap: 10px;
+			flex-wrap: wrap;
 		}
 		.dnth-rgx-res-head h2 {
 			margin: 0;
-			font-size: 1.05rem;
+			font-size: 1.08rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
 		.dnth-rgx-badge {
-			padding: 3px 10px;
+			padding: 4px 11px;
 			border-radius: 999px;
 			background: #dcfce7;
 			color: #15803d;
@@ -357,14 +435,15 @@ $schema_data = array(
 			display: flex;
 			flex-direction: column;
 			gap: 8px;
-			max-height: 340px;
+			max-height: 390px;
 			overflow: auto;
+			min-width: 0;
 		}
 		.dnth-rgx-match-item {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 10px 13px;
+			border-radius: 13px;
+			padding: 11px 13px;
 			font-size: 12.5px;
 		}
 		.dnth-rgx-match-val {
@@ -378,29 +457,50 @@ $schema_data = array(
 			color: #64748b;
 			margin-top: 3px;
 		}
+		.dnth-rgx-groups {
+			margin-top: 5px;
+			display: flex;
+			flex-wrap: wrap;
+			gap: 5px;
+		}
+		.dnth-rgx-gchip {
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			font-size: 11px;
+			background: #f1f5f9;
+			color: #334155;
+			border-radius: 6px;
+			padding: 2px 7px;
+			font-weight: 700;
+		}
 
 		/* SEO & FAQ */
 		.dnth-rgx-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-rgx-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-rgx-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-rgx-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-rgx-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -422,7 +522,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-rfaq-list {
 			display: flex;
 			flex-direction: column;
@@ -430,7 +530,7 @@ $schema_data = array(
 		}
 		.dnth-rfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -438,20 +538,27 @@ $schema_data = array(
 		.dnth-rfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-rfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-rfaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-rfaq-item summary::-webkit-details-marker {
 			display: none;
@@ -460,11 +567,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-rfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #f5f3ff;
 			color: #5b21b6;
 			display: inline-flex;
@@ -477,9 +585,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-rfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -496,11 +604,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-rfaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-rfaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-rfaq-answer p {
@@ -512,7 +620,7 @@ $schema_data = array(
 		.dnth-rfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -529,9 +637,11 @@ $schema_data = array(
 		.dnth-rfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -569,14 +679,10 @@ $schema_data = array(
 			<div class="dnth-rgx-card">
 				<div class="dnth-rgx-topbar">
 					<div class="dnth-rgx-pills">
-						<span class="dnth-rgx-pill"><?php esc_html_e( 'Regex & Pattern Studio', 'devnahian' ); ?></span>
+						<span class="dnth-rgx-pill"><?php esc_html_e( 'Regex & Pattern Studio Pro', 'devnahian' ); ?></span>
 						<span class="dnth-rgx-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-rgx-pill is-green" title="<?php esc_attr_e( 'Total regex tests run', 'devnahian' ); ?>">
-							<span class="dnth-rgx-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-rgx-usage-num"><?php echo esc_html( number_format_i18n( $server_rgx_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
-					<span class="dnth-rgx-note"><?php esc_html_e( 'Instant match & index inspector in your browser', 'devnahian' ); ?></span>
+					<span class="dnth-rgx-note"><?php esc_html_e( 'Instant match, highlight & capture group inspector', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Pattern Presets -->
@@ -601,12 +707,22 @@ $schema_data = array(
 									<span id="dnth-r-copy-label"><?php esc_html_e( 'Copy Pattern', 'devnahian' ); ?></span>
 								</button>
 							</div>
-							<p class="dnth-rgx-err" id="dnth-r-err"></p>
+							<div class="dnth-rgx-flag-chips" role="group" aria-label="<?php esc_attr_e( 'Quick flag toggles', 'devnahian' ); ?>">
+								<button type="button" class="dnth-rgx-fchip is-on" data-flag="g">g (global)</button>
+								<button type="button" class="dnth-rgx-fchip" data-flag="i">i (insensitive)</button>
+								<button type="button" class="dnth-rgx-fchip is-on" data-flag="m">m (multiline)</button>
+							</div>
+							<p class="dnth-rgx-err" id="dnth-r-err" role="alert"></p>
 						</div>
 
 						<div class="dnth-rgx-field">
 							<label for="dnth-r-test-str"><?php esc_html_e( 'Test String', 'devnahian' ); ?></label>
-							<textarea id="dnth-r-test-str" class="dnth-rgx-textarea" aria-label="<?php esc_attr_e( 'Test string for regex', 'devnahian' ); ?>"><?php echo esc_textarea( "clean-wordpress-slug\nNot_A_Slug!\nhttps://devnahian.com/free-tools/\nteam@devnahian.com\n#0284c7" ); ?></textarea>
+							<textarea id="dnth-r-test-str" class="dnth-rgx-textarea" aria-label="<?php esc_attr_e( 'Test string for regex', 'devnahian' ); ?>"><?php echo esc_textarea( "clean-wordpress-slug\nNot_A_Slug!\nhttps://example.com/free-tools/\nteam@example.com\n#0284c7" ); ?></textarea>
+						</div>
+
+						<div class="dnth-rgx-field">
+							<label><?php esc_html_e( 'Highlighted Match Preview', 'devnahian' ); ?></label>
+							<div class="dnth-rgx-highlight" id="dnth-r-highlight"></div>
 						</div>
 					</div>
 
@@ -629,7 +745,7 @@ $schema_data = array(
 						<ol>
 							<li><strong><?php esc_html_e( 'Start With a Preset or Custom Pattern:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Pick a common pattern or enter your own expression and flags (such as g, i, or m).', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Paste Realistic Test Cases:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Include both strings that should match and tricky edge cases that should not.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Inspect Matches & Copy Pattern:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Check matched substrings and character positions, then copy the expression.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Inspect Matches & Copy Pattern:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Check matched substrings, capture groups, and character positions, then copy the expression.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
 
@@ -704,7 +820,7 @@ $schema_data = array(
 									<span class="dnth-rfaq-q-icon" aria-hidden="true">
 										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
 									</span>
-									<span><?php esc_html_e( 'Is my test text sent to or stored on a server?', 'devnahian' ); ?></span>
+									<span><?php esc_html_e( 'Are my test text sent to or stored on a server?', 'devnahian' ); ?></span>
 								</span>
 								<span class="dnth-rfaq-chevron" aria-hidden="true">
 									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
@@ -731,7 +847,7 @@ $schema_data = array(
 								<p><?php esc_html_e( 'Yes. If you need custom data validation, technical SEO filtering, or WordPress development, reach out via the contact page.', 'devnahian' ); ?></p>
 								<div class="dnth-rfaq-cta-box">
 									<span class="dnth-rfaq-cta-text"><?php esc_html_e( 'Need custom validation rules or WordPress engineering?', 'devnahian' ); ?></span>
-									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-rfaq-cta-btn">
 										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
 										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
 									</a>
@@ -750,46 +866,24 @@ $schema_data = array(
 		(function() {
 			var patternEl = document.getElementById('dnth-r-pattern');
 			var flagsEl = document.getElementById('dnth-r-flags');
+			var flagChips = document.querySelectorAll('.dnth-rgx-fchip');
 			var testEl = document.getElementById('dnth-r-test-str');
+			var highlightEl = document.getElementById('dnth-r-highlight');
 			var errEl = document.getElementById('dnth-r-err');
 			var matchesEl = document.getElementById('dnth-r-matches');
 			var matchCntEl = document.getElementById('dnth-r-match-cnt');
 			var copyBtn = document.getElementById('dnth-r-copy-btn');
 			var copyLabel = document.getElementById('dnth-r-copy-label');
 			var presetBtns = document.querySelectorAll('.dnth-rgx-preset-btn');
-			var usageNumEl = document.getElementById('dnth-rgx-usage-num');
 			var faqDetails = document.querySelectorAll('#dnth-rgx-faq details.dnth-rfaq-item');
-
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $rgx_usage_nonce ); ?>;
 
 			var presets = {
 				slug: { pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', flags: 'gm' },
 				url: { pattern: 'https?:\\/\\/[^\\s]+', flags: 'gi' },
-				email: { pattern: '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}', flags: 'g' },
+				email: { pattern: '([A-Za-z0-9._%+-]+)@([A-Za-z0-9.-]+\\.[A-Za-z]{2,})', flags: 'g' },
 				hex: { pattern: '#(?:[0-9a-fA-F]{3}){1,2}\\b', flags: 'g' },
 				question: { pattern: '\\b(how|what|why|when|where|which|who)\\b[^?]*\\?', flags: 'gi' }
 			};
-
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_rgx_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
-					}
-				}).catch(function() {});
-			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -805,14 +899,44 @@ $schema_data = array(
 				return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 			}
 
+			function syncFlagChips(flagsStr) {
+				flagChips.forEach(function(chip) {
+					var f = chip.getAttribute('data-flag') || '';
+					if (f && flagsStr.indexOf(f) !== -1) chip.classList.add('is-on');
+					else chip.classList.remove('is-on');
+				});
+			}
+
+			function renderHighlightedText(text, found) {
+				if (!highlightEl) return;
+				if (!found.length) {
+					highlightEl.textContent = text;
+					return;
+				}
+				var parts = [];
+				var lastIdx = 0;
+				found.forEach(function(item) {
+					if (item.value.length === 0 || item.index < lastIdx) return;
+					parts.push(esc(text.slice(lastIdx, item.index)));
+					parts.push('<mark>' + esc(item.value) + '</mark>');
+					lastIdx = item.index + item.value.length;
+				});
+				parts.push(esc(text.slice(lastIdx)));
+				highlightEl.innerHTML = parts.join('');
+			}
+
 			function runRegex() {
 				if (!patternEl || !flagsEl || !testEl || !matchesEl) return;
 				if (errEl) errEl.textContent = '';
 
 				var pat = patternEl.value;
 				var rawFlags = flagsEl.value.replace(/[^gimsuyd]/g, '');
+				syncFlagChips(rawFlags);
+
+				var text = testEl.value;
 				if (!pat) {
 					if (matchCntEl) matchCntEl.textContent = '0 matches';
+					if (highlightEl) highlightEl.textContent = text;
 					matchesEl.innerHTML = '<div class="dnth-rgx-match-item"><div class="dnth-rgx-match-meta">Enter a pattern above to see matches.</div></div>';
 					return;
 				}
@@ -823,27 +947,29 @@ $schema_data = array(
 				} catch (err) {
 					if (errEl) errEl.textContent = err.message;
 					if (matchCntEl) matchCntEl.textContent = 'Invalid';
+					if (highlightEl) highlightEl.textContent = text;
 					matchesEl.innerHTML = '';
 					return;
 				}
 
-				var text = testEl.value;
 				var found = [];
 
 				if (re.global || re.sticky) {
 					var m;
 					var guard = 0;
 					while ((m = re.exec(text)) !== null && guard < 200) {
-						found.push({ value: m[0], index: m.index });
+						found.push({ value: m[0], index: m.index, groups: m.slice(1) });
 						if (m[0].length === 0) re.lastIndex++;
 						guard++;
 					}
 				} else {
 					var single = re.exec(text);
 					if (single) {
-						found.push({ value: single[0], index: single.index });
+						found.push({ value: single[0], index: single.index, groups: single.slice(1) });
 					}
 				}
+
+				renderHighlightedText(text, found);
 
 				if (matchCntEl) {
 					matchCntEl.textContent = found.length + (found.length === 1 ? ' match' : ' matches');
@@ -855,9 +981,31 @@ $schema_data = array(
 				}
 
 				matchesEl.innerHTML = found.map(function(item, idx) {
-					return '<div class="dnth-rgx-match-item"><div class="dnth-rgx-match-val">' + esc(item.value) + '</div><div class="dnth-rgx-match-meta">Match #' + (idx + 1) + ' • Index ' + item.index + '</div></div>';
+					var grpHtml = '';
+					if (item.groups && item.groups.length) {
+						var chips = item.groups.map(function(g, gIdx) {
+							return '<span class="dnth-rgx-gchip">Group ' + (gIdx + 1) + ': ' + esc(g !== undefined ? g : 'undefined') + '</span>';
+						}).join('');
+						grpHtml = '<div class="dnth-rgx-groups">' + chips + '</div>';
+					}
+					return '<div class="dnth-rgx-match-item"><div class="dnth-rgx-match-val">' + esc(item.value) + '</div><div class="dnth-rgx-match-meta">Match #' + (idx + 1) + ' • Index ' + item.index + '</div>' + grpHtml + '</div>';
 				}).join('');
 			}
+
+			flagChips.forEach(function(chip) {
+				chip.addEventListener('click', function() {
+					if (!flagsEl) return;
+					var f = chip.getAttribute('data-flag') || '';
+					var cur = flagsEl.value.replace(/[^gimsuyd]/g, '');
+					if (cur.indexOf(f) !== -1) {
+						cur = cur.replace(new RegExp(f, 'g'), '');
+					} else {
+						cur += f;
+					}
+					flagsEl.value = cur;
+					runRegex();
+				});
+			});
 
 			presetBtns.forEach(function(btn) {
 				btn.addEventListener('click', function() {
@@ -879,7 +1027,6 @@ $schema_data = array(
 			if (copyBtn && patternEl && flagsEl) {
 				copyBtn.addEventListener('click', function() {
 					var full = '/' + patternEl.value + '/' + flagsEl.value;
-					bumpUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
@@ -889,7 +1036,15 @@ $schema_data = array(
 						}, 1500);
 					};
 					if (navigator.clipboard && navigator.clipboard.writeText) {
-						navigator.clipboard.writeText(full).then(done).catch(function() { done(); });
+						navigator.clipboard.writeText(full).then(done).catch(function() {
+							var ta = document.createElement('textarea');
+							ta.value = full;
+							document.body.appendChild(ta);
+							ta.select();
+							try { document.execCommand('copy'); } catch (e) {}
+							document.body.removeChild(ta);
+							done();
+						});
 					} else {
 						done();
 					}

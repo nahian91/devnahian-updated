@@ -1,43 +1,22 @@
 <?php
 /**
  * Template Name: Tool - Word, Character & Reading Time Counter
- * Description: Client-side word counter, character counter, platform limit trackers (Google/Social), reading & speaking time estimator, stop-word filtered keyword density checker, live usage counter, 5-item single-open FAQ, contact CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side word counter, character counter, platform limit trackers (Google/Social), customizable reading speed & word goal tracker, stop-word filtered keyword density checker, mobile-first UI, 5-item single-open FAQ, contact CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-/**
- * Self-contained Usage Counter Storage & Lightweight AJAX Handler
- */
-$dnth_tool_slug  = 'word_reading_counter';
-$dnth_option_key = 'dnth_tool_usage_' . $dnth_tool_slug;
-$dnth_base_count = 5410;
-
-if ( false === get_option( $dnth_option_key ) ) {
-	add_option( $dnth_option_key, $dnth_base_count, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_track_tool_usage'] ) && $_POST['dnth_track_tool_usage'] === $dnth_tool_slug ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_usage_' . $dnth_tool_slug ) ) {
-		$current = (int) get_option( $dnth_option_key, $dnth_base_count );
-		$updated = $current + 1;
-		update_option( $dnth_option_key, $updated, 'no' );
-		wp_send_json_success( array( 'count' => $updated ) );
-	}
-	wp_send_json_error();
-}
-
-$usage_count = (int) get_option( $dnth_option_key, $dnth_base_count );
-$usage_nonce = wp_create_nonce( 'dnth_usage_' . $dnth_tool_slug );
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'Word, Character & Reading Time Counter', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'Word, Character & Reading Time Counter', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -70,9 +49,9 @@ $schema_data = array(
 			'featureList'         => array(
 				'Real-time word, character, sentence, and paragraph counter',
 				'Platform character limit meters for Google Meta Title, Description, and X/Twitter',
-				'Estimated reading time and speaking time calculator',
+				'Estimated reading time with selectable WPM pace and speaking time calculator',
 				'Stop-word filtered keyword frequency and density breakdown',
-				'Custom word count goal tracker and .txt export',
+				'Custom word count goal tracker and .txt export with zero server upload',
 			),
 		),
 		array(
@@ -83,7 +62,7 @@ $schema_data = array(
 					'name'           => 'How is reading time calculated in this counter?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Reading time is estimated from your total word count using an average reading speed of about 225 words per minute, rounded up to at least 1 minute for non-empty text.',
+						'text'  => 'Reading time is estimated from your total word count using an average reading speed of about 225 words per minute (adjustable), rounded up to at least 1 minute for non-empty text.',
 					),
 				),
 				array(
@@ -127,20 +106,30 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-wc-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(37, 99, 235, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(16, 185, 129, 0.07), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-wc-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-wc-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 22px;
-			padding: 28px;
-			box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-wc-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-wc-topbar {
@@ -151,7 +140,7 @@ $schema_data = array(
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-wc-pills {
 			display: flex;
@@ -163,25 +152,19 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 5px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #eff6ff;
 			border: 1px solid #bfdbfe;
 			color: #1d4ed8;
+			line-height: 1.2;
 		}
 		.dnth-wc-pill.is-green {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
-		}
-		.dnth-usage-dot {
-			width: 7px;
-			height: 7px;
-			border-radius: 50%;
-			background: #10b981;
-			display: inline-block;
 		}
 		.dnth-wc-note {
 			font-size: 12.5px;
@@ -199,29 +182,44 @@ $schema_data = array(
 		@media (max-width: 860px) {
 			.dnth-wc-stats {
 				grid-template-columns: repeat(2, minmax(0, 1fr));
+				gap: 10px;
 			}
 		}
 		.dnth-wc-stat-box {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
 			border-radius: 16px;
 			padding: 16px 18px;
+			min-width: 0;
+			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
+		}
+		@media (max-width: 640px) {
+			.dnth-wc-stat-box {
+				padding: 13px 14px;
+				border-radius: 14px;
+			}
 		}
 		.dnth-wc-stat-label {
 			display: block;
-			font-size: 11.5px;
+			font-size: 11px;
 			font-weight: 800;
 			text-transform: uppercase;
-			letter-spacing: 0.4px;
+			letter-spacing: 0.04em;
 			color: #64748b;
 			margin-bottom: 6px;
 		}
 		.dnth-wc-stat-val {
 			display: block;
-			font-size: 26px;
-			font-weight: 800;
+			font-size: 25px;
+			font-weight: 900;
 			color: #0f172a;
 			line-height: 1.1;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		}
+		@media (max-width: 480px) {
+			.dnth-wc-stat-val {
+				font-size: 21px;
+			}
 		}
 
 		/* Word Goal Bar */
@@ -231,41 +229,60 @@ $schema_data = array(
 			justify-content: space-between;
 			gap: 14px;
 			flex-wrap: wrap;
-			background: #f8fafc;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
-			padding: 11px 16px;
+			border-radius: 16px;
+			padding: 12px 16px;
 			margin-bottom: 22px;
 		}
 		.dnth-wc-goal-left {
 			display: flex;
 			align-items: center;
 			gap: 8px;
+			flex-wrap: wrap;
 			font-size: 12.5px;
 			font-weight: 800;
 			color: #0f172a;
 		}
 		.dnth-wc-goal-input {
-			width: 86px;
-			height: 32px;
-			padding: 0 8px;
-			border-radius: 8px;
+			width: 88px;
+			height: 36px;
+			padding: 0 9px;
+			border-radius: 9px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
 			font-size: 12.5px;
 			font-weight: 700;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		}
+		.dnth-wc-gpreset {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #334155;
+			padding: 5px 10px;
+			min-height: 32px;
+			border-radius: 8px;
+			font-size: 11.5px;
+			font-weight: 700;
+			cursor: pointer;
+		}
+		.dnth-wc-gpreset:hover {
+			border-color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
 		}
 		.dnth-wc-goal-track-wrap {
-			flex: 1;
-			min-width: 180px;
+			flex: 1 1 180px;
 			display: flex;
 			align-items: center;
 			gap: 10px;
+			min-width: 0;
 		}
 		.dnth-wc-goal-track {
 			flex: 1;
-			height: 8px;
+			height: 9px;
 			border-radius: 999px;
 			background: #e2e8f0;
 			overflow: hidden;
@@ -283,28 +300,37 @@ $schema_data = array(
 			color: #475569;
 			min-width: 48px;
 			text-align: right;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
 
 		/* Editor + Side Breakdown */
 		.dnth-wc-grid {
 			display: grid;
-			grid-template-columns: 1.35fr 0.85fr;
+			grid-template-columns: 1.32fr 0.88fr;
 			gap: 22px;
 			align-items: start;
 		}
 		@media (max-width: 960px) {
 			.dnth-wc-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 		.dnth-wc-editor-pane {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
+			border-radius: 20px;
 			padding: 18px;
 			display: flex;
 			flex-direction: column;
 			gap: 12px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-wc-editor-pane {
+				padding: 15px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-wc-pane-head {
 			display: flex;
@@ -315,76 +341,110 @@ $schema_data = array(
 		}
 		.dnth-wc-pane-head h2 {
 			margin: 0;
-			font-size: 1.04rem;
+			font-size: 1.06rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
 		.dnth-wc-btns {
-			display: inline-flex;
+			display: flex;
 			align-items: center;
 			gap: 7px;
 			flex-wrap: wrap;
+		}
+		@media (max-width: 480px) {
+			.dnth-wc-btns {
+				width: 100%;
+			}
 		}
 		.dnth-wc-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #334155;
-			padding: 6px 11px;
-			border-radius: 8px;
+			padding: 7px 12px;
+			min-height: 36px;
+			border-radius: 9px;
 			font-size: 12px;
 			font-weight: 700;
 			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-wc-btn {
+				flex: 1 1 auto;
+				text-align: center;
+			}
 		}
 		.dnth-wc-btn:hover {
 			border-color: #0284c7;
-			color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
 		}
 		.dnth-wc-btn.is-dark {
-			background: #0f172a;
-			border-color: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+			border-color: #0284c7;
 			color: #ffffff;
+			box-shadow: 0 4px 12px rgba(2, 132, 199, 0.2);
 		}
 		.dnth-wc-btn.is-dark:hover {
-			background: #0284c7;
-			border-color: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
+			border-color: #0f172a;
+			color: #ffffff;
 		}
 		.dnth-wc-btn.is-copied {
 			background: #15803d;
 			border-color: #15803d;
+			color: #ffffff;
 		}
 		.dnth-wc-textarea {
 			width: 100%;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
 			min-height: 340px;
 			padding: 15px;
-			border-radius: 13px;
-			border: 1px solid #cbd5e1;
-			background: #ffffff;
-			color: #0f172a;
-			font-size: 14px;
-			line-height: 1.65;
+			border-radius: 14px;
+			border: 1px solid #1e293b;
+			background: #0f172a;
+			color: #f8fafc;
+			font-size: 13.8px;
+			line-height: 1.66;
 			font-family: inherit;
 			resize: vertical;
 		}
+		@media (max-width: 640px) {
+			.dnth-wc-textarea {
+				min-height: 230px;
+				padding: 13px;
+				font-size: 13.5px;
+			}
+		}
 		.dnth-wc-textarea:focus {
 			outline: none;
-			border-color: #0284c7;
-			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+			border-color: #38bdf8;
+			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
 		}
 
 		/* Details & Top Words Panel */
 		.dnth-wc-side {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
+			border-radius: 20px;
 			padding: 18px;
 			display: flex;
 			flex-direction: column;
 			gap: 14px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-wc-side {
+				padding: 15px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-wc-side h2 {
 			margin: 0;
-			font-size: 1.04rem;
+			font-size: 1.06rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -403,7 +463,7 @@ $schema_data = array(
 			justify-content: space-between;
 			gap: 10px;
 			font-size: 12.8px;
-			padding: 4px 0;
+			padding: 5px 0;
 			border-bottom: 1px solid #f1f5f9;
 		}
 		.dnth-wc-row:last-child {
@@ -413,10 +473,19 @@ $schema_data = array(
 			color: #475569;
 			font-weight: 600;
 		}
-		.dnth-wc-row strong {
+		.dnth-wc-row strong,
+		.dnth-wc-select {
 			color: #0f172a;
 			font-weight: 800;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		}
+		.dnth-wc-select {
+			height: 30px;
+			padding: 0 8px;
+			border-radius: 7px;
+			border: 1px solid #cbd5e1;
+			background: #f8fafc;
+			font-size: 12px;
 		}
 		.dnth-wc-row strong.is-over {
 			color: #dc2626;
@@ -434,7 +503,7 @@ $schema_data = array(
 			font-size: 11.5px;
 			font-weight: 800;
 			text-transform: uppercase;
-			letter-spacing: 0.4px;
+			letter-spacing: 0.04em;
 			color: #64748b;
 			margin-bottom: 10px;
 		}
@@ -461,26 +530,32 @@ $schema_data = array(
 
 		/* SEO Content & FAQ */
 		.dnth-wc-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-wc-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-wc-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-wc-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-wc-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -502,7 +577,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-wfaq-list {
 			display: flex;
 			flex-direction: column;
@@ -510,7 +585,7 @@ $schema_data = array(
 		}
 		.dnth-wfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -518,20 +593,27 @@ $schema_data = array(
 		.dnth-wfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-wfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-wfaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-wfaq-item summary::-webkit-details-marker {
 			display: none;
@@ -540,11 +622,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-wfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #eff6ff;
 			color: #1d4ed8;
 			display: inline-flex;
@@ -557,9 +640,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-wfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -576,11 +659,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-wfaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-wfaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-wfaq-answer p {
@@ -592,7 +675,7 @@ $schema_data = array(
 		.dnth-wfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -609,9 +692,11 @@ $schema_data = array(
 		.dnth-wfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -649,14 +734,10 @@ $schema_data = array(
 			<div class="dnth-wc-card">
 				<div class="dnth-wc-topbar">
 					<div class="dnth-wc-pills">
-						<span class="dnth-wc-pill"><?php esc_html_e( 'Text & Time Analyzer', 'devnahian' ); ?></span>
+						<span class="dnth-wc-pill"><?php esc_html_e( 'Text & Time Analyzer Pro', 'devnahian' ); ?></span>
 						<span class="dnth-wc-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-wc-pill is-green" title="<?php esc_attr_e( 'Total text analyses run by visitors', 'devnahian' ); ?>">
-							<span class="dnth-usage-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-usage-counter"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
-					<span class="dnth-wc-note"><?php esc_html_e( '225 WPM reading pace • 130 WPM speaking pace', 'devnahian' ); ?></span>
+					<span class="dnth-wc-note"><?php esc_html_e( 'Configurable reading WPM • 130 WPM speaking pace', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Top 4 Metrics -->
@@ -684,6 +765,9 @@ $schema_data = array(
 					<div class="dnth-wc-goal-left">
 						<label for="dnth-wc-goal-target"><?php esc_html_e( 'Target Word Goal:', 'devnahian' ); ?></label>
 						<input type="number" id="dnth-wc-goal-target" class="dnth-wc-goal-input" min="10" max="100000" step="50" value="300" />
+						<button type="button" class="dnth-wc-gpreset" data-wgoal="300">300w</button>
+						<button type="button" class="dnth-wc-gpreset" data-wgoal="800">800w</button>
+						<button type="button" class="dnth-wc-gpreset" data-wgoal="1500">1,500w</button>
 					</div>
 					<div class="dnth-wc-goal-track-wrap">
 						<div class="dnth-wc-goal-track">
@@ -714,6 +798,14 @@ $schema_data = array(
 					<div class="dnth-wc-side">
 						<h2><?php esc_html_e( 'Detailed Breakdown', 'devnahian' ); ?></h2>
 						<div class="dnth-wc-rows">
+							<div class="dnth-wc-row">
+								<span><?php esc_html_e( 'Reading Pace', 'devnahian' ); ?></span>
+								<select id="dnth-wc-wpm" class="dnth-wc-select" aria-label="<?php esc_attr_e( 'Reading speed in words per minute', 'devnahian' ); ?>">
+									<option value="150">150 WPM (Slow)</option>
+									<option value="225" selected>225 WPM (Average)</option>
+									<option value="300">300 WPM (Fast)</option>
+								</select>
+							</div>
 							<div class="dnth-wc-row">
 								<span><?php esc_html_e( 'Characters (no spaces)', 'devnahian' ); ?></span>
 								<strong id="dnth-wc-chars-no-space">0</strong>
@@ -791,7 +883,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-wfaq-answer">
-								<p><?php esc_html_e( 'It estimates reading time from your word count at roughly 225 words per minute, showing 1 min for short non-empty drafts.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'It estimates reading time from your word count using your selected reading speed (default 225 words per minute), showing 1 min for short non-empty drafts.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -888,9 +980,11 @@ $schema_data = array(
 			var avgWpsEl = document.getElementById('dnth-wc-avg-wps');
 			var readTimeEl = document.getElementById('dnth-wc-read-time');
 			var speakTimeEl = document.getElementById('dnth-wc-speak-time');
+			var wpmSelect = document.getElementById('dnth-wc-wpm');
 			var kwListEl = document.getElementById('dnth-wc-kw-list');
 
 			var goalTargetInput = document.getElementById('dnth-wc-goal-target');
+			var goalPresets = document.querySelectorAll('.dnth-wc-gpreset');
 			var goalFill = document.getElementById('dnth-wc-goal-fill');
 			var goalPct = document.getElementById('dnth-wc-goal-pct');
 			var limTitleEl = document.getElementById('dnth-wc-lim-title');
@@ -903,37 +997,7 @@ $schema_data = array(
 			var clearBtn = document.getElementById('dnth-wc-clear');
 			var copyBtn = document.getElementById('dnth-wc-copy');
 			var copyLabel = document.getElementById('dnth-wc-copy-label');
-			var usageCounterEl = document.getElementById('dnth-usage-counter');
 			var faqDetails = document.querySelectorAll('#dnth-wc-faq details.dnth-wfaq-item');
-
-			var usageTrackedThisSession = false;
-			var trackingConfig = {
-				url: <?php echo wp_json_encode( $page_permalink ); ?>,
-				slug: <?php echo wp_json_encode( $dnth_tool_slug ); ?>,
-				nonce: <?php echo wp_json_encode( $usage_nonce ); ?>
-			};
-
-			function trackToolUsage() {
-				if (usageTrackedThisSession) return;
-				usageTrackedThisSession = true;
-
-				var formData = new URLSearchParams();
-				formData.append('dnth_track_tool_usage', trackingConfig.slug);
-				formData.append('nonce', trackingConfig.nonce);
-
-				fetch(trackingConfig.url, {
-					method: 'POST',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: formData.toString()
-				})
-				.then(function(res) { return res.json(); })
-				.then(function(data) {
-					if (data && data.success && data.data && data.data.count && usageCounterEl) {
-						usageCounterEl.textContent = Number(data.data.count).toLocaleString() + '+';
-					}
-				})
-				.catch(function() {});
-			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -958,7 +1022,8 @@ $schema_data = array(
 
 			function formatMinutes(words, wpm) {
 				if (!words) return '0 min';
-				var mins = Math.max(1, Math.ceil(words / wpm));
+				var pace = Math.max(50, parseInt(wpm, 10) || 225);
+				var mins = Math.max(1, Math.ceil(words / pace));
 				return mins + (mins === 1 ? ' min' : ' mins');
 			}
 
@@ -999,6 +1064,7 @@ $schema_data = array(
 				var paragraphCount = paragraphMatches.length;
 
 				var avgWps = sentenceCount > 0 ? (wordCount / sentenceCount).toFixed(1) : '0.0';
+				var readWpm = wpmSelect ? (parseInt(wpmSelect.value, 10) || 225) : 225;
 
 				if (wordsEl) wordsEl.textContent = wordCount.toLocaleString();
 				if (charsEl) charsEl.textContent = charTotal.toLocaleString();
@@ -1006,7 +1072,7 @@ $schema_data = array(
 				if (sentencesEl) sentencesEl.textContent = sentenceCount.toLocaleString();
 				if (paragraphsEl) paragraphsEl.textContent = paragraphCount.toLocaleString();
 				if (avgWpsEl) avgWpsEl.textContent = avgWps;
-				if (readTimeEl) readTimeEl.textContent = formatMinutes(wordCount, 225);
+				if (readTimeEl) readTimeEl.textContent = formatMinutes(wordCount, readWpm);
 				if (speakTimeEl) speakTimeEl.textContent = formatMinutes(wordCount, 130);
 
 				updateLimitRow(limTitleEl, charTotal, 60);
@@ -1051,10 +1117,21 @@ $schema_data = array(
 			if (goalTargetInput) {
 				goalTargetInput.addEventListener('input', updateCounts);
 			}
+			if (wpmSelect) {
+				wpmSelect.addEventListener('change', updateCounts);
+			}
+
+			goalPresets.forEach(function(btn) {
+				btn.addEventListener('click', function() {
+					if (goalTargetInput) {
+						goalTargetInput.value = btn.getAttribute('data-wgoal') || '300';
+						updateCounts();
+					}
+				});
+			});
 
 			if (cleanSpacesBtn && inputEl) {
 				cleanSpacesBtn.addEventListener('click', function() {
-					trackToolUsage();
 					inputEl.value = inputEl.value
 						.replace(/[ \t]+/g, ' ')
 						.replace(/\n{3,}/g, '\n\n')
@@ -1067,7 +1144,6 @@ $schema_data = array(
 				dlBtn.addEventListener('click', function() {
 					var val = inputEl.value;
 					if (!val) return;
-					trackToolUsage();
 					var blob = new Blob([val], { type: 'text/plain;charset=utf-8' });
 					var url = URL.createObjectURL(blob);
 					var a = document.createElement('a');
@@ -1076,7 +1152,7 @@ $schema_data = array(
 					document.body.appendChild(a);
 					a.click();
 					document.body.removeChild(a);
-					URL.revokeObjectURL(url);
+					setTimeout(function() { URL.revokeObjectURL(url); }, 1500);
 				});
 			}
 
@@ -1098,7 +1174,6 @@ $schema_data = array(
 				copyBtn.addEventListener('click', function() {
 					var val = inputEl.value;
 					if (!val) return;
-					trackToolUsage();
 
 					var onCopied = function() {
 						copyBtn.classList.add('is-copied');

@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - CSS Gradient, Mesh & Border-Radius Generator
- * Description: Client-side CSS linear/radial gradient and organic border-radius studio with live visual stage, angle & radius sliders, one-click CSS copy, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side CSS linear, radial, conic gradient, mesh glow, and border-radius studio with live visual stage, light/dark preview toggle, one-click CSS copy, mobile-first UI, accordion FAQ, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_grd_slug   = 'css_gradient_radius_studio';
-$dnth_grd_option = 'dnth_tool_usage_' . $dnth_grd_slug;
-$dnth_grd_base   = 2470;
-
-if ( false === get_option( $dnth_grd_option ) ) {
-	add_option( $dnth_grd_option, $dnth_grd_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_grd_usage'] ) && '1' === $_POST['dnth_bump_grd_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_grd_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_grd_option, $dnth_grd_base );
-		if ( $current < $dnth_grd_base ) {
-			$current = $dnth_grd_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_grd_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'CSS Gradient, Mesh & Border-Radius Generator', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'CSS Gradient, Mesh & Border-Radius Generator', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,8 +30,6 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$server_grd_count = max( $dnth_grd_base, (int) get_option( $dnth_grd_option, $dnth_grd_base ) );
-$grd_usage_nonce  = wp_create_nonce( 'dnth_grd_usage_nonce' );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -71,8 +47,8 @@ $schema_data = array(
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'Linear and radial CSS gradient builder with live angle and color stop controls',
-				'Corner and organic border-radius shape adjuster',
+				'Linear, radial, conic, and soft mesh CSS gradient builder with live angle and color controls',
+				'Corner border-radius adjuster with light and dark preview stage toggle',
 				'Curated gradient presets and one-click CSS code copy',
 				'Zero server upload browser-only frontend design tool',
 			),
@@ -85,15 +61,15 @@ $schema_data = array(
 					'name'           => 'How do I use the generated CSS gradient and border-radius code?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Copy the generated CSS declarations and paste them into a stylesheet rule or inline style attribute for your container, hero section, or card element.',
+						'text'  => 'Copy the generated CSS declarations and paste them into a stylesheet rule or component style for your container, hero section, or card element.',
 					),
 				),
 				array(
 					'@type'          => 'Question',
-					'name'           => 'When should I use a linear gradient vs. a radial gradient?',
+					'name'           => 'When should I use a linear gradient vs. a radial or mesh gradient?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Linear gradients transition smoothly along a straight angle and work well for banners and buttons, while radial gradients emanate from a center point for ambient glow effects.',
+						'text'  => 'Linear gradients transition along a straight angle for banners or buttons, while radial and mesh gradients create softer multi-point color depth.',
 					),
 				),
 				array(
@@ -101,7 +77,7 @@ $schema_data = array(
 					'name'           => 'Do CSS gradients affect page load speed?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'CSS gradients are rendered directly by the browser engine without requiring extra image downloads, saving network requests compared to large background PNGs.',
+						'text'  => 'CSS gradients are rendered directly by the browser engine without requiring extra image downloads, saving network requests compared to large background images.',
 					),
 				),
 				array(
@@ -109,7 +85,7 @@ $schema_data = array(
 					'name'           => 'Are my color choices or designs saved on a server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. Gradient rendering and CSS output generation happen locally inside your browser.',
+						'text'  => 'No. Gradient rendering and CSS output generation happen locally inside your browser with zero server upload.',
 					),
 				),
 				array(
@@ -117,7 +93,7 @@ $schema_data = array(
 					'name'           => 'Can I request custom UI styling or WordPress theme design?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Yes. If you need custom frontend styling, theme UI components, or WordPress development, reach out via the contact page.',
+						'text'  => 'Yes. Reach out through the contact page for custom frontend styling, theme UI components, or WordPress development.',
 					),
 				),
 			),
@@ -129,31 +105,41 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-grd-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(124, 58, 237, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(14, 165, 233, 0.08), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-grd-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-grd-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-grd-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-grd-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-grd-pills {
 			display: flex;
@@ -165,25 +151,19 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #f5f3ff;
 			border: 1px solid #ddd6fe;
 			color: #5b21b6;
+			line-height: 1.2;
 		}
 		.dnth-grd-pill.is-green {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
-		}
-		.dnth-grd-dot {
-			width: 8px;
-			height: 8px;
-			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
 		}
 		.dnth-grd-note {
 			font-size: 12.5px;
@@ -195,35 +175,70 @@ $schema_data = array(
 		.dnth-grd-presets {
 			display: flex;
 			align-items: center;
-			gap: 8px;
+			justify-content: space-between;
+			gap: 10px;
 			flex-wrap: wrap;
-			background: #f8fafc;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 16px;
-			padding: 14px 18px;
+			border-radius: 18px;
+			padding: 14px 16px;
 			margin-bottom: 22px;
 		}
+		@media (max-width: 640px) {
+			.dnth-grd-presets {
+				padding: 12px;
+				border-radius: 14px;
+			}
+		}
+		.dnth-grd-preset-group {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
 		.dnth-grd-plabel {
-			font-size: 12px;
+			font-size: 11.5px;
 			font-weight: 800;
 			text-transform: uppercase;
+			letter-spacing: 0.04em;
 			color: #64748b;
-			margin-right: 4px;
+			margin-right: 2px;
 		}
 		.dnth-grd-preset-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
-			padding: 6px 13px;
-			border-radius: 9px;
+			padding: 7px 13px;
+			min-height: 36px;
+			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			cursor: pointer;
+			transition: all 0.15s ease;
 		}
-		.dnth-grd-preset-btn:hover {
+		.dnth-grd-preset-btn:hover,
+		.dnth-grd-preset-btn:focus-visible {
 			border-color: #0284c7;
-			color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
+			outline: none;
+		}
+		.dnth-grd-theme-btn {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			padding: 7px 13px;
+			min-height: 36px;
+			border-radius: 10px;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-grd-theme-btn:hover {
+			border-color: #0f172a;
 		}
 
 		/* Grid */
@@ -231,24 +246,33 @@ $schema_data = array(
 			display: grid;
 			grid-template-columns: 1.05fr 1fr;
 			gap: 24px;
-			align-items: start;
+			align-items: stretch;
 		}
 		@media (max-width: 960px) {
 			.dnth-grd-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 		.dnth-grd-panel {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 20px;
+			border-radius: 20px;
+			padding: 22px;
 			display: flex;
 			flex-direction: column;
-			gap: 14px;
+			gap: 15px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-grd-panel {
+				padding: 15px;
+				border-radius: 16px;
+				gap: 13px;
+			}
 		}
 		.dnth-grd-stage {
-			min-height: 250px;
+			min-height: 240px;
 			border: 1px solid #cbd5e1;
 			border-radius: 16px;
 			padding: 24px;
@@ -256,14 +280,33 @@ $schema_data = array(
 			align-items: center;
 			justify-content: center;
 			background: #ffffff;
+			min-width: 0;
+			overflow: hidden;
+			transition: background 0.2s ease, border-color 0.2s ease;
+		}
+		.dnth-grd-stage.is-dark {
+			background: #0f172a;
+			border-color: #1e293b;
+		}
+		@media (max-width: 640px) {
+			.dnth-grd-stage {
+				min-height: 195px;
+				padding: 16px;
+			}
 		}
 		.dnth-grd-shape {
-			width: 220px;
-			height: 165px;
+			width: min(240px, 100%);
+			height: 160px;
 			background: linear-gradient(135deg, #0284c7, #7c3aed);
 			border-radius: 24px;
-			box-shadow: 0 18px 36px rgba(15, 23, 42, 0.16);
-			transition: border-radius 0.15s ease;
+			box-shadow: 0 18px 36px rgba(15, 23, 42, 0.18);
+			transition: border-radius 0.15s ease, background 0.15s ease;
+			flex-shrink: 0;
+		}
+		@media (max-width: 480px) {
+			.dnth-grd-shape {
+				height: 132px;
+			}
 		}
 		.dnth-grd-row-2 {
 			display: grid;
@@ -278,107 +321,157 @@ $schema_data = array(
 		.dnth-grd-field {
 			display: flex;
 			flex-direction: column;
-			gap: 6px;
+			gap: 7px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 12px 14px;
+			border-radius: 15px;
+			padding: 13px 14px;
+			min-width: 0;
+			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
 		.dnth-grd-field label {
 			font-size: 12.5px;
 			font-weight: 800;
 			color: #0f172a;
 			display: flex;
+			align-items: center;
 			justify-content: space-between;
+			gap: 8px;
+		}
+		.dnth-grd-hex-tag {
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			font-size: 11.5px;
+			color: #475569;
+			font-weight: 700;
 		}
 		.dnth-grd-select {
-			height: 36px;
-			border-radius: 9px;
+			width: 100%;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			height: 40px;
+			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
 			color: #0f172a;
 			font-size: 13px;
 			font-weight: 700;
-			padding: 0 10px;
+			padding: 0 11px;
 		}
 		.dnth-grd-color {
 			width: 100%;
-			height: 36px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			height: 40px;
 			border: 1px solid #cbd5e1;
-			border-radius: 8px;
+			border-radius: 10px;
 			padding: 2px;
 			background: #ffffff;
 			cursor: pointer;
 		}
 		.dnth-grd-slider {
 			width: 100%;
+			max-width: 100%;
 			accent-color: #0284c7;
 			cursor: pointer;
+			min-height: 28px;
 		}
 		.dnth-grd-out-head {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
 			gap: 10px;
+			flex-wrap: wrap;
 		}
 		.dnth-grd-out-head h2 {
 			margin: 0;
-			font-size: 1.05rem;
+			font-size: 1.08rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
 		.dnth-grd-copy {
-			padding: 8px 15px;
-			border-radius: 10px;
+			padding: 9px 15px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			transition: all 0.15s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-grd-copy {
+				width: 100%;
+			}
 		}
 		.dnth-grd-copy:hover {
-			background: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
+			transform: translateY(-1px);
 		}
 		.dnth-grd-copy.is-copied {
 			background: #15803d;
 		}
 		.dnth-grd-code {
 			width: 100%;
-			min-height: 150px;
-			padding: 14px;
-			border-radius: 13px;
-			border: 1px solid #cbd5e1;
-			background: #ffffff;
-			color: #0f172a;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			min-height: 175px;
+			padding: 15px;
+			border-radius: 14px;
+			border: 1px solid #1e293b;
+			background: #0f172a;
+			color: #f8fafc;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 			font-size: 12.5px;
-			line-height: 1.62;
+			line-height: 1.65;
 			resize: vertical;
+		}
+		@media (max-width: 640px) {
+			.dnth-grd-code {
+				min-height: 150px;
+				padding: 13px;
+				font-size: 12px;
+			}
+		}
+		.dnth-grd-code:focus {
+			outline: none;
+			border-color: #38bdf8;
+			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
 		}
 
 		/* SEO & FAQ */
 		.dnth-grd-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-grd-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-grd-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-grd-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-grd-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -400,7 +493,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-gfaq-list {
 			display: flex;
 			flex-direction: column;
@@ -408,7 +501,7 @@ $schema_data = array(
 		}
 		.dnth-gfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -416,20 +509,27 @@ $schema_data = array(
 		.dnth-gfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-gfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-gfaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-gfaq-item summary::-webkit-details-marker {
 			display: none;
@@ -438,11 +538,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-gfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #f5f3ff;
 			color: #5b21b6;
 			display: inline-flex;
@@ -455,9 +556,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-gfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -474,11 +575,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-gfaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-gfaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-gfaq-answer p {
@@ -490,7 +591,7 @@ $schema_data = array(
 		.dnth-gfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -507,9 +608,11 @@ $schema_data = array(
 		.dnth-gfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -538,7 +641,7 @@ $schema_data = array(
 				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
 			</nav>
 			<h1><?php echo esc_html( $display_title ); ?></h1>
-			<p><?php esc_html_e( 'Create linear or radial CSS gradients and corner border-radius shapes with live preview and instant code copy.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Create linear, radial, conic, or soft mesh CSS gradients and border-radius shapes with live preview and instant code copy.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
@@ -547,28 +650,28 @@ $schema_data = array(
 			<div class="dnth-grd-card">
 				<div class="dnth-grd-topbar">
 					<div class="dnth-grd-pills">
-						<span class="dnth-grd-pill"><?php esc_html_e( 'Gradient & Radius Studio', 'devnahian' ); ?></span>
+						<span class="dnth-grd-pill"><?php esc_html_e( 'Gradient & Radius Studio Pro', 'devnahian' ); ?></span>
 						<span class="dnth-grd-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-grd-pill is-green" title="<?php esc_attr_e( 'Total CSS snippets copied', 'devnahian' ); ?>">
-							<span class="dnth-grd-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-grd-usage-num"><?php echo esc_html( number_format_i18n( $server_grd_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
 					<span class="dnth-grd-note"><?php esc_html_e( 'Live visual preview & copy-ready CSS', 'devnahian' ); ?></span>
 				</div>
 
-				<!-- Presets -->
-				<div class="dnth-grd-presets" role="group" aria-label="<?php esc_attr_e( 'Gradient presets', 'devnahian' ); ?>">
-					<span class="dnth-grd-plabel"><?php esc_html_e( 'Presets:', 'devnahian' ); ?></span>
-					<button type="button" class="dnth-grd-preset-btn" data-c1="#0284c7" data-c2="#7c3aed" data-ang="135" data-rad="24">Ocean Violet</button>
-					<button type="button" class="dnth-grd-preset-btn" data-c1="#059669" data-c2="#0284c7" data-ang="120" data-rad="32">Emerald Sky</button>
-					<button type="button" class="dnth-grd-preset-btn" data-c1="#e11d48" data-c2="#f59e0b" data-ang="45" data-rad="48">Sunset Glow</button>
+				<!-- Presets & Stage Toggle -->
+				<div class="dnth-grd-presets">
+					<div class="dnth-grd-preset-group" role="group" aria-label="<?php esc_attr_e( 'Gradient presets', 'devnahian' ); ?>">
+						<span class="dnth-grd-plabel"><?php esc_html_e( 'Presets:', 'devnahian' ); ?></span>
+						<button type="button" class="dnth-grd-preset-btn" data-c1="#0284c7" data-c2="#7c3aed" data-ang="135" data-rad="24">Ocean Violet</button>
+						<button type="button" class="dnth-grd-preset-btn" data-c1="#059669" data-c2="#0284c7" data-ang="120" data-rad="32">Emerald Sky</button>
+						<button type="button" class="dnth-grd-preset-btn" data-c1="#e11d48" data-c2="#f59e0b" data-ang="45" data-rad="48">Sunset Glow</button>
+					</div>
+
+					<button type="button" class="dnth-grd-theme-btn" id="dnth-g-stage-btn"><?php esc_html_e( 'Dark Stage', 'devnahian' ); ?></button>
 				</div>
 
 				<!-- Workspace -->
 				<div class="dnth-grd-grid">
 					<div class="dnth-grd-panel">
-						<div class="dnth-grd-stage">
+						<div class="dnth-grd-stage" id="dnth-g-stage">
 							<div class="dnth-grd-shape" id="dnth-g-shape"></div>
 						</div>
 
@@ -578,28 +681,30 @@ $schema_data = array(
 								<select id="dnth-g-type" class="dnth-grd-select">
 									<option value="linear" selected>Linear Gradient</option>
 									<option value="radial">Radial Gradient</option>
+									<option value="conic">Conic Gradient</option>
+									<option value="mesh">Soft Mesh Blend</option>
 								</select>
 							</div>
 							<div class="dnth-grd-field">
-								<label for="dnth-g-angle"><span><?php esc_html_e( 'Angle (deg)', 'devnahian' ); ?></span><span id="dnth-g-angle-val">135°</span></label>
+								<label for="dnth-g-angle"><span><?php esc_html_e( 'Angle (deg)', 'devnahian' ); ?></span><span class="dnth-grd-hex-tag" id="dnth-g-angle-val">135°</span></label>
 								<input type="range" id="dnth-g-angle" class="dnth-grd-slider" min="0" max="360" value="135" />
 							</div>
 						</div>
 
 						<div class="dnth-grd-row-2">
 							<div class="dnth-grd-field">
-								<label for="dnth-g-c1"><?php esc_html_e( 'Start Color', 'devnahian' ); ?></label>
+								<label for="dnth-g-c1"><span><?php esc_html_e( 'Start Color', 'devnahian' ); ?></span><span class="dnth-grd-hex-tag" id="dnth-g-c1-hex">#0284c7</span></label>
 								<input type="color" id="dnth-g-c1" class="dnth-grd-color" value="#0284c7" />
 							</div>
 							<div class="dnth-grd-field">
-								<label for="dnth-g-c2"><?php esc_html_e( 'End Color', 'devnahian' ); ?></label>
+								<label for="dnth-g-c2"><span><?php esc_html_e( 'End Color', 'devnahian' ); ?></span><span class="dnth-grd-hex-tag" id="dnth-g-c2-hex">#7c3aed</span></label>
 								<input type="color" id="dnth-g-c2" class="dnth-grd-color" value="#7c3aed" />
 							</div>
 						</div>
 
 						<div class="dnth-grd-field">
-							<label for="dnth-g-radius"><span><?php esc_html_e( 'Border Radius (px)', 'devnahian' ); ?></span><span id="dnth-g-rad-val">24px</span></label>
-							<input type="range" id="dnth-g-radius" class="dnth-grd-slider" min="0" max="90" value="24" />
+							<label for="dnth-g-radius"><span><?php esc_html_e( 'Border Radius (px)', 'devnahian' ); ?></span><span class="dnth-grd-hex-tag" id="dnth-g-rad-val">24px</span></label>
+							<input type="range" id="dnth-g-radius" class="dnth-grd-slider" min="0" max="96" value="24" />
 						</div>
 					</div>
 
@@ -621,7 +726,7 @@ $schema_data = array(
 					<div class="dnth-grd-seo-card">
 						<h2><?php esc_html_e( 'How to Craft Clean CSS Gradients & Radii', 'devnahian' ); ?></h2>
 						<ol>
-							<li><strong><?php esc_html_e( 'Pick Colors & Gradient Style:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Choose a starting and ending color, then switch between linear and radial gradients.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Pick Colors & Gradient Style:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Choose a starting and ending color, then switch between linear, radial, conic, or soft mesh gradients.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Adjust Angle & Border Radius:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Tune the gradient angle and corner radius while watching the live preview box.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Copy Into Your Stylesheet:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Click Copy CSS and apply the background and border-radius rules to your target element.', 'devnahian' ); ?></li>
 						</ol>
@@ -664,14 +769,14 @@ $schema_data = array(
 									<span class="dnth-gfaq-q-icon" aria-hidden="true">
 										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/></svg>
 									</span>
-									<span><?php esc_html_e( 'When should I use a linear gradient vs. a radial gradient?', 'devnahian' ); ?></span>
+									<span><?php esc_html_e( 'When should I use a linear gradient vs. a radial or mesh gradient?', 'devnahian' ); ?></span>
 								</span>
 								<span class="dnth-gfaq-chevron" aria-hidden="true">
 									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
 								</span>
 							</summary>
 							<div class="dnth-gfaq-answer">
-								<p><?php esc_html_e( 'Linear gradients follow a straight angle for banners or buttons, while radial gradients radiate outward from the center.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'Linear gradients follow a straight angle for banners or buttons, while radial and mesh gradients create softer multi-point color depth.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -722,7 +827,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-gfaq-answer">
-								<p><?php esc_html_e( 'Yes. If you need custom frontend styling, theme UI components, or WordPress development, reach out via the contact page.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'Yes. Reach out through the contact page for custom frontend styling, theme UI components, or WordPress development.', 'devnahian' ); ?></p>
 								<div class="dnth-gfaq-cta-box">
 									<span class="dnth-gfaq-cta-text"><?php esc_html_e( 'Need custom UI components or WordPress theme styling?', 'devnahian' ); ?></span>
 									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
@@ -742,43 +847,25 @@ $schema_data = array(
 
 	<script>
 		(function() {
+			var stageEl = document.getElementById('dnth-g-stage');
+			var stageBtn = document.getElementById('dnth-g-stage-btn');
 			var shapeEl = document.getElementById('dnth-g-shape');
 			var typeEl = document.getElementById('dnth-g-type');
 			var angleEl = document.getElementById('dnth-g-angle');
 			var angleVal = document.getElementById('dnth-g-angle-val');
 			var c1El = document.getElementById('dnth-g-c1');
 			var c2El = document.getElementById('dnth-g-c2');
+			var c1Hex = document.getElementById('dnth-g-c1-hex');
+			var c2Hex = document.getElementById('dnth-g-c2-hex');
 			var radEl = document.getElementById('dnth-g-radius');
 			var radVal = document.getElementById('dnth-g-rad-val');
 			var outEl = document.getElementById('dnth-g-output');
 			var copyBtn = document.getElementById('dnth-g-copy-btn');
 			var copyLabel = document.getElementById('dnth-g-copy-label');
 			var presetBtns = document.querySelectorAll('.dnth-grd-preset-btn');
-			var usageNumEl = document.getElementById('dnth-grd-usage-num');
 			var faqDetails = document.querySelectorAll('#dnth-grd-faq details.dnth-gfaq-item');
 
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $grd_usage_nonce ); ?>;
-
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_grd_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
-					}
-				}).catch(function() {});
-			}
+			var isDarkStage = false;
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -790,6 +877,19 @@ $schema_data = array(
 				});
 			});
 
+			if (stageBtn && stageEl) {
+				stageBtn.addEventListener('click', function() {
+					isDarkStage = !isDarkStage;
+					if (isDarkStage) {
+						stageEl.classList.add('is-dark');
+						stageBtn.textContent = 'Light Stage';
+					} else {
+						stageEl.classList.remove('is-dark');
+						stageBtn.textContent = 'Dark Stage';
+					}
+				});
+			}
+
 			function updateGradient() {
 				var gType = typeEl ? typeEl.value : 'linear';
 				var ang = angleEl ? parseInt(angleEl.value, 10) || 135 : 135;
@@ -798,12 +898,21 @@ $schema_data = array(
 				var rad = radEl ? parseInt(radEl.value, 10) || 24 : 24;
 
 				if (angleVal) angleVal.textContent = ang + '°';
+				if (c1Hex) c1Hex.textContent = c1.toUpperCase();
+				if (c2Hex) c2Hex.textContent = c2.toUpperCase();
 				if (radVal) radVal.textContent = rad + 'px';
 				if (angleEl) angleEl.disabled = (gType === 'radial');
 
-				var bgCss = gType === 'radial'
-					? 'radial-gradient(circle, ' + c1 + ', ' + c2 + ')'
-					: 'linear-gradient(' + ang + 'deg, ' + c1 + ', ' + c2 + ')';
+				var bgCss = '';
+				if (gType === 'radial') {
+					bgCss = 'radial-gradient(circle at 30% 25%, ' + c1 + ', ' + c2 + ')';
+				} else if (gType === 'conic') {
+					bgCss = 'conic-gradient(from ' + ang + 'deg, ' + c1 + ', ' + c2 + ', ' + c1 + ')';
+				} else if (gType === 'mesh') {
+					bgCss = 'radial-gradient(circle at 18% 22%, ' + c1 + ' 0%, transparent 58%), radial-gradient(circle at 82% 78%, ' + c2 + ' 0%, transparent 60%), linear-gradient(' + ang + 'deg, ' + c1 + ', ' + c2 + ')';
+				} else {
+					bgCss = 'linear-gradient(' + ang + 'deg, ' + c1 + ', ' + c2 + ')';
+				}
 
 				if (shapeEl) {
 					shapeEl.style.background = bgCss;
@@ -815,8 +924,9 @@ $schema_data = array(
 			}
 
 			[typeEl, angleEl, c1El, c2El, radEl].forEach(function(el) {
-				if (el) el.addEventListener('input', updateGradient);
-				if (el) el.addEventListener('change', updateGradient);
+				if (!el) return;
+				el.addEventListener('input', updateGradient);
+				el.addEventListener('change', updateGradient);
 			});
 
 			presetBtns.forEach(function(btn) {
@@ -832,7 +942,6 @@ $schema_data = array(
 			if (copyBtn && outEl) {
 				copyBtn.addEventListener('click', function() {
 					if (!outEl.value) return;
-					bumpUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';

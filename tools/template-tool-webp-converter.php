@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - Bulk Image to WebP Converter
- * Description: Client-side Bulk Image to WebP, AVIF & JPEG Converter with Before/After visual inspector, Ctrl+V paste support, single-file ZIP export, self-contained server-synced lifetime counter, custom width & suffix, rich SEO guide, 5-item single-open FAQ with CTA, and JSON-LD schema.
+ * Description: Client-side Bulk Image to WebP, AVIF & JPEG Converter with Before/After visual inspector, Ctrl+V paste support, single-file ZIP export, custom width & suffix, mobile-first UI, rich SEO guide, 5-item single-open FAQ with CTA, and JSON-LD schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_webp_counter_option = 'dnth_lifetime_webp_converted_count';
-$dnth_webp_base_count     = 14250;
-
-if ( false === get_option( $dnth_webp_counter_option ) ) {
-	add_option( $dnth_webp_counter_option, $dnth_webp_base_count, '', 'no' );
-}
-
-// Self-contained endpoint so counter updates reliably in WordPress DB without needing functions.php edits
-if ( isset( $_POST['dnth_bump_webp_direct'] ) && '1' === $_POST['dnth_bump_webp_direct'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_webp_counter_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 0;
-		$current = (int) get_option( $dnth_webp_counter_option, $dnth_webp_base_count );
-		if ( $current < $dnth_webp_base_count ) {
-			$current = $dnth_webp_base_count;
-		}
-		if ( $added > 0 && $added <= 200 ) {
-			$updated = $current + $added;
-			update_option( $dnth_webp_counter_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'Bulk Image to WebP Converter', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'Bulk Image to WebP Converter', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -51,9 +29,7 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	? (string) get_permalink( $tools_hub_page->ID )
 	: home_url( '/free-tools/' );
 
-$contact_page_url      = home_url( '/contact/' );
-$server_lifetime_count = max( $dnth_webp_base_count, (int) get_option( $dnth_webp_counter_option, $dnth_webp_base_count ) );
-$counter_nonce         = wp_create_nonce( 'dnth_webp_counter_nonce' );
+$contact_page_url = home_url( '/contact/' );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -131,31 +107,41 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-pro10-webp {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(14, 165, 233, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(16, 185, 129, 0.07), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-pro10-webp {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-pro10-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-pro10-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-pro10-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-pro10-pill-row {
 			display: flex;
@@ -167,100 +153,54 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #f0f9ff;
 			border: 1px solid #bae6fd;
 			color: #0369a1;
+			line-height: 1.2;
 		}
 		.dnth-pro10-pill.is-green {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
 		}
-
-		/* Live Marketing Counter Banner */
-		.dnth-webp-live-banner {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			gap: 16px;
-			flex-wrap: wrap;
-			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 55%, #f5f3ff 100%);
-			border: 1px solid #bae6fd;
-			border-radius: 18px;
-			padding: 16px 22px;
-			margin-bottom: 20px;
-		}
-		.dnth-webp-live-left {
-			display: flex;
-			align-items: center;
-			gap: 12px;
-		}
-		.dnth-webp-pulse {
-			width: 10px;
-			height: 10px;
-			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.22);
-			flex-shrink: 0;
-		}
-		.dnth-webp-live-title {
-			margin: 0;
-			font-size: 14px;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-webp-live-sub {
-			margin: 2px 0 0;
+		.dnth-pro10-meta {
 			font-size: 12.5px;
-			color: #475569;
-		}
-		.dnth-webp-live-stat {
-			display: inline-flex;
-			align-items: baseline;
-			gap: 8px;
-			background: #ffffff;
-			border: 1px solid #cbd5e1;
-			border-radius: 14px;
-			padding: 8px 16px;
-			box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
-		}
-		.dnth-webp-live-num {
-			font-size: 22px;
-			font-weight: 800;
-			color: #0284c7;
-			font-variant-numeric: tabular-nums;
-		}
-		.dnth-webp-live-unit {
-			font-size: 12px;
-			font-weight: 800;
-			text-transform: uppercase;
-			color: #475569;
-			letter-spacing: 0.3px;
+			font-weight: 600;
+			color: #64748b;
 		}
 
 		/* Controls Grid */
 		.dnth-pro10-controls {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-			gap: 16px;
-			background: #f8fafc;
+			grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+			gap: 14px;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
 			border: 1px solid #e2e8f0;
 			border-radius: 18px;
-			padding: 18px 20px;
+			padding: 16px;
 			margin-bottom: 22px;
+		}
+		@media (max-width: 640px) {
+			.dnth-pro10-controls {
+				grid-template-columns: 1fr;
+				padding: 12px;
+				border-radius: 14px;
+			}
 		}
 		.dnth-pro10-cbox {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
 			border-radius: 14px;
-			padding: 14px 16px;
+			padding: 13px 15px;
 			display: flex;
 			flex-direction: column;
-			gap: 10px;
+			gap: 9px;
+			min-width: 0;
+			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
 		.dnth-pro10-qtop {
 			display: flex;
@@ -269,10 +209,9 @@ $schema_data = array(
 			gap: 10px;
 		}
 		.dnth-pro10-label {
-			font-size: 13px;
+			font-size: 12.5px;
 			font-weight: 800;
 			color: #0f172a;
-			white-space: nowrap;
 		}
 		.dnth-pro10-qbadge {
 			padding: 3px 10px;
@@ -281,11 +220,14 @@ $schema_data = array(
 			font-weight: 800;
 			background: #0284c7;
 			color: #ffffff;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
 		.dnth-pro10-slider {
 			width: 100%;
+			max-width: 100%;
 			accent-color: #0284c7;
 			cursor: pointer;
+			min-height: 26px;
 		}
 		.dnth-pro10-presets {
 			display: flex;
@@ -298,12 +240,19 @@ $schema_data = array(
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
 			color: #475569;
-			padding: 5px 10px;
-			border-radius: 8px;
+			padding: 6px 10px;
+			min-height: 34px;
+			border-radius: 9px;
 			font-size: 11.5px;
 			font-weight: 700;
 			cursor: pointer;
 			transition: all 0.15s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-pro10-preset {
+				flex: 1 1 auto;
+				text-align: center;
+			}
 		}
 		.dnth-pro10-preset:hover {
 			border-color: #0284c7;
@@ -318,12 +267,16 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 8px;
+			flex-wrap: wrap;
 		}
 		.dnth-pro10-select,
 		.dnth-pro10-num-input,
 		.dnth-pro10-text-input {
 			width: 100%;
-			height: 38px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			height: 40px;
 			padding: 0 11px;
 			border-radius: 10px;
 			border: 1px solid #cbd5e1;
@@ -346,13 +299,19 @@ $schema_data = array(
 
 		/* Dropzone */
 		.dnth-pro10-dropzone {
-			border: 2px dashed #7dd3fc;
-			border-radius: 20px;
-			padding: 40px 24px;
+			border: 2px dashed #38bdf8;
+			border-radius: 22px;
+			padding: 36px 22px;
 			text-align: center;
 			background: linear-gradient(180deg, #f0f9ff 0%, #ffffff 100%);
 			cursor: pointer;
 			transition: all 0.2s ease;
+		}
+		@media (max-width: 640px) {
+			.dnth-pro10-dropzone {
+				padding: 26px 16px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-pro10-dropzone:hover,
 		.dnth-pro10-dropzone.is-dragover {
@@ -361,11 +320,11 @@ $schema_data = array(
 			transform: translateY(-2px);
 		}
 		.dnth-pro10-dropicon {
-			width: 58px;
-			height: 58px;
+			width: 56px;
+			height: 56px;
 			margin: 0 auto 14px;
-			border-radius: 17px;
-			background: #0284c7;
+			border-radius: 16px;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			display: inline-flex;
 			align-items: center;
@@ -374,9 +333,14 @@ $schema_data = array(
 		}
 		.dnth-pro10-dropzone h2 {
 			margin: 0 0 6px;
-			font-size: 1.3rem;
+			font-size: 1.24rem;
 			font-weight: 800;
 			color: #0f172a;
+		}
+		@media (max-width: 640px) {
+			.dnth-pro10-dropzone h2 {
+				font-size: 1.08rem;
+			}
 		}
 		.dnth-pro10-dropzone p {
 			margin: 0 0 18px;
@@ -386,8 +350,10 @@ $schema_data = array(
 		.dnth-pro10-btn-main {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 8px;
 			padding: 12px 24px;
+			min-height: 44px;
 			border-radius: 12px;
 			border: none;
 			background: #0f172a;
@@ -401,7 +367,7 @@ $schema_data = array(
 			background: #0284c7;
 		}
 
-		/* Batch Action Strip (Explicit Compress Trigger) */
+		/* Batch Action Strip */
 		.dnth-pro10-batch-bar {
 			display: none;
 			align-items: center;
@@ -411,7 +377,7 @@ $schema_data = array(
 			background: #f0f9ff;
 			border: 1px solid #bae6fd;
 			border-radius: 16px;
-			padding: 14px 20px;
+			padding: 14px 18px;
 			margin-top: 20px;
 		}
 		.dnth-pro10-batch-bar.is-visible {
@@ -425,17 +391,24 @@ $schema_data = array(
 		.dnth-pro10-compress-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 8px;
 			padding: 11px 22px;
+			min-height: 42px;
 			border-radius: 11px;
 			border: none;
-			background: #0284c7;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			font-size: 14px;
 			font-weight: 800;
 			cursor: pointer;
 			box-shadow: 0 6px 16px rgba(2, 132, 199, 0.24);
 			transition: background 0.16s ease, transform 0.16s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-pro10-compress-btn {
+				width: 100%;
+			}
 		}
 		.dnth-pro10-compress-btn:hover {
 			background: #0369a1;
@@ -471,10 +444,10 @@ $schema_data = array(
 			justify-content: space-between;
 			gap: 16px;
 			flex-wrap: wrap;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0f172a 0%, #172554 100%);
 			color: #ffffff;
-			border-radius: 16px;
-			padding: 16px 22px;
+			border-radius: 18px;
+			padding: 16px 20px;
 			margin-top: 20px;
 		}
 		.dnth-pro10-summary.is-visible {
@@ -483,7 +456,7 @@ $schema_data = array(
 		.dnth-pro10-stats {
 			display: flex;
 			align-items: center;
-			gap: 22px;
+			gap: 20px;
 			flex-wrap: wrap;
 		}
 		.dnth-pro10-stat {
@@ -495,12 +468,13 @@ $schema_data = array(
 			font-size: 11px;
 			font-weight: 700;
 			text-transform: uppercase;
-			color: #94a3b8;
+			color: #93c5fd;
 		}
 		.dnth-pro10-stat strong {
-			font-size: 16px;
+			font-size: 15.5px;
 			font-weight: 800;
 			color: #ffffff;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
 		.dnth-pro10-stat strong.is-green {
 			color: #34d399;
@@ -511,16 +485,27 @@ $schema_data = array(
 			gap: 10px;
 			flex-wrap: wrap;
 		}
+		@media (max-width: 480px) {
+			.dnth-pro10-summary-actions {
+				width: 100%;
+			}
+			.dnth-pro10-dl-all,
+			.dnth-pro10-clear {
+				flex: 1 1 auto;
+				justify-content: center;
+			}
+		}
 		.dnth-pro10-dl-all {
 			display: inline-flex;
 			align-items: center;
 			gap: 8px;
-			padding: 10px 20px;
+			padding: 10px 18px;
+			min-height: 40px;
 			border-radius: 11px;
 			border: none;
 			background: #38bdf8;
 			color: #04101c;
-			font-size: 14px;
+			font-size: 13.5px;
 			font-weight: 800;
 			cursor: pointer;
 			transition: background 0.16s ease;
@@ -530,6 +515,7 @@ $schema_data = array(
 		}
 		.dnth-pro10-clear {
 			padding: 10px 15px;
+			min-height: 40px;
 			border-radius: 11px;
 			border: 1px solid rgba(148, 163, 184, 0.35);
 			background: transparent;
@@ -558,8 +544,9 @@ $schema_data = array(
 			flex-wrap: wrap;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
-			padding: 12px 16px;
+			border-radius: 15px;
+			padding: 12px 15px;
+			min-width: 0;
 			transition: border-color 0.15s ease;
 		}
 		.dnth-pro10-row:hover {
@@ -578,7 +565,7 @@ $schema_data = array(
 			border-radius: 10px;
 			object-fit: cover;
 			border: 1px solid #e2e8f0;
-			background: #f1f5f9;
+			background: repeating-conic-gradient(#e2e8f0 0% 25%, #ffffff 0% 50%) 50% / 10px 10px;
 			flex-shrink: 0;
 		}
 		.dnth-pro10-name {
@@ -599,21 +586,27 @@ $schema_data = array(
 			gap: 8px;
 			flex-wrap: wrap;
 		}
+		@media (max-width: 600px) {
+			.dnth-pro10-row-right {
+				width: 100%;
+			}
+		}
 		.dnth-pro10-sizes {
 			font-size: 12.5px;
 			font-weight: 700;
 			color: #0f172a;
 			background: #f8fafc;
 			border: 1px solid #e2e8f0;
-			padding: 5px 11px;
+			padding: 6px 11px;
 			border-radius: 9px;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
 		.dnth-pro10-sizes del {
 			color: #94a3b8;
 			margin-right: 4px;
 		}
 		.dnth-pro10-saved-pill {
-			padding: 4px 10px;
+			padding: 5px 10px;
 			border-radius: 999px;
 			font-size: 11.5px;
 			font-weight: 800;
@@ -628,7 +621,9 @@ $schema_data = array(
 		.dnth-pro10-small-btn {
 			display: inline-flex;
 			align-items: center;
-			padding: 7px 11px;
+			justify-content: center;
+			padding: 8px 12px;
+			min-height: 36px;
 			border-radius: 9px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
@@ -649,8 +644,10 @@ $schema_data = array(
 		.dnth-pro10-dl-one {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 6px;
 			padding: 8px 15px;
+			min-height: 36px;
 			border-radius: 10px;
 			background: #0f172a;
 			color: #ffffff;
@@ -674,7 +671,7 @@ $schema_data = array(
 			backdrop-filter: blur(4px);
 			align-items: center;
 			justify-content: center;
-			padding: 20px;
+			padding: 16px;
 		}
 		.dnth-cmp-modal.is-open {
 			display: flex;
@@ -686,7 +683,7 @@ $schema_data = array(
 			width: 100%;
 			max-height: 90vh;
 			overflow: auto;
-			padding: 22px;
+			padding: 20px;
 			box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
 		}
 		.dnth-cmp-head {
@@ -708,7 +705,8 @@ $schema_data = array(
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
 			color: #0f172a;
-			padding: 6px 12px;
+			padding: 7px 13px;
+			min-height: 36px;
 			border-radius: 9px;
 			font-size: 12.5px;
 			font-weight: 700;
@@ -747,26 +745,32 @@ $schema_data = array(
 
 		/* SEO Content & Comparison Section */
 		.dnth-seo-section {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-seo-grid-2 {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.25rem;
+			font-size: 1.22rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -804,7 +808,7 @@ $schema_data = array(
 		}
 		.dnth-seo-table th,
 		.dnth-seo-table td {
-			padding: 12px 14px;
+			padding: 11px 13px;
 			text-align: left;
 			border-bottom: 1px solid #e2e8f0;
 			color: #334155;
@@ -815,7 +819,7 @@ $schema_data = array(
 			color: #0f172a;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-faq-stack {
 			display: flex;
 			flex-direction: column;
@@ -823,7 +827,7 @@ $schema_data = array(
 		}
 		.dnth-faq-box {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -831,20 +835,27 @@ $schema_data = array(
 		.dnth-faq-box[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-faq-box summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-faq-box summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-faq-box summary::-webkit-details-marker {
 			display: none;
@@ -853,11 +864,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-faq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #e0f2fe;
 			color: #0284c7;
 			display: inline-flex;
@@ -870,9 +882,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-faq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -889,11 +901,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-faq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-faq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-faq-answer p {
@@ -905,7 +917,7 @@ $schema_data = array(
 		.dnth-faq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -922,9 +934,11 @@ $schema_data = array(
 		.dnth-faq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -966,21 +980,6 @@ $schema_data = array(
 						<span class="dnth-pro10-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
 					</div>
 					<span class="dnth-pro10-meta"><?php esc_html_e( 'Supports Drag & Drop, File Picker & Ctrl+V Clipboard Paste', 'devnahian' ); ?></span>
-				</div>
-
-				<!-- Live Lifetime Conversion Counter -->
-				<div class="dnth-webp-live-banner" aria-live="polite">
-					<div class="dnth-webp-live-left">
-						<span class="dnth-webp-pulse" aria-hidden="true"></span>
-						<div>
-							<p class="dnth-webp-live-title"><?php esc_html_e( 'Live Lifetime Images Compressed', 'devnahian' ); ?></p>
-							<p class="dnth-webp-live-sub"><?php esc_html_e( 'Synced across visitors after each batch compression completes.', 'devnahian' ); ?></p>
-						</div>
-					</div>
-					<div class="dnth-webp-live-stat">
-						<span class="dnth-webp-live-num" id="dnth-lifetime-webp-count"><?php echo esc_html( number_format_i18n( $server_lifetime_count ) ); ?></span>
-						<span class="dnth-webp-live-unit"><?php esc_html_e( 'Total Compressed', 'devnahian' ); ?></span>
-					</div>
 				</div>
 
 				<!-- Controls -->
@@ -1104,7 +1103,7 @@ $schema_data = array(
 					<p><?php esc_html_e( 'Oversized PNG and JPEG files slow down page rendering, consume extra mobile bandwidth, and hurt user experience. This bulk image converter runs 100% inside your browser so you can optimize multiple images at once without uploading private or client media to external servers.', 'devnahian' ); ?></p>
 					<ol>
 						<li><strong><?php esc_html_e( 'Choose Quality, Format & Width:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Select WebP or AVIF for modern web speed or JPEG for standard photo compatibility, pick a quality preset (82% Recommended), and optionally set a max width such as 1280px or a custom pixel width.', 'devnahian' ); ?></li>
-						<li><strong><?php esc_html_e( 'Queue Images & Click Compress:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Select, drop, or paste (Ctrl+V) your PNG/JPG files, then click Compress Images to encode them locally and update the live lifetime counter once conversion finishes.', 'devnahian' ); ?></li>
+						<li><strong><?php esc_html_e( 'Queue Images & Click Compress:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Select, drop, or paste (Ctrl+V) your PNG/JPG files, then click Compress Images to encode them locally.', 'devnahian' ); ?></li>
 						<li><strong><?php esc_html_e( 'Inspect Quality or Download ZIP:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Use Before/After Compare to verify sharpness, copy to clipboard, download single files, or click Download All (.ZIP).', 'devnahian' ); ?></li>
 					</ol>
 				</div>
@@ -1304,7 +1303,6 @@ $schema_data = array(
 			var statSaved = document.getElementById('dnth-stat-saved');
 			var dlAllBtn = document.getElementById('dnth-webp-dl-all');
 			var clearAllBtn = document.getElementById('dnth-webp-clear-all');
-			var lifetimeCountEl = document.getElementById('dnth-lifetime-webp-count');
 			var faqDetails = document.querySelectorAll('#dnth-webp-faq details.dnth-faq-box');
 
 			var cmpModal = document.getElementById('dnth-cmp-modal');
@@ -1316,6 +1314,7 @@ $schema_data = array(
 
 			var MAX_BATCH_FILES = 100;
 			var isCompressing = false;
+			var items = [];
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -1328,12 +1327,6 @@ $schema_data = array(
 					}
 				});
 			});
-
-			var items = [];
-			var storageKey = 'dnth_lifetime_webp_converted_v1';
-			var trackingUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var counterNonce = <?php echo wp_json_encode( $counter_nonce ); ?>;
-			var serverCount = <?php echo (int) $server_lifetime_count; ?>;
 
 			// Pure client-side ZIP builder (STORE method with CRC-32)
 			var crcTable = (function() {
@@ -1425,59 +1418,6 @@ $schema_data = array(
 
 				return new Blob(localChunks.concat(centralChunks, [eocd]), { type: 'application/zip' });
 			}
-
-			function getLifetimeCount() {
-				var localVal = 0;
-				try {
-					localVal = parseInt(localStorage.getItem(storageKey) || '0', 10) || 0;
-				} catch (err) {
-					localVal = 0;
-				}
-				return Math.max(serverCount, localVal);
-			}
-
-			function setLifetimeDisplay(val) {
-				if (lifetimeCountEl) {
-					lifetimeCountEl.textContent = Number(val || 0).toLocaleString();
-				}
-			}
-
-			function incrementLifetimeCount(delta) {
-				var addNum = parseInt(delta, 10) || 0;
-				if (addNum <= 0) return;
-				var nextTotal = getLifetimeCount() + addNum;
-				serverCount = nextTotal;
-				try {
-					localStorage.setItem(storageKey, String(nextTotal));
-				} catch (err) {}
-				setLifetimeDisplay(nextTotal);
-
-				if (window.fetch && trackingUrl) {
-					var body = new URLSearchParams();
-					body.append('dnth_bump_webp_direct', '1');
-					body.append('nonce', counterNonce);
-					body.append('added', String(addNum));
-					fetch(trackingUrl, {
-						method: 'POST',
-						credentials: 'same-origin',
-						headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-						body: body.toString()
-					}).then(function(res) {
-						return res.json();
-					}).then(function(data) {
-						if (data && data.success && data.data && typeof data.data.total === 'number') {
-							var synced = Math.max(nextTotal, data.data.total);
-							serverCount = synced;
-							try {
-								localStorage.setItem(storageKey, String(synced));
-							} catch (err) {}
-							setLifetimeDisplay(synced);
-						}
-					}).catch(function() {});
-				}
-			}
-
-			setLifetimeDisplay(getLifetimeCount());
 
 			function getSelectedMime() {
 				return formatSelect ? (formatSelect.value || 'image/webp') : 'image/webp';
@@ -1606,7 +1546,6 @@ $schema_data = array(
 					ctx.drawImage(entry.img, 0, 0, targetW, targetH);
 
 					canvas.toBlob(function(blob) {
-						// Fallback to WebP if browser doesn't support AVIF encoding
 						if (!blob && mime === 'image/avif') {
 							canvas.toBlob(function(fallbackBlob) {
 								if (entry.blobUrl) URL.revokeObjectURL(entry.blobUrl);
@@ -1753,20 +1692,10 @@ $schema_data = array(
 				if (compressBtn) compressBtn.disabled = true;
 				showStatus('Compressing ' + pendingIndices.length + ' image(s)...');
 
-				var newlyCompleted = 0;
-
 				Promise.all(pendingIndices.map(function(idx) {
-					return convertSingleEntry(items[idx], idx).then(function() {
-						if (items[idx] && items[idx].outBlob && !items[idx].counted) {
-							items[idx].counted = true;
-							newlyCompleted++;
-						}
-					});
+					return convertSingleEntry(items[idx], idx);
 				})).then(function() {
 					isCompressing = false;
-					if (newlyCompleted > 0) {
-						incrementLifetimeCount(newlyCompleted);
-					}
 					showStatus('');
 					renderAll();
 				});
@@ -1793,7 +1722,7 @@ $schema_data = array(
 
 				showStatus('Loading ' + files.length + ' image(s) into queue...');
 
-				var loaders = files.map(function(file, idx) {
+				var loaders = files.map(function(file) {
 					return new Promise(function(resolve) {
 						var objUrl = URL.createObjectURL(file);
 						var img = new Image();
@@ -1809,8 +1738,7 @@ $schema_data = array(
 								blobUrl: '',
 								outWidth: 0,
 								outHeight: 0,
-								outName: '',
-								counted: false
+								outName: ''
 							});
 							resolve();
 						};
@@ -1832,7 +1760,6 @@ $schema_data = array(
 				});
 			}
 
-			// Global Ctrl+V Paste Support
 			document.addEventListener('paste', function(e) {
 				if (!e.clipboardData || !e.clipboardData.items) return;
 				var pastedFiles = [];
@@ -1857,6 +1784,11 @@ $schema_data = array(
 				cmpModal.addEventListener('click', function(e) {
 					if (e.target === cmpModal) cmpModal.classList.remove('is-open');
 				});
+				document.addEventListener('keydown', function(e) {
+					if (e.key === 'Escape' && cmpModal.classList.contains('is-open')) {
+						cmpModal.classList.remove('is-open');
+					}
+				});
 			}
 
 			if (listWrap) {
@@ -1880,7 +1812,6 @@ $schema_data = array(
 						var cIdx = parseInt(copyBtn.getAttribute('data-idx'), 10);
 						var target = items[cIdx];
 						if (target && target.outBlob && navigator.clipboard && window.ClipboardItem) {
-							// Render compressed image onto canvas as PNG since browsers restrict ClipboardItem to image/png
 							var tempImg = new Image();
 							tempImg.onload = function() {
 								var c = document.createElement('canvas');
@@ -2014,7 +1945,7 @@ $schema_data = array(
 						var zipBlob = buildZipBlob(zipEntries);
 						var zipUrl = URL.createObjectURL(zipBlob);
 						var a = document.createElement('a');
-						a.href = url = zipUrl;
+						a.href = zipUrl;
 						a.download = 'compressed-images.zip';
 						document.body.appendChild(a);
 						a.click();

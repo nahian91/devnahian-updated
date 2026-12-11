@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - Professional CV / Resume Builder
- * Description: Client-side professional CV and resume builder with live A4 preview, addable experience/education/skill items, Print/PDF export, text copy, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side professional CV and resume builder with live A4 preview, accent color selector, add/remove experience & education items, projects/certifications, Print/PDF export, text copy, mobile-first UI, accordion FAQ, and SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_cvb_slug   = 'professional_cv_resume_builder';
-$dnth_cvb_option = 'dnth_tool_usage_' . $dnth_cvb_slug;
-$dnth_cvb_base   = 4620;
-
-if ( false === get_option( $dnth_cvb_option ) ) {
-	add_option( $dnth_cvb_option, $dnth_cvb_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_cvb_usage'] ) && '1' === $_POST['dnth_bump_cvb_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_cvb_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_cvb_option, $dnth_cvb_base );
-		if ( $current < $dnth_cvb_base ) {
-			$current = $dnth_cvb_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_cvb_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'Professional CV / Resume Builder', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'Professional CV / Resume Builder', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,8 +30,6 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$server_cvb_count = max( $dnth_cvb_base, (int) get_option( $dnth_cvb_option, $dnth_cvb_base ) );
-$cvb_usage_nonce  = wp_create_nonce( 'dnth_cvb_usage_nonce' );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
@@ -71,7 +47,7 @@ $schema_data = array(
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'Live CV/resume editor with contact details, summary, experience, education, and skills',
+				'Live CV/resume editor with contact details, summary, experience, education, projects, and skills',
 				'Add or remove work experience and education entries dynamically',
 				'Print / Save as PDF layout and one-click plain-text resume copy',
 				'Zero server upload browser-only CV builder',
@@ -93,7 +69,7 @@ $schema_data = array(
 					'name'           => 'Can I add multiple work experience or education entries?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Yes. Use the Add Experience or Add Education buttons in the editor to add extra roles or degrees, or remove any block you do not need.',
+						'text'  => 'Yes. Use the Add Role or Add Education buttons in the editor to add extra roles or degrees, or remove any block you do not need.',
 					),
 				),
 				array(
@@ -109,7 +85,7 @@ $schema_data = array(
 					'name'           => 'Are my personal details, contact info, or CV text stored on this server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. All CV editing and preview rendering run locally inside your browser; only an anonymous usage counter increments when you export or copy.',
+						'text'  => 'No. All CV editing and preview rendering run locally inside your browser with zero server upload.',
 					),
 				),
 				array(
@@ -129,31 +105,41 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-cvb-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(14, 165, 233, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(16, 185, 129, 0.07), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
+		}
+		@media (max-width: 640px) {
+			.dnth-cvb-wrap {
+				padding: 20px 0 68px;
+			}
 		}
 		.dnth-cvb-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
 		@media (max-width: 640px) {
 			.dnth-cvb-card {
-				padding: 18px;
+				padding: 16px;
+				border-radius: 20px;
 			}
 		}
 		.dnth-cvb-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-cvb-pills {
 			display: flex;
@@ -165,25 +151,19 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #f0f9ff;
 			border: 1px solid #bae6fd;
 			color: #0369a1;
+			line-height: 1.2;
 		}
 		.dnth-cvb-pill.is-green {
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
-		}
-		.dnth-cvb-dot {
-			width: 8px;
-			height: 8px;
-			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
 		}
 		.dnth-cvb-note {
 			font-size: 12.5px;
@@ -201,20 +181,29 @@ $schema_data = array(
 		@media (max-width: 1020px) {
 			.dnth-cvb-grid {
 				grid-template-columns: 1fr;
+				gap: 18px;
 			}
 		}
 		.dnth-cvb-panel {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 20px;
+			border-radius: 20px;
+			padding: 22px;
 			display: flex;
 			flex-direction: column;
 			gap: 14px;
+			min-width: 0;
+		}
+		@media (max-width: 640px) {
+			.dnth-cvb-panel {
+				padding: 15px;
+				border-radius: 16px;
+				gap: 12px;
+			}
 		}
 		.dnth-cvb-panel h2 {
 			margin: 0;
-			font-size: 1.06rem;
+			font-size: 1.08rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -231,91 +220,128 @@ $schema_data = array(
 		.dnth-cvb-field {
 			display: flex;
 			flex-direction: column;
-			gap: 5px;
+			gap: 6px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 10px 12px;
+			border-radius: 14px;
+			padding: 11px 13px;
+			min-width: 0;
+			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
 		.dnth-cvb-field label {
-			font-size: 11.8px;
+			font-size: 12px;
 			font-weight: 800;
 			color: #0f172a;
 		}
 		.dnth-cvb-input,
 		.dnth-cvb-textarea {
 			width: 100%;
-			border-radius: 8px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
 			color: #0f172a;
-			font-size: 12.8px;
+			font-size: 13px;
 			font-weight: 600;
+			font-family: inherit;
 		}
 		.dnth-cvb-input {
-			height: 35px;
-			padding: 0 10px;
+			height: 40px;
+			padding: 0 11px;
+		}
+		.dnth-cvb-color {
+			width: 100%;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			height: 40px;
+			border: 1px solid #cbd5e1;
+			border-radius: 10px;
+			padding: 2px;
+			background: #ffffff;
+			cursor: pointer;
 		}
 		.dnth-cvb-textarea {
 			min-height: 76px;
-			padding: 9px 10px;
+			padding: 10px 11px;
 			line-height: 1.5;
 			resize: vertical;
-			font-family: inherit;
 		}
 		.dnth-cvb-input:focus,
 		.dnth-cvb-textarea:focus {
 			outline: none;
 			background: #ffffff;
 			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 		}
 		.dnth-cvb-subsec {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			padding: 14px;
 			display: flex;
 			flex-direction: column;
 			gap: 10px;
+			min-width: 0;
 		}
 		.dnth-cvb-subhead {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
 			gap: 8px;
+			flex-wrap: wrap;
 		}
 		.dnth-cvb-subhead h3 {
 			margin: 0;
-			font-size: 0.92rem;
+			font-size: 0.94rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
 		.dnth-cvb-small-btn {
-			padding: 5px 10px;
-			border-radius: 8px;
+			padding: 6px 11px;
+			min-height: 34px;
+			border-radius: 9px;
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
 			color: #0f172a;
-			font-size: 11.5px;
+			font-size: 12px;
 			font-weight: 700;
 			cursor: pointer;
+			transition: all 0.15s ease;
 		}
 		.dnth-cvb-small-btn:hover {
 			border-color: #0284c7;
-			color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
+		}
+		.dnth-cvb-small-btn.is-rem {
+			align-self: flex-end;
+			border-color: #fecaca;
+			background: #fef2f2;
+			color: #b91c1c;
+			padding: 4px 10px;
+			min-height: 30px;
+			font-size: 11.5px;
 		}
 		.dnth-cvb-small-btn.is-rem:hover {
 			border-color: #dc2626;
-			color: #dc2626;
+			background: #dc2626;
+			color: #ffffff;
 		}
 		.dnth-cvb-entry {
 			border: 1px solid #e2e8f0;
 			background: #f8fafc;
-			border-radius: 11px;
-			padding: 11px;
+			border-radius: 12px;
+			padding: 12px;
 			display: flex;
 			flex-direction: column;
 			gap: 8px;
+			min-width: 0;
+		}
+		.dnth-cvb-entry + .dnth-cvb-entry {
+			margin-top: 10px;
 		}
 
 		/* Actions & CV Sheet */
@@ -324,32 +350,51 @@ $schema_data = array(
 			gap: 10px;
 			flex-wrap: wrap;
 		}
+		@media (max-width: 480px) {
+			.dnth-cvb-actions {
+				width: 100%;
+			}
+		}
 		.dnth-cvb-btn-dark {
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			transition: all 0.15s ease;
+		}
+		@media (max-width: 480px) {
+			.dnth-cvb-btn-dark,
+			.dnth-cvb-btn-light {
+				flex: 1 1 auto;
+				text-align: center;
+			}
 		}
 		.dnth-cvb-btn-dark:hover {
-			background: #0284c7;
+			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
+			transform: translateY(-1px);
 		}
 		.dnth-cvb-btn-light {
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 9px 15px;
+			min-height: 40px;
+			border-radius: 11px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			transition: all 0.15s ease;
 		}
 		.dnth-cvb-btn-light:hover {
 			border-color: #0284c7;
-			color: #0284c7;
+			color: #0369a1;
+			background: #f0f9ff;
 		}
 		.dnth-cvb-btn-light.is-copied {
 			background: #15803d;
@@ -359,19 +404,22 @@ $schema_data = array(
 		.dnth-cvb-sheet {
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
-			border-radius: 14px;
+			border-radius: 16px;
 			padding: 26px 28px;
 			display: flex;
 			flex-direction: column;
 			gap: 16px;
+			min-width: 0;
+			box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
 		}
 		@media (max-width: 600px) {
 			.dnth-cvb-sheet {
 				padding: 18px;
+				border-radius: 14px;
 			}
 		}
 		.dnth-cvb-cv-head {
-			border-bottom: 2px solid #0f172a;
+			border-bottom: 2px solid #0284c7;
 			padding-bottom: 12px;
 		}
 		.dnth-cvb-cv-name {
@@ -380,20 +428,27 @@ $schema_data = array(
 			font-weight: 900;
 			color: #0f172a;
 			letter-spacing: -0.01em;
+			word-break: break-word;
+		}
+		@media (max-width: 600px) {
+			.dnth-cvb-cv-name {
+				font-size: 1.32rem;
+			}
 		}
 		.dnth-cvb-cv-role {
 			margin: 3px 0 6px;
 			font-size: 0.98rem;
 			font-weight: 700;
-			color: #0369a1;
+			color: #0284c7;
 		}
 		.dnth-cvb-cv-contact {
 			font-size: 12.2px;
 			color: #475569;
-			line-height: 1.5;
+			line-height: 1.55;
+			word-break: break-word;
 		}
 		.dnth-cvb-cv-sec-title {
-			margin: 0 0 6px;
+			margin: 0 0 7px;
 			font-size: 0.82rem;
 			font-weight: 900;
 			text-transform: uppercase;
@@ -409,7 +464,7 @@ $schema_data = array(
 			color: #334155;
 		}
 		.dnth-cvb-cv-item {
-			margin-bottom: 10px;
+			margin-bottom: 11px;
 		}
 		.dnth-cvb-cv-item:last-child {
 			margin-bottom: 0;
@@ -478,26 +533,32 @@ $schema_data = array(
 
 		/* SEO & FAQ */
 		.dnth-cvb-seo {
-			margin-top: 36px;
+			margin-top: 32px;
 			display: flex;
 			flex-direction: column;
-			gap: 24px;
+			gap: 22px;
 		}
 		.dnth-cvb-seo-grid {
 			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
+			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+			gap: 20px;
 		}
 		.dnth-cvb-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+		}
+		@media (max-width: 640px) {
+			.dnth-cvb-seo-card {
+				padding: 18px;
+				border-radius: 16px;
+			}
 		}
 		.dnth-cvb-seo-card h2 {
 			margin: 0 0 12px;
-			font-size: 1.22rem;
+			font-size: 1.2rem;
 			font-weight: 800;
 			color: #0f172a;
 		}
@@ -519,7 +580,7 @@ $schema_data = array(
 			margin-top: 8px;
 		}
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
+		/* Single-Open 5-Item Accordion FAQ */
 		.dnth-cvfaq-list {
 			display: flex;
 			flex-direction: column;
@@ -527,7 +588,7 @@ $schema_data = array(
 		}
 		.dnth-cvfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -535,20 +596,27 @@ $schema_data = array(
 		.dnth-cvfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-cvfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
+		}
+		@media (max-width: 600px) {
+			.dnth-cvfaq-item summary {
+				font-size: 13.8px;
+				padding: 14px;
+			}
 		}
 		.dnth-cvfaq-item summary::-webkit-details-marker {
 			display: none;
@@ -557,11 +625,12 @@ $schema_data = array(
 			display: flex;
 			align-items: center;
 			gap: 11px;
+			min-width: 0;
 		}
 		.dnth-cvfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #f0f9ff;
 			color: #0369a1;
 			display: inline-flex;
@@ -574,9 +643,9 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-cvfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -593,11 +662,11 @@ $schema_data = array(
 			color: #ffffff;
 		}
 		.dnth-cvfaq-answer {
-			padding: 0 18px 16px 59px;
+			padding: 0 18px 16px 61px;
 		}
 		@media (max-width: 600px) {
 			.dnth-cvfaq-answer {
-				padding: 0 16px 16px 18px;
+				padding: 0 15px 15px 15px;
 			}
 		}
 		.dnth-cvfaq-answer p {
@@ -609,7 +678,7 @@ $schema_data = array(
 		.dnth-cvfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -626,9 +695,11 @@ $schema_data = array(
 		.dnth-cvfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -666,12 +737,8 @@ $schema_data = array(
 			<div class="dnth-cvb-card">
 				<div class="dnth-cvb-topbar">
 					<div class="dnth-cvb-pills">
-						<span class="dnth-cvb-pill"><?php esc_html_e( 'CV & Resume Builder', 'devnahian' ); ?></span>
+						<span class="dnth-cvb-pill"><?php esc_html_e( 'CV & Resume Builder Pro', 'devnahian' ); ?></span>
 						<span class="dnth-cvb-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-cvb-pill is-green" title="<?php esc_attr_e( 'Total CVs exported or copied', 'devnahian' ); ?>">
-							<span class="dnth-cvb-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-cvb-usage-num"><?php echo esc_html( number_format_i18n( $server_cvb_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
-						</span>
 					</div>
 					<span class="dnth-cvb-note"><?php esc_html_e( 'Live preview • Print / Save PDF or copy text', 'devnahian' ); ?></span>
 				</div>
@@ -695,12 +762,17 @@ $schema_data = array(
 						<div class="dnth-cvb-row-2">
 							<div class="dnth-cvb-field">
 								<label for="dnth-v-email"><?php esc_html_e( 'Email & Phone', 'devnahian' ); ?></label>
-								<input type="text" id="dnth-v-email" class="dnth-cvb-input" value="nahian@example.com • +880 1700-000000" />
+								<input type="text" id="dnth-v-email" class="dnth-cvb-input" value="hello@example.com • +880 1700-000000" />
 							</div>
 							<div class="dnth-cvb-field">
-								<label for="dnth-v-loc"><?php esc_html_e( 'Location & Portfolio', 'devnahian' ); ?></label>
-								<input type="text" id="dnth-v-loc" class="dnth-cvb-input" value="Sylhet, Bangladesh • devnahian.com" />
+								<label for="dnth-v-loc"><?php esc_html_e( 'Location & Website', 'devnahian' ); ?></label>
+								<input type="text" id="dnth-v-loc" class="dnth-cvb-input" value="Sylhet, Bangladesh • portfolio.example.com" />
 							</div>
+						</div>
+
+						<div class="dnth-cvb-field">
+							<label for="dnth-v-accent"><?php esc_html_e( 'Header & Section Accent Color', 'devnahian' ); ?></label>
+							<input type="color" id="dnth-v-accent" class="dnth-cvb-color" value="#0284c7" />
 						</div>
 
 						<div class="dnth-cvb-field">
@@ -712,16 +784,17 @@ $schema_data = array(
 						<div class="dnth-cvb-subsec">
 							<div class="dnth-cvb-subhead">
 								<h3><?php esc_html_e( 'Work Experience', 'devnahian' ); ?></h3>
-								<button type="button" class="dnth-cvb-small-btn" id="dnth-v-add-exp">+ Add Role</button>
+								<button type="button" class="dnth-cvb-small-btn" id="dnth-v-add-exp">+ <?php esc_html_e( 'Add Role', 'devnahian' ); ?></button>
 							</div>
 							<div id="dnth-v-exp-list">
 								<div class="dnth-cvb-entry js-exp-entry">
+									<button type="button" class="dnth-cvb-small-btn is-rem js-rem-entry"><?php esc_html_e( 'Remove', 'devnahian' ); ?></button>
 									<div class="dnth-cvb-row-2">
-										<input type="text" class="dnth-cvb-input js-exp-role" value="Senior WordPress & UI Developer" aria-label="Job title" />
-										<input type="text" class="dnth-cvb-input js-exp-period" value="2023 – Present" aria-label="Dates" />
+										<input type="text" class="dnth-cvb-input js-exp-role" value="Senior WordPress & UI Developer" aria-label="<?php esc_attr_e( 'Job title', 'devnahian' ); ?>" />
+										<input type="text" class="dnth-cvb-input js-exp-period" value="2023 – Present" aria-label="<?php esc_attr_e( 'Dates', 'devnahian' ); ?>" />
 									</div>
-									<input type="text" class="dnth-cvb-input js-exp-org" value="Independent Studio / Client Projects" aria-label="Company or organization" />
-									<textarea class="dnth-cvb-textarea js-exp-bullets" aria-label="Role highlights one per line"><?php echo esc_textarea( "Built custom WordPress page templates and responsive landing pages\nImproved frontend loading speed and mobile layout consistency across client sites" ); ?></textarea>
+									<input type="text" class="dnth-cvb-input js-exp-org" value="Independent Studio / Client Projects" aria-label="<?php esc_attr_e( 'Company or organization', 'devnahian' ); ?>" />
+									<textarea class="dnth-cvb-textarea js-exp-bullets" aria-label="<?php esc_attr_e( 'Role highlights one per line', 'devnahian' ); ?>"><?php echo esc_textarea( "Built custom WordPress page templates and responsive landing pages\nImproved frontend loading speed and mobile layout consistency across client sites" ); ?></textarea>
 								</div>
 							</div>
 						</div>
@@ -730,17 +803,23 @@ $schema_data = array(
 						<div class="dnth-cvb-subsec">
 							<div class="dnth-cvb-subhead">
 								<h3><?php esc_html_e( 'Education', 'devnahian' ); ?></h3>
-								<button type="button" class="dnth-cvb-small-btn" id="dnth-v-add-edu">+ Add Education</button>
+								<button type="button" class="dnth-cvb-small-btn" id="dnth-v-add-edu">+ <?php esc_html_e( 'Add Education', 'devnahian' ); ?></button>
 							</div>
 							<div id="dnth-v-edu-list">
 								<div class="dnth-cvb-entry js-edu-entry">
+									<button type="button" class="dnth-cvb-small-btn is-rem js-rem-entry"><?php esc_html_e( 'Remove', 'devnahian' ); ?></button>
 									<div class="dnth-cvb-row-2">
-										<input type="text" class="dnth-cvb-input js-edu-deg" value="B.Sc. in Computer Science & Engineering" aria-label="Degree" />
-										<input type="text" class="dnth-cvb-input js-edu-yr" value="2019 – 2023" aria-label="Year" />
+										<input type="text" class="dnth-cvb-input js-edu-deg" value="B.Sc. in Computer Science & Engineering" aria-label="<?php esc_attr_e( 'Degree', 'devnahian' ); ?>" />
+										<input type="text" class="dnth-cvb-input js-edu-yr" value="2019 – 2023" aria-label="<?php esc_attr_e( 'Year', 'devnahian' ); ?>" />
 									</div>
-									<input type="text" class="dnth-cvb-input js-edu-inst" value="Sylhet Engineering & Technology University" aria-label="Institution" />
+									<input type="text" class="dnth-cvb-input js-edu-inst" value="University of Engineering & Technology" aria-label="<?php esc_attr_e( 'Institution', 'devnahian' ); ?>" />
 								</div>
 							</div>
+						</div>
+
+						<div class="dnth-cvb-field">
+							<label for="dnth-v-projects"><?php esc_html_e( 'Projects / Certifications (One Per Line, Optional)', 'devnahian' ); ?></label>
+							<textarea id="dnth-v-projects" class="dnth-cvb-textarea" aria-label="<?php esc_attr_e( 'Projects or certifications', 'devnahian' ); ?>"><?php echo esc_textarea( "Client-Side Developer Tools Suite — 25+ browser-only utilities\nCore Web Vitals & WordPress Performance Optimization" ); ?></textarea>
 						</div>
 
 						<div class="dnth-cvb-field">
@@ -758,7 +837,7 @@ $schema_data = array(
 						</div>
 
 						<div class="dnth-cvb-sheet" id="dnth-v-sheet">
-							<div class="dnth-cvb-cv-head">
+							<div class="dnth-cvb-cv-head" id="dnth-v-p-head">
 								<h2 class="dnth-cvb-cv-name" id="dnth-v-p-name"></h2>
 								<div class="dnth-cvb-cv-role" id="dnth-v-p-role"></div>
 								<div class="dnth-cvb-cv-contact" id="dnth-v-p-contact"></div>
@@ -779,6 +858,11 @@ $schema_data = array(
 								<div id="dnth-v-p-edu"></div>
 							</div>
 
+							<div id="dnth-v-p-proj-wrap">
+								<h3 class="dnth-cvb-cv-sec-title"><?php esc_html_e( 'Projects & Certifications', 'devnahian' ); ?></h3>
+								<ul class="dnth-cvb-cv-ul" id="dnth-v-p-proj"></ul>
+							</div>
+
 							<div>
 								<h3 class="dnth-cvb-cv-sec-title"><?php esc_html_e( 'Skills', 'devnahian' ); ?></h3>
 								<div class="dnth-cvb-skills-tags" id="dnth-v-p-skills"></div>
@@ -795,7 +879,7 @@ $schema_data = array(
 						<h2><?php esc_html_e( 'How to Build & Export Your CV', 'devnahian' ); ?></h2>
 						<ol>
 							<li><strong><?php esc_html_e( 'Fill in Header, Summary & Skills:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Add your name, target role, contact details, summary, and comma-separated skills.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Add Experience & Education:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Enter roles, dates, organizations, and bullet highlights—one highlight per line.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Add Experience, Education & Projects:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Enter roles, dates, organizations, and bullet highlights—one highlight per line.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Save as PDF or Copy Text:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Click Print / Save PDF to save a PDF or Copy Plain-Text CV for job portals.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
@@ -844,7 +928,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-cvfaq-answer">
-								<p><?php esc_html_e( 'Yes. Click + Add Role or + Add Education to add extra entries anytime.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'Yes. Click + Add Role or + Add Education to add extra entries anytime, or remove any block you do not need.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -919,7 +1003,9 @@ $schema_data = array(
 			var roleEl = document.getElementById('dnth-v-role');
 			var emailEl = document.getElementById('dnth-v-email');
 			var locEl = document.getElementById('dnth-v-loc');
+			var accentEl = document.getElementById('dnth-v-accent');
 			var sumEl = document.getElementById('dnth-v-summary');
+			var projectsEl = document.getElementById('dnth-v-projects');
 			var skillsEl = document.getElementById('dnth-v-skills');
 
 			var expListEl = document.getElementById('dnth-v-exp-list');
@@ -927,43 +1013,23 @@ $schema_data = array(
 			var eduListEl = document.getElementById('dnth-v-edu-list');
 			var addEduBtn = document.getElementById('dnth-v-add-edu');
 
+			var pHead = document.getElementById('dnth-v-p-head');
 			var pName = document.getElementById('dnth-v-p-name');
 			var pRole = document.getElementById('dnth-v-p-role');
 			var pContact = document.getElementById('dnth-v-p-contact');
 			var pSummary = document.getElementById('dnth-v-p-summary');
 			var pExp = document.getElementById('dnth-v-p-exp');
 			var pEdu = document.getElementById('dnth-v-p-edu');
+			var pProjWrap = document.getElementById('dnth-v-p-proj-wrap');
+			var pProj = document.getElementById('dnth-v-p-proj');
 			var pSkills = document.getElementById('dnth-v-p-skills');
 
 			var printBtn = document.getElementById('dnth-v-print-btn');
 			var copyBtn = document.getElementById('dnth-v-copy-btn');
 			var copyLabel = document.getElementById('dnth-v-copy-label');
-			var usageNumEl = document.getElementById('dnth-cvb-usage-num');
 			var faqDetails = document.querySelectorAll('#dnth-cvb-faq details.dnth-cvfaq-item');
 
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $cvb_usage_nonce ); ?>;
 			var plainCvText = '';
-
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_cvb_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
-					}
-				}).catch(function() {});
-			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -979,10 +1045,20 @@ $schema_data = array(
 				return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 			}
 
-			function bindEntryListeners(container) {
+			function bindEntryListeners(container, parentList, entryClass) {
 				container.querySelectorAll('input, textarea').forEach(function(inp) {
 					inp.addEventListener('input', renderCv);
 				});
+				var remBtn = container.querySelector('.js-rem-entry');
+				if (remBtn) {
+					remBtn.addEventListener('click', function() {
+						var items = parentList ? parentList.querySelectorAll('.' + entryClass) : [];
+						if (items.length > 1) {
+							container.remove();
+							renderCv();
+						}
+					});
+				}
 			}
 
 			if (addExpBtn && expListEl) {
@@ -990,6 +1066,7 @@ $schema_data = array(
 					var div = document.createElement('div');
 					div.className = 'dnth-cvb-entry js-exp-entry';
 					div.innerHTML =
+						'<button type="button" class="dnth-cvb-small-btn is-rem js-rem-entry">Remove</button>' +
 						'<div class="dnth-cvb-row-2">' +
 						'<input type="text" class="dnth-cvb-input js-exp-role" placeholder="Role / Title" />' +
 						'<input type="text" class="dnth-cvb-input js-exp-period" placeholder="Dates" />' +
@@ -997,7 +1074,7 @@ $schema_data = array(
 						'<input type="text" class="dnth-cvb-input js-exp-org" placeholder="Company / Organization" />' +
 						'<textarea class="dnth-cvb-textarea js-exp-bullets" placeholder="Highlights (one per line)"></textarea>';
 					expListEl.appendChild(div);
-					bindEntryListeners(div);
+					bindEntryListeners(div, expListEl, 'js-exp-entry');
 					renderCv();
 				});
 			}
@@ -1007,32 +1084,42 @@ $schema_data = array(
 					var div = document.createElement('div');
 					div.className = 'dnth-cvb-entry js-edu-entry';
 					div.innerHTML =
+						'<button type="button" class="dnth-cvb-small-btn is-rem js-rem-entry">Remove</button>' +
 						'<div class="dnth-cvb-row-2">' +
 						'<input type="text" class="dnth-cvb-input js-edu-deg" placeholder="Degree / Qualification" />' +
 						'<input type="text" class="dnth-cvb-input js-edu-yr" placeholder="Year" />' +
 						'</div>' +
 						'<input type="text" class="dnth-cvb-input js-edu-inst" placeholder="Institution" />';
 					eduListEl.appendChild(div);
-					bindEntryListeners(div);
+					bindEntryListeners(div, eduListEl, 'js-edu-entry');
 					renderCv();
 				});
 			}
 
 			function renderCv() {
-				var fullName = (nameEl ? nameEl.value.trim() : '') || 'Your Name';
-				var roleTitle = (roleEl ? roleEl.value.trim() : '') || 'Professional Title';
+				var fullName = (nameEl && nameEl.value.trim()) || 'Your Name';
+				var roleTitle = (roleEl && roleEl.value.trim()) || 'Professional Title';
+				var accent = (accentEl && accentEl.value) || '#0284c7';
 				var contactLine = [
 					emailEl ? emailEl.value.trim() : '',
 					locEl ? locEl.value.trim() : ''
 				].filter(Boolean).join(' • ');
-				var summary = (sumEl ? sumEl.value.trim() : '');
+				var summary = (sumEl && sumEl.value.trim()) || '';
+				var projectLines = (projectsEl ? projectsEl.value : '')
+					.split(/\r?\n/)
+					.map(function(l) { return l.trim().replace(/^[-*•]+\s*/, ''); })
+					.filter(Boolean);
 				var skillsArr = (skillsEl ? skillsEl.value : '')
 					.split(',')
 					.map(function(s) { return s.trim(); })
 					.filter(Boolean);
 
+				if (pHead) pHead.style.borderBottomColor = accent;
 				if (pName) pName.textContent = fullName;
-				if (pRole) pRole.textContent = roleTitle;
+				if (pRole) {
+					pRole.textContent = roleTitle;
+					pRole.style.color = accent;
+				}
 				if (pContact) pContact.textContent = contactLine;
 				if (pSummary) pSummary.textContent = summary;
 
@@ -1089,6 +1176,15 @@ $schema_data = array(
 				});
 				if (pEdu) pEdu.innerHTML = eduHtml;
 
+				if (pProjWrap && pProj) {
+					pProjWrap.style.display = projectLines.length ? '' : 'none';
+					pProj.innerHTML = projectLines.map(function(p) { return '<li>' + esc(p) + '</li>'; }).join('');
+				}
+				if (projectLines.length) {
+					textBlocks.push('', 'PROJECTS & CERTIFICATIONS');
+					projectLines.forEach(function(p) { textBlocks.push('  • ' + p); });
+				}
+
 				if (pSkills) {
 					pSkills.innerHTML = skillsArr.map(function(sk) {
 						return '<span class="dnth-cvb-skill-tag">' + esc(sk) + '</span>';
@@ -1099,14 +1195,18 @@ $schema_data = array(
 				plainCvText = textBlocks.join('\n').replace(/\n{3,}/g, '\n\n');
 			}
 
-			[nameEl, roleEl, emailEl, locEl, sumEl, skillsEl].forEach(function(el) {
+			[nameEl, roleEl, emailEl, locEl, accentEl, sumEl, projectsEl, skillsEl].forEach(function(el) {
 				if (el) el.addEventListener('input', renderCv);
 			});
-			document.querySelectorAll('.js-exp-entry, .js-edu-entry').forEach(bindEntryListeners);
+			document.querySelectorAll('.js-exp-entry').forEach(function(el) {
+				bindEntryListeners(el, expListEl, 'js-exp-entry');
+			});
+			document.querySelectorAll('.js-edu-entry').forEach(function(el) {
+				bindEntryListeners(el, eduListEl, 'js-edu-entry');
+			});
 
 			if (printBtn) {
 				printBtn.addEventListener('click', function() {
-					bumpUsage();
 					window.print();
 				});
 			}
@@ -1114,7 +1214,6 @@ $schema_data = array(
 			if (copyBtn) {
 				copyBtn.addEventListener('click', function() {
 					if (!plainCvText) return;
-					bumpUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
@@ -1124,7 +1223,15 @@ $schema_data = array(
 						}, 1500);
 					};
 					if (navigator.clipboard && navigator.clipboard.writeText) {
-						navigator.clipboard.writeText(plainCvText).then(done).catch(function() { done(); });
+						navigator.clipboard.writeText(plainCvText).then(done).catch(function() {
+							var ta = document.createElement('textarea');
+							ta.value = plainCvText;
+							document.body.appendChild(ta);
+							ta.select();
+							try { document.execCommand('copy'); } catch (e) {}
+							document.body.removeChild(ta);
+							done();
+						});
 					} else {
 						done();
 					}
