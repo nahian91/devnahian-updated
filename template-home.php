@@ -1605,7 +1605,7 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 		</div>
 	</section>
 
-	<!-- Blog Section (Dynamic WP_Query for 3 Recent Posts) -->
+	<!-- Blog Section (3 Random Categories -> 1 Random Post Each on Every Refresh) -->
 	<section id="dnth-blog" class="dnth-section dnth-blog-section">
 		<div class="dnth-container">
 			<div class="dnth-blog-header-row">
@@ -1619,26 +1619,85 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 
 			<div class="dnth-blog-grid">
 				<?php
-				$args = array(
-					'post_type'           => 'post',
-					'post_status'         => 'publish',
-					'posts_per_page'      => 3,
-					'orderby'             => 'date',
-					'order'               => 'DESC',
-					'ignore_sticky_posts' => true,
-					'no_found_rows'       => true,
+				$selected_posts = array();
+				$picked_ids     = array();
+
+				$all_categories = get_categories(
+					array(
+						'taxonomy'   => 'category',
+						'hide_empty' => true,
+					)
 				);
 
-				$latest_posts_query = new WP_Query( $args );
+				if ( ! empty( $all_categories ) && ! is_wp_error( $all_categories ) ) {
+					shuffle( $all_categories );
 
-				if ( $latest_posts_query->have_posts() ) :
-					while ( $latest_posts_query->have_posts() ) :
-						$latest_posts_query->the_post();
-						$post_id     = get_the_ID();
-						$author_id   = get_the_author_meta( 'ID' );
-						$categories  = get_the_category( $post_id );
-						$primary_cat = ! empty( $categories ) ? $categories[0]->name : __( 'Article', 'devnahian' );
-						$cat_slug    = ! empty( $categories ) ? $categories[0]->slug : 'article';
+					foreach ( $all_categories as $cat_item ) {
+						if ( count( $selected_posts ) >= 3 ) {
+							break;
+						}
+
+						$cat_post_query = new WP_Query(
+							array(
+								'post_type'           => 'post',
+								'post_status'         => 'publish',
+								'posts_per_page'      => 1,
+								'cat'                 => (int) $cat_item->term_id,
+								'post__not_in'        => $picked_ids,
+								'orderby'             => 'rand',
+								'ignore_sticky_posts' => true,
+								'no_found_rows'       => true,
+							)
+						);
+
+						if ( $cat_post_query->have_posts() ) {
+							$cat_post_obj     = $cat_post_query->posts[0];
+							$picked_ids[]     = (int) $cat_post_obj->ID;
+							$selected_posts[] = array(
+								'post' => $cat_post_obj,
+								'cat'  => $cat_item,
+							);
+						}
+						wp_reset_postdata();
+					}
+				}
+
+				// Fallback: if fewer than 3 categories exist, fill remaining slots with random posts.
+				if ( count( $selected_posts ) < 3 ) {
+					$fallback_query = new WP_Query(
+						array(
+							'post_type'           => 'post',
+							'post_status'         => 'publish',
+							'posts_per_page'      => 3 - count( $selected_posts ),
+							'post__not_in'        => $picked_ids,
+							'orderby'             => 'rand',
+							'ignore_sticky_posts' => true,
+							'no_found_rows'       => true,
+						)
+					);
+
+					if ( $fallback_query->have_posts() ) {
+						foreach ( $fallback_query->posts as $fb_post ) {
+							$fb_cats          = get_the_category( $fb_post->ID );
+							$selected_posts[] = array(
+								'post' => $fb_post,
+								'cat'  => ! empty( $fb_cats ) ? $fb_cats[0] : null,
+							);
+						}
+					}
+					wp_reset_postdata();
+				}
+
+				if ( ! empty( $selected_posts ) ) :
+					foreach ( $selected_posts as $entry ) :
+						$post_obj = $entry['post'];
+						$cat_obj  = $entry['cat'];
+						setup_postdata( $GLOBALS['post'] =& $post_obj ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+
+						$post_id     = (int) $post_obj->ID;
+						$author_id   = (int) $post_obj->post_author;
+						$primary_cat = ( $cat_obj instanceof WP_Term ) ? $cat_obj->name : __( 'Article', 'devnahian' );
+						$cat_slug    = ( $cat_obj instanceof WP_Term ) ? $cat_obj->slug : 'article';
 						$has_thumb   = has_post_thumbnail( $post_id );
 						$palette     = devnahian_get_home_inner_palette( $cat_slug . ' ' . $primary_cat );
 						$cover_style = sprintf(
@@ -1650,12 +1709,12 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 							$palette['pill_text']
 						);
 						?>
-						<article id="post-<?php echo (int) $post_id; ?>" <?php post_class( 'dnth-blog-card' ); ?>>
-							<a href="<?php the_permalink(); ?>" class="dnth-blog-cover <?php echo ! $has_thumb ? 'has-inner-cover' : ''; ?>">
+						<article id="post-<?php echo (int) $post_id; ?>" <?php post_class( 'dnth-blog-card', $post_id ); ?>>
+							<a href="<?php echo esc_url( get_permalink( $post_id ) ); ?>" class="dnth-blog-cover <?php echo ! $has_thumb ? 'has-inner-cover' : ''; ?>">
 								<?php if ( $has_thumb ) : ?>
 									<?php echo wp_kses_post( get_the_post_thumbnail( $post_id, 'medium_large', array( 'loading' => 'lazy' ) ) ); ?>
 									<span class="dnth-blog-cat"><?php echo esc_html( $primary_cat ); ?></span>
-									<div class="dnth-blog-cover-title"><?php the_title(); ?></div>
+									<div class="dnth-blog-cover-title"><?php echo esc_html( get_the_title( $post_id ) ); ?></div>
 								<?php else : ?>
 									<div class="dnth-home-inner-cover" style="<?php echo esc_attr( $cover_style ); ?>">
 										<div class="dnth-home-inner-cover-top">
@@ -1664,9 +1723,9 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 											</span>
 											<span class="dnth-home-inner-cover-pill"><?php echo esc_html( $primary_cat ); ?></span>
 										</div>
-										<h3 class="dnth-home-inner-cover-title"><?php the_title(); ?></h3>
+										<h3 class="dnth-home-inner-cover-title"><?php echo esc_html( get_the_title( $post_id ) ); ?></h3>
 										<div class="dnth-home-inner-cover-foot">
-											<span><?php echo esc_html( get_the_author() ); ?></span>
+											<span><?php echo esc_html( get_the_author_meta( 'display_name', $author_id ) ); ?></span>
 											<span><?php echo esc_html( get_the_date( 'M j, Y', $post_id ) ); ?></span>
 										</div>
 									</div>
@@ -1675,29 +1734,28 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 							<div class="dnth-blog-body">
 								<div class="dnth-blog-meta">
 									<?php echo wp_kses_post( get_avatar( $author_id, 44 ) ); ?>
-									<span><?php echo esc_html( get_the_author() ); ?></span>
+									<span><?php echo esc_html( get_the_author_meta( 'display_name', $author_id ) ); ?></span>
 									<span>&bull;</span>
-									<span><?php echo esc_html( get_the_date() ); ?></span>
+									<span><?php echo esc_html( get_the_date( '', $post_id ) ); ?></span>
 								</div>
 								<h3 class="dnth-blog-title">
-									<a href="<?php the_permalink(); ?>"><?php the_title(); ?></a>
+									<a href="<?php echo esc_url( get_permalink( $post_id ) ); ?>"><?php echo esc_html( get_the_title( $post_id ) ); ?></a>
 								</h3>
 								<p class="dnth-blog-excerpt">
-									<?php echo esc_html( wp_trim_words( get_the_excerpt(), 20, '...' ) ); ?>
+									<?php echo esc_html( wp_trim_words( get_the_excerpt( $post_id ), 20, '...' ) ); ?>
 								</p>
-								<a href="<?php the_permalink(); ?>" class="dnth-blog-foot">
+								<a href="<?php echo esc_url( get_permalink( $post_id ) ); ?>" class="dnth-blog-foot">
 									<span><?php esc_html_e( 'Read Article', 'devnahian' ); ?></span>
 									<span>&rarr;</span>
 								</a>
 							</div>
 						</article>
 						<?php
-					endwhile;
+					endforeach;
+					wp_reset_postdata();
 				else :
 					get_template_part( 'template-parts/content', 'none' );
 				endif;
-
-				wp_reset_postdata();
 				?>
 			</div>
 		</div>
