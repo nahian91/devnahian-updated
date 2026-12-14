@@ -7,15 +7,17 @@
 
 defined( 'ABSPATH' ) || exit;
 
-$days30_rows = devnahian_get_last_30_days_comparison_rows();
+$days30_rows = function_exists( 'devnahian_get_last_30_days_comparison_rows' )
+	? devnahian_get_last_30_days_comparison_rows()
+	: array();
 $sum_30d_all = 0;
 $sum_30d_pst = 0;
 $sum_30d_pg  = 0;
 
 foreach ( $days30_rows as $d_row ) {
-	$sum_30d_all += (int) $d_row['total_views'];
-	$sum_30d_pst += (int) $d_row['post_views'];
-	$sum_30d_pg  += (int) $d_row['page_views'];
+	$sum_30d_all += (int) ( $d_row['total_views'] ?? 0 );
+	$sum_30d_pst += (int) ( $d_row['post_views'] ?? 0 );
+	$sum_30d_pg  += (int) ( $d_row['page_views'] ?? 0 );
 }
 ?>
 <div class="dnth-30d-summary">
@@ -47,12 +49,12 @@ foreach ( $days30_rows as $d_row ) {
 		<tbody>
 			<?php foreach ( $days30_rows as $d_item ) : ?>
 				<?php
-				$d_key    = (string) $d_item['date_key'];
+				$d_key    = (string) ( $d_item['date_key'] ?? '' );
 				$d_ts     = strtotime( $d_key );
 				$d_label  = false !== $d_ts ? date_i18n( get_option( 'date_format' ), $d_ts ) : $d_key;
 				$is_today = ! empty( $d_item['is_today'] );
-				$pct_val  = $d_item['pct_change'];
-				$t_diff   = (int) $d_item['total_diff'];
+				$pct_val  = $d_item['pct_change'] ?? null;
+				$t_diff   = (int) ( $d_item['total_diff'] ?? 0 );
 				$pct_cls  = $t_diff > 0 ? 'is-up' : ( $t_diff < 0 ? 'is-down' : 'is-flat' );
 				?>
 				<tr>
@@ -65,20 +67,20 @@ foreach ( $days30_rows as $d_row ) {
 					</td>
 					<td>
 						<div class="dnth-day-metric">
-							<span class="dnth-day-num"><?php echo esc_html( number_format_i18n( (int) $d_item['total_views'] ) ); ?></span>
-							<?php echo wp_kses_post( devnahian_render_day_diff_badge( (int) $d_item['total_diff'] ) ); ?>
+							<span class="dnth-day-num"><?php echo esc_html( number_format_i18n( (int) ( $d_item['total_views'] ?? 0 ) ) ); ?></span>
+							<?php echo wp_kses_post( devnahian_render_day_diff_badge( (int) ( $d_item['total_diff'] ?? 0 ) ) ); ?>
 						</div>
 					</td>
 					<td>
 						<div class="dnth-day-metric">
-							<span class="dnth-day-num"><?php echo esc_html( number_format_i18n( (int) $d_item['post_views'] ) ); ?></span>
-							<?php echo wp_kses_post( devnahian_render_day_diff_badge( (int) $d_item['post_diff'] ) ); ?>
+							<span class="dnth-day-num"><?php echo esc_html( number_format_i18n( (int) ( $d_item['post_views'] ?? 0 ) ) ); ?></span>
+							<?php echo wp_kses_post( devnahian_render_day_diff_badge( (int) ( $d_item['post_diff'] ?? 0 ) ) ); ?>
 						</div>
 					</td>
 					<td>
 						<div class="dnth-day-metric">
-							<span class="dnth-day-num"><?php echo esc_html( number_format_i18n( (int) $d_item['page_views'] ) ); ?></span>
-							<?php echo wp_kses_post( devnahian_render_day_diff_badge( (int) $d_item['page_diff'] ) ); ?>
+							<span class="dnth-day-num"><?php echo esc_html( number_format_i18n( (int) ( $d_item['page_views'] ?? 0 ) ) ); ?></span>
+							<?php echo wp_kses_post( devnahian_render_day_diff_badge( (int) ( $d_item['page_diff'] ?? 0 ) ) ); ?>
 						</div>
 					</td>
 					<td>
@@ -99,5 +101,5 @@ foreach ( $days30_rows as $d_row ) {
 		</tbody>
 	</table>
 <?php else : ?>
-	<p><?php echo esc_html( $allowed_tabs['days30']['empty'] ); ?></p>
+	<p><?php echo esc_html( $allowed_tabs['days30']['empty'] ?? __( 'No daily view data recorded yet.', 'devnahian' ) ); ?></p>
 <?php endif; ?>

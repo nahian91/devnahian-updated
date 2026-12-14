@@ -7,7 +7,9 @@
 
 defined( 'ABSPATH' ) || exit;
 
-$pages_rows = devnahian_get_page_views_rows();
+$pages_rows = function_exists( 'devnahian_get_page_views_rows' )
+	? devnahian_get_page_views_rows()
+	: array();
 ?>
 <?php if ( ! empty( $pages_rows ) ) : ?>
 	<table class="wp-list-table widefat fixed striped">
@@ -23,7 +25,9 @@ $pages_rows = devnahian_get_page_views_rows();
 			<?php foreach ( $pages_rows as $pg ) : ?>
 				<?php
 				$pg_today   = (int) ( $pg['today_views'] ?? 0 );
-				$pg_updated = '' !== (string) $pg['updated_raw']
+				$pg_edit    = (string) ( $pg['edit_url'] ?? '' );
+				$pg_view    = (string) ( $pg['view_url'] ?? '' );
+				$pg_updated = '' !== (string) ( $pg['updated_raw'] ?? '' )
 					? mysql2date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (string) $pg['updated_raw'] )
 					: __( 'N/A', 'devnahian' );
 				?>
@@ -36,20 +40,27 @@ $pages_rows = devnahian_get_page_views_rows();
 					</td>
 					<td>
 						<strong>
-							<?php if ( '' !== (string) $pg['edit_url'] ) : ?>
-								<a href="<?php echo esc_url( (string) $pg['edit_url'] ); ?>"><?php echo esc_html( (string) $pg['title'] ); ?></a>
+							<?php if ( '' !== $pg_edit ) : ?>
+								<a href="<?php echo esc_url( $pg_edit ); ?>"><?php echo esc_html( (string) ( $pg['title'] ?? '' ) ); ?></a>
 							<?php else : ?>
-								<?php echo esc_html( (string) $pg['title'] ); ?>
+								<?php echo esc_html( (string) ( $pg['title'] ?? '' ) ); ?>
 							<?php endif; ?>
 						</strong>
-						<span class="dnth-type-pill"><?php echo esc_html( (string) $pg['type_label'] ); ?></span>
+						<span class="dnth-type-pill"><?php echo esc_html( (string) ( $pg['type_label'] ?? '' ) ); ?></span>
+						<?php if ( '' !== $pg_view ) : ?>
+							<div class="row-actions">
+								<span class="view">
+									<a href="<?php echo esc_url( $pg_view ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'View Live', 'devnahian' ); ?></a>
+								</span>
+							</div>
+						<?php endif; ?>
 					</td>
-					<td><strong class="dnth-lb-views-num"><?php echo esc_html( number_format_i18n( (int) $pg['views'] ) ); ?></strong></td>
+					<td><strong class="dnth-lb-views-num"><?php echo esc_html( number_format_i18n( (int) ( $pg['views'] ?? 0 ) ) ); ?></strong></td>
 					<td><?php echo esc_html( $pg_updated ); ?></td>
 				</tr>
 			<?php endforeach; ?>
 		</tbody>
 	</table>
 <?php else : ?>
-	<p><?php echo esc_html( $allowed_tabs['pages']['empty'] ); ?></p>
+	<p><?php echo esc_html( $allowed_tabs['pages']['empty'] ?? __( 'No published pages or custom post types found.', 'devnahian' ) ); ?></p>
 <?php endif; ?>

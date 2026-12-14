@@ -19,8 +19,14 @@ $search_query = isset( $_GET['s'] ) ? trim( sanitize_text_field( wp_unslash( $_G
 $current_page = isset( $_GET['paged'] ) ? max( 1, absint( wp_unslash( $_GET['paged'] ) ) ) : 1;
 $per_page     = 20;
 
-$search_summary = $bundle['search_summary'] ?? array( 'indexed' => 0, 'crawled' => 0, 'ready' => 0, 'blocked' => 0 );
+$search_summary = $bundle['search_summary'] ?? array(
+	'indexed' => 0,
+	'crawled' => 0,
+	'ready'   => 0,
+	'blocked' => 0,
+);
 $leaderboard    = $bundle['leaderboard'] ?? array();
+$total_posts    = isset( $total_posts ) ? (int) $total_posts : (int) ( $bundle['total_posts'] ?? count( $leaderboard ) );
 
 if ( 'all' !== $idx_filter ) {
 	$leaderboard = array_values(
@@ -107,10 +113,15 @@ $last_audit_run    = (string) get_option( 'dnth_auto_index_last_run', '' );
 	<div class="dnth-lb-quick-filters">
 		<?php
 		$idx_tabs = array(
+			/* translators: %s: Total published posts count. */
 			'all'     => sprintf( __( 'All (%s)', 'devnahian' ), number_format_i18n( $total_posts ) ),
+			/* translators: %s: Indexed posts count. */
 			'indexed' => sprintf( __( 'Indexed (%s)', 'devnahian' ), number_format_i18n( (int) ( $search_summary['indexed'] ?? 0 ) ) ),
+			/* translators: %s: Crawled posts count. */
 			'crawled' => sprintf( __( 'Googlebot Crawled (%s)', 'devnahian' ), number_format_i18n( (int) ( $search_summary['crawled'] ?? 0 ) ) ),
+			/* translators: %s: Pending posts count. */
 			'ready'   => sprintf( __( 'Not Indexed Yet (%s)', 'devnahian' ), number_format_i18n( (int) ( $search_summary['ready'] ?? 0 ) ) ),
+			/* translators: %s: Blocked posts count. */
 			'blocked' => sprintf( __( 'Blocked (%s)', 'devnahian' ), number_format_i18n( (int) ( $search_summary['blocked'] ?? 0 ) ) ),
 		);
 		foreach ( $idx_tabs as $ik => $ilabel ) :
@@ -152,7 +163,13 @@ $last_audit_run    = (string) get_option( 'dnth_auto_index_last_run', '' );
 	<div style="display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;">
 		<?php if ( '' !== $last_audit_run ) : ?>
 			<span class="description">
-				<?php printf( esc_html__( 'Last auto-audit: %s', 'devnahian' ), esc_html( $last_audit_run ) ); ?>
+				<?php
+				printf(
+					/* translators: %s: Last auto-audit run timestamp. */
+					esc_html__( 'Last auto-audit: %s', 'devnahian' ),
+					esc_html( $last_audit_run )
+				);
+				?>
 			</span>
 		<?php endif; ?>
 		<a href="<?php echo esc_url( $instant_audit_url ); ?>" class="button button-secondary">
@@ -167,7 +184,7 @@ $last_audit_run    = (string) get_option( 'dnth_auto_index_last_run', '' );
 			<tr>
 				<th><?php esc_html_e( 'Post Title', 'devnahian' ); ?></th>
 				<th style="width:225px;"><?php esc_html_e( 'Automatic Index Status', 'devnahian' ); ?></th>
-				<th style="width:190px;"><?php esc_html_e( 'Auto Signals (Search / Bot)', 'devnahian' ); ?></th>
+				<th style="width:210px;"><?php esc_html_e( 'Auto Signals (Search / Bot)', 'devnahian' ); ?></th>
 				<th style="width:165px;"><?php esc_html_e( 'Live Google Preview', 'devnahian' ); ?></th>
 			</tr>
 		</thead>
@@ -177,6 +194,7 @@ $last_audit_run    = (string) get_option( 'dnth_auto_index_last_run', '' );
 				$spid       = (int) $s_row['id'];
 				$s_state    = (string) ( $s_row['index_state'] ?? 'ready' );
 				$g_hits     = (int) ( $s_row['google_hits'] ?? 0 );
+				$g_last     = (string) ( $s_row['google_visit_last'] ?? '' );
 				$bot_crawls = (int) ( $s_row['googlebot_crawls'] ?? 0 );
 				$bot_last   = (string) ( $s_row['googlebot_last'] ?? '' );
 				$edit_url   = (string) get_edit_post_link( $spid );
@@ -208,8 +226,14 @@ $last_audit_run    = (string) get_option( 'dnth_auto_index_last_run', '' );
 						<?php endif; ?>
 					</td>
 					<td>
-						<div><strong><?php echo esc_html( number_format_i18n( $g_hits ) ); ?></strong> <span class="description"><?php esc_html_e( 'Google clicks', 'devnahian' ); ?></span></div>
-						<div><strong><?php echo esc_html( number_format_i18n( $bot_crawls ) ); ?></strong> <span class="description"><?php esc_html_e( 'Googlebot hits', 'devnahian' ); ?><?php echo '' !== $bot_last ? ' (' . esc_html( $bot_last ) . ')' : ''; ?></span></div>
+						<div>
+							<strong><?php echo esc_html( number_format_i18n( $g_hits ) ); ?></strong>
+							<span class="description"><?php esc_html_e( 'Google clicks', 'devnahian' ); ?><?php echo '' !== $g_last ? ' (' . esc_html( $g_last ) . ')' : ''; ?></span>
+						</div>
+						<div>
+							<strong><?php echo esc_html( number_format_i18n( $bot_crawls ) ); ?></strong>
+							<span class="description"><?php esc_html_e( 'Googlebot hits', 'devnahian' ); ?><?php echo '' !== $bot_last ? ' (' . esc_html( $bot_last ) . ')' : ''; ?></span>
+						</div>
 					</td>
 					<td>
 						<a href="<?php echo esc_url( $google_url ); ?>" target="_blank" rel="noopener noreferrer" class="dnth-google-check-btn">
@@ -233,6 +257,7 @@ $last_audit_run    = (string) get_option( 'dnth_auto_index_last_run', '' );
 				$from_item = $offset + 1;
 				$to_item   = min( $total_lb_items, $offset + $per_page );
 				printf(
+					/* translators: 1: First item number, 2: Last item number, 3: Total items. */
 					esc_html__( 'Showing %1$s–%2$s of %3$s', 'devnahian' ),
 					esc_html( number_format_i18n( $from_item ) ),
 					esc_html( number_format_i18n( $to_item ) ),
@@ -250,5 +275,5 @@ $last_audit_run    = (string) get_option( 'dnth_auto_index_last_run', '' );
 		</div>
 	<?php endif; ?>
 <?php else : ?>
-	<p><?php echo esc_html( $allowed_tabs['search_idx']['empty'] ); ?></p>
+	<p><?php echo esc_html( $allowed_tabs['search_idx']['empty'] ?? __( 'No posts match the current auto-index filter.', 'devnahian' ) ); ?></p>
 <?php endif; ?>
