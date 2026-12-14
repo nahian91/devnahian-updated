@@ -25,9 +25,11 @@ if ( ! function_exists( 'devnahian_analytics_date_key' ) ) {
 	 * @param string $modifier Relative date offset (e.g. 'now', '-1 days', '-7 days').
 	 * @return string
 	 */
-	function devnahian_analytics_date_key( $modifier = 'now' ) {$tz = wp_timezone();
-		$dt = new DateTimeImmutable( 'now',$tz );
-		if ( 'now' !== $modifier && '' !== trim( (string) $modifier ) ) {$dt = $dt->modify( (string)$modifier );
+	function devnahian_analytics_date_key( $modifier = 'now' ) {
+		$tz = wp_timezone();
+		$dt = new DateTimeImmutable( 'now', $tz );
+		if ( 'now' !== $modifier && '' !== trim( (string) $modifier ) ) {
+			$dt = $dt->modify( (string) $modifier );
 		}
 		return $dt->format( 'Y-m-d' );
 	}
@@ -102,7 +104,9 @@ if ( ! function_exists( 'devnahian_run_auto_index_batch_audit' ) ) {
 	 * @param int $batch_size Number of posts to check per run.
 	 * @return int Number of checked posts.
 	 */
-	function devnahian_run_auto_index_batch_audit( $batch_size = 25 ) {$batch_size = max( 1, min( 100, (int) $batch_size ) );$today      = devnahian_analytics_date_key( 'now' );
+	function devnahian_run_auto_index_batch_audit( $batch_size = 25 ) {
+		$batch_size = max( 1, min( 100, (int) $batch_size ) );
+		$today      = devnahian_analytics_date_key( 'now' );
 
 		$posts = get_posts(
 			array(
@@ -133,18 +137,19 @@ if ( ! function_exists( 'devnahian_run_auto_index_batch_audit' ) ) {
 		}
 
 		$checked = 0;
-		foreach ( $posts as$pid ) {
-			$pid = absint($pid );
+		foreach ( $posts as $pid ) {
+			$pid = absint( $pid );
 			if ( $pid <= 0 ) {
 				continue;
 			}
 
-			$permalink = get_permalink($pid );
-			if ( ! is_string( $permalink ) || '' ===$permalink ) {
+			$permalink = get_permalink( $pid );
+			if ( ! is_string( $permalink ) || '' === $permalink ) {
 				continue;
 			}
 
-			$res = wp_remote_head($permalink,
+			$res = wp_remote_head(
+				$permalink,
 				array(
 					'timeout'     => 4,
 					'redirection' => 2,
@@ -156,18 +161,19 @@ if ( ! function_exists( 'devnahian_run_auto_index_batch_audit' ) ) {
 			$blocked   = 0;
 
 			if ( ! is_wp_error( $res ) ) {
-				$http_code = (int) wp_remote_retrieve_response_code($res );
-				$x_robots  = wp_remote_retrieve_header($res, 'x-robots-tag' );
+				$http_code = (int) wp_remote_retrieve_response_code( $res );
+				$x_robots  = wp_remote_retrieve_header( $res, 'x-robots-tag' );
 				if ( is_array( $x_robots ) ) {
-					$x_robots = implode( ',',$x_robots );
+					$x_robots = implode( ',', $x_robots );
 				}
-				if ( is_string( $x_robots ) && false !== stripos( $x_robots, 'noindex' ) ) {$blocked = 1;
+				if ( is_string( $x_robots ) && false !== stripos( $x_robots, 'noindex' ) ) {
+					$blocked = 1;
 				}
 			}
 
-			update_post_meta( $pid, '_dnth_auto_http_code',$http_code );
-			update_post_meta( $pid, '_dnth_auto_header_noindex',$blocked );
-			update_post_meta( $pid, '_dnth_auto_last_checked',$today );
+			update_post_meta( $pid, '_dnth_auto_http_code', $http_code );
+			update_post_meta( $pid, '_dnth_auto_header_noindex', $blocked );
+			update_post_meta( $pid, '_dnth_auto_last_checked', $today );
 			++$checked;
 		}
 
@@ -187,7 +193,7 @@ if ( ! function_exists( 'devnahian_handle_instant_auto_index_run' ) ) {
 		if ( ! is_admin() || ! current_user_can( 'edit_posts' ) ) {
 			return;
 		}
-		if ( ! isset( $_GET['page'], $_GET['dnth_run_auto_check'],$_GET['_wpnonce'] ) ) {
+		if ( ! isset( $_GET['page'], $_GET['dnth_run_auto_check'], $_GET['_wpnonce'] ) ) {
 			return;
 		}
 		if ( 'devnahian-post-analytics' !== sanitize_key( wp_unslash( $_GET['page'] ) ) ) {
@@ -236,15 +242,15 @@ if ( ! function_exists( 'devnahian_get_tracked_page_and_cpt_types' ) ) {
 		);
 
 		$filtered = array();
-		foreach ( $types as$pt ) {
-			$pt_clean = sanitize_key( (string)$pt );
-			if ( in_array( $pt_clean,$excluded_exact, true ) ) {
+		foreach ( $types as $pt ) {
+			$pt_clean = sanitize_key( (string) $pt );
+			if ( in_array( $pt_clean, $excluded_exact, true ) ) {
 				continue;
 			}
 			if ( false !== strpos( $pt_clean, 'lesson' ) ) {
 				continue;
 			}
-			$filtered[] =$pt_clean;
+			$filtered[] = $pt_clean;
 		}
 
 		return $filtered;
@@ -281,7 +287,7 @@ add_action( 'rest_api_init', 'devnahian_register_analytics_rest_route' );
 
 if ( ! function_exists( 'devnahian_enqueue_accurate_view_tracker' ) ) {
 	/**
-	 * Enqueue tiny non-blocking JS tracker on singular posts, pages, and tracked CPTs.
+	 * Enqueue tiny non-blocking JS tracker on singular posts (5s active view required), pages, and tracked CPTs.
 	 */
 	function devnahian_enqueue_accurate_view_tracker() {
 		if ( is_admin() || is_preview() || current_user_can( 'edit_posts' ) ) {
@@ -317,66 +323,101 @@ if ( ! function_exists( 'devnahian_enqueue_accurate_view_tracker' ) ) {
 					var last = parseInt(localStorage.getItem(key) || "0", 10);
 					if (last && (now - last) < 1800000) {
 						shouldCountView = false;
-					} else {
-						localStorage.setItem(key, String(now));
 					}
 				} catch(e) {}
 
-				if (shouldCountView) {
-					setTimeout(function(){
-						fetch(%s, {
-							method: "POST",
-							headers: { "Content-Type": "application/json" },
-							body: JSON.stringify({ post_id: pid, referrer: ref }),
-							keepalive: true
-						}).catch(function(){});
-					}, 1200);
+				function sendViewHit() {
+					if (!shouldCountView) return;
+					shouldCountView = false;
+					try { localStorage.setItem(key, String(Date.now())); } catch(e) {}
+					fetch(%s, {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({ post_id: pid, referrer: ref }),
+						keepalive: true
+					}).catch(function(){});
 				}
 
-				if (isPost) {
-					var activeMs = 0;
-					var lastVisibleStart = (document.visibilityState === "visible") ? Date.now() : 0;
-					var sent = false;
+				if (!isPost) {
+					setTimeout(sendViewHit, 1200);
+					return;
+				}
 
-					document.addEventListener("visibilitychange", function(){
+				// For blog posts: require 5 seconds of active visible time before counting a view.
+				var activeMs = 0;
+				var lastVisibleStart = (document.visibilityState === "visible") ? Date.now() : 0;
+				var viewTimer = null;
+				var sentDuration = false;
+
+				function startViewTimer() {
+					if (!shouldCountView || viewTimer) return;
+					var remaining = 5000 - activeMs;
+					if (remaining <= 0) {
+						sendViewHit();
+						return;
+					}
+					viewTimer = setTimeout(function(){
+						viewTimer = null;
 						if (document.visibilityState === "visible") {
-							lastVisibleStart = Date.now();
-						} else {
-							if (lastVisibleStart) {
-								activeMs += (Date.now() - lastVisibleStart);
-								lastVisibleStart = 0;
-							}
-							flushDuration();
+							sendViewHit();
 						}
-					});
+					}, remaining);
+				}
 
-					function flushDuration() {
-						if (sent) return;
+				function stopViewTimer() {
+					if (viewTimer) {
+						clearTimeout(viewTimer);
+						viewTimer = null;
+					}
+				}
+
+				if (lastVisibleStart) {
+					startViewTimer();
+				}
+
+				document.addEventListener("visibilitychange", function(){
+					if (document.visibilityState === "visible") {
+						lastVisibleStart = Date.now();
+						startViewTimer();
+					} else {
 						if (lastVisibleStart) {
 							activeMs += (Date.now() - lastVisibleStart);
 							lastVisibleStart = 0;
 						}
-						var sec = Math.round(activeMs / 1000);
-						if (sec < 5) return;
-						if (sec > 1200) sec = 1200;
-						sent = true;
-
-						var payload = JSON.stringify({ post_id: pid, duration: sec });
-						if (navigator.sendBeacon) {
-							var blob = new Blob([payload], { type: "application/json" });
-							navigator.sendBeacon(%s, blob);
-						} else {
-							fetch(%s, {
-								method: "POST",
-								headers: { "Content-Type": "application/json" },
-								body: payload,
-								keepalive: true
-							}).catch(function(){});
-						}
+						stopViewTimer();
+						flushDuration();
 					}
+				});
 
-					window.addEventListener("pagehide", flushDuration);
+				function flushDuration() {
+					if (sentDuration) return;
+					if (lastVisibleStart) {
+						activeMs += (Date.now() - lastVisibleStart);
+						lastVisibleStart = 0;
+					}
+					var sec = Math.round(activeMs / 1000);
+					if (sec < 5) return;
+					if (sec > 1200) sec = 1200;
+					sentDuration = true;
+
+					var payload = JSON.stringify({ post_id: pid, duration: sec });
+					if (navigator.sendBeacon) {
+						var blob = new Blob([payload], { type: "application/json" });
+						navigator.sendBeacon(%s, blob);
+					} else {
+						fetch(%s, {
+							method: "POST",
+							headers: { "Content-Type": "application/json" },
+							body: payload,
+							keepalive: true
+						}).catch(function(){});
+					}
 				}
+
+				window.addEventListener("pagehide", function(){
+					stopViewTimer();
+					flushDuration();
+				});
 			})();',
 			$obj_id,
 			$is_single_post,
@@ -385,7 +426,7 @@ if ( ! function_exists( 'devnahian_enqueue_accurate_view_tracker' ) ) {
 			wp_json_encode( $duration_endpoint )
 		);
 
-		wp_register_script( 'dnth-accurate-tracker', '', array(), '1.3.0', true );
+		wp_register_script( 'dnth-accurate-tracker', '', array(), '1.5.0', true );
 		wp_enqueue_script( 'dnth-accurate-tracker' );
 		wp_add_inline_script( 'dnth-accurate-tracker', $script );
 	}
