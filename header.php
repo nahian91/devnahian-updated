@@ -19,14 +19,174 @@ $contact_phone = '+880 1686-195607';
 $contact_wa    = 'https://wa.me/8801686195607';
 $wporg_url     = 'https://profiles.wordpress.org/nahian91/';
 $fonts_url     = 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
+
+/**
+ * Dynamic SEO Variables (Without SEO Plugins)
+ */
+$site_name       = get_bloginfo( 'name' );
+$default_desc    = get_bloginfo( 'description' ) ? get_bloginfo( 'description' ) : 'Abdullah Nahian - WordPress Full-Stack Developer specializing in custom WordPress plugins, themes, Gutenberg blocks, WooCommerce stores, and web apps.';
+$seo_title       = wp_get_document_title();
+$seo_description = $default_desc;
+$seo_url         = home_url( '/' );
+$seo_image       = $brand_img_url;
+$og_type         = 'website';
+$robots_meta     = 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+$is_virtual_plg  = ( '' !== trim( (string) get_query_var( 'dnth_wporg_plugin_slug' ) ) );
+
+if ( is_front_page() ) {
+	$seo_url = home_url( '/' );
+} elseif ( is_home() ) {
+	$blog_page_id = (int) get_option( 'page_for_posts' );
+	$paged_num    = max( 1, (int) get_query_var( 'paged' ) );
+	$base_blog    = $blog_page_id > 0 ? get_permalink( $blog_page_id ) : home_url( '/' );
+	$seo_url      = $paged_num > 1 ? get_pagenum_link( $paged_num ) : $base_blog;
+	if ( $blog_page_id > 0 && has_excerpt( $blog_page_id ) ) {
+		$seo_description = wp_strip_all_tags( get_the_excerpt( $blog_page_id ) );
+	} else {
+		$seo_description = 'Practical WordPress guides, custom plugin development tutorials, Gutenberg blocks, and full-stack web tips by Abdullah Nahian.';
+	}
+} elseif ( is_singular() ) {
+	global $post;
+	$seo_url = get_permalink( $post->ID );
+	$og_type = is_singular( 'post' ) ? 'article' : 'website';
+
+	if ( has_excerpt( $post->ID ) ) {
+		$seo_description = wp_strip_all_tags( get_the_excerpt( $post->ID ) );
+	} else {
+		$seo_description = wp_trim_words( wp_strip_all_tags( strip_shortcodes( $post->post_content ) ), 28, '...' );
+	}
+
+	if ( has_post_thumbnail( $post->ID ) ) {
+		$thumb_url = get_the_post_thumbnail_url( $post->ID, 'large' );
+		if ( $thumb_url ) {
+			$seo_image = $thumb_url;
+		}
+	}
+} elseif ( is_category() || is_tag() || is_tax() ) {
+	$term      = get_queried_object();
+	$paged_num = max( 1, (int) get_query_var( 'paged' ) );
+	$term_link = get_term_link( $term );
+	if ( ! is_wp_error( $term_link ) ) {
+		$seo_url = $paged_num > 1 ? get_pagenum_link( $paged_num ) : $term_link;
+	}
+	if ( ! empty( $term->description ) ) {
+		$seo_description = wp_trim_words( wp_strip_all_tags( $term->description ), 28, '...' );
+	}
+} elseif ( is_author() ) {
+	$author_obj = get_queried_object();
+	if ( $author_obj instanceof WP_User ) {
+		$paged_num = max( 1, (int) get_query_var( 'paged' ) );
+		$seo_url   = $paged_num > 1 ? get_pagenum_link( $paged_num ) : get_author_posts_url( $author_obj->ID );
+		$bio_text  = (string) get_user_meta( $author_obj->ID, 'description', true );
+		if ( '' !== trim( $bio_text ) ) {
+			$seo_description = wp_trim_words( wp_strip_all_tags( $bio_text ), 28, '...' );
+		}
+	}
+} elseif ( is_search() ) {
+	$seo_url     = get_search_link();
+	$robots_meta = 'noindex, follow';
+} elseif ( is_404() && ! $is_virtual_plg ) {
+	$robots_meta = 'noindex, nofollow';
+}
+
+// Fallback if description is still empty
+if ( empty( trim( $seo_description ) ) ) {
+	$seo_description = $default_desc;
+}
 ?>
 <!doctype html>
 <html <?php language_attributes(); ?> data-dnth-theme="light">
 <head>
 	<meta charset="<?php bloginfo( 'charset' ); ?>">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-	<meta name="google-adsense-account" content="ca-pub-5810116187271532">
+	<meta http-equiv="X-UA-Compatible" content="IE=edge">
 	<link rel="profile" href="https://gmpg.org/xfn/11">
+
+	<?php if ( ! $is_virtual_plg ) : ?>
+		<!-- Primary SEO Meta Tags -->
+		<meta name="description" content="<?php echo esc_attr( $seo_description ); ?>">
+		<meta name="author" content="Abdullah Nahian">
+		<meta name="robots" content="<?php echo esc_attr( $robots_meta ); ?>">
+		<meta name="theme-color" content="#0f172a">
+		<?php if ( ! is_404() && ! is_wp_error( $seo_url ) ) : ?>
+			<link rel="canonical" href="<?php echo esc_url( $seo_url ); ?>">
+		<?php endif; ?>
+
+		<!-- Open Graph / Facebook / LinkedIn -->
+		<meta property="og:locale" content="<?php echo esc_attr( get_locale() ); ?>">
+		<meta property="og:type" content="<?php echo esc_attr( $og_type ); ?>">
+		<meta property="og:title" content="<?php echo esc_attr( $seo_title ); ?>">
+		<meta property="og:description" content="<?php echo esc_attr( $seo_description ); ?>">
+		<?php if ( ! is_404() && ! is_wp_error( $seo_url ) ) : ?>
+			<meta property="og:url" content="<?php echo esc_url( $seo_url ); ?>">
+		<?php endif; ?>
+		<meta property="og:site_name" content="<?php echo esc_attr( $site_name ); ?>">
+		<meta property="og:image" content="<?php echo esc_url( $seo_image ); ?>">
+		<meta property="og:image:alt" content="<?php echo esc_attr( $seo_title ); ?>">
+		<?php if ( is_singular( 'post' ) ) : ?>
+			<meta property="article:published_time" content="<?php echo esc_attr( get_the_date( 'c' ) ); ?>">
+			<meta property="article:modified_time" content="<?php echo esc_attr( get_the_modified_date( 'c' ) ); ?>">
+			<meta property="article:author" content="https://www.facebook.com/nahian01/">
+		<?php endif; ?>
+
+		<!-- Twitter Card -->
+		<meta name="twitter:card" content="summary_large_image">
+		<meta name="twitter:title" content="<?php echo esc_attr( $seo_title ); ?>">
+		<meta name="twitter:description" content="<?php echo esc_attr( $seo_description ); ?>">
+		<meta name="twitter:image" content="<?php echo esc_url( $seo_image ); ?>">
+	<?php endif; ?>
+
+	<!-- Sitewide Person & WebSite Structured Data (Front Page Only; Individual Templates Output Their Own Specific Schemas) -->
+	<?php if ( is_front_page() ) : ?>
+		<script type="application/ld+json">
+		{
+			"@context": "https://schema.org",
+			"@graph": [
+				{
+					"@type": "WebSite",
+					"@id": "<?php echo esc_url( home_url( '/#website' ) ); ?>",
+					"url": "<?php echo esc_url( home_url( '/' ) ); ?>",
+					"name": <?php echo wp_json_encode( $site_name ); ?>,
+					"description": <?php echo wp_json_encode( $default_desc ); ?>,
+					"publisher": {
+						"@id": "<?php echo esc_url( home_url( '/#person' ) ); ?>"
+					},
+					"potentialAction": {
+						"@type": "SearchAction",
+						"target": {
+							"@type": "EntryPoint",
+							"urlTemplate": "<?php echo esc_url( home_url( '/?s={search_term_string}' ) ); ?>"
+						},
+						"query-input": "required name=search_term_string"
+					}
+				},
+				{
+					"@type": "Person",
+					"@id": "<?php echo esc_url( home_url( '/#person' ) ); ?>",
+					"name": "Abdullah Nahian",
+					"jobTitle": "WordPress Full-Stack Developer",
+					"url": "<?php echo esc_url( home_url( '/' ) ); ?>",
+					"image": "<?php echo esc_url( $brand_img_url ); ?>",
+					"email": "mailto:<?php echo esc_attr( $contact_email ); ?>",
+					"telephone": "<?php echo esc_attr( $contact_phone ); ?>",
+					"address": {
+						"@type": "PostalAddress",
+						"addressLocality": "Sylhet",
+						"addressCountry": "BD"
+					},
+					"sameAs": [
+						"https://www.facebook.com/nahian01/",
+						"https://www.linkedin.com/in/nahian91/",
+						"https://www.youtube.com/@CodewithAbdullahNahian",
+						"<?php echo esc_url( $wporg_url ); ?>"
+					]
+				}
+			]
+		}
+		</script>
+	<?php endif; ?>
+
+	<meta name="google-adsense-account" content="ca-pub-5810116187271532">
 
 	<!-- Google Fonts -->
 	<link rel="preconnect" href="https://fonts.googleapis.com">
@@ -114,7 +274,7 @@ $fonts_url     = 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@5
 		<div class="dnth-container dnth-header-inner">
 			<a href="<?php echo esc_url( home_url( '/' ) ); ?>" class="dnth-brand" rel="home">
 				<span class="dnth-brand-logo">
-					<img src="<?php echo esc_url( $brand_img_url ); ?>" width="44" height="44" decoding="async" alt="<?php esc_attr_e( 'Abdullah Nahian', 'devnahian' ); ?>">
+					<img src="<?php echo esc_url( $brand_img_url ); ?>" width="44" height="44" fetchpriority="high" decoding="async" alt="<?php esc_attr_e( 'Abdullah Nahian', 'devnahian' ); ?>">
 				</span>
 				<span class="dnth-brand-text">
 					<strong><?php esc_html_e( 'Abdullah Nahian', 'devnahian' ); ?></strong>

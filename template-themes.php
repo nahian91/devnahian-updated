@@ -26,10 +26,10 @@ if ( ! function_exists( 'devnahian_get_cover_title' ) ) {
 
 if ( ! function_exists( 'devnahian_seed_theme_html_wp_terms' ) ) {
 	/**
-	 * Ensure 'html' and 'wordpress' terms exist in theme_category.
+	 * Ensure 'html' and 'wordpress' terms exist in theme_category (cached check).
 	 */
 	function devnahian_seed_theme_html_wp_terms() {
-		if ( ! taxonomy_exists( 'theme_category' ) ) {
+		if ( ! taxonomy_exists( 'theme_category' ) || get_transient( 'dnth_theme_terms_seeded' ) ) {
 			return;
 		}
 
@@ -43,6 +43,8 @@ if ( ! function_exists( 'devnahian_seed_theme_html_wp_terms' ) ) {
 				wp_insert_term( $label, 'theme_category', array( 'slug' => $slug ) );
 			}
 		}
+
+		set_transient( 'dnth_theme_terms_seeded', 1, DAY_IN_SECONDS );
 	}
 }
 devnahian_seed_theme_html_wp_terms();
@@ -208,6 +210,7 @@ if ( ! function_exists( 'devnahian_enqueue_themes_cover_styles' ) ) {
 			.dnth-theme-cover-heading {
 				position: relative;
 				z-index: 1;
+				display: block;
 				margin: 0;
 				font-size: 19.5px;
 				font-weight: 800;
@@ -258,8 +261,13 @@ add_action( 'wp_enqueue_scripts', 'devnahian_enqueue_themes_cover_styles', 32 );
 get_header();
 
 // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public category filter query parameter.
-$selected_cat = isset( $_GET['theme_cat'] ) ? sanitize_title( wp_unslash( $_GET['theme_cat'] ) ) : '';
-$page_url     = get_permalink();
+$selected_cat    = isset( $_GET['theme_cat'] ) ? sanitize_title( wp_unslash( $_GET['theme_cat'] ) ) : '';
+$current_page_id = (int) get_queried_object_id();
+$page_url        = get_permalink( $current_page_id );
+if ( ! is_string( $page_url ) || '' === $page_url ) {
+	$page_url = home_url( '/themes/' );
+}
+$page_title_text = get_the_title( $current_page_id ) ?: __( 'Themes', 'devnahian' );
 
 $filter_items = array(
 	''          => __( 'All Themes', 'devnahian' ),
@@ -284,7 +292,7 @@ if ( ! empty( $extra_terms ) && ! is_wp_error( $extra_terms ) ) {
 
 <main id="primary" class="site-main">
 
-	<section class="dnth-projects-hero" aria-label="<?php esc_attr_e( 'Themes page header and breadcrumb', 'devnahian' ); ?>">
+	<section class="dnth-projects-hero" aria-labelledby="dnth-themes-page-title">
 		<div class="dnth-container dnth-projects-hero-inner">
 			<nav class="dnth-breadcrumb" aria-label="<?php esc_attr_e( 'Breadcrumb', 'devnahian' ); ?>">
 				<a href="<?php echo esc_url( home_url( '/' ) ); ?>">
@@ -292,26 +300,26 @@ if ( ! empty( $extra_terms ) && ! is_wp_error( $extra_terms ) ) {
 					<span><?php esc_html_e( 'Home', 'devnahian' ); ?></span>
 				</a>
 				<span class="dnth-breadcrumb-sep" aria-hidden="true">/</span>
-				<span class="dnth-breadcrumb-current"><?php the_title(); ?></span>
+				<span class="dnth-breadcrumb-current" aria-current="page"><?php the_title(); ?></span>
 			</nav>
-			<h1><?php the_title(); ?></h1>
+			<h1 id="dnth-themes-page-title"><?php the_title(); ?></h1>
 			<p><?php esc_html_e( 'Explore responsive HTML templates and custom WordPress themes built for speed and clean structure.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
-	<section class="dnth-projects-section">
+	<section class="dnth-projects-section" aria-label="<?php esc_attr_e( 'Themes Directory', 'devnahian' ); ?>">
 		<div class="dnth-container">
-			<div class="dnth-theme-filter-bar" aria-label="<?php esc_attr_e( 'Filter themes by category', 'devnahian' ); ?>">
+			<nav class="dnth-theme-filter-bar" aria-label="<?php esc_attr_e( 'Filter themes by category', 'devnahian' ); ?>">
 				<?php foreach ( $filter_items as $f_slug => $f_label ) : ?>
 					<?php
 					$f_link   = '' === $f_slug ? $page_url : add_query_arg( 'theme_cat', $f_slug, $page_url );
 					$f_active = ( $selected_cat === $f_slug );
 					?>
-					<a href="<?php echo esc_url( $f_link ); ?>" class="dnth-theme-filter-link <?php echo $f_active ? 'is-active' : ''; ?>">
+					<a href="<?php echo esc_url( $f_link ); ?>" class="dnth-theme-filter-link <?php echo $f_active ? 'is-active' : ''; ?>" <?php echo $f_active ? 'aria-current="page"' : ''; ?>>
 						<?php echo esc_html( $f_label ); ?>
 					</a>
 				<?php endforeach; ?>
-			</div>
+			</nav>
 
 			<?php
 			$query_args = array(
@@ -334,15 +342,19 @@ if ( ! empty( $extra_terms ) && ! is_wp_error( $extra_terms ) ) {
 				);
 			}
 
-			$themes_query = new WP_Query( $query_args );
+			$themes_query     = new WP_Query( $query_args );
+			$schema_item_list = array();
 
 			if ( $themes_query->have_posts() ) :
+				$position_idx = 0;
 				?>
 				<div class="dnth-projects-grid">
 					<?php
 					while ( $themes_query->have_posts() ) :
 						$themes_query->the_post();
+						$position_idx++;
 						$theme_id    = get_the_ID();
+						$theme_title = get_the_title( $theme_id );
 						$details_url = get_permalink( $theme_id );
 						$cover_title = devnahian_get_cover_title( $theme_id, '_theme_cover_title' );
 						$description = (string) get_post_meta( $theme_id, '_theme_description', true );
@@ -360,6 +372,33 @@ if ( ! empty( $extra_terms ) && ! is_wp_error( $extra_terms ) ) {
 							$cat_label  = (string) $first_term->name;
 							$cat_slug   = strtolower( (string) $first_term->slug );
 						}
+
+						$theme_schema_node = array(
+							'@type'               => 'SoftwareApplication',
+							'name'                => wp_strip_all_tags( $theme_title ),
+							'description'         => wp_strip_all_tags( '' !== trim( $description ) ? $description : get_the_excerpt( $theme_id ) ),
+							'url'                 => $details_url,
+							'applicationCategory' => 'Web Theme / Template',
+							'operatingSystem'     => 'html' === $cat_slug ? 'Web Browser' : 'WordPress',
+							'author'              => array(
+								'@type' => 'Person',
+								'name'  => 'Abdullah Nahian',
+								'url'   => home_url( '/' ),
+							),
+						);
+
+						if ( '' !== trim( $version ) ) {
+							$theme_schema_node['softwareVersion'] = trim( $version );
+						}
+						if ( '' !== trim( $demo_url ) ) {
+							$theme_schema_node['sameAs'] = esc_url_raw( $demo_url );
+						}
+
+						$schema_item_list[] = array(
+							'@type'    => 'ListItem',
+							'position' => $position_idx,
+							'item'     => $theme_schema_node,
+						);
 
 						$primary_tech = '';
 						if ( is_array( $tech_stack ) && ! empty( $tech_stack ) ) {
@@ -384,7 +423,7 @@ if ( ! empty( $extra_terms ) && ! is_wp_error( $extra_terms ) ) {
 						?>
 						<article id="post-<?php echo (int) $theme_id; ?>" <?php post_class( 'dnth-project-card' ); ?>>
 							<div class="dnth-project-cover">
-								<a href="<?php echo esc_url( $details_url ); ?>">
+								<a href="<?php echo esc_url( $details_url ); ?>" aria-label="<?php echo esc_attr( $theme_title ); ?>">
 									<?php if ( has_post_thumbnail( $theme_id ) ) : ?>
 										<?php
 										echo wp_kses_post(
@@ -392,8 +431,9 @@ if ( ! empty( $extra_terms ) && ! is_wp_error( $extra_terms ) ) {
 												$theme_id,
 												'medium_large',
 												array(
-													'loading' => 'lazy',
-													'alt'     => $cover_title,
+													'loading'  => 'lazy',
+													'decoding' => 'async',
+													'alt'      => $cover_title,
 												)
 											)
 										);
@@ -406,7 +446,7 @@ if ( ! empty( $extra_terms ) && ! is_wp_error( $extra_terms ) ) {
 												</span>
 												<span class="dnth-theme-cover-pill"><?php echo esc_html( $pill_text ); ?></span>
 											</div>
-											<h3 class="dnth-theme-cover-heading"><?php echo esc_html( $cover_title ); ?></h3>
+											<span class="dnth-theme-cover-heading"><?php echo esc_html( $cover_title ); ?></span>
 											<div class="dnth-theme-cover-foot">
 												<span><?php echo esc_html( $cat_label ); ?></span>
 												<span><?php echo esc_html( '' !== trim( $version ) ? $version : ( '' !== trim( $wp_version ) ? $wp_version : get_the_date( 'Y', $theme_id ) ) ); ?></span>
@@ -475,9 +515,52 @@ if ( ! empty( $extra_terms ) && ! is_wp_error( $extra_terms ) ) {
 				get_template_part( 'template-parts/content', 'none' );
 			endif;
 			wp_reset_postdata();
+
+			$themes_schema = array(
+				'@context' => 'https://schema.org',
+				'@graph'   => array(
+					array(
+						'@type'       => 'CollectionPage',
+						'@id'         => $page_url . '#webpage',
+						'name'        => wp_strip_all_tags( $page_title_text ),
+						'url'         => $page_url,
+						'description' => __( 'Responsive HTML templates and custom WordPress themes built for speed and clean structure by Abdullah Nahian.', 'devnahian' ),
+						'inLanguage'  => get_bloginfo( 'language' ),
+					),
+					array(
+						'@type'           => 'BreadcrumbList',
+						'@id'             => $page_url . '#breadcrumb',
+						'itemListElement' => array(
+							array(
+								'@type'    => 'ListItem',
+								'position' => 1,
+								'name'     => __( 'Home', 'devnahian' ),
+								'item'     => home_url( '/' ),
+							),
+							array(
+								'@type'    => 'ListItem',
+								'position' => 2,
+								'name'     => wp_strip_all_tags( $page_title_text ),
+								'item'     => $page_url,
+							),
+						),
+					),
+				),
+			);
+
+			if ( ! empty( $schema_item_list ) ) {
+				$themes_schema['@graph'][] = array(
+					'@type'           => 'ItemList',
+					'@id'             => $page_url . '#itemlist',
+					'numberOfItems'   => count( $schema_item_list ),
+					'itemListElement' => $schema_item_list,
+				);
+			}
 			?>
 		</div>
 	</section>
+
+	<script type="application/ld+json"><?php echo wp_json_encode( $themes_schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ); ?></script>
 
 </main><!-- #main -->
 

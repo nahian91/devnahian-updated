@@ -389,6 +389,7 @@ if ( ! function_exists( 'devnahian_enqueue_projects_cover_styles' ) ) {
 			.dnth-project-cover-heading {
 				position: relative;
 				z-index: 1;
+				display: block;
 				margin: 0;
 				font-size: 19.5px;
 				font-weight: 800;
@@ -499,11 +500,18 @@ if ( ! function_exists( 'devnahian_enqueue_projects_cover_styles' ) ) {
 add_action( 'wp_enqueue_scripts', 'devnahian_enqueue_projects_cover_styles', 30 );
 
 get_header();
+
+$current_projects_id = (int) get_queried_object_id();
+$projects_page_title = get_the_title( $current_projects_id ) ?: __( 'Projects', 'devnahian' );
+$projects_page_url   = get_permalink( $current_projects_id );
+if ( ! is_string( $projects_page_url ) || '' === $projects_page_url ) {
+	$projects_page_url = home_url( '/projects/' );
+}
 ?>
 
 <main id="primary" class="site-main">
 
-	<section class="dnth-projects-hero" aria-label="<?php esc_attr_e( 'Projects page header and breadcrumb', 'devnahian' ); ?>">
+	<section class="dnth-projects-hero" aria-labelledby="dnth-projects-page-title">
 		<div class="dnth-container dnth-projects-hero-inner">
 			<nav class="dnth-breadcrumb" aria-label="<?php esc_attr_e( 'Breadcrumb', 'devnahian' ); ?>">
 				<a href="<?php echo esc_url( home_url( '/' ) ); ?>">
@@ -511,14 +519,14 @@ get_header();
 					<span><?php esc_html_e( 'Home', 'devnahian' ); ?></span>
 				</a>
 				<span class="dnth-breadcrumb-sep" aria-hidden="true">/</span>
-				<span class="dnth-breadcrumb-current"><?php esc_html_e( 'Projects', 'devnahian' ); ?></span>
+				<span class="dnth-breadcrumb-current" aria-current="page"><?php esc_html_e( 'Projects', 'devnahian' ); ?></span>
 			</nav>
-			<h1><?php the_title(); ?></h1>
+			<h1 id="dnth-projects-page-title"><?php the_title(); ?></h1>
 			<p><?php esc_html_e( 'A showcase of custom WordPress themes, plugins, WooCommerce stores, and client web applications.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
-	<section class="dnth-projects-section">
+	<section class="dnth-projects-section" aria-label="<?php esc_attr_e( 'Projects Portfolio', 'devnahian' ); ?>">
 		<div class="dnth-container">
 			<?php
 			$categories = get_terms(
@@ -531,20 +539,24 @@ get_header();
 			$args = array(
 				'post_type'           => 'projects',
 				'post_status'         => 'publish',
-				'posts_per_page'      => 24,
+				'posts_per_page'      => 50,
 				'ignore_sticky_posts' => true,
 				'no_found_rows'       => true,
-				'orderby'             => 'rand',
+				'orderby'             => array(
+					'menu_order' => 'ASC',
+					'date'       => 'DESC',
+				),
 			);
 
-			$projects_query = new WP_Query( $args );
+			$projects_query    = new WP_Query( $args );
+			$schema_item_list  = array();
 
 			if ( $projects_query->have_posts() ) :
 				$total_found = (int) $projects_query->post_count;
 				?>
 				<?php if ( ! is_wp_error( $categories ) && ! empty( $categories ) ) : ?>
-					<div class="dnth-project-tabs" role="tablist" aria-label="<?php esc_attr_e( 'Filter projects by category', 'devnahian' ); ?>">
-						<button type="button" class="dnth-project-tab-btn is-active" data-filter="all" aria-selected="true">
+					<div class="dnth-project-tabs" role="group" aria-label="<?php esc_attr_e( 'Filter projects by category', 'devnahian' ); ?>">
+						<button type="button" class="dnth-project-tab-btn is-active" data-filter="all" aria-pressed="true">
 							<span><?php esc_html_e( 'All Projects', 'devnahian' ); ?></span>
 							<span class="dnth-project-tab-count"><?php echo esc_html( number_format_i18n( $total_found ) ); ?></span>
 						</button>
@@ -553,7 +565,7 @@ get_header();
 								type="button"
 								class="dnth-project-tab-btn"
 								data-filter="<?php echo esc_attr( $cat_term->slug ); ?>"
-								aria-selected="false"
+								aria-pressed="false"
 							>
 								<span><?php echo esc_html( $cat_term->name ); ?></span>
 								<span class="dnth-project-tab-count"><?php echo esc_html( number_format_i18n( (int) $cat_term->count ) ); ?></span>
@@ -564,8 +576,10 @@ get_header();
 
 				<div class="dnth-projects-grid" id="dnth-projects-grid">
 					<?php
+					$position_idx = 0;
 					while ( $projects_query->have_posts() ) :
 						$projects_query->the_post();
+						$position_idx++;
 						$project_id    = get_the_ID();
 						$project_title = get_the_title( $project_id );
 						$details_url   = get_permalink( $project_id );
@@ -597,6 +611,22 @@ get_header();
 							$short_desc = trim( (string) get_post_meta( $project_id, '_project_description', true ) );
 						}
 
+						$schema_item_list[] = array(
+							'@type'    => 'ListItem',
+							'position' => $position_idx,
+							'item'     => array(
+								'@type'       => 'CreativeWork',
+								'name'        => wp_strip_all_tags( $project_title ),
+								'description' => wp_strip_all_tags( '' !== $short_desc ? $short_desc : get_the_excerpt( $project_id ) ),
+								'url'         => $details_url,
+								'creator'     => array(
+									'@type' => 'Person',
+									'name'  => 'Abdullah Nahian',
+									'url'   => home_url( '/' ),
+								),
+							),
+						);
+
 						$raw_svg   = (string) get_post_meta( $project_id, '_project_svg_code', true );
 						$clean_svg = devnahian_sanitize_project_svg( $raw_svg );
 						$version   = trim( (string) get_post_meta( $project_id, '_project_version', true ) );
@@ -618,7 +648,7 @@ get_header();
 						>
 							<!-- 1. Thumbnail -->
 							<div class="dnth-project-cover">
-								<a href="<?php echo esc_url( $details_url ); ?>">
+								<a href="<?php echo esc_url( $details_url ); ?>" aria-label="<?php echo esc_attr( $project_title ); ?>">
 									<?php if ( '' !== $clean_svg ) : ?>
 										<div class="dnth-project-svg-wrap" role="img" aria-label="<?php echo esc_attr( $project_title ); ?>">
 											<?php echo $clean_svg; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
@@ -630,8 +660,9 @@ get_header();
 												$project_id,
 												'medium_large',
 												array(
-													'loading' => 'lazy',
-													'alt'     => $project_title,
+													'loading'  => 'lazy',
+													'decoding' => 'async',
+													'alt'      => $project_title,
 												)
 											)
 										);
@@ -647,7 +678,7 @@ get_header();
 												</span>
 												<span class="dnth-project-cover-pill"><?php echo esc_html( $badge_label ); ?></span>
 											</div>
-											<h3 class="dnth-project-cover-heading"><?php echo esc_html( $project_title ); ?></h3>
+											<span class="dnth-project-cover-heading"><?php echo esc_html( $project_title ); ?></span>
 											<div class="dnth-project-cover-foot">
 												<span><?php esc_html_e( 'Case Study', 'devnahian' ); ?></span>
 												<span><?php echo esc_html( '' !== $version ? $version : get_the_date( 'Y', $project_id ) ); ?></span>
@@ -695,32 +726,49 @@ get_header();
 					const cards = document.querySelectorAll('#dnth-projects-grid .dnth-project-card');
 					if (!tabs.length || !cards.length) return;
 
+					function applyCategoryFilter(filter) {
+						let matchedAny = false;
+						tabs.forEach(function(btn) {
+							const isTarget = (btn.getAttribute('data-filter') === filter);
+							btn.classList.toggle('is-active', isTarget);
+							btn.setAttribute('aria-pressed', isTarget ? 'true' : 'false');
+							if (isTarget) matchedAny = true;
+						});
+
+						if (!matchedAny) {
+							filter = 'all';
+							tabs[0].classList.add('is-active');
+							tabs[0].setAttribute('aria-pressed', 'true');
+						}
+
+						cards.forEach(function(card) {
+							if ('all' === filter) {
+								card.classList.remove('is-hidden');
+								return;
+							}
+							const rawCats = card.getAttribute('data-categories') || '';
+							const catList = rawCats.split(/\s+/).filter(Boolean);
+							if (catList.includes(filter)) {
+								card.classList.remove('is-hidden');
+							} else {
+								card.classList.add('is-hidden');
+							}
+						});
+					}
+
 					tabs.forEach(function(tab) {
 						tab.addEventListener('click', function() {
-							const filter = tab.getAttribute('data-filter');
-
-							tabs.forEach(function(btn) {
-								btn.classList.remove('is-active');
-								btn.setAttribute('aria-selected', 'false');
-							});
-							tab.classList.add('is-active');
-							tab.setAttribute('aria-selected', 'true');
-
-							cards.forEach(function(card) {
-								if ('all' === filter) {
-									card.classList.remove('is-hidden');
-									return;
-								}
-								const rawCats = card.getAttribute('data-categories') || '';
-								const catList = rawCats.split(/\s+/).filter(Boolean);
-								if (catList.includes(filter)) {
-									card.classList.remove('is-hidden');
-								} else {
-									card.classList.add('is-hidden');
-								}
-							});
+							applyCategoryFilter(tab.getAttribute('data-filter'));
 						});
 					});
+
+					try {
+						const urlParams = new URLSearchParams(window.location.search);
+						const initialCat = (urlParams.get('project_cat') || '').trim();
+						if (initialCat) {
+							applyCategoryFilter(initialCat);
+						}
+					} catch (e) {}
 				});
 				</script>
 				<?php
@@ -728,9 +776,52 @@ get_header();
 				get_template_part( 'template-parts/content', 'none' );
 			endif;
 			wp_reset_postdata();
+
+			$projects_schema = array(
+				'@context' => 'https://schema.org',
+				'@graph'   => array(
+					array(
+						'@type'       => 'CollectionPage',
+						'@id'         => $projects_page_url . '#webpage',
+						'name'        => wp_strip_all_tags( $projects_page_title ),
+						'url'         => $projects_page_url,
+						'description' => __( 'Portfolio of custom WordPress themes, plugins, WooCommerce stores, and web applications built by Abdullah Nahian.', 'devnahian' ),
+						'inLanguage'  => get_bloginfo( 'language' ),
+					),
+					array(
+						'@type'           => 'BreadcrumbList',
+						'@id'             => $projects_page_url . '#breadcrumb',
+						'itemListElement' => array(
+							array(
+								'@type'    => 'ListItem',
+								'position' => 1,
+								'name'     => __( 'Home', 'devnahian' ),
+								'item'     => home_url( '/' ),
+							),
+							array(
+								'@type'    => 'ListItem',
+								'position' => 2,
+								'name'     => wp_strip_all_tags( $projects_page_title ),
+								'item'     => $projects_page_url,
+							),
+						),
+					),
+				),
+			);
+
+			if ( ! empty( $schema_item_list ) ) {
+				$projects_schema['@graph'][] = array(
+					'@type'           => 'ItemList',
+					'@id'             => $projects_page_url . '#itemlist',
+					'numberOfItems'   => count( $schema_item_list ),
+					'itemListElement' => $schema_item_list,
+				);
+			}
 			?>
 		</div>
 	</section>
+
+	<script type="application/ld+json"><?php echo wp_json_encode( $projects_schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ); ?></script>
 
 </main><!-- #main -->
 

@@ -169,8 +169,9 @@ if ( ! function_exists( 'devnahian_get_premium_cpt_plugins' ) ) {
 						$pid,
 						'medium_large',
 						array(
-							'loading' => 'lazy',
-							'alt'     => $cover_tit,
+							'loading'  => 'lazy',
+							'decoding' => 'async',
+							'alt'      => $cover_tit,
 						)
 					)
 					: '';
@@ -240,6 +241,7 @@ if ( ! function_exists( 'devnahian_enqueue_plugins_tab_styles' ) ) {
 			.dnth-plugin-tab-link {
 				display: inline-flex;
 				align-items: center;
+				gap: 6px;
 				padding: 8px 18px;
 				border-radius: 999px;
 				font-size: 13.5px;
@@ -281,13 +283,20 @@ get_header();
 // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Public tab query parameter.
 $raw_tab    = isset( $_GET['plugin_tab'] ) ? sanitize_key( wp_unslash( $_GET['plugin_tab'] ) ) : 'free';
 $active_tab = in_array( $raw_tab, array( 'free', 'premium' ), true ) ? $raw_tab : 'free';
-$page_url   = get_permalink();
+
+$current_page_id = (int) get_queried_object_id();
+$page_url        = get_permalink( $current_page_id );
+if ( ! is_string( $page_url ) || '' === $page_url ) {
+	$page_url = home_url( '/plugins/' );
+}
+$page_title_text = get_the_title( $current_page_id ) ?: __( 'WordPress Plugins', 'devnahian' );
 
 $wp_author_slug = get_theme_mod( 'dnth_wporg_author', 'nahian91' );
 $wporg_plugins  = devnahian_get_wporg_plugins_sorted( $wp_author_slug );
 $premium_items  = devnahian_get_premium_cpt_plugins();
 
 $total_plugins   = count( $wporg_plugins );
+$total_premium   = count( $premium_items );
 $total_installs  = 0;
 $total_downloads = 0;
 
@@ -296,11 +305,115 @@ foreach ( $wporg_plugins as $p_item ) {
 	$total_installs  += isset( $p_obj->active_installs ) ? absint( $p_obj->active_installs ) : 0;
 	$total_downloads += isset( $p_obj->downloaded ) ? absint( $p_obj->downloaded ) : 0;
 }
+
+// Build Structured Data (CollectionPage + ItemList of SoftwareApplication + BreadcrumbList).
+$schema_list_items = array();
+if ( 'free' === $active_tab && ! empty( $wporg_plugins ) ) {
+	foreach ( $wporg_plugins as $idx => $s_plugin ) {
+		$s_plugin   = (object) $s_plugin;
+		$s_slug     = isset( $s_plugin->slug ) ? sanitize_key( $s_plugin->slug ) : '';
+		$s_name     = isset( $s_plugin->name ) ? html_entity_decode( wp_strip_all_tags( $s_plugin->name ), ENT_QUOTES, 'UTF-8' ) : '';
+		$s_desc     = isset( $s_plugin->short_description ) ? wp_strip_all_tags( $s_plugin->short_description ) : '';
+		$s_ver      = ! empty( $s_plugin->version ) ? (string) $s_plugin->version : '1.0.0';
+		$s_url      = 'https://wordpress.org/plugins/' . rawurlencode( $s_slug ) . '/';
+		$s_dl_url   = ! empty( $s_plugin->download_link ) ? (string) $s_plugin->download_link : 'https://downloads.wordpress.org/plugin/' . rawurlencode( $s_slug ) . '.zip';
+
+		$app_node = array(
+			'@type'               => 'SoftwareApplication',
+			'name'                => $s_name,
+			'description'         => $s_desc,
+			'url'                 => $s_url,
+			'downloadUrl'         => $s_dl_url,
+			'softwareVersion'     => $s_ver,
+			'applicationCategory' => 'WordPress Plugin',
+			'operatingSystem'     => 'WordPress',
+			'author'              => array(
+				'@type' => 'Person',
+				'name'  => 'Abdullah Nahian',
+				'url'   => home_url( '/' ),
+			),
+			'offers'              => array(
+				'@type'         => 'Offer',
+				'price'         => '0',
+				'priceCurrency' => 'USD',
+			),
+		);
+
+		$schema_list_items[] = array(
+			'@type'    => 'ListItem',
+			'position' => $idx + 1,
+			'item'     => $app_node,
+		);
+	}
+} elseif ( 'premium' === $active_tab && ! empty( $premium_items ) ) {
+	foreach ( $premium_items as $idx => $prem_item ) {
+		$schema_list_items[] = array(
+			'@type'    => 'ListItem',
+			'position' => $idx + 1,
+			'item'     => array(
+				'@type'               => 'SoftwareApplication',
+				'name'                => wp_strip_all_tags( (string) $prem_item['title'] ),
+				'description'         => wp_strip_all_tags( (string) $prem_item['description'] ),
+				'url'                 => (string) $prem_item['details_url'],
+				'softwareVersion'     => ! empty( $prem_item['version'] ) ? (string) $prem_item['version'] : '1.0.0',
+				'applicationCategory' => 'WordPress Plugin',
+				'operatingSystem'     => 'WordPress',
+				'author'              => array(
+					'@type' => 'Person',
+					'name'  => 'Abdullah Nahian',
+					'url'   => home_url( '/' ),
+				),
+			),
+		);
+	}
+}
+
+$active_canonical_url = ( 'premium' === $active_tab ) ? add_query_arg( 'plugin_tab', 'premium', $page_url ) : $page_url;
+$plugins_schema       = array(
+	'@context' => 'https://schema.org',
+	'@graph'   => array(
+		array(
+			'@type'       => 'CollectionPage',
+			'@id'         => $active_canonical_url . '#webpage',
+			'name'        => wp_strip_all_tags( $page_title_text ),
+			'url'         => $active_canonical_url,
+			'description' => __( 'Official free WordPress plugins on WordPress.org and custom Premium WordPress plugins built by Abdullah Nahian.', 'devnahian' ),
+			'inLanguage'  => get_bloginfo( 'language' ),
+		),
+		array(
+			'@type'           => 'BreadcrumbList',
+			'@id'             => $active_canonical_url . '#breadcrumb',
+			'itemListElement' => array(
+				array(
+					'@type'    => 'ListItem',
+					'position' => 1,
+					'name'     => __( 'Home', 'devnahian' ),
+					'item'     => home_url( '/' ),
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 2,
+					'name'     => wp_strip_all_tags( $page_title_text ),
+					'item'     => $page_url,
+				),
+			),
+		),
+	),
+);
+
+if ( ! empty( $schema_list_items ) ) {
+	$plugins_schema['@graph'][] = array(
+		'@type'           => 'ItemList',
+		'@id'             => $active_canonical_url . '#itemlist',
+		'numberOfItems'   => count( $schema_list_items ),
+		'itemListElement' => $schema_list_items,
+	);
+}
 ?>
 
 <main id="primary" class="site-main">
 
-	<section class="dnth-products-hero" aria-label="<?php esc_attr_e( 'WordPress Plugins Header and Breadcrumb', 'devnahian' ); ?>">
+	<section class="dnth-products-hero" aria-labelledby="dnth-plugins-page-title">
 		<div class="dnth-container dnth-products-hero-inner">
 			<nav class="dnth-breadcrumb" aria-label="<?php esc_attr_e( 'Breadcrumb', 'devnahian' ); ?>">
 				<a href="<?php echo esc_url( home_url( '/' ) ); ?>">
@@ -308,10 +421,10 @@ foreach ( $wporg_plugins as $p_item ) {
 					<span><?php esc_html_e( 'Home', 'devnahian' ); ?></span>
 				</a>
 				<span aria-hidden="true">/</span>
-				<span><?php the_title(); ?></span>
+				<span aria-current="page"><?php the_title(); ?></span>
 			</nav>
-			<h1><?php the_title(); ?></h1>
-			<p><?php esc_html_e( 'Official free WordPress plugins from WordPress.org and custom Premium plugins from the Plugins post type.', 'devnahian' ); ?></p>
+			<h1 id="dnth-plugins-page-title"><?php the_title(); ?></h1>
+			<p><?php esc_html_e( 'Official free WordPress plugins from WordPress.org and custom Premium plugins built for modern websites.', 'devnahian' ); ?></p>
 
 			<?php if ( 'free' === $active_tab && $total_plugins > 0 ) : ?>
 				<div class="dnth-wp-summary-strip">
@@ -325,16 +438,22 @@ foreach ( $wporg_plugins as $p_item ) {
 		</div>
 	</section>
 
-	<section class="dnth-products-section">
+	<section class="dnth-products-section" aria-label="<?php esc_attr_e( 'Plugins Directory', 'devnahian' ); ?>">
 		<div class="dnth-container">
-			<div class="dnth-plugin-tab-bar" role="tablist" aria-label="<?php esc_attr_e( 'Plugin category tabs', 'devnahian' ); ?>">
-				<a href="<?php echo esc_url( add_query_arg( 'plugin_tab', 'free', $page_url ) ); ?>" class="dnth-plugin-tab-link <?php echo 'free' === $active_tab ? 'is-active' : ''; ?>">
-					<?php esc_html_e( 'Free', 'devnahian' ); ?>
+			<nav class="dnth-plugin-tab-bar" aria-label="<?php esc_attr_e( 'Plugin category filter', 'devnahian' ); ?>">
+				<a href="<?php echo esc_url( remove_query_arg( 'plugin_tab', $page_url ) ); ?>" class="dnth-plugin-tab-link <?php echo 'free' === $active_tab ? 'is-active' : ''; ?>" <?php echo 'free' === $active_tab ? 'aria-current="page"' : ''; ?>>
+					<span><?php esc_html_e( 'Free', 'devnahian' ); ?></span>
+					<?php if ( $total_plugins > 0 ) : ?>
+						<span>(<?php echo absint( $total_plugins ); ?>)</span>
+					<?php endif; ?>
 				</a>
-				<a href="<?php echo esc_url( add_query_arg( 'plugin_tab', 'premium', $page_url ) ); ?>" class="dnth-plugin-tab-link <?php echo 'premium' === $active_tab ? 'is-active' : ''; ?>">
-					<?php esc_html_e( 'Premium', 'devnahian' ); ?>
+				<a href="<?php echo esc_url( add_query_arg( 'plugin_tab', 'premium', $page_url ) ); ?>" class="dnth-plugin-tab-link <?php echo 'premium' === $active_tab ? 'is-active' : ''; ?>" <?php echo 'premium' === $active_tab ? 'aria-current="page"' : ''; ?>>
+					<span><?php esc_html_e( 'Premium', 'devnahian' ); ?></span>
+					<?php if ( $total_premium > 0 ) : ?>
+						<span>(<?php echo absint( $total_premium ); ?>)</span>
+					<?php endif; ?>
 				</a>
-			</div>
+			</nav>
 
 			<?php if ( 'free' === $active_tab ) : ?>
 				<?php if ( ! empty( $wporg_plugins ) ) : ?>
@@ -393,11 +512,11 @@ foreach ( $wporg_plugins as $p_item ) {
 									</span>
 									<a href="<?php echo esc_url( $wporg_url ); ?>" target="_blank" rel="noopener noreferrer" aria-label="<?php echo esc_attr( $name ); ?>">
 										<?php if ( ! empty( $banner_url ) ) : ?>
-											<img src="<?php echo esc_url( $banner_url ); ?>" alt="<?php echo esc_attr( $name ); ?>" loading="lazy">
+											<img src="<?php echo esc_url( $banner_url ); ?>" width="772" height="250" alt="<?php echo esc_attr( $name ); ?>" loading="lazy" decoding="async">
 										<?php else : ?>
 											<div class="dnth-wp-banner-fallback">
 												<?php if ( ! empty( $icon_url ) ) : ?>
-													<img src="<?php echo esc_url( $icon_url ); ?>" alt="" loading="lazy">
+													<img src="<?php echo esc_url( $icon_url ); ?>" width="64" height="64" alt="" loading="lazy" decoding="async">
 												<?php endif; ?>
 												<span><?php echo esc_html( $name ); ?></span>
 											</div>
@@ -478,7 +597,7 @@ foreach ( $wporg_plugins as $p_item ) {
 							<article id="post-<?php echo (int) $p_item['id']; ?>" class="dnth-project-card">
 								<?php if ( '' !== $p_item['thumb_html'] ) : ?>
 									<div class="dnth-project-cover">
-										<a href="<?php echo esc_url( $p_item['details_url'] ); ?>">
+										<a href="<?php echo esc_url( $p_item['details_url'] ); ?>" aria-label="<?php echo esc_attr( $p_item['title'] ); ?>">
 											<?php echo wp_kses_post( $p_item['thumb_html'] ); ?>
 										</a>
 									</div>
@@ -534,6 +653,8 @@ foreach ( $wporg_plugins as $p_item ) {
 			<?php endif; ?>
 		</div>
 	</section>
+
+	<script type="application/ld+json"><?php echo wp_json_encode( $plugins_schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ); ?></script>
 
 </main><!-- #main -->
 

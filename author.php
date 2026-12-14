@@ -9,132 +9,143 @@ defined( 'ABSPATH' ) || exit;
 
 get_header();
 
-/**
- * Helper to render crisp inline SVG icons.
- *
- * @param string $icon Icon key.
- * @return string SVG markup.
- */
-function devnahian_author_svg_icon( $icon ) {
-	$icons = array(
-		'user'     => '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="7" r="4"/></svg>',
-		'at'       => '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></svg>',
-		'calendar' => '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
-		'mail'     => '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>',
-		'globe'    => '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
-		'link'     => '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
-		'article'  => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>',
-		'eye'      => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>',
-		'book'     => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
-		'award'    => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>',
-		'arrow'    => '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>',
-	);
+if ( ! function_exists( 'devnahian_author_svg_icon' ) ) {
+	/**
+	 * Helper to render crisp inline SVG icons.
+	 *
+	 * @param string $icon Icon key.
+	 * @return string SVG markup.
+	 */
+	function devnahian_author_svg_icon( $icon ) {
+		$icons = array(
+			'user'     => '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="7" r="4"/></svg>',
+			'at'       => '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></svg>',
+			'calendar' => '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
+			'mail'     => '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>',
+			'globe'    => '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
+			'link'     => '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+			'article'  => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>',
+			'eye'      => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>',
+			'book'     => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+			'award'    => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>',
+			'arrow'    => '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>',
+		);
 
-	return $icons[ $icon ] ?? $icons['link'];
+		return $icons[ $icon ] ?? $icons['link'];
+	}
 }
 
-/**
- * Fetch enrolled courses (with course titles) for an author from Tutor LMS.
- *
- * @param int $user_id WordPress User ID.
- * @return array<int,array{id:int,title:string,url:string,status:string}>
- */
-function devnahian_get_author_enrolled_courses_detail( $user_id ) {
-	$user_id = absint( $user_id );
-	if ( $user_id <= 0 ) {
-		return array();
-	}
+if ( ! function_exists( 'devnahian_get_author_enrolled_courses_detail' ) ) {
+	/**
+	 * Fetch enrolled courses (with course titles) for an author from Tutor LMS (cached 1 hour).
+	 *
+	 * @param int $user_id WordPress User ID.
+	 * @return array<int,array{id:int,title:string,url:string,status:string}>
+	 */
+	function devnahian_get_author_enrolled_courses_detail( $user_id ) {
+		$user_id = absint( $user_id );
+		if ( $user_id <= 0 ) {
+			return array();
+		}
 
-	global $wpdb;
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-	$rows = $wpdb->get_results(
-		$wpdb->prepare(
-			"SELECT ID, post_parent, post_status
-			FROM {$wpdb->posts}
-			WHERE post_type = %s
-				AND post_author = %d
-				AND post_status NOT IN ( 'trash', 'auto-draft', 'draft' )
-			ORDER BY ID DESC",
-			'tutor_enrolled',
-			$user_id
-		)
-	);
+		$cache_key = 'dnth_author_enrolled_' . $user_id;
+		$cached    = get_transient( $cache_key );
+		if ( false !== $cached && is_array( $cached ) ) {
+			return $cached;
+		}
 
-	$courses = array();
-	if ( is_array( $rows ) && ! empty( $rows ) ) {
-		foreach ( $rows as $row ) {
-			$course_id = absint( $row->post_parent );
-			if ( $course_id <= 0 ) {
-				continue;
-			}
-			if ( isset( $courses[ $course_id ] ) ) {
-				continue;
-			}
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT ID, post_parent, post_status
+				FROM {$wpdb->posts}
+				WHERE post_type = %s
+					AND post_author = %d
+					AND post_status NOT IN ( 'trash', 'auto-draft', 'draft' )
+				ORDER BY ID DESC",
+				'tutor_enrolled',
+				$user_id
+			)
+		);
 
-			$course_post = get_post( $course_id );
-			if ( ! ( $course_post instanceof WP_Post ) ) {
-				continue;
-			}
+		$courses = array();
+		if ( is_array( $rows ) && ! empty( $rows ) ) {
+			foreach ( $rows as $row ) {
+				$course_id = absint( $row->post_parent );
+				if ( $course_id <= 0 || isset( $courses[ $course_id ] ) ) {
+					continue;
+				}
 
-			$title = '' !== trim( (string) $course_post->post_title )
-				? (string) $course_post->post_title
-				: sprintf(
-					/* translators: %d: Course ID. */
-					__( 'Course #%d', 'devnahian' ),
-					$course_id
+				$course_post = get_post( $course_id );
+				if ( ! ( $course_post instanceof WP_Post ) ) {
+					continue;
+				}
+
+				$title = '' !== trim( (string) $course_post->post_title )
+					? (string) $course_post->post_title
+					: sprintf(
+						/* translators: %d: Course ID. */
+						__( 'Course #%d', 'devnahian' ),
+						$course_id
+					);
+
+				$courses[ $course_id ] = array(
+					'id'     => $course_id,
+					'title'  => $title,
+					'url'    => (string) get_permalink( $course_id ),
+					'status' => ucfirst( (string) $row->post_status ),
 				);
-
-			$courses[ $course_id ] = array(
-				'id'     => $course_id,
-				'title'  => $title,
-				'url'    => (string) get_permalink( $course_id ),
-				'status' => ucfirst( (string) $row->post_status ),
-			);
+			}
 		}
-	}
 
-	return array_values( $courses );
+		$result = array_values( $courses );
+		set_transient( $cache_key, $result, HOUR_IN_SECONDS );
+		return $result;
+	}
 }
 
-/**
- * Fetch courses created/authored by this user if any exist.
- *
- * @param int $user_id WordPress User ID.
- * @return array<int,array{id:int,title:string,url:string}>
- */
-function devnahian_get_author_created_courses_detail( $user_id ) {
-	$user_id = absint( $user_id );
-	if ( $user_id <= 0 ) {
-		return array();
-	}
-
-	$posts = get_posts(
-		array(
-			'post_type'      => 'courses',
-			'post_status'    => 'publish',
-			'author'         => $user_id,
-			'posts_per_page' => 20,
-			'orderby'        => 'date',
-			'order'          => 'DESC',
-			'no_found_rows'  => true,
-		)
-	);
-
-	$list = array();
-	if ( is_array( $posts ) && ! empty( $posts ) ) {
-		foreach ( $posts as $p ) {
-			if ( ! ( $p instanceof WP_Post ) ) {
-				continue;
-			}
-			$list[] = array(
-				'id'    => (int) $p->ID,
-				'title' => '' !== trim( (string) $p->post_title ) ? (string) $p->post_title : __( '(Untitled Course)', 'devnahian' ),
-				'url'   => (string) get_permalink( $p->ID ),
-			);
+if ( ! function_exists( 'devnahian_get_author_created_courses_detail' ) ) {
+	/**
+	 * Fetch courses created/authored by this user if any exist.
+	 *
+	 * @param int $user_id WordPress User ID.
+	 * @return array<int,array{id:int,title:string,url:string}>
+	 */
+	function devnahian_get_author_created_courses_detail( $user_id ) {
+		$user_id = absint( $user_id );
+		if ( $user_id <= 0 || ! post_type_exists( 'courses' ) ) {
+			return array();
 		}
-	}
 
-	return $list;
+		$posts = get_posts(
+			array(
+				'post_type'      => 'courses',
+				'post_status'    => 'publish',
+				'author'         => $user_id,
+				'posts_per_page' => 20,
+				'orderby'        => 'date',
+				'order'          => 'DESC',
+				'no_found_rows'  => true,
+			)
+		);
+
+		$list = array();
+		if ( is_array( $posts ) && ! empty( $posts ) ) {
+			foreach ( $posts as $p ) {
+				if ( ! ( $p instanceof WP_Post ) ) {
+					continue;
+				}
+				$list[] = array(
+					'id'    => (int) $p->ID,
+					'title' => '' !== trim( (string) $p->post_title ) ? (string) $p->post_title : __( '(Untitled Course)', 'devnahian' ),
+					'url'   => (string) get_permalink( $p->ID ),
+				);
+			}
+		}
+
+		return $list;
+	}
 }
 
 $author = get_queried_object();
@@ -172,6 +183,8 @@ $user_email    = (string) $author->user_email;
 $user_url      = (string) $author->user_url;
 $description   = (string) get_user_meta( $author_id, 'description', true );
 $registered_at = (string) $author->user_registered;
+$author_url    = get_author_posts_url( $author_id );
+$avatar_url    = get_avatar_url( $author_id, array( 'size' => 256 ) );
 $role_names    = array();
 
 if ( ! empty( $author->roles ) && is_array( $author->roles ) ) {
@@ -223,26 +236,48 @@ $social_fields = array(
 	),
 );
 
+$same_as_urls = array();
+foreach ( $social_fields as $s_key => $s_item ) {
+	$s_url = trim( (string) $s_item['url'] );
+	if ( '' === $s_url ) {
+		continue;
+	}
+	if ( 'twitter' === $s_key && ! preg_match( '#^https?://#i', $s_url ) ) {
+		$s_url = 'https://x.com/' . ltrim( $s_url, '@' );
+	} elseif ( ! preg_match( '#^https?://#i', $s_url ) ) {
+		$s_url = 'https://' . ltrim( $s_url, '/' );
+	}
+	$social_fields[ $s_key ]['resolved_url'] = $s_url;
+	$same_as_urls[]                           = esc_url_raw( $s_url );
+}
+
 $post_count_total = (int) count_user_posts( $author_id, 'post', true );
 
-global $wpdb;
-// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-$author_total_views = (int) $wpdb->get_var(
-	$wpdb->prepare(
-		"SELECT COALESCE( SUM( CAST( pm.meta_value AS UNSIGNED ) ), 0 )
-		FROM {$wpdb->posts} p
-		INNER JOIN {$wpdb->postmeta} pm
-			ON p.ID = pm.post_id
-		WHERE p.post_author = %d
-			AND p.post_type = 'post'
-			AND p.post_status = 'publish'
-			AND pm.meta_key IN ( '_dnth_post_views', 'post_views_count', 'views' )",
-		$author_id
-	)
-);
+$views_cache_key    = 'dnth_author_views_' . $author_id;
+$author_total_views = get_transient( $views_cache_key );
+if ( false === $author_total_views ) {
+	global $wpdb;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+	$author_total_views = (int) $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT COALESCE( SUM( CAST( pm.meta_value AS UNSIGNED ) ), 0 )
+			FROM {$wpdb->posts} p
+			INNER JOIN {$wpdb->postmeta} pm
+				ON p.ID = pm.post_id
+			WHERE p.post_author = %d
+				AND p.post_type = 'post'
+				AND p.post_status = 'publish'
+				AND pm.meta_key IN ( '_dnth_post_views', 'post_views_count', 'views' )",
+			$author_id
+		)
+	);
+	set_transient( $views_cache_key, $author_total_views, HOUR_IN_SECONDS );
+}
 
 $enrolled_courses = devnahian_get_author_enrolled_courses_detail( $author_id );
 $created_courses  = devnahian_get_author_created_courses_detail( $author_id );
+$paged            = max( 1, (int) get_query_var( 'paged' ) );
+$schema_posts     = array();
 ?>
 
 <main id="primary" class="site-main dnth-author-wrap">
@@ -256,6 +291,23 @@ $created_courses  = devnahian_get_author_created_courses_detail( $author_id );
 		.dnth-author-container {
 			max-width: 1140px;
 			margin: 0 auto;
+		}
+		.dnth-author-breadcrumb {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+			font-size: 13px;
+			font-weight: 600;
+			color: #94a3b8;
+			margin-bottom: 18px;
+		}
+		.dnth-author-breadcrumb a {
+			color: #cbd5e1;
+			text-decoration: none;
+		}
+		.dnth-author-breadcrumb a:hover {
+			color: #38bdf8;
 		}
 		.dnth-author-card {
 			background: linear-gradient(180deg, #101d34 0%, #0b1424 100%);
@@ -645,10 +697,18 @@ $created_courses  = devnahian_get_author_created_courses_detail( $author_id );
 	</style>
 
 	<div class="dnth-author-container">
-		<section class="dnth-author-card" aria-label="<?php esc_attr_e( 'Author Profile Details', 'devnahian' ); ?>">
+		<nav class="dnth-author-breadcrumb" aria-label="<?php esc_attr_e( 'Breadcrumb', 'devnahian' ); ?>">
+			<a href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php esc_html_e( 'Home', 'devnahian' ); ?></a>
+			<span aria-hidden="true">/</span>
+			<span><?php esc_html_e( 'Author', 'devnahian' ); ?></span>
+			<span aria-hidden="true">/</span>
+			<span aria-current="page"><?php echo esc_html( $display_name ); ?></span>
+		</nav>
+
+		<section class="dnth-author-card" aria-labelledby="dnth-author-heading">
 			<div class="dnth-author-hero">
 				<div class="dnth-author-avatar">
-					<?php echo get_avatar( $author_id, 160, '', $display_name ); ?>
+					<?php echo get_avatar( $author_id, 160, '', $display_name, array( 'decoding' => 'async' ) ); ?>
 				</div>
 
 				<div class="dnth-author-main">
@@ -663,7 +723,7 @@ $created_courses  = devnahian_get_author_created_courses_detail( $author_id );
 						</div>
 					<?php endif; ?>
 
-					<h1 class="dnth-author-name"><?php echo esc_html( $display_name ); ?></h1>
+					<h1 id="dnth-author-heading" class="dnth-author-name"><?php echo esc_html( $display_name ); ?></h1>
 
 					<p class="dnth-author-bio">
 						<?php
@@ -683,18 +743,12 @@ $created_courses  = devnahian_get_author_created_courses_detail( $author_id );
 					<div class="dnth-author-links">
 						<?php foreach ( $social_fields as $s_key => $s_item ) : ?>
 							<?php
-							$s_url = trim( (string) $s_item['url'] );
-							if ( '' === $s_url ) {
+							if ( empty( $s_item['resolved_url'] ) ) {
 								continue;
-							}
-							if ( 'twitter' === $s_key && ! preg_match( '#^https?://#i', $s_url ) ) {
-								$s_url = 'https://x.com/' . ltrim( $s_url, '@' );
-							} elseif ( ! preg_match( '#^https?://#i', $s_url ) ) {
-								$s_url = 'https://' . ltrim( $s_url, '/' );
 							}
 							?>
 							<a
-								href="<?php echo esc_url( $s_url ); ?>"
+								href="<?php echo esc_url( (string) $s_item['resolved_url'] ); ?>"
 								class="dnth-social-link"
 								target="_blank"
 								rel="noopener noreferrer me"
@@ -780,9 +834,9 @@ $created_courses  = devnahian_get_author_created_courses_detail( $author_id );
 		</section>
 
 		<?php if ( ! empty( $enrolled_courses ) ) : ?>
-			<section class="dnth-courses-panel" aria-label="<?php esc_attr_e( 'Enrolled Courses', 'devnahian' ); ?>">
+			<section class="dnth-courses-panel" aria-labelledby="dnth-enrolled-courses-heading">
 				<div class="dnth-panel-head">
-					<h2 class="dnth-panel-title">
+					<h2 id="dnth-enrolled-courses-heading" class="dnth-panel-title">
 						<?php echo devnahian_author_svg_icon( 'book' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 						<span><?php esc_html_e( 'Enrolled Courses', 'devnahian' ); ?></span>
 					</h2>
@@ -813,9 +867,9 @@ $created_courses  = devnahian_get_author_created_courses_detail( $author_id );
 		<?php endif; ?>
 
 		<?php if ( ! empty( $created_courses ) ) : ?>
-			<section class="dnth-courses-panel" aria-label="<?php esc_attr_e( 'Created Courses', 'devnahian' ); ?>">
+			<section class="dnth-courses-panel" aria-labelledby="dnth-created-courses-heading">
 				<div class="dnth-panel-head">
-					<h2 class="dnth-panel-title">
+					<h2 id="dnth-created-courses-heading" class="dnth-panel-title">
 						<?php echo devnahian_author_svg_icon( 'award' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 						<span><?php esc_html_e( 'Courses Created', 'devnahian' ); ?></span>
 					</h2>
@@ -858,33 +912,61 @@ $created_courses  = devnahian_get_author_created_courses_detail( $author_id );
 		<?php if ( have_posts() ) : ?>
 			<div class="dnth-posts-grid">
 				<?php
+				$post_pos = 0;
 				while ( have_posts() ) :
 					the_post();
+					$post_pos++;
 					$pid         = get_the_ID();
+					$p_title     = get_the_title( $pid );
+					$p_permalink = get_permalink( $pid );
 					$p_views     = (int) get_post_meta( $pid, '_dnth_post_views', true );
 					$primary_cat = '';
 					$cats        = get_the_category( $pid );
 					if ( ! empty( $cats ) && ! is_wp_error( $cats ) ) {
 						$primary_cat = (string) $cats[0]->name;
 					}
+
+					$schema_posts[] = array(
+						'@type'    => 'ListItem',
+						'position' => $post_pos,
+						'item'     => array(
+							'@type'         => 'BlogPosting',
+							'headline'      => wp_strip_all_tags( $p_title ),
+							'url'           => $p_permalink,
+							'datePublished' => get_the_date( 'c', $pid ),
+							'dateModified'  => get_the_modified_date( 'c', $pid ),
+							'author'        => array(
+								'@id' => $author_url . '#person',
+							),
+						),
+					);
 					?>
 					<article id="post-<?php the_ID(); ?>" <?php post_class( 'dnth-post-card' ); ?>>
 						<?php if ( has_post_thumbnail( $pid ) ) : ?>
-							<a class="dnth-post-thumb" href="<?php the_permalink(); ?>">
-								<?php the_post_thumbnail( 'medium_large' ); ?>
+							<a class="dnth-post-thumb" href="<?php echo esc_url( $p_permalink ); ?>" aria-label="<?php echo esc_attr( $p_title ); ?>">
+								<?php
+								the_post_thumbnail(
+									'medium_large',
+									array(
+										'loading'  => 'lazy',
+										'decoding' => 'async',
+										'alt'      => $p_title,
+									)
+								);
+								?>
 							</a>
 						<?php endif; ?>
 
 						<div class="dnth-post-body">
 							<div class="dnth-post-meta">
-								<span><?php echo esc_html( get_the_date() ); ?></span>
+								<time datetime="<?php echo esc_attr( get_the_date( 'c', $pid ) ); ?>"><?php echo esc_html( get_the_date( '', $pid ) ); ?></time>
 								<?php if ( '' !== $primary_cat ) : ?>
 									<span><?php echo esc_html( $primary_cat ); ?></span>
 								<?php endif; ?>
 							</div>
 
 							<h3 class="dnth-post-title">
-								<a href="<?php the_permalink(); ?>"><?php the_title(); ?></a>
+								<a href="<?php echo esc_url( $p_permalink ); ?>"><?php the_title(); ?></a>
 							</h3>
 
 							<p class="dnth-post-excerpt">
@@ -904,7 +986,7 @@ $created_courses  = devnahian_get_author_created_courses_detail( $author_id );
 										?>
 									</span>
 								</span>
-								<a class="dnth-post-readmore" href="<?php the_permalink(); ?>">
+								<a class="dnth-post-readmore" href="<?php echo esc_url( $p_permalink ); ?>">
 									<span><?php esc_html_e( 'Read Article', 'devnahian' ); ?></span>
 									<?php echo devnahian_author_svg_icon( 'arrow' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 								</a>
@@ -939,6 +1021,74 @@ $created_courses  = devnahian_get_author_created_courses_detail( $author_id );
 			</div>
 		<?php endif; ?>
 	</div>
+
+	<?php
+	$current_author_canonical = $paged > 1 ? get_pagenum_link( $paged ) : $author_url;
+	$author_bio_clean         = '' !== trim( $description )
+		? wp_strip_all_tags( $description )
+		: sprintf( '%s is a contributor on %s.', $display_name, get_bloginfo( 'name' ) );
+
+	$person_node = array(
+		'@type'       => 'Person',
+		'@id'         => $author_url . '#person',
+		'name'        => wp_strip_all_tags( $display_name ),
+		'url'         => $author_url,
+		'description' => $author_bio_clean,
+	);
+
+	if ( ! empty( $avatar_url ) ) {
+		$person_node['image'] = esc_url_raw( $avatar_url );
+	}
+	if ( ! empty( $same_as_urls ) ) {
+		$person_node['sameAs'] = array_values( array_unique( $same_as_urls ) );
+	}
+
+	$author_schema = array(
+		'@context' => 'https://schema.org',
+		'@graph'   => array(
+			array(
+				'@type'      => 'ProfilePage',
+				'@id'        => $current_author_canonical . '#webpage',
+				'url'        => $current_author_canonical,
+				'name'       => wp_strip_all_tags( $display_name ),
+				'inLanguage' => get_bloginfo( 'language' ),
+				'mainEntity' => array(
+					'@id' => $author_url . '#person',
+				),
+			),
+			$person_node,
+			array(
+				'@type'           => 'BreadcrumbList',
+				'@id'             => $current_author_canonical . '#breadcrumb',
+				'itemListElement' => array(
+					array(
+						'@type'    => 'ListItem',
+						'position' => 1,
+						'name'     => __( 'Home', 'devnahian' ),
+						'item'     => home_url( '/' ),
+					),
+					array(
+						'@type'    => 'ListItem',
+						'position' => 2,
+						'name'     => wp_strip_all_tags( $display_name ),
+						'item'     => $author_url,
+					),
+				),
+			),
+		),
+	);
+
+	if ( ! empty( $schema_posts ) ) {
+		$author_schema['@graph'][] = array(
+			'@type'           => 'ItemList',
+			'@id'             => $current_author_canonical . '#itemlist',
+			'numberOfItems'   => count( $schema_posts ),
+			'itemListElement' => $schema_posts,
+		);
+	}
+	?>
+	<script type="application/ld+json"><?php echo wp_json_encode( $author_schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ); ?></script>
+
 </main>
 
 <?php

@@ -31,7 +31,7 @@ $host_discount    = get_theme_mod( 'dnth_host_discount_label', '30% OFF' );
 $host_aff_url     = get_theme_mod( 'dnth_host_affiliate_url', 'https://my.exonhost.com/affiliate?aff=4066' );
 ?>
 
-<aside id="secondary" class="sidebar widget-area">
+<aside id="secondary" class="sidebar widget-area" aria-label="<?php esc_attr_e( 'Sidebar', 'devnahian' ); ?>">
 	<div class="dnth-sidebar-inner">
 
 		<?php if ( is_single() || is_home() ) : ?>
@@ -39,7 +39,7 @@ $host_aff_url     = get_theme_mod( 'dnth_host_affiliate_url', 'https://my.exonho
 			<?php if ( is_single() ) : ?>
 				<!-- Table of Contents Widget (Single Post Only, before About Me) -->
 				<div id="dnth-toc-widget" class="dnth-widget-card" style="display:none;">
-					<h5 class="dnth-widget-heading"><?php esc_html_e( 'Table of Contents', 'devnahian' ); ?></h5>
+					<p class="dnth-widget-heading" style="margin-top:0;"><?php esc_html_e( 'Table of Contents', 'devnahian' ); ?></p>
 					<nav id="dnth-toc-nav" aria-label="<?php esc_attr_e( 'Table of Contents', 'devnahian' ); ?>">
 						<ul id="dnth-toc-list" style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;"></ul>
 					</nav>
@@ -115,11 +115,11 @@ $host_aff_url     = get_theme_mod( 'dnth_host_affiliate_url', 'https://my.exonho
 
 			<!-- About Me Widget -->
 			<div class="dnth-widget-card">
-				<h5 class="dnth-widget-heading"><?php esc_html_e( 'About Me', 'devnahian' ); ?></h5>
+				<p class="dnth-widget-heading" style="margin-top:0;"><?php esc_html_e( 'About Me', 'devnahian' ); ?></p>
 				<div class="dnth-about-card">
 					<div class="dnth-about-profile">
 						<div class="dnth-about-avatar">
-							<?php echo wp_kses_post( get_avatar( $about_author_id, 64 ) ); ?>
+							<?php echo wp_kses_post( get_avatar( $about_author_id, 64, '', __( 'Abdullah Nahian', 'devnahian' ), array( 'decoding' => 'async' ) ) ); ?>
 						</div>
 						<div class="dnth-about-identity">
 							<strong class="dnth-about-name"><?php esc_html_e( 'Abdullah Nahian', 'devnahian' ); ?></strong>
@@ -153,7 +153,7 @@ $host_aff_url     = get_theme_mod( 'dnth_host_affiliate_url', 'https://my.exonho
 
 						<?php if ( '' !== trim( $about_wp_org ) ) : ?>
 							<li>
-								<a href="<?php echo esc_url( $about_wp_org ); ?>" target="_blank" rel="noopener noreferrer" class="dnth-about-contact-link">
+								<a href="<?php echo esc_url( $about_wp_org ); ?>" target="_blank" rel="noopener noreferrer me" class="dnth-about-contact-link">
 									<svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
 										<circle cx="12" cy="12" r="10"/>
 										<path d="M4.93 19.07 9.5 7.5"/>
@@ -172,7 +172,7 @@ $host_aff_url     = get_theme_mod( 'dnth_host_affiliate_url', 'https://my.exonho
 			<!-- ExonHost Affiliate (30% Coupon) Widget -->
 			<?php if ( '' !== trim( (string) $host_aff_url ) ) : ?>
 				<div class="dnth-widget-card">
-					<h5 class="dnth-widget-heading"><?php esc_html_e( 'Hosting Deal', 'devnahian' ); ?></h5>
+					<p class="dnth-widget-heading" style="margin-top:0;"><?php esc_html_e( 'Hosting Deal', 'devnahian' ); ?></p>
 					<div class="dnth-host-promo-card" style="background:linear-gradient(145deg,#071324 0%,#0f2942 100%);color:#f8fafc;border-radius:12px;padding:16px;border:1px solid rgba(56,189,248,0.28);">
 						<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
 							<strong style="font-size:15px;color:#ffffff;"><?php echo esc_html( $host_name ); ?></strong>
@@ -235,10 +235,10 @@ $host_aff_url     = get_theme_mod( 'dnth_host_affiliate_url', 'https://my.exonho
 
 			<!-- Support Me Widget -->
 			<div class="dnth-widget-card">
-				<h5 class="dnth-widget-heading"><?php esc_html_e( 'Support Me', 'devnahian' ); ?></h5>
+				<p class="dnth-widget-heading" style="margin-top:0;"><?php esc_html_e( 'Support Me', 'devnahian' ); ?></p>
 				<div class="dnth-support-box">
 					<p><?php esc_html_e( 'Enjoying the free tutorials and plugins? Consider buying me a coffee.', 'devnahian' ); ?></p>
-					<a href="<?php echo esc_url( 'https://www.buymeacoffee.com/nahian' ); ?>" class="dnth-bmc-btn" target="_blank" rel="noopener noreferrer">
+					<a href="<?php echo esc_url( 'https://www.buymeacoffee.com/nahian' ); ?>" class="dnth-bmc-btn" target="_blank" rel="noopener noreferrer me">
 						<span aria-hidden="true">☕</span>
 						<span><?php esc_html_e( 'Buy Me a Coffee', 'devnahian' ); ?></span>
 					</a>
@@ -247,16 +247,16 @@ $host_aff_url     = get_theme_mod( 'dnth_host_affiliate_url', 'https://my.exonho
 
 			<!-- YouTube Channel Widget -->
 			<div class="dnth-widget-card">
-				<h5 class="dnth-widget-heading"><?php esc_html_e( 'Learn with Me', 'devnahian' ); ?></h5>
-				<a href="<?php echo esc_url( 'https://www.youtube.com/@codewithAbdullahNahian?sub_confirmation=1' ); ?>" class="dnth-yt-sub-btn" target="_blank" rel="noopener noreferrer">
-					<img src="<?php echo esc_url( 'https://upload.wikimedia.org/wikipedia/commons/0/09/YouTube_full-color_icon_%282017%29.svg' ); ?>" width="20" height="14" alt="<?php esc_attr_e( 'YouTube', 'devnahian' ); ?>" loading="lazy">
+				<p class="dnth-widget-heading" style="margin-top:0;"><?php esc_html_e( 'Learn with Me', 'devnahian' ); ?></p>
+				<a href="<?php echo esc_url( 'https://www.youtube.com/@codewithAbdullahNahian?sub_confirmation=1' ); ?>" class="dnth-yt-sub-btn" target="_blank" rel="noopener noreferrer me">
+					<img src="<?php echo esc_url( 'https://upload.wikimedia.org/wikipedia/commons/0/09/YouTube_full-color_icon_%282017%29.svg' ); ?>" width="20" height="14" alt="<?php esc_attr_e( 'YouTube', 'devnahian' ); ?>" loading="lazy" decoding="async">
 					<span><?php esc_html_e( 'Code with Abdullah Nahian', 'devnahian' ); ?></span>
 				</a>
 			</div>
 
 			<!-- Categories Widget -->
-			<div class="dnth-widget-card">
-				<h5 class="dnth-widget-heading"><?php esc_html_e( 'Categories', 'devnahian' ); ?></h5>
+			<nav class="dnth-widget-card" aria-label="<?php esc_attr_e( 'Categories', 'devnahian' ); ?>">
+				<p class="dnth-widget-heading" style="margin-top:0;"><?php esc_html_e( 'Categories', 'devnahian' ); ?></p>
 				<ul class="dnth-cat-list">
 					<?php
 					$categories = get_categories(
@@ -290,108 +290,136 @@ $host_aff_url     = get_theme_mod( 'dnth_host_affiliate_url', 'https://my.exonho
 					endif;
 					?>
 				</ul>
-			</div>
+			</nav>
 
-			<!-- Most Popular Posts Widget -->
+			<!-- Most Popular Posts Widget (Cached 1 Hour) -->
 			<div class="dnth-widget-card">
-				<h5 class="dnth-widget-heading"><?php esc_html_e( 'Most Popular Posts', 'devnahian' ); ?></h5>
+				<p class="dnth-widget-heading" style="margin-top:0;"><?php esc_html_e( 'Most Popular Posts', 'devnahian' ); ?></p>
 				<ul class="dnth-post-list">
 					<?php
-					$popular_posts = new WP_Query(
-						array(
-							'post_type'           => array( 'post', 'tutorial', 'themes' ),
-							'post_status'         => 'publish',
-							'posts_per_page'      => 5,
-							'meta_key'            => 'post_views_count', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-							'orderby'             => 'meta_value_num',
-							'order'               => 'DESC',
-							'ignore_sticky_posts' => true,
-							'no_found_rows'       => true,
-						)
-					);
-					if ( $popular_posts->have_posts() ) :
-						while ( $popular_posts->have_posts() ) :
-							$popular_posts->the_post();
-							$thumb_url = has_post_thumbnail()
-								? get_the_post_thumbnail_url( get_the_ID(), 'thumbnail' )
-								: '';
+					$popular_items = get_transient( 'dnth_sidebar_popular_posts' );
+					if ( false === $popular_items ) {
+						$popular_items = array();
+						$popular_posts = new WP_Query(
+							array(
+								'post_type'           => array( 'post', 'tutorial', 'themes' ),
+								'post_status'         => 'publish',
+								'posts_per_page'      => 5,
+								'meta_key'            => 'post_views_count', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+								'orderby'             => 'meta_value_num',
+								'order'               => 'DESC',
+								'ignore_sticky_posts' => true,
+								'no_found_rows'       => true,
+							)
+						);
+						if ( $popular_posts->have_posts() ) {
+							while ( $popular_posts->have_posts() ) {
+								$popular_posts->the_post();
+								$pid             = get_the_ID();
+								$popular_items[] = array(
+									'title' => get_the_title( $pid ),
+									'url'   => get_permalink( $pid ),
+									'thumb' => has_post_thumbnail( $pid ) ? (string) get_the_post_thumbnail_url( $pid, 'thumbnail' ) : '',
+								);
+							}
+							wp_reset_postdata();
+						}
+						set_transient( 'dnth_sidebar_popular_posts', $popular_items, HOUR_IN_SECONDS );
+					}
+
+					if ( ! empty( $popular_items ) ) :
+						foreach ( $popular_items as $p_item ) :
 							?>
 							<li class="dnth-post-item">
 								<div class="dnth-post-thumb">
-									<?php if ( $thumb_url ) : ?>
-										<a href="<?php the_permalink(); ?>" aria-label="<?php the_title_attribute(); ?>">
-											<img src="<?php echo esc_url( $thumb_url ); ?>" alt="<?php the_title_attribute(); ?>" loading="lazy">
+									<?php if ( ! empty( $p_item['thumb'] ) ) : ?>
+										<a href="<?php echo esc_url( $p_item['url'] ); ?>" aria-label="<?php echo esc_attr( $p_item['title'] ); ?>">
+											<img src="<?php echo esc_url( $p_item['thumb'] ); ?>" width="80" height="80" alt="<?php echo esc_attr( $p_item['title'] ); ?>" loading="lazy" decoding="async">
 										</a>
 									<?php else : ?>
-										<a href="<?php the_permalink(); ?>" class="dnth-post-thumb-fallback" aria-label="<?php the_title_attribute(); ?>">
+										<a href="<?php echo esc_url( $p_item['url'] ); ?>" class="dnth-post-thumb-fallback" aria-label="<?php echo esc_attr( $p_item['title'] ); ?>">
 											<span class="dnth-post-thumb-dots" aria-hidden="true">
 												<span></span><span></span><span></span>
 											</span>
-											<span class="dnth-post-thumb-title"><?php the_title(); ?></span>
+											<span class="dnth-post-thumb-title"><?php echo esc_html( $p_item['title'] ); ?></span>
 										</a>
 									<?php endif; ?>
 								</div>
 								<div class="dnth-post-info">
-									<p class="dnth-post-title"><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></p>
+									<p class="dnth-post-title"><a href="<?php echo esc_url( $p_item['url'] ); ?>"><?php echo esc_html( $p_item['title'] ); ?></a></p>
 								</div>
 							</li>
 							<?php
-						endwhile;
-						wp_reset_postdata();
+						endforeach;
 					endif;
 					?>
 				</ul>
 			</div>
 
-			<!-- Latest Updates Widget -->
+			<!-- Latest Updates Widget (Cached 1 Hour) -->
 			<div class="dnth-widget-card">
-				<h5 class="dnth-widget-heading"><?php esc_html_e( 'Latest Updates', 'devnahian' ); ?></h5>
+				<p class="dnth-widget-heading" style="margin-top:0;"><?php esc_html_e( 'Latest Updates', 'devnahian' ); ?></p>
 				<ul class="dnth-post-list">
 					<?php
-					$latest_updates = new WP_Query(
-						array(
-							'post_type'           => 'post',
-							'post_status'         => 'publish',
-							'posts_per_page'      => 5,
-							'orderby'             => 'date',
-							'order'               => 'DESC',
-							'ignore_sticky_posts' => true,
-							'no_found_rows'       => true,
-						)
-					);
-					if ( $latest_updates->have_posts() ) :
-						while ( $latest_updates->have_posts() ) :
-							$latest_updates->the_post();
-							$thumb_url = has_post_thumbnail()
-								? get_the_post_thumbnail_url( get_the_ID(), 'thumbnail' )
-								: '';
+					$latest_items = get_transient( 'dnth_sidebar_latest_posts' );
+					if ( false === $latest_items ) {
+						$latest_items   = array();
+						$latest_updates = new WP_Query(
+							array(
+								'post_type'           => 'post',
+								'post_status'         => 'publish',
+								'posts_per_page'      => 5,
+								'orderby'             => 'date',
+								'order'               => 'DESC',
+								'ignore_sticky_posts' => true,
+								'no_found_rows'       => true,
+							)
+						);
+						if ( $latest_updates->have_posts() ) {
+							while ( $latest_updates->have_posts() ) {
+								$latest_updates->the_post();
+								$pid            = get_the_ID();
+								$latest_items[] = array(
+									'title'    => get_the_title( $pid ),
+									'url'      => get_permalink( $pid ),
+									'thumb'    => has_post_thumbnail( $pid ) ? (string) get_the_post_thumbnail_url( $pid, 'thumbnail' ) : '',
+									'date'     => get_the_date( '', $pid ),
+									'date_iso' => get_the_date( 'c', $pid ),
+								);
+							}
+							wp_reset_postdata();
+						}
+						set_transient( 'dnth_sidebar_latest_posts', $latest_items, HOUR_IN_SECONDS );
+					}
+
+					if ( ! empty( $latest_items ) ) :
+						foreach ( $latest_items as $l_item ) :
 							?>
 							<li class="dnth-post-item">
 								<div class="dnth-post-thumb">
-									<?php if ( $thumb_url ) : ?>
-										<a href="<?php the_permalink(); ?>" aria-label="<?php the_title_attribute(); ?>">
-											<img src="<?php echo esc_url( $thumb_url ); ?>" alt="<?php the_title_attribute(); ?>" loading="lazy">
+									<?php if ( ! empty( $l_item['thumb'] ) ) : ?>
+										<a href="<?php echo esc_url( $l_item['url'] ); ?>" aria-label="<?php echo esc_attr( $l_item['title'] ); ?>">
+											<img src="<?php echo esc_url( $l_item['thumb'] ); ?>" width="80" height="80" alt="<?php echo esc_attr( $l_item['title'] ); ?>" loading="lazy" decoding="async">
 										</a>
 									<?php else : ?>
-										<a href="<?php the_permalink(); ?>" class="dnth-post-thumb-fallback" aria-label="<?php the_title_attribute(); ?>">
+										<a href="<?php echo esc_url( $l_item['url'] ); ?>" class="dnth-post-thumb-fallback" aria-label="<?php echo esc_attr( $l_item['title'] ); ?>">
 											<span class="dnth-post-thumb-dots" aria-hidden="true">
 												<span></span><span></span><span></span>
 											</span>
-											<span class="dnth-post-thumb-title"><?php the_title(); ?></span>
+											<span class="dnth-post-thumb-title"><?php echo esc_html( $l_item['title'] ); ?></span>
 										</a>
 									<?php endif; ?>
 								</div>
 								<div class="dnth-post-info">
-									<p class="dnth-post-title"><a href="<?php the_permalink(); ?>"><?php the_title(); ?></a></p>
+									<p class="dnth-post-title"><a href="<?php echo esc_url( $l_item['url'] ); ?>"><?php echo esc_html( $l_item['title'] ); ?></a></p>
 									<span class="dnth-post-date">
 										<svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-										<span><?php echo esc_html( get_the_date() ); ?></span>
+										<time datetime="<?php echo esc_attr( $l_item['date_iso'] ); ?>"><?php echo esc_html( $l_item['date'] ); ?></time>
 									</span>
 								</div>
 							</li>
 							<?php
-						endwhile;
-						wp_reset_postdata();
+						endforeach;
 					endif;
 					?>
 				</ul>
@@ -399,7 +427,7 @@ $host_aff_url     = get_theme_mod( 'dnth_host_affiliate_url', 'https://my.exonho
 
 			<!-- Newsletter Subscription Widget (Bottom) -->
 			<div class="dnth-widget-card">
-				<h5 class="dnth-widget-heading"><?php esc_html_e( 'Newsletter', 'devnahian' ); ?></h5>
+				<p class="dnth-widget-heading" style="margin-top:0;"><?php esc_html_e( 'Newsletter', 'devnahian' ); ?></p>
 				<div style="background:linear-gradient(145deg,#0f172a 0%,#1e293b 100%);color:#f8fafc;border-radius:12px;padding:16px;border:1px solid #334155;">
 					<p style="margin:0 0 12px;font-size:13px;line-height:1.55;color:#cbd5e1;">
 						<?php esc_html_e( 'Get weekly WordPress tutorials, free plugins, and code snippets straight to your inbox.', 'devnahian' ); ?>

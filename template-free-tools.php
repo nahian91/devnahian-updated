@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Free Tools Hub
- * Description: Light-mode Free Tools directory for devnahian with all 50 client-side tools, ordered listing, clean pagination, category filter tabs, live search, lightweight cached SVG thumbnails, and CollectionPage schema.
+ * Description: Light-mode Free Tools directory for devnahian with all 50 client-side tools, ordered listing, clean pagination, category filter tabs, live search, lightweight SVG symbol sprites, and CollectionPage + ItemList + BreadcrumbList schema.
  *
  * @package devnahian
  */
@@ -10,127 +10,45 @@ defined( 'ABSPATH' ) || exit;
 
 get_header();
 
-/**
- * Resolve tool usage count with lightweight fallback.
- *
- * @param string $option_key Option name in wp_options.
- * @param int    $fallback   Base count if option is not yet initialized.
- * @return int
- */
-function devnahian_get_tool_usage_count( $option_key, $fallback ) {
-	if ( '' === $option_key ) {
-		return (int) $fallback;
+if ( ! function_exists( 'devnahian_get_tool_usage_count' ) ) {
+	/**
+	 * Resolve tool usage count with lightweight fallback.
+	 *
+	 * @param string $option_key Option name in wp_options.
+	 * @param int    $fallback   Base count if option is not yet initialized.
+	 * @return int
+	 */
+	function devnahian_get_tool_usage_count( $option_key, $fallback ) {
+		if ( '' === $option_key ) {
+			return (int) $fallback;
+		}
+		$val = (int) get_option( $option_key, 0 );
+		return max( (int) $fallback, $val );
 	}
-	$val = (int) get_option( $option_key, 0 );
-	return max( (int) $fallback, $val );
 }
 
-/**
- * Lightweight category-based SVG thumbnails for fast rendering and small DOM size.
- *
- * @param string $key Visual key.
- * @return string SVG markup.
- */
-function devnahian_tools_hub_thumbnail_svg( $key ) {
-	$thumbs = array(
-		'seo' => '<svg viewBox="0 0 440 210" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" loading="lazy" aria-hidden="true">
-			<defs>
-				<linearGradient id="dnth-g-seo" x1="0" y1="0" x2="1" y2="1">
-					<stop offset="0%" stop-color="#0f172a"/>
-					<stop offset="100%" stop-color="#0369a1"/>
-				</linearGradient>
-			</defs>
-			<rect width="440" height="210" fill="url(#dnth-g-seo)"/>
-			<rect x="36" y="28" width="368" height="154" rx="16" fill="#ffffff"/>
-			<rect x="56" y="50" width="128" height="28" rx="8" fill="#e0f2fe"/>
-			<text x="120" y="68" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#0369a1">SEO &amp; SPEED</text>
-			<rect x="56" y="92" width="230" height="10" rx="5" fill="#e2e8f0"/>
-			<rect x="56" y="112" width="180" height="10" rx="5" fill="#f1f5f9"/>
-			<rect x="56" y="138" width="144" height="28" rx="8" fill="#ecfdf5"/>
-			<text x="128" y="156" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#047857">100% Client-Side</text>
-			<circle cx="348" cy="105" r="36" fill="#f0f9ff" stroke="#0284c7" stroke-width="3"/>
-			<text x="348" y="110" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="900" fill="#0f172a">PRO</text>
-		</svg>',
+if ( ! function_exists( 'devnahian_tools_hub_thumbnail_svg' ) ) {
+	/**
+	 * Lightweight SVG symbol references & icons to prevent duplicate IDs and reduce DOM size.
+	 *
+	 * @param string $key Visual key.
+	 * @return string SVG markup.
+	 */
+	function devnahian_tools_hub_thumbnail_svg( $key ) {
+		$icons = array(
+			'search' => '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>',
+			'arrow'  => '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>',
+		);
 
-		'ai' => '<svg viewBox="0 0 440 210" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" loading="lazy" aria-hidden="true">
-			<defs>
-				<linearGradient id="dnth-g-ai" x1="0" y1="0" x2="1" y2="1">
-					<stop offset="0%" stop-color="#312e81"/>
-					<stop offset="100%" stop-color="#6d28d9"/>
-				</linearGradient>
-			</defs>
-			<rect width="440" height="210" fill="url(#dnth-g-ai)"/>
-			<rect x="36" y="28" width="368" height="154" rx="16" fill="#ffffff"/>
-			<rect x="56" y="50" width="136" height="28" rx="8" fill="#f3e8ff"/>
-			<text x="124" y="68" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#6d28d9">AI &amp; WRITING</text>
-			<rect x="56" y="92" width="240" height="10" rx="5" fill="#e2e8f0"/>
-			<rect x="56" y="112" width="190" height="10" rx="5" fill="#f1f5f9"/>
-			<rect x="56" y="138" width="160" height="28" rx="8" fill="#0f172a"/>
-			<text x="136" y="156" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#ffffff">Instant Copy</text>
-			<circle cx="348" cy="105" r="36" fill="#faf5ff" stroke="#7c3aed" stroke-width="3"/>
-			<text x="348" y="110" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="900" fill="#5b21b6">AI</text>
-		</svg>',
+		if ( isset( $icons[ $key ] ) ) {
+			return $icons[ $key ];
+		}
 
-		'dev' => '<svg viewBox="0 0 440 210" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" loading="lazy" aria-hidden="true">
-			<defs>
-				<linearGradient id="dnth-g-dev" x1="0" y1="0" x2="1" y2="1">
-					<stop offset="0%" stop-color="#0f172a"/>
-					<stop offset="100%" stop-color="#1e40af"/>
-				</linearGradient>
-			</defs>
-			<rect width="440" height="210" fill="url(#dnth-g-dev)"/>
-			<rect x="36" y="28" width="368" height="154" rx="16" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
-			<text x="58" y="64" font-family="monospace" font-size="12.5" font-weight="800" fill="#38bdf8">&lt;tool /&gt;</text>
-			<text x="58" y="94" font-family="monospace" font-size="12" fill="#e2e8f0">format: "clean",</text>
-			<text x="58" y="116" font-family="monospace" font-size="12" fill="#34d399">zeroUpload: true,</text>
-			<text x="58" y="138" font-family="monospace" font-size="12" fill="#fde047">fast: true</text>
-			<rect x="280" y="76" width="102" height="56" rx="12" fill="#1e293b"/>
-			<text x="331" y="109" text-anchor="middle" font-family="monospace" font-size="13" font-weight="800" fill="#38bdf8">DEV UI</text>
-		</svg>',
+		$valid_symbols = array( 'seo', 'ai', 'dev', 'wp', 'creator' );
+		$symbol_key    = in_array( $key, $valid_symbols, true ) ? $key : 'seo';
 
-		'wp' => '<svg viewBox="0 0 440 210" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" loading="lazy" aria-hidden="true">
-			<defs>
-				<linearGradient id="dnth-g-wp" x1="0" y1="0" x2="1" y2="1">
-					<stop offset="0%" stop-color="#1e3a8a"/>
-					<stop offset="100%" stop-color="#0284c7"/>
-				</linearGradient>
-			</defs>
-			<rect width="440" height="210" fill="url(#dnth-g-wp)"/>
-			<rect x="36" y="28" width="368" height="154" rx="16" fill="#ffffff"/>
-			<rect x="56" y="50" width="176" height="28" rx="8" fill="#eff6ff"/>
-			<text x="144" y="68" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#1d4ed8">WORDPRESS &amp; SECURITY</text>
-			<rect x="56" y="92" width="225" height="10" rx="5" fill="#e2e8f0"/>
-			<rect x="56" y="112" width="175" height="10" rx="5" fill="#f1f5f9"/>
-			<rect x="56" y="138" width="150" height="28" rx="8" fill="#ecfdf5"/>
-			<text x="131" y="156" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#047857">Ready to Use</text>
-			<circle cx="348" cy="105" r="36" fill="#eff6ff" stroke="#2563eb" stroke-width="3"/>
-			<text x="348" y="110" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="900" fill="#1e3a8a">WP</text>
-		</svg>',
-
-		'creator' => '<svg viewBox="0 0 440 210" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" loading="lazy" aria-hidden="true">
-			<defs>
-				<linearGradient id="dnth-g-cr" x1="0" y1="0" x2="1" y2="1">
-					<stop offset="0%" stop-color="#065f46"/>
-					<stop offset="100%" stop-color="#0d9488"/>
-				</linearGradient>
-			</defs>
-			<rect width="440" height="210" fill="url(#dnth-g-cr)"/>
-			<rect x="36" y="28" width="368" height="154" rx="16" fill="#ffffff"/>
-			<rect x="56" y="50" width="174" height="28" rx="8" fill="#f0fdfa"/>
-			<text x="143" y="68" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#0f766e">CREATOR &amp; PRODUCTIVITY</text>
-			<rect x="56" y="92" width="225" height="10" rx="5" fill="#e2e8f0"/>
-			<rect x="56" y="112" width="175" height="10" rx="5" fill="#f1f5f9"/>
-			<rect x="56" y="138" width="150" height="28" rx="8" fill="#fef3c7"/>
-			<text x="131" y="156" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#b45309">Export &amp; Copy</text>
-			<circle cx="348" cy="105" r="36" fill="#f0fdfa" stroke="#0d9488" stroke-width="3"/>
-			<text x="348" y="110" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" font-weight="900" fill="#0f766e">TOOL</text>
-		</svg>',
-
-		'search' => '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>',
-		'arrow'  => '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>',
-	);
-
-	return $thumbs[ $key ] ?? $thumbs['seo'];
+		return '<svg viewBox="0 0 440 210" width="440" height="210" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#dnth-symbol-' . esc_attr( $symbol_key ) . '"/></svg>';
+	}
 }
 
 $tools_list = array(
@@ -649,8 +567,8 @@ $tools_list = array(
 	),
 	array(
 		'slug'       => 'word-character-reading-time-counter-pro',
-		'title'      => __( 'Word, Character & Reading Time Counter', 'devnahian' ),
-		'desc'       => __( 'Count words, characters, sentences, paragraphs, and reading or speaking time.', 'devnahian' ),
+		'title'      => __( 'Word, Character & Reading Time Counter Pro', 'devnahian' ),
+		'desc'       => __( 'Count words, characters, sentences, paragraphs, and reading or speaking time with detailed breakdown.', 'devnahian' ),
 		'cat_name'   => __( 'AI & Writing', 'devnahian' ),
 		'cat_slug'   => 'ai',
 		'badge'      => '',
@@ -693,29 +611,176 @@ $tools_list = array(
 	),
 );
 
-$total_hub_usage = 0;
+$total_hub_usage    = 0;
+$schema_item_list   = array();
+$category_counts    = array(
+	'seo'     => 0,
+	'ai'      => 0,
+	'dev'     => 0,
+	'wp'      => 0,
+	'creator' => 0,
+);
+
 foreach ( $tools_list as $idx => $item ) {
 	$cnt                                  = devnahian_get_tool_usage_count( $item['option_key'], $item['base_count'] );
 	$tools_list[ $idx ]['resolved_count'] = $cnt;
 	$total_hub_usage                     += $cnt;
+
+	$cat_key = (string) $item['cat_slug'];
+	if ( isset( $category_counts[ $cat_key ] ) ) {
+		$category_counts[ $cat_key ]++;
+	}
+
+	$slug_clean         = sanitize_title( (string) $item['slug'] );
+	$schema_item_list[] = array(
+		'@type'    => 'ListItem',
+		'position' => $idx + 1,
+		'name'     => wp_strip_all_tags( (string) $item['title'] ),
+		'url'      => home_url( '/' . trailingslashit( $slug_clean ) ),
+	);
 }
 
 $current_hub_id = (int) get_queried_object_id();
+$hub_title      = get_the_title( $current_hub_id ) ?: __( 'Free Tools', 'devnahian' );
 $hub_permalink  = get_permalink( $current_hub_id );
 if ( ! is_string( $hub_permalink ) || '' === $hub_permalink ) {
 	$hub_permalink = home_url( '/free-tools/' );
 }
 
-$collection_schema = array(
-	'@context'    => 'https://schema.org',
-	'@type'       => 'CollectionPage',
-	'name'        => get_the_title( $current_hub_id ) ?: __( 'Free Tools', 'devnahian' ),
-	'url'         => $hub_permalink,
-	'description' => __( 'Client-side WordPress, SEO, AI, design, and developer tools running locally in your browser.', 'devnahian' ),
+$hub_structured_data = array(
+	'@context' => 'https://schema.org',
+	'@graph'   => array(
+		array(
+			'@type'       => 'CollectionPage',
+			'@id'         => $hub_permalink . '#webpage',
+			'name'        => wp_strip_all_tags( $hub_title ),
+			'url'         => $hub_permalink,
+			'description' => __( '50 free, privacy-first WordPress, SEO, AI, design, and developer tools running locally in your browser.', 'devnahian' ),
+			'inLanguage'  => get_bloginfo( 'language' ),
+			'mainEntity'  => array(
+				'@id' => $hub_permalink . '#itemlist',
+			),
+		),
+		array(
+			'@type'           => 'ItemList',
+			'@id'             => $hub_permalink . '#itemlist',
+			'name'            => __( '50 Free Browser-Based Web & WordPress Tools', 'devnahian' ),
+			'numberOfItems'   => count( $schema_item_list ),
+			'itemListOrder'   => 'https://schema.org/ItemListOrderAscending',
+			'itemListElement' => $schema_item_list,
+		),
+		array(
+			'@type'           => 'BreadcrumbList',
+			'@id'             => $hub_permalink . '#breadcrumb',
+			'itemListElement' => array(
+				array(
+					'@type'    => 'ListItem',
+					'position' => 1,
+					'name'     => __( 'Home', 'devnahian' ),
+					'item'     => home_url( '/' ),
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 2,
+					'name'     => wp_strip_all_tags( $hub_title ),
+					'item'     => $hub_permalink,
+				),
+			),
+		),
+	),
 );
 ?>
 
 <main id="primary" class="site-main">
+	<!-- Shared SVG Symbol Sprite (Defined once, reused 50x with zero duplicate IDs) -->
+	<svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden;" aria-hidden="true" focusable="false">
+		<defs>
+			<linearGradient id="dnth-g-seo" x1="0" y1="0" x2="1" y2="1">
+				<stop offset="0%" stop-color="#0f172a"/>
+				<stop offset="100%" stop-color="#0369a1"/>
+			</linearGradient>
+			<linearGradient id="dnth-g-ai" x1="0" y1="0" x2="1" y2="1">
+				<stop offset="0%" stop-color="#312e81"/>
+				<stop offset="100%" stop-color="#6d28d9"/>
+			</linearGradient>
+			<linearGradient id="dnth-g-dev" x1="0" y1="0" x2="1" y2="1">
+				<stop offset="0%" stop-color="#0f172a"/>
+				<stop offset="100%" stop-color="#1e40af"/>
+			</linearGradient>
+			<linearGradient id="dnth-g-wp" x1="0" y1="0" x2="1" y2="1">
+				<stop offset="0%" stop-color="#1e3a8a"/>
+				<stop offset="100%" stop-color="#0284c7"/>
+			</linearGradient>
+			<linearGradient id="dnth-g-cr" x1="0" y1="0" x2="1" y2="1">
+				<stop offset="0%" stop-color="#065f46"/>
+				<stop offset="100%" stop-color="#0d9488"/>
+			</linearGradient>
+
+			<symbol id="dnth-symbol-seo" viewBox="0 0 440 210">
+				<rect width="440" height="210" fill="url(#dnth-g-seo)"/>
+				<rect x="36" y="28" width="368" height="154" rx="16" fill="#ffffff"/>
+				<rect x="56" y="50" width="128" height="28" rx="8" fill="#e0f2fe"/>
+				<text x="120" y="68" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#0369a1">SEO &amp; SPEED</text>
+				<rect x="56" y="92" width="230" height="10" rx="5" fill="#e2e8f0"/>
+				<rect x="56" y="112" width="180" height="10" rx="5" fill="#f1f5f9"/>
+				<rect x="56" y="138" width="144" height="28" rx="8" fill="#ecfdf5"/>
+				<text x="128" y="156" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#047857">100% Client-Side</text>
+				<circle cx="348" cy="105" r="36" fill="#f0f9ff" stroke="#0284c7" stroke-width="3"/>
+				<text x="348" y="110" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="900" fill="#0f172a">PRO</text>
+			</symbol>
+
+			<symbol id="dnth-symbol-ai" viewBox="0 0 440 210">
+				<rect width="440" height="210" fill="url(#dnth-g-ai)"/>
+				<rect x="36" y="28" width="368" height="154" rx="16" fill="#ffffff"/>
+				<rect x="56" y="50" width="136" height="28" rx="8" fill="#f3e8ff"/>
+				<text x="124" y="68" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#6d28d9">AI &amp; WRITING</text>
+				<rect x="56" y="92" width="240" height="10" rx="5" fill="#e2e8f0"/>
+				<rect x="56" y="112" width="190" height="10" rx="5" fill="#f1f5f9"/>
+				<rect x="56" y="138" width="160" height="28" rx="8" fill="#0f172a"/>
+				<text x="136" y="156" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#ffffff">Instant Copy</text>
+				<circle cx="348" cy="105" r="36" fill="#faf5ff" stroke="#7c3aed" stroke-width="3"/>
+				<text x="348" y="110" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="900" fill="#5b21b6">AI</text>
+			</symbol>
+
+			<symbol id="dnth-symbol-dev" viewBox="0 0 440 210">
+				<rect width="440" height="210" fill="url(#dnth-g-dev)"/>
+				<rect x="36" y="28" width="368" height="154" rx="16" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+				<text x="58" y="64" font-family="monospace" font-size="12.5" font-weight="800" fill="#38bdf8">&lt;tool /&gt;</text>
+				<text x="58" y="94" font-family="monospace" font-size="12" fill="#e2e8f0">format: "clean",</text>
+				<text x="58" y="116" font-family="monospace" font-size="12" fill="#34d399">zeroUpload: true,</text>
+				<text x="58" y="138" font-family="monospace" font-size="12" fill="#fde047">fast: true</text>
+				<rect x="280" y="76" width="102" height="56" rx="12" fill="#1e293b"/>
+				<text x="331" y="109" text-anchor="middle" font-family="monospace" font-size="13" font-weight="800" fill="#38bdf8">DEV UI</text>
+			</symbol>
+
+			<symbol id="dnth-symbol-wp" viewBox="0 0 440 210">
+				<rect width="440" height="210" fill="url(#dnth-g-wp)"/>
+				<rect x="36" y="28" width="368" height="154" rx="16" fill="#ffffff"/>
+				<rect x="56" y="50" width="176" height="28" rx="8" fill="#eff6ff"/>
+				<text x="144" y="68" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#1d4ed8">WORDPRESS &amp; SECURITY</text>
+				<rect x="56" y="92" width="225" height="10" rx="5" fill="#e2e8f0"/>
+				<rect x="56" y="112" width="175" height="10" rx="5" fill="#f1f5f9"/>
+				<rect x="56" y="138" width="150" height="28" rx="8" fill="#ecfdf5"/>
+				<text x="131" y="156" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#047857">Ready to Use</text>
+				<circle cx="348" cy="105" r="36" fill="#eff6ff" stroke="#2563eb" stroke-width="3"/>
+				<text x="348" y="110" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="900" fill="#1e3a8a">WP</text>
+			</symbol>
+
+			<symbol id="dnth-symbol-creator" viewBox="0 0 440 210">
+				<rect width="440" height="210" fill="url(#dnth-g-cr)"/>
+				<rect x="36" y="28" width="368" height="154" rx="16" fill="#ffffff"/>
+				<rect x="56" y="50" width="174" height="28" rx="8" fill="#f0fdfa"/>
+				<text x="143" y="68" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#0f766e">CREATOR &amp; PRODUCTIVITY</text>
+				<rect x="56" y="92" width="225" height="10" rx="5" fill="#e2e8f0"/>
+				<rect x="56" y="112" width="175" height="10" rx="5" fill="#f1f5f9"/>
+				<rect x="56" y="138" width="150" height="28" rx="8" fill="#fef3c7"/>
+				<text x="131" y="156" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#b45309">Export &amp; Copy</text>
+				<circle cx="348" cy="105" r="36" fill="#f0fdfa" stroke="#0d9488" stroke-width="3"/>
+				<text x="348" y="110" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" font-weight="900" fill="#0f766e">TOOL</text>
+			</symbol>
+		</defs>
+	</svg>
+
 	<style>
 		.dnth-tools-toolbar {
 			display: flex;
@@ -1051,7 +1116,7 @@ $collection_schema = array(
 			gap: 20px;
 			flex-wrap: wrap;
 		}
-		.dnth-tools-cta h3 {
+		.dnth-tools-cta h2 {
 			margin: 0 0 6px;
 			font-size: 1.28rem;
 			font-weight: 800;
@@ -1081,7 +1146,7 @@ $collection_schema = array(
 	</style>
 
 	<!-- Matching Theme Page Header & Breadcrumb -->
-	<section class="dnth-projects-hero" aria-label="<?php esc_attr_e( 'Free Tools page header and breadcrumb', 'devnahian' ); ?>">
+	<section class="dnth-projects-hero" aria-labelledby="dnth-hub-page-title">
 		<div class="dnth-container dnth-projects-hero-inner">
 			<nav class="dnth-breadcrumb" aria-label="<?php esc_attr_e( 'Breadcrumb', 'devnahian' ); ?>">
 				<a href="<?php echo esc_url( home_url( '/' ) ); ?>">
@@ -1089,21 +1154,21 @@ $collection_schema = array(
 					<span><?php esc_html_e( 'Home', 'devnahian' ); ?></span>
 				</a>
 				<span class="dnth-breadcrumb-sep" aria-hidden="true">/</span>
-				<span class="dnth-breadcrumb-current"><?php the_title(); ?></span>
+				<span class="dnth-breadcrumb-current" aria-current="page"><?php the_title(); ?></span>
 			</nav>
-			<h1><?php the_title(); ?></h1>
+			<h1 id="dnth-hub-page-title"><?php the_title(); ?></h1>
 			<p><?php esc_html_e( 'Fast, privacy-first web, SEO, AI, WordPress, and productivity tools running locally in your browser.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
 	<!-- 50 Tools Directory Section -->
-	<section class="dnth-projects-section">
+	<section class="dnth-projects-section" aria-label="<?php esc_attr_e( 'Free Tools Directory', 'devnahian' ); ?>">
 		<div class="dnth-container">
 			<div class="dnth-tools-toolbar">
 				<div class="dnth-tools-toolbar-left">
 					<span class="dnth-tools-count-pill">
 						<span class="dnth-tools-count-dot" aria-hidden="true"></span>
-						<span id="dnth-visible-tools-count">
+						<span id="dnth-visible-tools-count" aria-live="polite">
 							<?php
 							printf(
 								/* translators: %s: Number of free tools. */
@@ -1139,12 +1204,42 @@ $collection_schema = array(
 
 			<!-- Category Filter Tabs -->
 			<div class="dnth-cat-filter-bar" role="group" aria-label="<?php esc_attr_e( 'Filter tools by category', 'devnahian' ); ?>">
-				<button type="button" class="dnth-cat-tab is-active" data-cat="all"><?php esc_html_e( 'All Tools (50)', 'devnahian' ); ?></button>
-				<button type="button" class="dnth-cat-tab" data-cat="seo"><?php esc_html_e( 'SEO & Speed', 'devnahian' ); ?></button>
-				<button type="button" class="dnth-cat-tab" data-cat="ai"><?php esc_html_e( 'AI & Writing', 'devnahian' ); ?></button>
-				<button type="button" class="dnth-cat-tab" data-cat="dev"><?php esc_html_e( 'Developer & UI', 'devnahian' ); ?></button>
-				<button type="button" class="dnth-cat-tab" data-cat="wp"><?php esc_html_e( 'WordPress & Security', 'devnahian' ); ?></button>
-				<button type="button" class="dnth-cat-tab" data-cat="creator"><?php esc_html_e( 'Creator & Productivity', 'devnahian' ); ?></button>
+				<button type="button" class="dnth-cat-tab is-active" data-cat="all" aria-pressed="true">
+					<?php
+					/* translators: %d: Total tools count. */
+					printf( esc_html__( 'All Tools (%d)', 'devnahian' ), count( $tools_list ) );
+					?>
+				</button>
+				<button type="button" class="dnth-cat-tab" data-cat="seo" aria-pressed="false">
+					<?php
+					/* translators: %d: Category tools count. */
+					printf( esc_html__( 'SEO & Speed (%d)', 'devnahian' ), (int) $category_counts['seo'] );
+					?>
+				</button>
+				<button type="button" class="dnth-cat-tab" data-cat="ai" aria-pressed="false">
+					<?php
+					/* translators: %d: Category tools count. */
+					printf( esc_html__( 'AI & Writing (%d)', 'devnahian' ), (int) $category_counts['ai'] );
+					?>
+				</button>
+				<button type="button" class="dnth-cat-tab" data-cat="dev" aria-pressed="false">
+					<?php
+					/* translators: %d: Category tools count. */
+					printf( esc_html__( 'Developer & UI (%d)', 'devnahian' ), (int) $category_counts['dev'] );
+					?>
+				</button>
+				<button type="button" class="dnth-cat-tab" data-cat="wp" aria-pressed="false">
+					<?php
+					/* translators: %d: Category tools count. */
+					printf( esc_html__( 'WordPress & Security (%d)', 'devnahian' ), (int) $category_counts['wp'] );
+					?>
+				</button>
+				<button type="button" class="dnth-cat-tab" data-cat="creator" aria-pressed="false">
+					<?php
+					/* translators: %d: Category tools count. */
+					printf( esc_html__( 'Creator & Productivity (%d)', 'devnahian' ), (int) $category_counts['creator'] );
+					?>
+				</button>
 			</div>
 
 			<div class="dnth-tools-grid" id="dnth-hub-grid">
@@ -1197,7 +1292,7 @@ $collection_schema = array(
 				<?php endforeach; ?>
 			</div>
 
-			<div class="dnth-empty-state" id="dnth-hub-empty">
+			<div class="dnth-empty-state" id="dnth-hub-empty" role="status">
 				<?php esc_html_e( 'No matching tools found. Please try another keyword or category.', 'devnahian' ); ?>
 			</div>
 
@@ -1209,7 +1304,7 @@ $collection_schema = array(
 
 			<div class="dnth-tools-cta">
 				<div>
-					<h3><?php esc_html_e( 'Need a Custom Web App or WordPress Solution?', 'devnahian' ); ?></h3>
+					<h2><?php esc_html_e( 'Need a Custom Web App or WordPress Solution?', 'devnahian' ); ?></h2>
 					<p><?php esc_html_e( 'Looking for tailored tools, high-speed WordPress development, or custom features for your business?', 'devnahian' ); ?></p>
 				</div>
 				<a href="<?php echo esc_url( home_url( '/contact/' ) ); ?>" class="dnth-tools-cta-btn">
@@ -1220,7 +1315,7 @@ $collection_schema = array(
 		</div>
 	</section>
 
-	<script type="application/ld+json"><?php echo wp_json_encode( $collection_schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ); ?></script>
+	<script type="application/ld+json"><?php echo wp_json_encode( $hub_structured_data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ); ?></script>
 
 	<script>
 		(function() {
@@ -1242,6 +1337,24 @@ $collection_schema = array(
 			var activeCat = 'all';
 			var cards = Array.prototype.slice.call(grid.querySelectorAll('.dnth-tool-card'));
 
+			// Read optional URL params (?cat=seo&q=webp)
+			try {
+				var params = new URLSearchParams(window.location.search);
+				var paramCat = (params.get('cat') || '').toLowerCase();
+				var paramQ = params.get('q') || '';
+				if (paramCat && ['all', 'seo', 'ai', 'dev', 'wp', 'creator'].indexOf(paramCat) !== -1) {
+					activeCat = paramCat;
+					catTabs.forEach(function(t) {
+						var isMatch = (t.getAttribute('data-cat') === activeCat);
+						t.classList.toggle('is-active', isMatch);
+						t.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+					});
+				}
+				if (paramQ) {
+					searchInput.value = paramQ;
+				}
+			} catch (err) {}
+
 			function renderPagination(totalFiltered, totalPages) {
 				if (!paginationBar || !pageInfoEl || !pageBtnsEl) return;
 				if (totalFiltered === 0) {
@@ -1256,7 +1369,7 @@ $collection_schema = array(
 				var html = '';
 				html += '<button type="button" class="dnth-page-btn" data-page="' + (currentPage - 1) + '"' + (currentPage <= 1 ? ' disabled' : '') + '>Prev</button>';
 				for (var p = 1; p <= totalPages; p++) {
-					html += '<button type="button" class="dnth-page-btn' + (p === currentPage ? ' is-active' : '') + '" data-page="' + p + '">' + p + '</button>';
+					html += '<button type="button" class="dnth-page-btn' + (p === currentPage ? ' is-active' : '') + '" data-page="' + p + '"' + (p === currentPage ? ' aria-current="page"' : '') + '>' + p + '</button>';
 				}
 				html += '<button type="button" class="dnth-page-btn" data-page="' + (currentPage + 1) + '"' + (currentPage >= totalPages ? ' disabled' : '') + '>Next</button>';
 				pageBtnsEl.innerHTML = html;
@@ -1319,8 +1432,12 @@ $collection_schema = array(
 
 			catTabs.forEach(function(tab) {
 				tab.addEventListener('click', function() {
-					catTabs.forEach(function(t) { t.classList.remove('is-active'); });
+					catTabs.forEach(function(t) {
+						t.classList.remove('is-active');
+						t.setAttribute('aria-pressed', 'false');
+					});
 					tab.classList.add('is-active');
+					tab.setAttribute('aria-pressed', 'true');
 					activeCat = tab.getAttribute('data-cat') || 'all';
 					applyFilter(true);
 				});

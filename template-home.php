@@ -658,8 +658,8 @@ $showcase_plugins_display   = $live_plugin_count > 0 ? $live_plugin_count . '+' 
 $showcase_installs_display  = $live_install_sum > 0 ? number_format_i18n( $live_install_sum ) . '+' : '1,150+';
 $showcase_downloads_display = $live_download_sum > 0 ? number_format_i18n( $live_download_sum ) . '+' : '50K+';
 
-// 4. 6 Random Video Tutorials from "Code with Abdullah Nahian".
-$video_pool = array(
+// 4. Featured Video Tutorials from "Code with Abdullah Nahian" (Deterministic for SEO & Crawling).
+$video_items = array(
 	array(
 		'video_id' => 'Rq1VChEG73k',
 		'title'    => __( 'How To Make a FREE WordPress Portfolio Website With Elementor 2024', 'devnahian' ),
@@ -675,25 +675,11 @@ $video_pool = array(
 		'url'      => 'https://www.youtube.com/watch?v=CErNSiabpH4',
 	),
 	array(
-		'video_id' => 'V-YKk1RIunI',
-		'title'    => __( 'Create a Multilevel Dropdown Menu with Animations with HTML & CSS', 'devnahian' ),
-		'category' => __( 'HTML & CSS', 'devnahian' ),
-		'duration' => '12:37',
-		'url'      => 'https://www.youtube.com/watch?v=V-YKk1RIunI',
-	),
-	array(
-		'video_id' => '7PTF0Cf0ZYQ',
-		'title'    => __( 'How to Build a High-End Blog Grid in Elementor (No Coding)', 'devnahian' ),
-		'category' => __( 'Elementor Blog Grid', 'devnahian' ),
-		'duration' => '07:38',
-		'url'      => 'https://www.youtube.com/watch?v=7PTF0Cf0ZYQ',
-	),
-	array(
-		'video_id' => 'VmsVHOXeAas',
-		'title'    => __( 'How to Create an Awesome Contact Us Page in Elementor FREE', 'devnahian' ),
-		'category' => __( 'Elementor Contact Page', 'devnahian' ),
-		'duration' => '11:59',
-		'url'      => 'https://www.youtube.com/watch?v=VmsVHOXeAas',
+		'video_id' => 'cKWLAS8jp5Q',
+		'title'    => __( 'How to Build Elementor Custom Widget Step by Step Guide', 'devnahian' ),
+		'category' => __( 'Custom Elementor Widget', 'devnahian' ),
+		'duration' => '42:54',
+		'url'      => 'https://www.youtube.com/watch?v=cKWLAS8jp5Q',
 	),
 	array(
 		'video_id' => 'kovGw1My3z8',
@@ -710,23 +696,13 @@ $video_pool = array(
 		'url'      => 'https://www.youtube.com/watch?v=zpQ9kyNaOEU',
 	),
 	array(
-		'video_id' => 'cKWLAS8jp5Q',
-		'title'    => __( 'How to Build Elementor Custom Widget Step by Step Guide', 'devnahian' ),
-		'category' => __( 'Custom Elementor Widget', 'devnahian' ),
-		'duration' => '42:54',
-		'url'      => 'https://www.youtube.com/watch?v=cKWLAS8jp5Q',
-	),
-	array(
-		'video_id' => 'LODVdDMinGI',
-		'title'    => __( 'How to Build Elementor Custom Widget | Elementor Custom Widget', 'devnahian' ),
-		'category' => __( 'Elementor Development', 'devnahian' ),
-		'duration' => '25:12',
-		'url'      => 'https://www.youtube.com/watch?v=LODVdDMinGI',
+		'video_id' => 'V-YKk1RIunI',
+		'title'    => __( 'Create a Multilevel Dropdown Menu with Animations with HTML & CSS', 'devnahian' ),
+		'category' => __( 'HTML & CSS', 'devnahian' ),
+		'duration' => '12:37',
+		'url'      => 'https://www.youtube.com/watch?v=V-YKk1RIunI',
 	),
 );
-
-shuffle( $video_pool );
-$video_items = array_slice( $video_pool, 0, 6 );
 
 $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_exists( 'project' ) ? 'project' : '' );
 ?>
@@ -734,7 +710,7 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 <main id="primary" class="site-main">
 
 	<!-- Hero Section -->
-	<section id="dnth-home" class="dnth-hero">
+	<section id="dnth-home" class="dnth-hero" aria-labelledby="dnth-hero-title">
 		<div class="dnth-hero-grid-bg"></div>
 
 		<div class="dnth-container dnth-hero-inner">
@@ -744,7 +720,7 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 					<span><?php echo esc_html( get_theme_mod( 'dnth_hero_badge', __( 'WordPress & Full-Stack Web Developer', 'devnahian' ) ) ); ?></span>
 				</div>
 
-				<h1 class="dnth-hero-heading">
+				<h1 id="dnth-hero-title" class="dnth-hero-heading">
 					<?php esc_html_e( 'I Build Fast', 'devnahian' ); ?> <span class="dnth-gradient-text"><?php esc_html_e( 'WordPress Sites, Plugins', 'devnahian' ); ?></span> &amp; <?php esc_html_e( 'Web Apps.', 'devnahian' ); ?>
 				</h1>
 
@@ -903,11 +879,11 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 	</section>
 
 	<!-- What I Do (2x2 Grid) -->
-	<section id="dnth-services" class="dnth-section">
+	<section id="dnth-services" class="dnth-section" aria-labelledby="dnth-services-heading">
 		<div class="dnth-container">
 			<div class="dnth-section-head">
 				<span class="dnth-eyebrow"><?php esc_html_e( 'What I Do', 'devnahian' ); ?></span>
-				<h2><?php esc_html_e( 'Simple, Reliable Web Development', 'devnahian' ); ?></h2>
+				<h2 id="dnth-services-heading"><?php esc_html_e( 'Simple, Reliable Web Development', 'devnahian' ); ?></h2>
 				<p><?php esc_html_e( 'Whether you need a custom WordPress plugin, a fast business website, or an online store, I build things that are easy to manage.', 'devnahian' ); ?></p>
 			</div>
 
@@ -915,7 +891,7 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 				<article class="dnth-service-card" style="--dnth-card-accent: linear-gradient(90deg, #0ea5e9, #2563eb);">
 					<div>
 						<div class="dnth-service-top">
-							<div class="dnth-service-icon" style="background:#e0f2fe;color:#0284c7;">&#9881;</div>
+							<div class="dnth-service-icon" style="background:#e0f2fe;color:#0284c7;" aria-hidden="true">&#9881;</div>
 							<span class="dnth-service-num">01</span>
 						</div>
 						<h3><?php esc_html_e( 'Custom WordPress Plugins', 'devnahian' ); ?></h3>
@@ -932,7 +908,7 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 				<article class="dnth-service-card" style="--dnth-card-accent: linear-gradient(90deg, #6366f1, #8b5cf6);">
 					<div>
 						<div class="dnth-service-top">
-							<div class="dnth-service-icon" style="background:#eef2ff;color:#4f46e5;">&#9638;</div>
+							<div class="dnth-service-icon" style="background:#eef2ff;color:#4f46e5;" aria-hidden="true">&#9638;</div>
 							<span class="dnth-service-num">02</span>
 						</div>
 						<h3><?php esc_html_e( 'Custom Gutenberg Blocks', 'devnahian' ); ?></h3>
@@ -948,7 +924,7 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 				<article class="dnth-service-card" style="--dnth-card-accent: linear-gradient(90deg, #f59e0b, #ea580c);">
 					<div>
 						<div class="dnth-service-top">
-							<div class="dnth-service-icon" style="background:#fef3c7;color:#d97706;">&#9998;</div>
+							<div class="dnth-service-icon" style="background:#fef3c7;color:#d97706;" aria-hidden="true">&#9998;</div>
 							<span class="dnth-service-num">03</span>
 						</div>
 						<h3><?php esc_html_e( 'Elementor Websites & Widgets', 'devnahian' ); ?></h3>
@@ -964,7 +940,7 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 				<article class="dnth-service-card" style="--dnth-card-accent: linear-gradient(90deg, #10b981, #059669);">
 					<div>
 						<div class="dnth-service-top">
-							<div class="dnth-service-icon" style="background:#dcfce7;color:#15803d;">&#128187;</div>
+							<div class="dnth-service-icon" style="background:#dcfce7;color:#15803d;" aria-hidden="true">&#128187;</div>
 							<span class="dnth-service-num">04</span>
 						</div>
 						<h3><?php esc_html_e( 'Business Websites & Online Stores', 'devnahian' ); ?></h3>
@@ -990,7 +966,7 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 						<span class="dnth-hire-status-dot" aria-hidden="true"></span>
 						<?php echo esc_html( get_theme_mod( 'dnth_hire_badge', __( 'Available for Freelance & Agency Work', 'devnahian' ) ) ); ?>
 					</span>
-					<h3 id="dnth-hire-heading"><?php esc_html_e( 'Want a Custom WordPress Plugin or Website Built?', 'devnahian' ); ?></h3>
+					<h2 id="dnth-hire-heading" style="font-size:clamp(22px,2.8vw,30px);line-height:1.25;"><?php esc_html_e( 'Want a Custom WordPress Plugin or Website Built?', 'devnahian' ); ?></h2>
 					<p>
 						<?php esc_html_e( 'I help businesses and agencies build custom WordPress plugins, Gutenberg blocks, WooCommerce stores, and fast websites. Reach out by phone, email, or WhatsApp to discuss your project.', 'devnahian' ); ?>
 					</p>
@@ -1068,13 +1044,13 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 		</div>
 	</section>
 
-	<!-- Projects Section (Updated SVG + New Meta Thumbnails) -->
-	<section id="dnth-projects" class="dnth-section">
+	<!-- Projects Section (Deterministic Ordering for SEO & Caching) -->
+	<section id="dnth-projects" class="dnth-section" aria-labelledby="dnth-projects-heading">
 		<div class="dnth-container">
 			<div class="dnth-section-header-row">
 				<div class="dnth-section-header-copy">
 					<span class="dnth-eyebrow"><?php esc_html_e( 'Selected Work', 'devnahian' ); ?></span>
-					<h2><?php esc_html_e( 'Recent WordPress & Web Projects', 'devnahian' ); ?></h2>
+					<h2 id="dnth-projects-heading"><?php esc_html_e( 'Recent WordPress & Web Projects', 'devnahian' ); ?></h2>
 					<p><?php esc_html_e( 'Practical builds covering custom themes, plugins, management systems, and client web applications.', 'devnahian' ); ?></p>
 				</div>
 				<a href="<?php echo esc_url( $projects_page_url ); ?>" class="dnth-btn dnth-btn-outline dnth-btn-sm">
@@ -1090,7 +1066,10 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 						'post_type'           => $home_projects_cpt,
 						'post_status'         => 'publish',
 						'posts_per_page'      => 6,
-						'orderby'             => 'rand',
+						'orderby'             => array(
+							'menu_order' => 'ASC',
+							'date'       => 'DESC',
+						),
 						'ignore_sticky_posts' => true,
 						'no_found_rows'       => true,
 					)
@@ -1144,7 +1123,7 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 						);
 						?>
 						<article class="dnth-project-card">
-							<a href="<?php echo esc_url( $proj_link ); ?>" class="dnth-project-thumb <?php echo ( $has_svg || ! $has_thumb ) ? 'has-inner-cover' : ''; ?>">
+							<a href="<?php echo esc_url( $proj_link ); ?>" class="dnth-project-thumb <?php echo ( $has_svg || ! $has_thumb ) ? 'has-inner-cover' : ''; ?>" aria-label="<?php echo esc_attr( $project_title ); ?>">
 								<?php if ( $has_svg ) : ?>
 									<div class="dnth-home-svg-wrap" role="img" aria-label="<?php echo esc_attr( $project_title ); ?>">
 										<?php echo $clean_svg; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
@@ -1156,8 +1135,9 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 											$proj_id,
 											'medium_large',
 											array(
-												'loading' => 'lazy',
-												'alt'     => $project_title,
+												'loading'  => 'lazy',
+												'decoding' => 'async',
+												'alt'      => $project_title,
 											)
 										)
 									);
@@ -1174,7 +1154,7 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 											</span>
 											<span class="dnth-home-inner-cover-pill"><?php echo esc_html( $proj_badge ); ?></span>
 										</div>
-										<h3 class="dnth-home-inner-cover-title"><?php echo esc_html( $project_title ); ?></h3>
+										<span class="dnth-home-inner-cover-title"><?php echo esc_html( $project_title ); ?></span>
 										<div class="dnth-home-inner-cover-foot">
 											<span><?php esc_html_e( 'Case Study', 'devnahian' ); ?></span>
 											<span>devnahian.com</span>
@@ -1241,7 +1221,7 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 										</span>
 										<span class="dnth-home-inner-cover-pill"><?php echo esc_html( $fb_proj['badge'] ); ?></span>
 									</div>
-									<h3 class="dnth-home-inner-cover-title"><?php echo esc_html( $fb_proj['title'] ); ?></h3>
+									<span class="dnth-home-inner-cover-title"><?php echo esc_html( $fb_proj['title'] ); ?></span>
 									<div class="dnth-home-inner-cover-foot">
 										<span><?php esc_html_e( 'Case Study', 'devnahian' ); ?></span>
 										<span>devnahian.com</span>
@@ -1264,11 +1244,11 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 	</section>
 
 	<!-- Open-Source WordPress.org Plugins (Live API with Fallback) -->
-	<section id="dnth-plugins" class="dnth-section dnth-surface-section">
+	<section id="dnth-plugins" class="dnth-section dnth-surface-section" aria-labelledby="dnth-plugins-heading">
 		<div class="dnth-container">
 			<div class="dnth-section-head">
 				<span class="dnth-eyebrow"><?php esc_html_e( 'Free Plugins', 'devnahian' ); ?></span>
-				<h2><?php esc_html_e( 'My WordPress.org Plugins', 'devnahian' ); ?></h2>
+				<h2 id="dnth-plugins-heading"><?php esc_html_e( 'My WordPress.org Plugins', 'devnahian' ); ?></h2>
 				<p>
 					<?php
 					if ( $live_plugin_count > 0 ) {
@@ -1302,12 +1282,12 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 						$p_icons     = isset( $plugin->icons ) ? (array) $plugin->icons : array();
 						$p_icon_url  = ! empty( $p_icons['2x'] ) ? $p_icons['2x'] : ( ! empty( $p_icons['1x'] ) ? $p_icons['1x'] : '' );
 						?>
-						<div class="dnth-plugin-card">
+						<article class="dnth-plugin-card">
 							<div>
 								<div class="dnth-plugin-top">
 									<div class="dnth-plugin-icon">
 										<?php if ( $p_icon_url ) : ?>
-											<img src="<?php echo esc_url( $p_icon_url ); ?>" alt="<?php echo esc_attr( $p_name ); ?>" loading="lazy">
+											<img src="<?php echo esc_url( $p_icon_url ); ?>" width="48" height="48" alt="<?php echo esc_attr( $p_name ); ?>" loading="lazy" decoding="async">
 										<?php else : ?>
 											<?php echo esc_html( strtoupper( substr( preg_replace( '/[^a-zA-Z]/', '', $p_name ), 0, 2 ) ?: 'WP' ) ); ?>
 										<?php endif; ?>
@@ -1321,10 +1301,10 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 								<span><?php echo esc_html( $p_inst_text ); ?> <?php esc_html_e( 'Active', 'devnahian' ); ?></span>
 								<a href="<?php echo esc_url( $p_url ); ?>" target="_blank" rel="noopener noreferrer" style="color:var(--dnth-primary-dark,#0284c7);"><?php esc_html_e( 'Download Free', 'devnahian' ); ?> &nearr;</a>
 							</div>
-						</div>
+						</article>
 					<?php endforeach; ?>
 				<?php else : ?>
-					<div class="dnth-plugin-card">
+					<article class="dnth-plugin-card">
 						<div>
 							<div class="dnth-plugin-top">
 								<div class="dnth-plugin-icon">EL</div>
@@ -1337,9 +1317,9 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 							<span>&#9733; 5.0 Rating</span>
 							<a href="<?php echo esc_url( $wporg_profile ); ?>" target="_blank" rel="noopener noreferrer" style="color:var(--dnth-primary-dark,#0284c7);"><?php esc_html_e( 'Download Free', 'devnahian' ); ?> &nearr;</a>
 						</div>
-					</div>
+					</article>
 
-					<div class="dnth-plugin-card">
+					<article class="dnth-plugin-card">
 						<div>
 							<div class="dnth-plugin-top">
 								<div class="dnth-plugin-icon">SEO</div>
@@ -1352,9 +1332,9 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 							<span>&#9733; 5.0 Rating</span>
 							<a href="<?php echo esc_url( $wporg_profile ); ?>" target="_blank" rel="noopener noreferrer" style="color:var(--dnth-primary-dark,#0284c7);"><?php esc_html_e( 'Download Free', 'devnahian' ); ?> &nearr;</a>
 						</div>
-					</div>
+					</article>
 
-					<div class="dnth-plugin-card">
+					<article class="dnth-plugin-card">
 						<div>
 							<div class="dnth-plugin-top">
 								<div class="dnth-plugin-icon">UI</div>
@@ -1367,20 +1347,20 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 							<span>&#9733; 5.0 Rating</span>
 							<a href="<?php echo esc_url( $wporg_profile ); ?>" target="_blank" rel="noopener noreferrer" style="color:var(--dnth-primary-dark,#0284c7);"><?php esc_html_e( 'Download Free', 'devnahian' ); ?> &nearr;</a>
 						</div>
-					</div>
+					</article>
 				<?php endif; ?>
 			</div>
 		</div>
 	</section>
 
-	<!-- 6 Random Video Tutorials Section with Thumbnails + View All button -->
-	<section id="dnth-videos" class="dnth-section dnth-dark-section">
+	<!-- Video Tutorials Section with Thumbnails + View All button -->
+	<section id="dnth-videos" class="dnth-section dnth-dark-section" aria-labelledby="dnth-videos-heading">
 		<div class="dnth-container">
 			<div class="dnth-section-header-row">
 				<div class="dnth-section-header-copy">
 					<span class="dnth-eyebrow" style="background:rgba(56,189,248,0.14);border-color:rgba(56,189,248,0.3);color:#7dd3fc;"><?php esc_html_e( 'Video Tutorials', 'devnahian' ); ?></span>
-					<h2><?php esc_html_e( 'Watch Full Website Builds on YouTube', 'devnahian' ); ?></h2>
-					<p><?php esc_html_e( '6 random tutorials from Code with Abdullah Nahian on every load—tap any video to preview or watch on YouTube.', 'devnahian' ); ?></p>
+					<h2 id="dnth-videos-heading"><?php esc_html_e( 'Watch Full Website Builds on YouTube', 'devnahian' ); ?></h2>
+					<p><?php esc_html_e( 'Step-by-step WordPress, Elementor, and front-end development tutorials from Code with Abdullah Nahian—tap any video to preview or watch on YouTube.', 'devnahian' ); ?></p>
 				</div>
 				<a href="<?php echo esc_url( $youtube_url ); ?>" target="_blank" rel="noopener noreferrer" class="dnth-btn dnth-btn-outline dnth-btn-sm">
 					<?php esc_html_e( 'View All Tutorials', 'devnahian' ); ?> &nearr;
@@ -1399,7 +1379,7 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 						data-dnth-title="<?php echo esc_attr( $vid['title'] ); ?>"
 						data-dnth-url="<?php echo esc_url( $vid['url'] ); ?>"
 					>
-						<img class="dnth-vid-bg" src="<?php echo esc_url( $thumb_url ); ?>" alt="<?php echo esc_attr( $vid['title'] ); ?>" loading="lazy">
+						<img class="dnth-vid-bg" src="<?php echo esc_url( $thumb_url ); ?>" width="480" height="360" alt="<?php echo esc_attr( $vid['title'] ); ?>" loading="lazy" decoding="async">
 						<span class="dnth-vid-time"><?php echo esc_html( $vid['duration'] ); ?></span>
 						<span class="dnth-play-circle" aria-hidden="true">&#9654;</span>
 						<div class="dnth-vid-meta">
@@ -1413,11 +1393,11 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 	</section>
 
 	<!-- FAQ Section -->
-	<section id="dnth-faq" class="dnth-section">
+	<section id="dnth-faq" class="dnth-section" aria-labelledby="dnth-faq-heading">
 		<div class="dnth-container">
 			<div class="dnth-section-head">
 				<span class="dnth-eyebrow"><?php esc_html_e( 'Questions & Answers', 'devnahian' ); ?></span>
-				<h2><?php esc_html_e( 'Frequently Asked Questions', 'devnahian' ); ?></h2>
+				<h2 id="dnth-faq-heading"><?php esc_html_e( 'Frequently Asked Questions', 'devnahian' ); ?></h2>
 				<p><?php esc_html_e( 'Quick answers about hiring me for a project or watching tutorials.', 'devnahian' ); ?></p>
 			</div>
 
@@ -1470,6 +1450,48 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 				</details>
 			</div>
 		</div>
+
+		<!-- FAQPage Structured Data (JSON-LD) -->
+		<script type="application/ld+json">
+		{
+			"@context": "https://schema.org",
+			"@type": "FAQPage",
+			"mainEntity": [
+				{
+					"@type": "Question",
+					"name": "Can I hire you to build a custom website or WordPress plugin?",
+					"acceptedAnswer": {
+						"@type": "Answer",
+						"text": <?php echo wp_json_encode( sprintf( 'Yes! I work with businesses and agencies to build custom WordPress themes, plugins, Elementor widgets, and online stores. Send me your idea at %1$s or call %2$s.', $contact_email, $contact_phone ) ); ?>
+					}
+				},
+				{
+					"@type": "Question",
+					"name": "Are the YouTube tutorials free to watch?",
+					"acceptedAnswer": {
+						"@type": "Answer",
+						"text": "Yes, all video tutorials on the channel are free to watch. Click any video card above to open the tutorial directly on YouTube."
+					}
+				},
+				{
+					"@type": "Question",
+					"name": "Where can I get help if I get stuck while building a site?",
+					"acceptedAnswer": {
+						"@type": "Answer",
+						"text": "You can reach out via email, WhatsApp, or our community channels to ask questions and get help with your project."
+					}
+				},
+				{
+					"@type": "Question",
+					"name": "Do I need prior coding experience for beginner tutorials?",
+					"acceptedAnswer": {
+						"@type": "Answer",
+						"text": "Not at all. Beginner tutorials start from the very first step and explain everything clearly with real examples."
+					}
+				}
+			]
+		}
+		</script>
 	</section>
 
 	<!-- Dark International Testimonials Grid Section (USA, UK & Australia) -->
@@ -1489,9 +1511,9 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 							<span class="dnth-testi-stars" aria-label="5 out of 5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
 							<span class="dnth-testi-region-pill">&#127482;&#127480; USA</span>
 						</div>
-						<p class="dnth-testi-quote">
+						<blockquote class="dnth-testi-quote">
 							&ldquo;<?php esc_html_e( 'Abdullah built a custom WordPress plugin and client portal for our agency that replaced three bloated third-party tools. His PHP code is clean, secure, and our Core Web Vitals jumped straight to 99.', 'devnahian' ); ?>&rdquo;
-						</p>
+						</blockquote>
 					</div>
 					<div class="dnth-testi-footer">
 						<span class="dnth-testi-avatar" style="background:rgba(56,189,248,0.16);color:#38bdf8;border:1px solid rgba(56,189,248,0.32);">DV</span>
@@ -1509,9 +1531,9 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 							<span class="dnth-testi-stars" aria-label="5 out of 5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
 							<span class="dnth-testi-region-pill">&#127468;&#127463; UK</span>
 						</div>
-						<p class="dnth-testi-quote">
+						<blockquote class="dnth-testi-quote">
 							&ldquo;<?php esc_html_e( 'Working with Nahian on our WooCommerce storefront redesign was effortless. He delivered custom checkout flows, fast product filtering, and clear documentation ahead of our launch deadline.', 'devnahian' ); ?>&rdquo;
-						</p>
+						</blockquote>
 					</div>
 					<div class="dnth-testi-footer">
 						<span class="dnth-testi-avatar" style="background:rgba(129,140,248,0.16);color:#a5b4fc;border:1px solid rgba(129,140,248,0.32);">OB</span>
@@ -1529,9 +1551,9 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 							<span class="dnth-testi-stars" aria-label="5 out of 5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
 							<span class="dnth-testi-region-pill">&#127462;&#127482; Australia</span>
 						</div>
-						<p class="dnth-testi-quote">
+						<blockquote class="dnth-testi-quote">
 							&ldquo;<?php esc_html_e( 'We hired Abdullah for a custom booking and property availability system in WordPress. Communication across time zones was spot-on, and our staff can manage every listing without developer help.', 'devnahian' ); ?>&rdquo;
-						</p>
+						</blockquote>
 					</div>
 					<div class="dnth-testi-footer">
 						<span class="dnth-testi-avatar" style="background:rgba(52,211,153,0.16);color:#6ee7b7;border:1px solid rgba(52,211,153,0.32);">LO</span>
@@ -1549,9 +1571,9 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 							<span class="dnth-testi-stars" aria-label="5 out of 5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
 							<span class="dnth-testi-region-pill">&#127482;&#127480; USA</span>
 						</div>
-						<p class="dnth-testi-quote">
+						<blockquote class="dnth-testi-quote">
 							&ldquo;<?php esc_html_e( 'Nahian turned our Figma designs into custom Gutenberg blocks and lightweight Elementor widgets. Our marketing team now builds landing pages in minutes instead of waiting days for dev sprints.', 'devnahian' ); ?>&rdquo;
-						</p>
+						</blockquote>
 					</div>
 					<div class="dnth-testi-footer">
 						<span class="dnth-testi-avatar" style="background:rgba(251,191,36,0.16);color:#fde047;border:1px solid rgba(251,191,36,0.32);">SJ</span>
@@ -1569,9 +1591,9 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 							<span class="dnth-testi-stars" aria-label="5 out of 5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
 							<span class="dnth-testi-region-pill">&#127468;&#127463; UK</span>
 						</div>
-						<p class="dnth-testi-quote">
+						<blockquote class="dnth-testi-quote">
 							&ldquo;<?php esc_html_e( 'Reliable, detail-oriented, and genuinely proactive. Abdullah hardened our WordPress security, cleaned up database bloat, and cut our mobile page load time in half within forty-eight hours.', 'devnahian' ); ?>&rdquo;
-						</p>
+						</blockquote>
 					</div>
 					<div class="dnth-testi-footer">
 						<span class="dnth-testi-avatar" style="background:rgba(251,113,133,0.16);color:#fda4af;border:1px solid rgba(251,113,133,0.32);">CD</span>
@@ -1589,9 +1611,9 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 							<span class="dnth-testi-stars" aria-label="5 out of 5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
 							<span class="dnth-testi-region-pill">&#127462;&#127482; Australia</span>
 						</div>
-						<p class="dnth-testi-quote">
+						<blockquote class="dnth-testi-quote">
 							&ldquo;<?php esc_html_e( 'We have partnered with Abdullah across multiple client builds in Melbourne. Whether it is custom REST API integrations or full theme architecture, he delivers production-grade code every single time.', 'devnahian' ); ?>&rdquo;
-						</p>
+						</blockquote>
 					</div>
 					<div class="dnth-testi-footer">
 						<span class="dnth-testi-avatar" style="background:rgba(34,211,238,0.16);color:#67e8f9;border:1px solid rgba(34,211,238,0.32);">EG</span>
@@ -1605,13 +1627,13 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 		</div>
 	</section>
 
-	<!-- Blog Section (3 Random Categories -> 1 Random Post Each on Every Refresh) -->
-	<section id="dnth-blog" class="dnth-section dnth-blog-section">
+	<!-- Blog Section (Latest Posts from Distinct Categories for Strong SEO & Crawlability) -->
+	<section id="dnth-blog" class="dnth-section dnth-blog-section" aria-labelledby="dnth-blog-heading">
 		<div class="dnth-container">
 			<div class="dnth-blog-header-row">
 				<div class="dnth-blog-header-copy">
 					<span class="dnth-eyebrow"><?php esc_html_e( 'Latest Insights', 'devnahian' ); ?></span>
-					<h2><?php esc_html_e( 'Explore Our Recent Blog Posts', 'devnahian' ); ?></h2>
+					<h2 id="dnth-blog-heading"><?php esc_html_e( 'Explore Our Recent Blog Posts', 'devnahian' ); ?></h2>
 					<p><?php esc_html_e( 'Stay updated with fresh insights, practical tips, and in-depth guides crafted to help you grow your skills and stay ahead in the digital world.', 'devnahian' ); ?></p>
 				</div>
 				<a href="<?php echo esc_url( $blog_archive_url ); ?>" class="dnth-btn dnth-btn-outline dnth-btn-sm"><?php esc_html_e( 'View All Posts', 'devnahian' ); ?> &rarr;</a>
@@ -1621,68 +1643,55 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 				<?php
 				$selected_posts = array();
 				$picked_ids     = array();
+				$picked_cats    = array();
 
-				$all_categories = get_categories(
+				// Fetch recent posts once (fast single query, zero ORDER BY RAND()).
+				$recent_pool_query = new WP_Query(
 					array(
-						'taxonomy'   => 'category',
-						'hide_empty' => true,
+						'post_type'           => 'post',
+						'post_status'         => 'publish',
+						'posts_per_page'      => 18,
+						'orderby'             => 'date',
+						'order'               => 'DESC',
+						'ignore_sticky_posts' => true,
+						'no_found_rows'       => true,
 					)
 				);
 
-				if ( ! empty( $all_categories ) && ! is_wp_error( $all_categories ) ) {
-					shuffle( $all_categories );
-
-					foreach ( $all_categories as $cat_item ) {
+				if ( $recent_pool_query->have_posts() ) {
+					// First pass: pick up to 3 latest posts from distinct primary categories.
+					foreach ( $recent_pool_query->posts as $candidate_post ) {
 						if ( count( $selected_posts ) >= 3 ) {
 							break;
 						}
+						$cats    = get_the_category( $candidate_post->ID );
+						$cat_obj = ! empty( $cats ) ? $cats[0] : null;
+						$cat_id  = ( $cat_obj instanceof WP_Term ) ? (int) $cat_obj->term_id : 0;
 
-						$cat_post_query = new WP_Query(
-							array(
-								'post_type'           => 'post',
-								'post_status'         => 'publish',
-								'posts_per_page'      => 1,
-								'cat'                 => (int) $cat_item->term_id,
-								'post__not_in'        => $picked_ids,
-								'orderby'             => 'rand',
-								'ignore_sticky_posts' => true,
-								'no_found_rows'       => true,
-							)
-						);
-
-						if ( $cat_post_query->have_posts() ) {
-							$cat_post_obj     = $cat_post_query->posts[0];
-							$picked_ids[]     = (int) $cat_post_obj->ID;
+						if ( $cat_id > 0 && ! in_array( $cat_id, $picked_cats, true ) ) {
+							$picked_cats[]    = $cat_id;
+							$picked_ids[]     = (int) $candidate_post->ID;
 							$selected_posts[] = array(
-								'post' => $cat_post_obj,
-								'cat'  => $cat_item,
+								'post' => $candidate_post,
+								'cat'  => $cat_obj,
 							);
 						}
-						wp_reset_postdata();
 					}
-				}
 
-				// Fallback: if fewer than 3 categories exist, fill remaining slots with random posts.
-				if ( count( $selected_posts ) < 3 ) {
-					$fallback_query = new WP_Query(
-						array(
-							'post_type'           => 'post',
-							'post_status'         => 'publish',
-							'posts_per_page'      => 3 - count( $selected_posts ),
-							'post__not_in'        => $picked_ids,
-							'orderby'             => 'rand',
-							'ignore_sticky_posts' => true,
-							'no_found_rows'       => true,
-						)
-					);
-
-					if ( $fallback_query->have_posts() ) {
-						foreach ( $fallback_query->posts as $fb_post ) {
-							$fb_cats          = get_the_category( $fb_post->ID );
-							$selected_posts[] = array(
-								'post' => $fb_post,
-								'cat'  => ! empty( $fb_cats ) ? $fb_cats[0] : null,
-							);
+					// Second pass: if fewer than 3 distinct categories exist, fill with latest remaining posts.
+					if ( count( $selected_posts ) < 3 ) {
+						foreach ( $recent_pool_query->posts as $candidate_post ) {
+							if ( count( $selected_posts ) >= 3 ) {
+								break;
+							}
+							if ( ! in_array( (int) $candidate_post->ID, $picked_ids, true ) ) {
+								$cats             = get_the_category( $candidate_post->ID );
+								$picked_ids[]     = (int) $candidate_post->ID;
+								$selected_posts[] = array(
+									'post' => $candidate_post,
+									'cat'  => ! empty( $cats ) ? $cats[0] : null,
+								);
+							}
 						}
 					}
 					wp_reset_postdata();
@@ -1710,9 +1719,9 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 						);
 						?>
 						<article id="post-<?php echo (int) $post_id; ?>" <?php post_class( 'dnth-blog-card', $post_id ); ?>>
-							<a href="<?php echo esc_url( get_permalink( $post_id ) ); ?>" class="dnth-blog-cover <?php echo ! $has_thumb ? 'has-inner-cover' : ''; ?>">
+							<a href="<?php echo esc_url( get_permalink( $post_id ) ); ?>" class="dnth-blog-cover <?php echo ! $has_thumb ? 'has-inner-cover' : ''; ?>" aria-label="<?php echo esc_attr( get_the_title( $post_id ) ); ?>">
 								<?php if ( $has_thumb ) : ?>
-									<?php echo wp_kses_post( get_the_post_thumbnail( $post_id, 'medium_large', array( 'loading' => 'lazy' ) ) ); ?>
+									<?php echo wp_kses_post( get_the_post_thumbnail( $post_id, 'medium_large', array( 'loading' => 'lazy', 'decoding' => 'async' ) ) ); ?>
 									<span class="dnth-blog-cat"><?php echo esc_html( $primary_cat ); ?></span>
 									<div class="dnth-blog-cover-title"><?php echo esc_html( get_the_title( $post_id ) ); ?></div>
 								<?php else : ?>
@@ -1723,7 +1732,7 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 											</span>
 											<span class="dnth-home-inner-cover-pill"><?php echo esc_html( $primary_cat ); ?></span>
 										</div>
-										<h3 class="dnth-home-inner-cover-title"><?php echo esc_html( get_the_title( $post_id ) ); ?></h3>
+										<span class="dnth-home-inner-cover-title"><?php echo esc_html( get_the_title( $post_id ) ); ?></span>
 										<div class="dnth-home-inner-cover-foot">
 											<span><?php echo esc_html( get_the_author_meta( 'display_name', $author_id ) ); ?></span>
 											<span><?php echo esc_html( get_the_date( 'M j, Y', $post_id ) ); ?></span>
@@ -1733,7 +1742,7 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 							</a>
 							<div class="dnth-blog-body">
 								<div class="dnth-blog-meta">
-									<?php echo wp_kses_post( get_avatar( $author_id, 44 ) ); ?>
+									<?php echo wp_kses_post( get_avatar( $author_id, 44, '', '', array( 'decoding' => 'async' ) ) ); ?>
 									<span><?php echo esc_html( get_the_author_meta( 'display_name', $author_id ) ); ?></span>
 									<span>&bull;</span>
 									<span><?php echo esc_html( get_the_date( '', $post_id ) ); ?></span>
@@ -1767,7 +1776,7 @@ $home_projects_cpt = post_type_exists( 'projects' ) ? 'projects' : ( post_type_e
 <div class="dnth-modal" id="dnth-video-modal" role="dialog" aria-modal="true" aria-labelledby="dnth-modal-heading">
 	<div class="dnth-modal-dialog">
 		<div class="dnth-modal-top">
-			<h3 id="dnth-modal-heading" style="font-size:17px;margin:0;"><?php esc_html_e( 'Video Tutorial', 'devnahian' ); ?></h3>
+			<p id="dnth-modal-heading" style="font-size:17px;font-weight:700;margin:0;"><?php esc_html_e( 'Video Tutorial', 'devnahian' ); ?></p>
 			<button type="button" class="dnth-modal-close" id="dnth-modal-close" aria-label="<?php esc_attr_e( 'Close modal', 'devnahian' ); ?>">&times;</button>
 		</div>
 		<div class="dnth-modal-player">
