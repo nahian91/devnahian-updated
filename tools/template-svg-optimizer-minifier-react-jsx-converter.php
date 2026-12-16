@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - SVG Optimizer, Minifier & React/JSX Converter
- * Description: Client-side SVG optimizer, minifier, live multi-background previewer, and React JSX / CSS Data-URI converter with currentColor toggle, size savings stats, one-click copy, and download with mobile-first UI, accordion FAQ, and SEO schema.
+ * Description: Client-side SVG optimizer, minifier, live multi-background previewer, and React JSX / CSS Data-URI converter with currentColor toggle, size savings stats, local auto-save, one-click copy, download, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
@@ -30,17 +30,28 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
+$usage_count      = function_exists( 'devnahian_get_tool_usage_count' )
+	? devnahian_get_tool_usage_count( $current_page_id )
+	: absint( get_post_meta( $current_page_id, '_dnth_tool_usage_count', true ) );
+$usage_endpoint   = esc_url_raw( rest_url( 'dnth/v1/tool-use' ) );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
 	'@graph'   => array(
 		array(
-			'@type'               => 'SoftwareApplication',
+			'@type'               => 'WebApplication',
 			'name'                => $display_title,
 			'url'                 => $page_permalink,
+			'description'         => 'Free online SVG Optimizer, Minifier & React/JSX Converter. Clean SVG markup, check byte savings on grid/light/dark surfaces, and convert to React JSX or CSS Data-URI locally in your browser with zero server upload.',
 			'applicationCategory' => 'DeveloperApplication',
+			'browserRequirements' => 'Requires JavaScript. Works in all modern desktop and mobile browsers.',
 			'operatingSystem'     => 'Any (Web Browser)',
 			'isAccessibleForFree' => true,
+			'author'              => array(
+				'@type' => 'Person',
+				'name'  => 'Abdullah Nahian',
+				'url'   => home_url( '/' ),
+			),
 			'offers'              => array(
 				'@type'         => 'Offer',
 				'price'         => '0',
@@ -50,7 +61,30 @@ $schema_data = array(
 				'SVG cleanup removing comments, XML prolog, and editor metadata',
 				'Live SVG visual preview on checkerboard, light, or dark surfaces with byte savings indicator',
 				'React JSX component and CSS background Data-URI export',
-				'Zero server upload browser-only developer utility',
+				'Local auto-save and zero server upload browser-only developer utility',
+			),
+		),
+		array(
+			'@type'           => 'BreadcrumbList',
+			'itemListElement' => array(
+				array(
+					'@type'    => 'ListItem',
+					'position' => 1,
+					'name'     => 'Home',
+					'item'     => home_url( '/' ),
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 2,
+					'name'     => 'Free Tools',
+					'item'     => $tools_hub_url,
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 3,
+					'name'     => $display_title,
+					'item'     => $page_permalink,
+				),
 			),
 		),
 		array(
@@ -85,7 +119,7 @@ $schema_data = array(
 					'name'           => 'Is my SVG code sent to or stored on a server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. All optimization, previewing, and code conversion run locally in your browser with zero server upload.',
+						'text'  => 'No. All optimization, auto-save, previewing, and code conversion run locally in your browser with zero server upload.',
 					),
 				),
 				array(
@@ -113,11 +147,7 @@ $schema_data = array(
 			color: #0f172a;
 			overflow-x: clip;
 		}
-		@media (max-width: 640px) {
-			.dnth-svg-wrap {
-				padding: 20px 0 68px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-svg-wrap { padding: 20px 0 68px; } }
 		.dnth-svg-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -125,12 +155,7 @@ $schema_data = array(
 			padding: 32px;
 			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
-		@media (max-width: 640px) {
-			.dnth-svg-card {
-				padding: 16px;
-				border-radius: 20px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-svg-card { padding: 16px; border-radius: 20px; } }
 		.dnth-svg-topbar {
 			display: flex;
 			align-items: center;
@@ -160,16 +185,21 @@ $schema_data = array(
 			color: #1d4ed8;
 			line-height: 1.2;
 		}
-		.dnth-svg-pill.is-green {
-			background: #ecfdf5;
-			border-color: #a7f3d0;
-			color: #047857;
+		.dnth-svg-pill.is-green { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+		.dnth-svg-pill.is-usage {
+			background: #0f172a;
+			border-color: #1e293b;
+			color: #38bdf8;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
-		.dnth-svg-note {
-			font-size: 12.5px;
-			font-weight: 600;
-			color: #64748b;
+		.dnth-svg-usage-dot {
+			width: 7px;
+			height: 7px;
+			border-radius: 999px;
+			background: #38bdf8;
+			display: inline-block;
 		}
+		.dnth-svg-note { font-size: 12.5px; font-weight: 600; color: #64748b; }
 
 		/* Toolbar */
 		.dnth-svg-bar {
@@ -184,23 +214,9 @@ $schema_data = array(
 			padding: 14px 16px;
 			margin-bottom: 22px;
 		}
-		@media (max-width: 640px) {
-			.dnth-svg-bar {
-				padding: 12px;
-				border-radius: 14px;
-			}
-		}
-		.dnth-svg-modes {
-			display: flex;
-			gap: 8px;
-			flex-wrap: wrap;
-			width: 100%;
-		}
-		@media (min-width: 680px) {
-			.dnth-svg-modes {
-				width: auto;
-			}
-		}
+		@media (max-width: 640px) { .dnth-svg-bar { padding: 12px; border-radius: 14px; } }
+		.dnth-svg-modes { display: flex; gap: 8px; flex-wrap: wrap; width: 100%; }
+		@media (min-width: 680px) { .dnth-svg-modes { width: auto; } }
 		.dnth-svg-mode-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
@@ -234,12 +250,7 @@ $schema_data = array(
 			color: #ffffff;
 			box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
 		}
-		.dnth-svg-opts {
-			display: flex;
-			align-items: center;
-			gap: 14px;
-			flex-wrap: wrap;
-		}
+		.dnth-svg-opts { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 		.dnth-svg-check {
 			display: inline-flex;
 			align-items: center;
@@ -254,6 +265,7 @@ $schema_data = array(
 			width: 16px;
 			height: 16px;
 			flex-shrink: 0;
+			cursor: pointer;
 		}
 
 		/* Grid */
@@ -263,12 +275,7 @@ $schema_data = array(
 			gap: 22px;
 			align-items: stretch;
 		}
-		@media (max-width: 960px) {
-			.dnth-svg-grid {
-				grid-template-columns: 1fr;
-				gap: 18px;
-			}
-		}
+		@media (max-width: 960px) { .dnth-svg-grid { grid-template-columns: 1fr; gap: 18px; } }
 		.dnth-svg-pane {
 			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
@@ -279,12 +286,7 @@ $schema_data = array(
 			gap: 12px;
 			min-width: 0;
 		}
-		@media (max-width: 640px) {
-			.dnth-svg-pane {
-				padding: 15px;
-				border-radius: 16px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-svg-pane { padding: 15px; border-radius: 16px; } }
 		.dnth-svg-pane-head {
 			display: flex;
 			align-items: center;
@@ -292,22 +294,9 @@ $schema_data = array(
 			gap: 10px;
 			flex-wrap: wrap;
 		}
-		.dnth-svg-pane-head h2 {
-			margin: 0;
-			font-size: 1.08rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-svg-mini-btns {
-			display: flex;
-			gap: 7px;
-			flex-wrap: wrap;
-		}
-		@media (max-width: 480px) {
-			.dnth-svg-mini-btns {
-				width: 100%;
-			}
-		}
+		.dnth-svg-pane-head h2 { margin: 0; font-size: 1.08rem; font-weight: 800; color: #0f172a; }
+		.dnth-svg-mini-btns { display: flex; gap: 7px; flex-wrap: wrap; }
+		@media (max-width: 480px) { .dnth-svg-mini-btns { width: 100%; } }
 		.dnth-svg-mini-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
@@ -321,33 +310,17 @@ $schema_data = array(
 			cursor: pointer;
 			transition: all 0.15s ease;
 		}
-		@media (max-width: 480px) {
-			.dnth-svg-mini-btn {
-				flex: 1 1 auto;
-				text-align: center;
-			}
-		}
-		.dnth-svg-mini-btn:hover {
-			border-color: #0284c7;
-			color: #0369a1;
-			background: #f0f9ff;
-		}
+		@media (max-width: 480px) { .dnth-svg-mini-btn { flex: 1 1 auto; text-align: center; } }
+		.dnth-svg-mini-btn:hover { border-color: #0284c7; color: #0369a1; background: #f0f9ff; }
 		.dnth-svg-mini-btn.is-dark {
 			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			border-color: #0284c7;
 			color: #ffffff;
 			box-shadow: 0 4px 12px rgba(2, 132, 199, 0.2);
 		}
-		.dnth-svg-mini-btn.is-dark:hover {
-			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
-			border-color: #0f172a;
-			color: #ffffff;
-		}
-		.dnth-svg-mini-btn.is-copied {
-			background: #15803d;
-			border-color: #15803d;
-			color: #ffffff;
-		}
+		.dnth-svg-mini-btn.is-dark:hover { background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%); border-color: #0f172a; color: #ffffff; }
+		.dnth-svg-mini-btn.is-copied { background: #15803d; border-color: #15803d; color: #ffffff; }
+
 		.dnth-svg-textarea {
 			width: 100%;
 			max-width: 100%;
@@ -364,18 +337,9 @@ $schema_data = array(
 			line-height: 1.62;
 			resize: vertical;
 		}
-		@media (max-width: 640px) {
-			.dnth-svg-textarea {
-				min-height: 220px;
-				padding: 13px;
-				font-size: 11.8px;
-			}
-		}
-		.dnth-svg-textarea:focus {
-			outline: none;
-			border-color: #38bdf8;
-			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
-		}
+		@media (max-width: 640px) { .dnth-svg-textarea { min-height: 220px; padding: 13px; font-size: 11.8px; } }
+		.dnth-svg-textarea:focus { outline: none; border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2); }
+
 		.dnth-svg-prev-bar {
 			display: flex;
 			align-items: center;
@@ -390,10 +354,7 @@ $schema_data = array(
 			letter-spacing: 0.04em;
 			color: #64748b;
 		}
-		.dnth-svg-bg-swatches {
-			display: inline-flex;
-			gap: 5px;
-		}
+		.dnth-svg-bg-swatches { display: inline-flex; gap: 5px; }
 		.dnth-svg-bg-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
@@ -424,20 +385,10 @@ $schema_data = array(
 			color: #0f172a;
 			transition: background 0.15s ease, color 0.15s ease;
 		}
-		.dnth-svg-preview-box.is-light {
-			background: #ffffff;
-			color: #0f172a;
-		}
-		.dnth-svg-preview-box.is-dark {
-			background: #0f172a;
-			color: #f8fafc;
-		}
-		.dnth-svg-preview-box svg {
-			max-width: 112px;
-			max-height: 112px;
-			width: auto;
-			height: auto;
-		}
+		.dnth-svg-preview-box.is-light { background: #ffffff; color: #0f172a; }
+		.dnth-svg-preview-box.is-dark { background: #0f172a; color: #f8fafc; }
+		.dnth-svg-preview-box svg { max-width: 112px; max-height: 112px; width: auto; height: auto; }
+
 		.dnth-svg-foot {
 			display: flex;
 			align-items: center;
@@ -459,17 +410,8 @@ $schema_data = array(
 		}
 
 		/* SEO & FAQ */
-		.dnth-svg-seo {
-			margin-top: 32px;
-			display: flex;
-			flex-direction: column;
-			gap: 22px;
-		}
-		.dnth-svg-seo-grid {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-			gap: 20px;
-		}
+		.dnth-svg-seo { margin-top: 32px; display: flex; flex-direction: column; gap: 22px; }
+		.dnth-svg-seo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
 		.dnth-svg-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -477,42 +419,15 @@ $schema_data = array(
 			padding: 24px 26px;
 			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
 		}
-		@media (max-width: 640px) {
-			.dnth-svg-seo-card {
-				padding: 18px;
-				border-radius: 16px;
-			}
-		}
-		.dnth-svg-seo-card h2 {
-			margin: 0 0 12px;
-			font-size: 1.2rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-svg-seo-card p,
-		.dnth-svg-seo-card li {
-			font-size: 0.95rem;
-			line-height: 1.7;
-			color: #475569;
-		}
-		.dnth-svg-seo-card p {
-			margin: 0 0 12px;
-		}
-		.dnth-svg-seo-card ol,
-		.dnth-svg-seo-card ul {
-			margin: 0;
-			padding-left: 20px;
-		}
-		.dnth-svg-seo-card li + li {
-			margin-top: 8px;
-		}
+		@media (max-width: 640px) { .dnth-svg-seo-card { padding: 18px; border-radius: 16px; } }
+		.dnth-svg-seo-card h2 { margin: 0 0 12px; font-size: 1.2rem; font-weight: 800; color: #0f172a; }
+		.dnth-svg-seo-card p, .dnth-svg-seo-card li { font-size: 0.95rem; line-height: 1.7; color: #475569; }
+		.dnth-svg-seo-card p { margin: 0 0 12px; }
+		.dnth-svg-seo-card ol, .dnth-svg-seo-card ul { margin: 0; padding-left: 20px; }
+		.dnth-svg-seo-card li + li { margin-top: 8px; }
 
 		/* Single-Open 5-Item Accordion FAQ */
-		.dnth-sfaq-list {
-			display: flex;
-			flex-direction: column;
-			gap: 12px;
-		}
+		.dnth-sfaq-list { display: flex; flex-direction: column; gap: 12px; }
 		.dnth-sfaq-item {
 			border: 1px solid #e2e8f0;
 			border-radius: 15px;
@@ -539,21 +454,9 @@ $schema_data = array(
 			cursor: pointer;
 			user-select: none;
 		}
-		@media (max-width: 600px) {
-			.dnth-sfaq-item summary {
-				font-size: 13.8px;
-				padding: 14px;
-			}
-		}
-		.dnth-sfaq-item summary::-webkit-details-marker {
-			display: none;
-		}
-		.dnth-sfaq-q-left {
-			display: flex;
-			align-items: center;
-			gap: 11px;
-			min-width: 0;
-		}
+		@media (max-width: 600px) { .dnth-sfaq-item summary { font-size: 13.8px; padding: 14px; } }
+		.dnth-sfaq-item summary::-webkit-details-marker { display: none; }
+		.dnth-sfaq-q-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
 		.dnth-sfaq-q-icon {
 			width: 32px;
 			height: 32px;
@@ -565,10 +468,7 @@ $schema_data = array(
 			justify-content: center;
 			flex-shrink: 0;
 		}
-		.dnth-sfaq-item[open] .dnth-sfaq-q-icon {
-			background: #0284c7;
-			color: #ffffff;
-		}
+		.dnth-sfaq-item[open] .dnth-sfaq-q-icon { background: #0284c7; color: #ffffff; }
 		.dnth-sfaq-chevron {
 			width: 30px;
 			height: 30px;
@@ -588,20 +488,9 @@ $schema_data = array(
 			border-color: #0f172a;
 			color: #ffffff;
 		}
-		.dnth-sfaq-answer {
-			padding: 0 18px 16px 61px;
-		}
-		@media (max-width: 600px) {
-			.dnth-sfaq-answer {
-				padding: 0 15px 15px 15px;
-			}
-		}
-		.dnth-sfaq-answer p {
-			margin: 0;
-			font-size: 13.8px;
-			line-height: 1.68;
-			color: #475569;
-		}
+		.dnth-sfaq-answer { padding: 0 18px 16px 61px; }
+		@media (max-width: 600px) { .dnth-sfaq-answer { padding: 0 15px 15px 15px; } }
+		.dnth-sfaq-answer p { margin: 0; font-size: 13.8px; line-height: 1.68; color: #475569; }
 		.dnth-sfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
@@ -614,11 +503,7 @@ $schema_data = array(
 			gap: 14px;
 			flex-wrap: wrap;
 		}
-		.dnth-sfaq-cta-text {
-			font-size: 13.5px;
-			font-weight: 700;
-			color: #0f172a;
-		}
+		.dnth-sfaq-cta-text { font-size: 13.5px; font-weight: 700; color: #0f172a; }
 		.dnth-sfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
@@ -634,11 +519,7 @@ $schema_data = array(
 			text-decoration: none;
 			transition: background 0.16s ease, transform 0.16s ease;
 		}
-		.dnth-sfaq-cta-btn:hover {
-			background: #0369a1;
-			color: #ffffff;
-			transform: translateY(-1px);
-		}
+		.dnth-sfaq-cta-btn:hover { background: #0369a1; color: #ffffff; transform: translateY(-1px); }
 	</style>
 
 	<!-- Theme-Matched Hero & Breadcrumb -->
@@ -665,9 +546,17 @@ $schema_data = array(
 				<div class="dnth-svg-topbar">
 					<div class="dnth-svg-pills">
 						<span class="dnth-svg-pill"><?php esc_html_e( 'SVG & JSX Studio Pro', 'devnahian' ); ?></span>
-						<span class="dnth-svg-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-svg-pill is-green"><?php esc_html_e( 'Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-svg-pill is-usage" title="<?php esc_attr_e( 'Live verified usage counter', 'devnahian' ); ?>">
+							<span class="dnth-svg-usage-dot" aria-hidden="true"></span>
+							<span>
+								<?php esc_html_e( 'Used', 'devnahian' ); ?>
+								<strong id="dnth-tool-usage-num"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?></strong>
+								<?php esc_html_e( 'times', 'devnahian' ); ?>
+							</span>
+						</span>
 					</div>
-					<span class="dnth-svg-note"><?php esc_html_e( 'Strips bloat & converts attributes for React JSX', 'devnahian' ); ?></span>
+					<span class="dnth-svg-note"><?php esc_html_e( 'Strips bloat, converts JSX & auto-saves locally', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Toolbar -->
@@ -702,6 +591,7 @@ $schema_data = array(
 							<div class="dnth-svg-mini-btns">
 								<button type="button" class="dnth-svg-mini-btn" id="dnth-svg-upload-btn"><?php esc_html_e( 'Upload .SVG', 'devnahian' ); ?></button>
 								<input type="file" id="dnth-svg-file" accept=".svg,image/svg+xml" hidden />
+								<button type="button" class="dnth-svg-mini-btn" id="dnth-svg-sample-btn"><?php esc_html_e( 'Sample', 'devnahian' ); ?></button>
 								<button type="button" class="dnth-svg-mini-btn" id="dnth-svg-clear-btn"><?php esc_html_e( 'Clear', 'devnahian' ); ?></button>
 							</div>
 						</div>
@@ -850,7 +740,7 @@ $schema_data = array(
 								<p><?php esc_html_e( 'Yes. If you need custom WordPress UI components, clean frontend code, or tailored browser utilities, reach out via the contact page.', 'devnahian' ); ?></p>
 								<div class="dnth-sfaq-cta-box">
 									<span class="dnth-sfaq-cta-text"><?php esc_html_e( 'Need custom WordPress UI components or a tailored tool?', 'devnahian' ); ?></span>
-									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-sfaq-cta-btn">
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
 										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
 										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
 									</a>
@@ -867,6 +757,44 @@ $schema_data = array(
 
 	<script>
 		(function() {
+			var toolPostId = <?php echo (int) $current_page_id; ?>;
+			var usageEndpoint = <?php echo wp_json_encode( $usage_endpoint ); ?>;
+			var usageNumEl = document.getElementById('dnth-tool-usage-num');
+			var usageTracked = false;
+
+			// Sync latest usage count on page load to bypass full-page cache.
+			if (toolPostId && usageEndpoint && usageNumEl) {
+				fetch(usageEndpoint + '?post_id=' + encodeURIComponent(toolPostId), {
+					method: 'GET',
+					credentials: 'omit'
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number') {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
+			function recordToolUsage() {
+				if (usageTracked || !toolPostId || !usageEndpoint) return;
+				usageTracked = true;
+				fetch(usageEndpoint, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ post_id: toolPostId }),
+					keepalive: true
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number' && usageNumEl) {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
 			var inputEl = document.getElementById('dnth-svg-input');
 			var outputEl = document.getElementById('dnth-svg-output');
 			var previewBox = document.getElementById('dnth-svg-preview');
@@ -878,6 +806,7 @@ $schema_data = array(
 			var curColorCheck = document.getElementById('dnth-svg-current-color');
 			var uploadBtn = document.getElementById('dnth-svg-upload-btn');
 			var fileInput = document.getElementById('dnth-svg-file');
+			var sampleBtn = document.getElementById('dnth-svg-sample-btn');
 			var clearBtn = document.getElementById('dnth-svg-clear-btn');
 			var copyBtn = document.getElementById('dnth-svg-copy-btn');
 			var copyLabel = document.getElementById('dnth-svg-copy-label');
@@ -886,7 +815,10 @@ $schema_data = array(
 			var savedBadgeEl = document.getElementById('dnth-svg-saved-badge');
 			var faqDetails = document.querySelectorAll('#dnth-svg-faq details.dnth-sfaq-item');
 
+			var draftKey = 'dnth_svg_optimizer_v1';
+			var sampleSvg = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- Generator: Design Tool -->\n<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#0284c7\" stroke-width=\"2\">\n  <circle cx=\"12\" cy=\"12\" r=\"9\" />\n  <path d=\"M9 12l2 2 4-4\" />\n</svg>";
 			var currentMode = 'svg';
+			var currentBg = 'grid';
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -897,6 +829,48 @@ $schema_data = array(
 					}
 				});
 			});
+
+			function saveLocalState() {
+				try {
+					localStorage.setItem(draftKey, JSON.stringify({
+						svg: inputEl ? inputEl.value : '',
+						mode: currentMode,
+						bg: currentBg,
+						minify: !!(minifyCheck && minifyCheck.checked),
+						stripDims: !!(stripDimsCheck && stripDimsCheck.checked),
+						curColor: !!(curColorCheck && curColorCheck.checked)
+					}));
+				} catch (e) {}
+			}
+
+			function loadLocalState() {
+				try {
+					var raw = localStorage.getItem(draftKey);
+					if (!raw) return;
+					var st = JSON.parse(raw);
+					if (!st || typeof st !== 'object') return;
+					if (inputEl && typeof st.svg === 'string') inputEl.value = st.svg;
+					if (typeof st.mode === 'string') currentMode = st.mode;
+					if (typeof st.bg === 'string') currentBg = st.bg;
+					if (minifyCheck && typeof st.minify === 'boolean') minifyCheck.checked = st.minify;
+					if (stripDimsCheck && typeof st.stripDims === 'boolean') stripDimsCheck.checked = st.stripDims;
+					if (curColorCheck && typeof st.curColor === 'boolean') curColorCheck.checked = st.curColor;
+				} catch (e) {}
+			}
+
+			function syncUiControls() {
+				modeBtns.forEach(function(b) {
+					b.classList.toggle('is-active', (b.getAttribute('data-smode') || 'svg') === currentMode);
+				});
+				bgBtns.forEach(function(b) {
+					b.classList.toggle('is-active', (b.getAttribute('data-pbg') || 'grid') === currentBg);
+				});
+				if (previewBox) {
+					previewBox.classList.remove('is-light', 'is-dark');
+					if (currentBg === 'light') previewBox.classList.add('is-light');
+					if (currentBg === 'dark') previewBox.classList.add('is-dark');
+				}
+			}
 
 			function sanitizePreviewSvg(svgStr) {
 				return String(svgStr || '')
@@ -954,7 +928,9 @@ $schema_data = array(
 				return 'background-image: url("data:image/svg+xml,' + encoded + '");';
 			}
 
-			function updateSvgTool() {
+			function updateSvgTool(isUserInteraction) {
+				if (isUserInteraction) recordToolUsage();
+
 				var raw = inputEl ? inputEl.value : '';
 				var cleaned = cleanSvgString(raw);
 
@@ -989,33 +965,32 @@ $schema_data = array(
 						savedBadgeEl.textContent = 'Ready';
 					}
 				}
+
+				saveLocalState();
 			}
+
+			loadLocalState();
+			syncUiControls();
 
 			modeBtns.forEach(function(btn) {
 				btn.addEventListener('click', function() {
 					currentMode = btn.getAttribute('data-smode') || 'svg';
-					modeBtns.forEach(function(b) { b.classList.remove('is-active'); });
-					btn.classList.add('is-active');
-					updateSvgTool();
+					syncUiControls();
+					updateSvgTool(true);
 				});
 			});
 
 			bgBtns.forEach(function(btn) {
 				btn.addEventListener('click', function() {
-					var bg = btn.getAttribute('data-pbg') || 'grid';
-					bgBtns.forEach(function(b) { b.classList.remove('is-active'); });
-					btn.classList.add('is-active');
-					if (previewBox) {
-						previewBox.classList.remove('is-light', 'is-dark');
-						if (bg === 'light') previewBox.classList.add('is-light');
-						if (bg === 'dark') previewBox.classList.add('is-dark');
-					}
+					currentBg = btn.getAttribute('data-pbg') || 'grid';
+					syncUiControls();
+					saveLocalState();
 				});
 			});
 
 			[inputEl, minifyCheck, stripDimsCheck, curColorCheck].forEach(function(el) {
 				if (!el) return;
-				el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', updateSvgTool);
+				el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', function() { updateSvgTool(true); });
 			});
 
 			if (uploadBtn && fileInput) {
@@ -1026,23 +1001,31 @@ $schema_data = array(
 					var r = new FileReader();
 					r.onload = function(ev) {
 						if (inputEl) inputEl.value = String(ev.target.result || '');
-						updateSvgTool();
+						updateSvgTool(true);
 					};
 					r.readAsText(f);
 					fileInput.value = '';
 				});
 			}
 
+			if (sampleBtn && inputEl) {
+				sampleBtn.addEventListener('click', function() {
+					inputEl.value = sampleSvg;
+					updateSvgTool(true);
+				});
+			}
+
 			if (clearBtn && inputEl) {
 				clearBtn.addEventListener('click', function() {
 					inputEl.value = '';
-					updateSvgTool();
+					updateSvgTool(false);
 				});
 			}
 
 			if (copyBtn && outputEl) {
 				copyBtn.addEventListener('click', function() {
 					if (!outputEl.value) return;
+					recordToolUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
@@ -1068,6 +1051,7 @@ $schema_data = array(
 			if (dlBtn && outputEl) {
 				dlBtn.addEventListener('click', function() {
 					if (!outputEl.value) return;
+					recordToolUsage();
 					var ext = currentMode === 'jsx' ? 'jsx' : (currentMode === 'uri' ? 'css' : 'svg');
 					var blob = new Blob([outputEl.value], { type: 'text/plain;charset=utf-8' });
 					var u = URL.createObjectURL(blob);
@@ -1081,7 +1065,7 @@ $schema_data = array(
 				});
 			}
 
-			updateSvgTool();
+			updateSvgTool(false);
 		})();
 	</script>
 </main><!-- #main -->

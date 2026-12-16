@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - Text Case, Slug & Line Cleaner
- * Description: Client-side text case converter, bulk SEO URL slug generator, find & replace, line prefix/suffix wrapper, and duplicate/whitespace line cleaner with live metrics, mobile-first UI, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side text case converter, bulk SEO URL slug generator, find & replace, line prefix/suffix wrapper, and duplicate/whitespace line cleaner with live metrics, local auto-save, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
@@ -30,17 +30,28 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
+$usage_count      = function_exists( 'devnahian_get_tool_usage_count' )
+	? devnahian_get_tool_usage_count( $current_page_id )
+	: absint( get_post_meta( $current_page_id, '_dnth_tool_usage_count', true ) );
+$usage_endpoint   = esc_url_raw( rest_url( 'dnth/v1/tool-use' ) );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
 	'@graph'   => array(
 		array(
-			'@type'               => 'SoftwareApplication',
+			'@type'               => 'WebApplication',
 			'name'                => $display_title,
 			'url'                 => $page_permalink,
+			'description'         => 'Free online Text Case, Slug & Line Cleaner. Convert text case, generate bulk SEO URL slugs, deduplicate or sort lines, strip HTML tags, run Find & Replace, and wrap lines locally in your browser.',
 			'applicationCategory' => 'UtilitiesApplication',
+			'browserRequirements' => 'Requires JavaScript. Works in all modern desktop and mobile browsers.',
 			'operatingSystem'     => 'Any (Web Browser)',
 			'isAccessibleForFree' => true,
+			'author'              => array(
+				'@type' => 'Person',
+				'name'  => 'Abdullah Nahian',
+				'url'   => home_url( '/' ),
+			),
 			'offers'              => array(
 				'@type'         => 'Offer',
 				'price'         => '0',
@@ -50,7 +61,30 @@ $schema_data = array(
 				'Title case, sentence case, uppercase, lowercase, camelCase, PascalCase, CONSTANT_CASE, and snake_case conversion',
 				'Single and bulk line-by-line SEO URL slug generator',
 				'Duplicate line removal, HTML tag stripper, whitespace cleanup, and A-Z sorting',
-				'Instant Find & Replace and line prefix/suffix wrapper with zero server upload',
+				'Instant Find & Replace, line prefix/suffix wrapper, local auto-save, and zero server upload',
+			),
+		),
+		array(
+			'@type'           => 'BreadcrumbList',
+			'itemListElement' => array(
+				array(
+					'@type'    => 'ListItem',
+					'position' => 1,
+					'name'     => 'Home',
+					'item'     => home_url( '/' ),
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 2,
+					'name'     => 'Free Tools',
+					'item'     => $tools_hub_url,
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 3,
+					'name'     => $display_title,
+					'item'     => $page_permalink,
+				),
 			),
 		),
 		array(
@@ -85,7 +119,7 @@ $schema_data = array(
 					'name'           => 'Is my pasted text sent to any server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. All text conversions and cleaning operations execute locally in your browser.',
+						'text'  => 'No. All text conversions, auto-save, and cleaning operations execute locally in your browser with zero server upload.',
 					),
 				),
 				array(
@@ -113,11 +147,7 @@ $schema_data = array(
 			color: #0f172a;
 			overflow-x: clip;
 		}
-		@media (max-width: 640px) {
-			.dnth-tc-wrap {
-				padding: 20px 0 68px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-tc-wrap { padding: 20px 0 68px; } }
 		.dnth-tc-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -125,12 +155,7 @@ $schema_data = array(
 			padding: 32px;
 			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
-		@media (max-width: 640px) {
-			.dnth-tc-card {
-				padding: 16px;
-				border-radius: 20px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-tc-card { padding: 16px; border-radius: 20px; } }
 		.dnth-tc-topbar {
 			display: flex;
 			align-items: center;
@@ -165,11 +190,20 @@ $schema_data = array(
 			border-color: #bae6fd;
 			color: #0369a1;
 		}
-		.dnth-tc-note {
-			font-size: 12.5px;
-			font-weight: 600;
-			color: #64748b;
+		.dnth-tc-pill.is-usage {
+			background: #0f172a;
+			border-color: #1e293b;
+			color: #38bdf8;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
+		.dnth-tc-usage-dot {
+			width: 7px;
+			height: 7px;
+			border-radius: 999px;
+			background: #38bdf8;
+			display: inline-block;
+		}
+		.dnth-tc-note { font-size: 12.5px; font-weight: 600; color: #64748b; }
 
 		/* Action Buttons Toolbar */
 		.dnth-tc-actions-box {
@@ -183,18 +217,8 @@ $schema_data = array(
 			gap: 12px;
 			min-width: 0;
 		}
-		@media (max-width: 640px) {
-			.dnth-tc-actions-box {
-				padding: 12px;
-				border-radius: 14px;
-			}
-		}
-		.dnth-tc-btn-group {
-			display: flex;
-			align-items: center;
-			gap: 7px;
-			flex-wrap: wrap;
-		}
+		@media (max-width: 640px) { .dnth-tc-actions-box { padding: 12px; border-radius: 14px; } }
+		.dnth-tc-btn-group { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 		.dnth-tc-group-label {
 			font-size: 11.5px;
 			font-weight: 800;
@@ -291,17 +315,8 @@ $schema_data = array(
 		}
 
 		/* Two-Pane Text Area Grid */
-		.dnth-tc-grid {
-			display: grid;
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: 22px;
-		}
-		@media (max-width: 900px) {
-			.dnth-tc-grid {
-				grid-template-columns: 1fr;
-				gap: 18px;
-			}
-		}
+		.dnth-tc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+		@media (max-width: 900px) { .dnth-tc-grid { grid-template-columns: 1fr; gap: 18px; } }
 		.dnth-tc-pane {
 			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
@@ -312,12 +327,7 @@ $schema_data = array(
 			gap: 12px;
 			min-width: 0;
 		}
-		@media (max-width: 640px) {
-			.dnth-tc-pane {
-				padding: 15px;
-				border-radius: 16px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-tc-pane { padding: 15px; border-radius: 16px; } }
 		.dnth-tc-pane-head {
 			display: flex;
 			align-items: center;
@@ -325,23 +335,9 @@ $schema_data = array(
 			gap: 10px;
 			flex-wrap: wrap;
 		}
-		.dnth-tc-pane-head h2 {
-			margin: 0;
-			font-size: 1.06rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-tc-pane-tools {
-			display: flex;
-			align-items: center;
-			gap: 7px;
-			flex-wrap: wrap;
-		}
-		@media (max-width: 480px) {
-			.dnth-tc-pane-tools {
-				width: 100%;
-			}
-		}
+		.dnth-tc-pane-head h2 { margin: 0; font-size: 1.06rem; font-weight: 800; color: #0f172a; }
+		.dnth-tc-pane-tools { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+		@media (max-width: 480px) { .dnth-tc-pane-tools { width: 100%; } }
 		.dnth-tc-mini-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
@@ -355,33 +351,17 @@ $schema_data = array(
 			cursor: pointer;
 			transition: all 0.15s ease;
 		}
-		@media (max-width: 480px) {
-			.dnth-tc-mini-btn {
-				flex: 1 1 auto;
-				text-align: center;
-			}
-		}
-		.dnth-tc-mini-btn:hover {
-			border-color: #0284c7;
-			color: #0369a1;
-			background: #f0f9ff;
-		}
+		@media (max-width: 480px) { .dnth-tc-mini-btn { flex: 1 1 auto; text-align: center; } }
+		.dnth-tc-mini-btn:hover { border-color: #0284c7; color: #0369a1; background: #f0f9ff; }
 		.dnth-tc-mini-btn.is-dark {
 			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			border-color: #0284c7;
 			color: #ffffff;
 			box-shadow: 0 4px 12px rgba(2, 132, 199, 0.2);
 		}
-		.dnth-tc-mini-btn.is-dark:hover {
-			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
-			border-color: #0f172a;
-			color: #ffffff;
-		}
-		.dnth-tc-mini-btn.is-copied {
-			background: #15803d;
-			border-color: #15803d;
-			color: #ffffff;
-		}
+		.dnth-tc-mini-btn.is-dark:hover { background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%); border-color: #0f172a; color: #ffffff; }
+		.dnth-tc-mini-btn.is-copied { background: #15803d; border-color: #15803d; color: #ffffff; }
+
 		.dnth-tc-textarea {
 			width: 100%;
 			max-width: 100%;
@@ -398,27 +378,11 @@ $schema_data = array(
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 			resize: vertical;
 		}
-		@media (max-width: 640px) {
-			.dnth-tc-textarea {
-				min-height: 220px;
-				padding: 13px;
-				font-size: 12.4px;
-			}
-		}
-		.dnth-tc-textarea:focus {
-			outline: none;
-			border-color: #0284c7;
-			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
-		}
-		.dnth-tc-textarea.is-out {
-			border-color: #1e293b;
-			background: #0f172a;
-			color: #f8fafc;
-		}
-		.dnth-tc-textarea.is-out:focus {
-			border-color: #38bdf8;
-			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
-		}
+		@media (max-width: 640px) { .dnth-tc-textarea { min-height: 220px; padding: 13px; font-size: 12.4px; } }
+		.dnth-tc-textarea:focus { outline: none; border-color: #0284c7; box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14); }
+		.dnth-tc-textarea.is-out { border-color: #1e293b; background: #0f172a; color: #f8fafc; }
+		.dnth-tc-textarea.is-out:focus { border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2); }
+
 		.dnth-tc-metrics {
 			display: flex;
 			align-items: center;
@@ -432,17 +396,8 @@ $schema_data = array(
 		}
 
 		/* SEO Section Below Tool */
-		.dnth-tc-seo {
-			margin-top: 32px;
-			display: flex;
-			flex-direction: column;
-			gap: 22px;
-		}
-		.dnth-tc-seo-grid {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-			gap: 20px;
-		}
+		.dnth-tc-seo { margin-top: 32px; display: flex; flex-direction: column; gap: 22px; }
+		.dnth-tc-seo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
 		.dnth-tc-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -450,42 +405,15 @@ $schema_data = array(
 			padding: 24px 26px;
 			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
 		}
-		@media (max-width: 640px) {
-			.dnth-tc-seo-card {
-				padding: 18px;
-				border-radius: 16px;
-			}
-		}
-		.dnth-tc-seo-card h2 {
-			margin: 0 0 12px;
-			font-size: 1.2rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-tc-seo-card p,
-		.dnth-tc-seo-card li {
-			font-size: 0.95rem;
-			line-height: 1.7;
-			color: #475569;
-		}
-		.dnth-tc-seo-card p {
-			margin: 0 0 12px;
-		}
-		.dnth-tc-seo-card ol,
-		.dnth-tc-seo-card ul {
-			margin: 0;
-			padding-left: 20px;
-		}
-		.dnth-tc-seo-card li + li {
-			margin-top: 8px;
-		}
+		@media (max-width: 640px) { .dnth-tc-seo-card { padding: 18px; border-radius: 16px; } }
+		.dnth-tc-seo-card h2 { margin: 0 0 12px; font-size: 1.2rem; font-weight: 800; color: #0f172a; }
+		.dnth-tc-seo-card p, .dnth-tc-seo-card li { font-size: 0.95rem; line-height: 1.7; color: #475569; }
+		.dnth-tc-seo-card p { margin: 0 0 12px; }
+		.dnth-tc-seo-card ol, .dnth-tc-seo-card ul { margin: 0; padding-left: 20px; }
+		.dnth-tc-seo-card li + li { margin-top: 8px; }
 
 		/* Single-Open 5-Item Accordion FAQ */
-		.dnth-tcfaq-list {
-			display: flex;
-			flex-direction: column;
-			gap: 12px;
-		}
+		.dnth-tcfaq-list { display: flex; flex-direction: column; gap: 12px; }
 		.dnth-tcfaq-item {
 			border: 1px solid #e2e8f0;
 			border-radius: 15px;
@@ -512,21 +440,9 @@ $schema_data = array(
 			cursor: pointer;
 			user-select: none;
 		}
-		@media (max-width: 600px) {
-			.dnth-tcfaq-item summary {
-				font-size: 13.8px;
-				padding: 14px;
-			}
-		}
-		.dnth-tcfaq-item summary::-webkit-details-marker {
-			display: none;
-		}
-		.dnth-tcfaq-q-left {
-			display: flex;
-			align-items: center;
-			gap: 11px;
-			min-width: 0;
-		}
+		@media (max-width: 600px) { .dnth-tcfaq-item summary { font-size: 13.8px; padding: 14px; } }
+		.dnth-tcfaq-item summary::-webkit-details-marker { display: none; }
+		.dnth-tcfaq-q-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
 		.dnth-tcfaq-q-icon {
 			width: 32px;
 			height: 32px;
@@ -538,10 +454,7 @@ $schema_data = array(
 			justify-content: center;
 			flex-shrink: 0;
 		}
-		.dnth-tcfaq-item[open] .dnth-tcfaq-q-icon {
-			background: #0284c7;
-			color: #ffffff;
-		}
+		.dnth-tcfaq-item[open] .dnth-tcfaq-q-icon { background: #0284c7; color: #ffffff; }
 		.dnth-tcfaq-chevron {
 			width: 30px;
 			height: 30px;
@@ -561,20 +474,9 @@ $schema_data = array(
 			border-color: #0f172a;
 			color: #ffffff;
 		}
-		.dnth-tcfaq-answer {
-			padding: 0 18px 16px 61px;
-		}
-		@media (max-width: 600px) {
-			.dnth-tcfaq-answer {
-				padding: 0 15px 15px 15px;
-			}
-		}
-		.dnth-tcfaq-answer p {
-			margin: 0;
-			font-size: 13.8px;
-			line-height: 1.68;
-			color: #475569;
-		}
+		.dnth-tcfaq-answer { padding: 0 18px 16px 61px; }
+		@media (max-width: 600px) { .dnth-tcfaq-answer { padding: 0 15px 15px 15px; } }
+		.dnth-tcfaq-answer p { margin: 0; font-size: 13.8px; line-height: 1.68; color: #475569; }
 		.dnth-tcfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
@@ -587,11 +489,7 @@ $schema_data = array(
 			gap: 14px;
 			flex-wrap: wrap;
 		}
-		.dnth-tcfaq-cta-text {
-			font-size: 13.5px;
-			font-weight: 700;
-			color: #0f172a;
-		}
+		.dnth-tcfaq-cta-text { font-size: 13.5px; font-weight: 700; color: #0f172a; }
 		.dnth-tcfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
@@ -607,11 +505,7 @@ $schema_data = array(
 			text-decoration: none;
 			transition: background 0.16s ease, transform 0.16s ease;
 		}
-		.dnth-tcfaq-cta-btn:hover {
-			background: #0369a1;
-			color: #ffffff;
-			transform: translateY(-1px);
-		}
+		.dnth-tcfaq-cta-btn:hover { background: #0369a1; color: #ffffff; transform: translateY(-1px); }
 	</style>
 
 	<!-- Theme-Matched Hero & Breadcrumb -->
@@ -638,9 +532,17 @@ $schema_data = array(
 				<div class="dnth-tc-topbar">
 					<div class="dnth-tc-pills">
 						<span class="dnth-tc-pill"><?php esc_html_e( 'Case, Slug & Line Utility Pro', 'devnahian' ); ?></span>
-						<span class="dnth-tc-pill is-blue"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-tc-pill is-blue"><?php esc_html_e( 'Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-tc-pill is-usage" title="<?php esc_attr_e( 'Live verified usage counter', 'devnahian' ); ?>">
+							<span class="dnth-tc-usage-dot" aria-hidden="true"></span>
+							<span>
+								<?php esc_html_e( 'Used', 'devnahian' ); ?>
+								<strong id="dnth-tool-usage-num"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?></strong>
+								<?php esc_html_e( 'times', 'devnahian' ); ?>
+							</span>
+						</span>
 					</div>
-					<span class="dnth-tc-note"><?php esc_html_e( 'Instant browser transforms for writers, SEOs & developers', 'devnahian' ); ?></span>
+					<span class="dnth-tc-note"><?php esc_html_e( 'Case, slugs, line cleaner & auto-save', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Transformation Controls -->
@@ -699,11 +601,11 @@ $schema_data = array(
 						<div class="dnth-tc-pane-head">
 							<h2><?php esc_html_e( 'Input Text', 'devnahian' ); ?></h2>
 							<div class="dnth-tc-pane-tools">
+								<button type="button" class="dnth-tc-mini-btn" id="dnth-tc-sample-in"><?php esc_html_e( 'Sample', 'devnahian' ); ?></button>
 								<button type="button" class="dnth-tc-mini-btn" id="dnth-tc-clear-in"><?php esc_html_e( 'Clear', 'devnahian' ); ?></button>
 							</div>
 						</div>
-						<textarea id="dnth-tc-input" class="dnth-tc-textarea" aria-label="<?php esc_attr_e( 'Input text', 'devnahian' ); ?>">How to Build Fast, SEO-Friendly WordPress Tools Without Plugins!
-Best Client-Side Web Utilities for Developers</textarea>
+						<textarea id="dnth-tc-input" class="dnth-tc-textarea" aria-label="<?php esc_attr_e( 'Input text', 'devnahian' ); ?>"><?php echo esc_textarea( "How to Build Fast, SEO-Friendly WordPress Tools Without Plugins!\nBest Client-Side Web Utilities for Developers" ); ?></textarea>
 						<div class="dnth-tc-metrics">
 							<span id="dnth-tc-in-metrics">0 words • 0 chars • 2 lines</span>
 						</div>
@@ -856,6 +758,44 @@ Best Client-Side Web Utilities for Developers</textarea>
 
 	<script>
 		(function() {
+			var toolPostId = <?php echo (int) $current_page_id; ?>;
+			var usageEndpoint = <?php echo wp_json_encode( $usage_endpoint ); ?>;
+			var usageNumEl = document.getElementById('dnth-tool-usage-num');
+			var usageTracked = false;
+
+			// Sync latest usage count on page load to bypass full-page cache.
+			if (toolPostId && usageEndpoint && usageNumEl) {
+				fetch(usageEndpoint + '?post_id=' + encodeURIComponent(toolPostId), {
+					method: 'GET',
+					credentials: 'omit'
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number') {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
+			function recordToolUsage() {
+				if (usageTracked || !toolPostId || !usageEndpoint) return;
+				usageTracked = true;
+				fetch(usageEndpoint, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ post_id: toolPostId }),
+					keepalive: true
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number' && usageNumEl) {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
 			var inputEl = document.getElementById('dnth-tc-input');
 			var outputEl = document.getElementById('dnth-tc-output');
 			var actionBtns = document.querySelectorAll('.dnth-tc-act-btn[data-transform]');
@@ -867,6 +807,7 @@ Best Client-Side Web Utilities for Developers</textarea>
 			var prefixInput = document.getElementById('dnth-tc-prefix');
 			var suffixInput = document.getElementById('dnth-tc-suffix');
 			var wrapBtn = document.getElementById('dnth-tc-wrap-btn');
+			var sampleInBtn = document.getElementById('dnth-tc-sample-in');
 			var clearInBtn = document.getElementById('dnth-tc-clear-in');
 			var useOutBtn = document.getElementById('dnth-tc-use-out');
 			var dlOutBtn = document.getElementById('dnth-tc-dl-out');
@@ -877,17 +818,44 @@ Best Client-Side Web Utilities for Developers</textarea>
 			var lastActionEl = document.getElementById('dnth-tc-last-action');
 			var faqDetails = document.querySelectorAll('#dnth-tc-faq details.dnth-tcfaq-item');
 
+			var draftKey = 'dnth_text_case_slug_v1';
+			var sampleText = "How to Build Fast, SEO-Friendly WordPress Tools Without Plugins!\nBest Client-Side Web Utilities for Developers";
+
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
 					if (detail.open) {
 						faqDetails.forEach(function(other) {
-							if (other !== detail && other.open) {
-								other.open = false;
-							}
+							if (other !== detail && other.open) other.open = false;
 						});
 					}
 				});
 			});
+
+			function saveLocalState() {
+				try {
+					localStorage.setItem(draftKey, JSON.stringify({
+						text: inputEl ? inputEl.value : '',
+						find: findInput ? findInput.value : '',
+						replace: replaceInput ? replaceInput.value : '',
+						prefix: prefixInput ? prefixInput.value : '',
+						suffix: suffixInput ? suffixInput.value : ''
+					}));
+				} catch (e) {}
+			}
+
+			function loadLocalState() {
+				try {
+					var raw = localStorage.getItem(draftKey);
+					if (!raw) return;
+					var st = JSON.parse(raw);
+					if (!st || typeof st !== 'object') return;
+					if (inputEl && typeof st.text === 'string') inputEl.value = st.text;
+					if (findInput && typeof st.find === 'string') findInput.value = st.find;
+					if (replaceInput && typeof st.replace === 'string') replaceInput.value = st.replace;
+					if (prefixInput && typeof st.prefix === 'string') prefixInput.value = st.prefix;
+					if (suffixInput && typeof st.suffix === 'string') suffixInput.value = st.suffix;
+				} catch (e) {}
+			}
 
 			function formatMetrics(str) {
 				var text = String(str || '');
@@ -899,12 +867,8 @@ Best Client-Side Web Utilities for Developers</textarea>
 			}
 
 			function updateMetrics() {
-				if (inMetrics && inputEl) {
-					inMetrics.textContent = formatMetrics(inputEl.value);
-				}
-				if (outMetrics && outputEl) {
-					outMetrics.textContent = formatMetrics(outputEl.value);
-				}
+				if (inMetrics && inputEl) inMetrics.textContent = formatMetrics(inputEl.value);
+				if (outMetrics && outputEl) outMetrics.textContent = formatMetrics(outputEl.value);
 			}
 
 			function toSlug(str) {
@@ -968,13 +932,11 @@ Best Client-Side Web Utilities for Developers</textarea>
 			}
 
 			function toSnakeCase(str) {
-				var words = splitWords(str);
-				return words.map(function(w) { return w.toLowerCase(); }).join('_');
+				return splitWords(str).map(function(w) { return w.toLowerCase(); }).join('_');
 			}
 
 			function toConstantCase(str) {
-				var words = splitWords(str);
-				return words.map(function(w) { return w.toUpperCase(); }).join('_');
+				return splitWords(str).map(function(w) { return w.toUpperCase(); }).join('_');
 			}
 
 			function mapPerLineIfEnabled(src, fn) {
@@ -1003,12 +965,8 @@ Best Client-Side Web Utilities for Developers</textarea>
 			function cleanSpacesAndBlanks(str) {
 				return String(str || '')
 					.split(/\r?\n/)
-					.map(function(line) {
-						return line.replace(/[ \t]+/g, ' ').trim();
-					})
-					.filter(function(line) {
-						return line.length > 0;
-					})
+					.map(function(line) { return line.replace(/[ \t]+/g, ' ').trim(); })
+					.filter(function(line) { return line.length > 0; })
 					.join('\n');
 			}
 
@@ -1032,7 +990,8 @@ Best Client-Side Web Utilities for Developers</textarea>
 				return String(str || '').split(/\r?\n/).reverse().join('\n');
 			}
 
-			function applyTransform(key, labelText) {
+			function applyTransform(key, labelText, isUserInteraction) {
+				if (isUserInteraction) recordToolUsage();
 				if (!inputEl || !outputEl) return;
 				var src = inputEl.value;
 				var res = src;
@@ -1053,15 +1012,16 @@ Best Client-Side Web Utilities for Developers</textarea>
 				else if (key === 'reverse-lines') res = reverseLines(src);
 
 				outputEl.value = res;
-				if (lastActionEl) {
-					lastActionEl.textContent = 'Applied: ' + labelText;
-				}
+				if (lastActionEl) lastActionEl.textContent = 'Applied: ' + labelText;
 				updateMetrics();
+				saveLocalState();
 			}
 
 			function escapeRegex(s) {
 				return String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 			}
+
+			loadLocalState();
 
 			actionBtns.forEach(function(btn) {
 				btn.addEventListener('click', function() {
@@ -1069,7 +1029,7 @@ Best Client-Side Web Utilities for Developers</textarea>
 					btn.classList.add('is-primary');
 					var key = btn.getAttribute('data-transform') || '';
 					var lbl = btn.textContent ? btn.textContent.trim() : key;
-					applyTransform(key, lbl);
+					applyTransform(key, lbl, true);
 				});
 			});
 
@@ -1078,16 +1038,19 @@ Best Client-Side Web Utilities for Developers</textarea>
 					var findVal = findInput ? findInput.value : '';
 					var repVal = replaceInput ? replaceInput.value : '';
 					if (!findVal) return;
+					recordToolUsage();
 					var flags = (caseSensCheck && caseSensCheck.checked) ? 'g' : 'gi';
 					var re = new RegExp(escapeRegex(findVal), flags);
 					outputEl.value = inputEl.value.replace(re, repVal);
 					if (lastActionEl) lastActionEl.textContent = 'Replaced "' + findVal + '"';
 					updateMetrics();
+					saveLocalState();
 				});
 			}
 
 			if (wrapBtn && inputEl && outputEl) {
 				wrapBtn.addEventListener('click', function() {
+					recordToolUsage();
 					var pfx = prefixInput ? prefixInput.value : '';
 					var sfx = suffixInput ? suffixInput.value : '';
 					outputEl.value = String(inputEl.value || '').split(/\r?\n/).map(function(line) {
@@ -1095,14 +1058,27 @@ Best Client-Side Web Utilities for Developers</textarea>
 					}).join('\n');
 					if (lastActionEl) lastActionEl.textContent = 'Wrapped lines';
 					updateMetrics();
+					saveLocalState();
 				});
 			}
 
-			if (inputEl) {
-				inputEl.addEventListener('input', updateMetrics);
-			}
+			[inputEl, findInput, replaceInput, prefixInput, suffixInput].forEach(function(el) {
+				if (el) {
+					el.addEventListener('input', function() {
+						updateMetrics();
+						saveLocalState();
+					});
+				}
+			});
 			if (outputEl) {
 				outputEl.addEventListener('input', updateMetrics);
+			}
+
+			if (sampleInBtn && inputEl) {
+				sampleInBtn.addEventListener('click', function() {
+					inputEl.value = sampleText;
+					applyTransform('slug', 'SEO URL Slug', true);
+				});
 			}
 
 			if (clearInBtn && inputEl) {
@@ -1111,6 +1087,7 @@ Best Client-Side Web Utilities for Developers</textarea>
 					if (outputEl) outputEl.value = '';
 					if (lastActionEl) lastActionEl.textContent = 'Cleared';
 					updateMetrics();
+					saveLocalState();
 				});
 			}
 
@@ -1119,6 +1096,7 @@ Best Client-Side Web Utilities for Developers</textarea>
 					inputEl.value = outputEl.value;
 					if (lastActionEl) lastActionEl.textContent = 'Moved output to input';
 					updateMetrics();
+					saveLocalState();
 				});
 			}
 
@@ -1126,6 +1104,7 @@ Best Client-Side Web Utilities for Developers</textarea>
 				dlOutBtn.addEventListener('click', function() {
 					var val = outputEl.value;
 					if (!val) return;
+					recordToolUsage();
 					var blob = new Blob([val], { type: 'text/plain;charset=utf-8' });
 					var url = URL.createObjectURL(blob);
 					var a = document.createElement('a');
@@ -1142,6 +1121,7 @@ Best Client-Side Web Utilities for Developers</textarea>
 				copyOutBtn.addEventListener('click', function() {
 					var val = outputEl.value;
 					if (!val) return;
+					recordToolUsage();
 
 					var onCopied = function() {
 						copyOutBtn.classList.add('is-copied');
@@ -1166,7 +1146,7 @@ Best Client-Side Web Utilities for Developers</textarea>
 				});
 			}
 
-			applyTransform('slug', 'SEO URL Slug');
+			applyTransform('slug', 'SEO URL Slug', false);
 		})();
 	</script>
 </main><!-- #main -->

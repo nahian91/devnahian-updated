@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - AI Text Humanizer & Readability Polisher
- * Description: Client-side draft readability analyzer and text polisher that tightens AI clichés and wordiness, splits long sentences, calculates readability score & reading time, with mobile-first UI, 5-item single-open FAQ, contact CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side draft readability analyzer and text polisher that tightens AI clichés and wordiness, splits long sentences, calculates readability score, word trim delta & reading time, with local auto-save, live usage counter, 5-item single-open FAQ, contact CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
@@ -30,17 +30,28 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
+$usage_count      = function_exists( 'devnahian_get_tool_usage_count' )
+	? devnahian_get_tool_usage_count( $current_page_id )
+	: absint( get_post_meta( $current_page_id, '_dnth_tool_usage_count', true ) );
+$usage_endpoint   = esc_url_raw( rest_url( 'dnth/v1/tool-use' ) );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
 	'@graph'   => array(
 		array(
-			'@type'               => 'SoftwareApplication',
+			'@type'               => 'WebApplication',
 			'name'                => $display_title,
 			'url'                 => $page_permalink,
+			'description'         => 'Free online AI Text Humanizer & Readability Polisher. Tighten wordy AI filler phrases, split dense sentences, track word reduction, and measure readability grade and reading time locally in your browser.',
 			'applicationCategory' => 'UtilitiesApplication',
+			'browserRequirements' => 'Requires JavaScript. Works in all modern desktop and mobile browsers.',
 			'operatingSystem'     => 'Any (Web Browser)',
 			'isAccessibleForFree' => true,
+			'author'              => array(
+				'@type' => 'Person',
+				'name'  => 'Abdullah Nahian',
+				'url'   => home_url( '/' ),
+			),
 			'offers'              => array(
 				'@type'         => 'Offer',
 				'price'         => '0',
@@ -49,8 +60,31 @@ $schema_data = array(
 			'featureList'         => array(
 				'AI cliché and wordiness reduction with automatic sentence capitalization',
 				'All-in-one readability polish pass and long-sentence splitter',
-				'Live readability grade, reading time, and average sentence-length metrics',
-				'Zero server upload browser-only writing utility',
+				'Live readability grade, reading time, word trim delta, and average sentence-length metrics',
+				'Local draft auto-save and zero server upload browser-only writing utility',
+			),
+		),
+		array(
+			'@type'           => 'BreadcrumbList',
+			'itemListElement' => array(
+				array(
+					'@type'    => 'ListItem',
+					'position' => 1,
+					'name'     => 'Home',
+					'item'     => home_url( '/' ),
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 2,
+					'name'     => 'Free Tools',
+					'item'     => $tools_hub_url,
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 3,
+					'name'     => $display_title,
+					'item'     => $page_permalink,
+				),
 			),
 		),
 		array(
@@ -85,7 +119,7 @@ $schema_data = array(
 					'name'           => 'Are my drafts sent to or stored on a server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. All text polishing and readability calculations happen locally in your browser.',
+						'text'  => 'No. All text polishing, auto-save, and readability calculations happen locally in your browser with zero server upload.',
 					),
 				),
 				array(
@@ -113,11 +147,7 @@ $schema_data = array(
 			color: #0f172a;
 			overflow-x: clip;
 		}
-		@media (max-width: 640px) {
-			.dnth-th-wrap {
-				padding: 20px 0 68px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-th-wrap { padding: 20px 0 68px; } }
 		.dnth-th-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -125,12 +155,7 @@ $schema_data = array(
 			padding: 32px;
 			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
-		@media (max-width: 640px) {
-			.dnth-th-card {
-				padding: 16px;
-				border-radius: 20px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-th-card { padding: 16px; border-radius: 20px; } }
 		.dnth-th-topbar {
 			display: flex;
 			align-items: center;
@@ -160,16 +185,21 @@ $schema_data = array(
 			color: #5b21b6;
 			line-height: 1.2;
 		}
-		.dnth-th-pill.is-blue {
-			background: #ecfdf5;
-			border-color: #a7f3d0;
-			color: #047857;
+		.dnth-th-pill.is-blue { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+		.dnth-th-pill.is-usage {
+			background: #0f172a;
+			border-color: #1e293b;
+			color: #38bdf8;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
-		.dnth-th-note {
-			font-size: 12.5px;
-			font-weight: 600;
-			color: #64748b;
+		.dnth-th-usage-dot {
+			width: 7px;
+			height: 7px;
+			border-radius: 999px;
+			background: #38bdf8;
+			display: inline-block;
 		}
+		.dnth-th-note { font-size: 12.5px; font-weight: 600; color: #64748b; }
 
 		/* Action Bar */
 		.dnth-th-bar {
@@ -184,18 +214,8 @@ $schema_data = array(
 			padding: 14px 16px;
 			margin-bottom: 20px;
 		}
-		@media (max-width: 640px) {
-			.dnth-th-bar {
-				padding: 12px;
-				border-radius: 14px;
-			}
-		}
-		.dnth-th-modes {
-			display: flex;
-			align-items: center;
-			gap: 7px;
-			flex-wrap: wrap;
-		}
+		@media (max-width: 640px) { .dnth-th-bar { padding: 12px; border-radius: 14px; } }
+		.dnth-th-modes { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 		.dnth-th-mode-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
@@ -253,17 +273,8 @@ $schema_data = array(
 			gap: 12px;
 			margin-bottom: 22px;
 		}
-		@media (max-width: 960px) {
-			.dnth-th-metrics {
-				grid-template-columns: repeat(3, minmax(0, 1fr));
-			}
-		}
-		@media (max-width: 600px) {
-			.dnth-th-metrics {
-				grid-template-columns: repeat(2, minmax(0, 1fr));
-				gap: 9px;
-			}
-		}
+		@media (max-width: 960px) { .dnth-th-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+		@media (max-width: 600px) { .dnth-th-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; } }
 		.dnth-th-mcard {
 			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
@@ -294,12 +305,7 @@ $schema_data = array(
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 			gap: 22px;
 		}
-		@media (max-width: 900px) {
-			.dnth-th-grid {
-				grid-template-columns: 1fr;
-				gap: 18px;
-			}
-		}
+		@media (max-width: 900px) { .dnth-th-grid { grid-template-columns: 1fr; gap: 18px; } }
 		.dnth-th-pane {
 			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
@@ -310,12 +316,7 @@ $schema_data = array(
 			gap: 12px;
 			min-width: 0;
 		}
-		@media (max-width: 640px) {
-			.dnth-th-pane {
-				padding: 15px;
-				border-radius: 16px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-th-pane { padding: 15px; border-radius: 16px; } }
 		.dnth-th-pane-head {
 			display: flex;
 			align-items: center;
@@ -323,23 +324,9 @@ $schema_data = array(
 			gap: 10px;
 			flex-wrap: wrap;
 		}
-		.dnth-th-pane-head h2 {
-			margin: 0;
-			font-size: 1.06rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-th-mini-btns {
-			display: flex;
-			align-items: center;
-			gap: 7px;
-			flex-wrap: wrap;
-		}
-		@media (max-width: 480px) {
-			.dnth-th-mini-btns {
-				width: 100%;
-			}
-		}
+		.dnth-th-pane-head h2 { margin: 0; font-size: 1.06rem; font-weight: 800; color: #0f172a; }
+		.dnth-th-mini-btns { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+		@media (max-width: 480px) { .dnth-th-mini-btns { width: 100%; } }
 		.dnth-th-mini-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
@@ -353,33 +340,17 @@ $schema_data = array(
 			cursor: pointer;
 			transition: all 0.15s ease;
 		}
-		@media (max-width: 480px) {
-			.dnth-th-mini-btn {
-				flex: 1 1 auto;
-				text-align: center;
-			}
-		}
-		.dnth-th-mini-btn:hover {
-			border-color: #0284c7;
-			color: #0369a1;
-			background: #f0f9ff;
-		}
+		@media (max-width: 480px) { .dnth-th-mini-btn { flex: 1 1 auto; text-align: center; } }
+		.dnth-th-mini-btn:hover { border-color: #0284c7; color: #0369a1; background: #f0f9ff; }
 		.dnth-th-mini-btn.is-dark {
 			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			border-color: #0284c7;
 			color: #ffffff;
 			box-shadow: 0 4px 12px rgba(2, 132, 199, 0.2);
 		}
-		.dnth-th-mini-btn.is-dark:hover {
-			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
-			border-color: #0f172a;
-			color: #ffffff;
-		}
-		.dnth-th-mini-btn.is-copied {
-			background: #15803d;
-			border-color: #15803d;
-			color: #ffffff;
-		}
+		.dnth-th-mini-btn.is-dark:hover { background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%); border-color: #0f172a; color: #ffffff; }
+		.dnth-th-mini-btn.is-copied { background: #15803d; border-color: #15803d; color: #ffffff; }
+
 		.dnth-th-textarea {
 			width: 100%;
 			max-width: 100%;
@@ -396,27 +367,11 @@ $schema_data = array(
 			font-family: inherit;
 			resize: vertical;
 		}
-		@media (max-width: 640px) {
-			.dnth-th-textarea {
-				min-height: 220px;
-				padding: 13px;
-				font-size: 13px;
-			}
-		}
-		.dnth-th-textarea:focus {
-			outline: none;
-			border-color: #0284c7;
-			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
-		}
-		.dnth-th-textarea.is-out {
-			border-color: #1e293b;
-			background: #0f172a;
-			color: #f8fafc;
-		}
-		.dnth-th-textarea.is-out:focus {
-			border-color: #38bdf8;
-			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
-		}
+		@media (max-width: 640px) { .dnth-th-textarea { min-height: 220px; padding: 13px; font-size: 13px; } }
+		.dnth-th-textarea:focus { outline: none; border-color: #0284c7; box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14); }
+		.dnth-th-textarea.is-out { border-color: #1e293b; background: #0f172a; color: #f8fafc; }
+		.dnth-th-textarea.is-out:focus { border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2); }
+
 		.dnth-th-foot {
 			display: flex;
 			align-items: center;
@@ -430,17 +385,8 @@ $schema_data = array(
 		}
 
 		/* SEO Content & FAQ */
-		.dnth-th-seo {
-			margin-top: 32px;
-			display: flex;
-			flex-direction: column;
-			gap: 22px;
-		}
-		.dnth-th-seo-grid {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-			gap: 20px;
-		}
+		.dnth-th-seo { margin-top: 32px; display: flex; flex-direction: column; gap: 22px; }
+		.dnth-th-seo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
 		.dnth-th-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -448,42 +394,15 @@ $schema_data = array(
 			padding: 24px 26px;
 			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
 		}
-		@media (max-width: 640px) {
-			.dnth-th-seo-card {
-				padding: 18px;
-				border-radius: 16px;
-			}
-		}
-		.dnth-th-seo-card h2 {
-			margin: 0 0 12px;
-			font-size: 1.2rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-th-seo-card p,
-		.dnth-th-seo-card li {
-			font-size: 0.95rem;
-			line-height: 1.7;
-			color: #475569;
-		}
-		.dnth-th-seo-card p {
-			margin: 0 0 12px;
-		}
-		.dnth-th-seo-card ol,
-		.dnth-th-seo-card ul {
-			margin: 0;
-			padding-left: 20px;
-		}
-		.dnth-th-seo-card li + li {
-			margin-top: 8px;
-		}
+		@media (max-width: 640px) { .dnth-th-seo-card { padding: 18px; border-radius: 16px; } }
+		.dnth-th-seo-card h2 { margin: 0 0 12px; font-size: 1.2rem; font-weight: 800; color: #0f172a; }
+		.dnth-th-seo-card p, .dnth-th-seo-card li { font-size: 0.95rem; line-height: 1.7; color: #475569; }
+		.dnth-th-seo-card p { margin: 0 0 12px; }
+		.dnth-th-seo-card ol, .dnth-th-seo-card ul { margin: 0; padding-left: 20px; }
+		.dnth-th-seo-card li + li { margin-top: 8px; }
 
 		/* Single-Open 5-Item Accordion FAQ */
-		.dnth-thfaq-list {
-			display: flex;
-			flex-direction: column;
-			gap: 12px;
-		}
+		.dnth-thfaq-list { display: flex; flex-direction: column; gap: 12px; }
 		.dnth-thfaq-item {
 			border: 1px solid #e2e8f0;
 			border-radius: 15px;
@@ -510,21 +429,9 @@ $schema_data = array(
 			cursor: pointer;
 			user-select: none;
 		}
-		@media (max-width: 600px) {
-			.dnth-thfaq-item summary {
-				font-size: 13.8px;
-				padding: 14px;
-			}
-		}
-		.dnth-thfaq-item summary::-webkit-details-marker {
-			display: none;
-		}
-		.dnth-thfaq-q-left {
-			display: flex;
-			align-items: center;
-			gap: 11px;
-			min-width: 0;
-		}
+		@media (max-width: 600px) { .dnth-thfaq-item summary { font-size: 13.8px; padding: 14px; } }
+		.dnth-thfaq-item summary::-webkit-details-marker { display: none; }
+		.dnth-thfaq-q-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
 		.dnth-thfaq-q-icon {
 			width: 32px;
 			height: 32px;
@@ -536,10 +443,7 @@ $schema_data = array(
 			justify-content: center;
 			flex-shrink: 0;
 		}
-		.dnth-thfaq-item[open] .dnth-thfaq-q-icon {
-			background: #0284c7;
-			color: #ffffff;
-		}
+		.dnth-thfaq-item[open] .dnth-thfaq-q-icon { background: #0284c7; color: #ffffff; }
 		.dnth-thfaq-chevron {
 			width: 30px;
 			height: 30px;
@@ -559,20 +463,9 @@ $schema_data = array(
 			border-color: #0f172a;
 			color: #ffffff;
 		}
-		.dnth-thfaq-answer {
-			padding: 0 18px 16px 61px;
-		}
-		@media (max-width: 600px) {
-			.dnth-thfaq-answer {
-				padding: 0 15px 15px 15px;
-			}
-		}
-		.dnth-thfaq-answer p {
-			margin: 0;
-			font-size: 13.8px;
-			line-height: 1.68;
-			color: #475569;
-		}
+		.dnth-thfaq-answer { padding: 0 18px 16px 61px; }
+		@media (max-width: 600px) { .dnth-thfaq-answer { padding: 0 15px 15px 15px; } }
+		.dnth-thfaq-answer p { margin: 0; font-size: 13.8px; line-height: 1.68; color: #475569; }
 		.dnth-thfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
@@ -585,11 +478,7 @@ $schema_data = array(
 			gap: 14px;
 			flex-wrap: wrap;
 		}
-		.dnth-thfaq-cta-text {
-			font-size: 13.5px;
-			font-weight: 700;
-			color: #0f172a;
-		}
+		.dnth-thfaq-cta-text { font-size: 13.5px; font-weight: 700; color: #0f172a; }
 		.dnth-thfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
@@ -605,11 +494,7 @@ $schema_data = array(
 			text-decoration: none;
 			transition: background 0.16s ease, transform 0.16s ease;
 		}
-		.dnth-thfaq-cta-btn:hover {
-			background: #0369a1;
-			color: #ffffff;
-			transform: translateY(-1px);
-		}
+		.dnth-thfaq-cta-btn:hover { background: #0369a1; color: #ffffff; transform: translateY(-1px); }
 	</style>
 
 	<!-- Theme-Matched Hero & Breadcrumb -->
@@ -636,9 +521,17 @@ $schema_data = array(
 				<div class="dnth-th-topbar">
 					<div class="dnth-th-pills">
 						<span class="dnth-th-pill"><?php esc_html_e( 'Readability & Draft Polisher Pro', 'devnahian' ); ?></span>
-						<span class="dnth-th-pill is-blue"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-th-pill is-blue"><?php esc_html_e( 'Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-th-pill is-usage" title="<?php esc_attr_e( 'Live verified usage counter', 'devnahian' ); ?>">
+							<span class="dnth-th-usage-dot" aria-hidden="true"></span>
+							<span>
+								<?php esc_html_e( 'Used', 'devnahian' ); ?>
+								<strong id="dnth-tool-usage-num"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?></strong>
+								<?php esc_html_e( 'times', 'devnahian' ); ?>
+							</span>
+						</span>
 					</div>
-					<span class="dnth-th-note"><?php esc_html_e( 'Trims filler & checks sentence length locally in your browser', 'devnahian' ); ?></span>
+					<span class="dnth-th-note"><?php esc_html_e( 'Trims filler, checks sentence length & auto-saves locally', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Polish Modes -->
@@ -695,7 +588,7 @@ $schema_data = array(
 								<button type="button" class="dnth-th-mini-btn" id="dnth-th-clear-in"><?php esc_html_e( 'Clear', 'devnahian' ); ?></button>
 							</div>
 						</div>
-						<textarea id="dnth-th-input" class="dnth-th-textarea" aria-label="<?php esc_attr_e( 'Draft text input', 'devnahian' ); ?>">In order to make your website load faster for visitors on mobile devices, it is important to note that large images and cluttered layouts can slow down rendering, and furthermore they hurt user engagement over time.</textarea>
+						<textarea id="dnth-th-input" class="dnth-th-textarea" aria-label="<?php esc_attr_e( 'Draft text input', 'devnahian' ); ?>"><?php echo esc_textarea( 'In order to make your website load faster for visitors on mobile devices, it is important to note that large images and cluttered layouts can slow down rendering, and furthermore they hurt user engagement over time.' ); ?></textarea>
 						<div class="dnth-th-foot">
 							<span id="dnth-th-in-info">0 chars</span>
 						</div>
@@ -811,7 +704,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-thfaq-answer">
-								<p><?php esc_html_e( 'No. Every calculation and edit runs locally inside your browser with zero server storage.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'No. Every calculation, auto-save, and edit runs locally inside your browser with zero server storage.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -848,6 +741,44 @@ $schema_data = array(
 
 	<script>
 		(function() {
+			var toolPostId = <?php echo (int) $current_page_id; ?>;
+			var usageEndpoint = <?php echo wp_json_encode( $usage_endpoint ); ?>;
+			var usageNumEl = document.getElementById('dnth-tool-usage-num');
+			var usageTracked = false;
+
+			// Sync latest usage count on page load to bypass full-page cache.
+			if (toolPostId && usageEndpoint && usageNumEl) {
+				fetch(usageEndpoint + '?post_id=' + encodeURIComponent(toolPostId), {
+					method: 'GET',
+					credentials: 'omit'
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number') {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
+			function recordToolUsage() {
+				if (usageTracked || !toolPostId || !usageEndpoint) return;
+				usageTracked = true;
+				fetch(usageEndpoint, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ post_id: toolPostId }),
+					keepalive: true
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number' && usageNumEl) {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
 			var inputEl = document.getElementById('dnth-th-input');
 			var outputEl = document.getElementById('dnth-th-output');
 			var modeBtns = document.querySelectorAll('.dnth-th-mode-btn');
@@ -870,20 +801,46 @@ $schema_data = array(
 			var statusLbl = document.getElementById('dnth-th-status-lbl');
 			var faqDetails = document.querySelectorAll('#dnth-th-faq details.dnth-thfaq-item');
 
+			var draftKey = 'dnth_ai_polisher_draft_v1';
+			var sampleDraft = 'In order to make your website load faster for visitors on mobile devices, it is important to note that large images and cluttered layouts can slow down rendering, and furthermore they hurt user engagement over time.';
+			var currentMode = 'full';
+
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
 					if (detail.open) {
 						faqDetails.forEach(function(other) {
-							if (other !== detail && other.open) {
-								other.open = false;
-							}
+							if (other !== detail && other.open) other.open = false;
 						});
 					}
 				});
 			});
 
-			var sampleDraft = 'In order to make your website load faster for visitors on mobile devices, it is important to note that large images and cluttered layouts can slow down rendering, and furthermore they hurt user engagement over time.';
-			var currentMode = 'full';
+			function saveLocalState() {
+				try {
+					localStorage.setItem(draftKey, JSON.stringify({
+						text: inputEl ? inputEl.value : '',
+						thresh: threshEl ? threshEl.value : '22',
+						mode: currentMode
+					}));
+				} catch (e) {}
+			}
+
+			function loadLocalState() {
+				try {
+					var raw = localStorage.getItem(draftKey);
+					if (!raw) return;
+					var st = JSON.parse(raw);
+					if (!st || typeof st !== 'object') return;
+					if (inputEl && typeof st.text === 'string') inputEl.value = st.text;
+					if (threshEl && typeof st.thresh === 'string') threshEl.value = st.thresh;
+					if (typeof st.mode === 'string') {
+						currentMode = st.mode;
+						modeBtns.forEach(function(b) {
+							b.classList.toggle('is-primary', (b.getAttribute('data-pmode') || 'full') === currentMode);
+						});
+					}
+				} catch (e) {}
+			}
 
 			function getThreshold() {
 				return threshEl ? (parseInt(threshEl.value, 10) || 22) : 22;
@@ -904,18 +861,21 @@ $schema_data = array(
 				var inText = inputEl ? inputEl.value : '';
 				var outText = outputEl ? outputEl.value : '';
 				var thresh = getThreshold();
+				var inWords = countWords(inText);
+				var totalWords = countWords(outText);
+				var trimmed = inWords - totalWords;
 
 				if (inInfoEl) {
-					inInfoEl.textContent = inText.length + ' chars • ' + countWords(inText) + ' words';
+					inInfoEl.textContent = inText.length + ' chars • ' + inWords + ' words';
 				}
 				if (outInfoEl) {
-					outInfoEl.textContent = outText.length + ' chars';
+					var trimNote = trimmed > 0 ? (' • -' + trimmed + ' words trimmed') : '';
+					outInfoEl.textContent = outText.length + ' chars' + trimNote;
 				}
 				if (longLblEl) {
 					longLblEl.textContent = 'Long Sentences (' + thresh + '+ w)';
 				}
 
-				var totalWords = countWords(outText);
 				var rawSentences = String(outText || '')
 					.split(/[.!?]+(?=\s|$)/)
 					.map(function(s) { return s.trim(); })
@@ -949,6 +909,12 @@ $schema_data = array(
 					[/\bit is important to note that\b/gi, ''],
 					[/\bit is worth noting that\b/gi, ''],
 					[/\bit goes without saying that\b/gi, ''],
+					[/\bneedless to say,?\s*/gi, ''],
+					[/\bas a matter of fact,?\s*/gi, ''],
+					[/\bin conclusion,?\s*/gi, ''],
+					[/\blast but not least,?\s*/gi, ''],
+					[/\bit is crucial to\b/gi, ''],
+					[/\bplays a pivotal role in\b/gi, 'helps'],
 					[/\bdue to the fact that\b/gi, 'because'],
 					[/\bat this point in time\b/gi, 'now'],
 					[/\bin the event that\b/gi, 'if'],
@@ -1029,7 +995,8 @@ $schema_data = array(
 					.join('\n\n');
 			}
 
-			function runPolish(mode) {
+			function runPolish(mode, isUserInteraction) {
+				if (isUserInteraction) recordToolUsage();
 				if (mode) currentMode = mode;
 				if (!inputEl || !outputEl) return;
 
@@ -1057,22 +1024,25 @@ $schema_data = array(
 				outputEl.value = res;
 				if (statusLbl) statusLbl.textContent = 'Mode: ' + lbl;
 				updateMetrics();
+				saveLocalState();
 			}
+
+			loadLocalState();
 
 			modeBtns.forEach(function(btn) {
 				btn.addEventListener('click', function() {
 					modeBtns.forEach(function(b) { b.classList.remove('is-primary'); });
 					btn.classList.add('is-primary');
-					runPolish(btn.getAttribute('data-pmode') || 'full');
+					runPolish(btn.getAttribute('data-pmode') || 'full', true);
 				});
 			});
 
 			if (threshEl) {
-				threshEl.addEventListener('change', function() { runPolish(null); });
+				threshEl.addEventListener('change', function() { runPolish(null, true); });
 			}
 
 			if (inputEl) {
-				inputEl.addEventListener('input', function() { runPolish(null); });
+				inputEl.addEventListener('input', function() { runPolish(null, true); });
 			}
 			if (outputEl) {
 				outputEl.addEventListener('input', updateMetrics);
@@ -1081,7 +1051,7 @@ $schema_data = array(
 			if (resetInBtn && inputEl) {
 				resetInBtn.addEventListener('click', function() {
 					inputEl.value = sampleDraft;
-					runPolish(null);
+					runPolish(null, true);
 				});
 			}
 
@@ -1091,6 +1061,7 @@ $schema_data = array(
 					if (outputEl) outputEl.value = '';
 					if (statusLbl) statusLbl.textContent = 'Cleared';
 					updateMetrics();
+					saveLocalState();
 				});
 			}
 
@@ -1098,7 +1069,7 @@ $schema_data = array(
 				useOutBtn.addEventListener('click', function() {
 					if (!outputEl.value) return;
 					inputEl.value = outputEl.value;
-					runPolish(null);
+					runPolish(null, true);
 				});
 			}
 
@@ -1106,6 +1077,7 @@ $schema_data = array(
 				copyBtn.addEventListener('click', function() {
 					var val = outputEl.value;
 					if (!val) return;
+					recordToolUsage();
 
 					var onCopied = function() {
 						copyBtn.classList.add('is-copied');
@@ -1134,6 +1106,7 @@ $schema_data = array(
 				dlBtn.addEventListener('click', function() {
 					var val = outputEl.value;
 					if (!val) return;
+					recordToolUsage();
 					var blob = new Blob([val], { type: 'text/plain;charset=utf-8' });
 					var url = URL.createObjectURL(blob);
 					var a = document.createElement('a');
@@ -1146,7 +1119,7 @@ $schema_data = array(
 				});
 			}
 
-			runPolish('full');
+			runPolish(currentMode, false);
 		})();
 	</script>
 </main><!-- #main -->

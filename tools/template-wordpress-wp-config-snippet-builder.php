@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - WordPress wp-config.php Snippet Builder
- * Description: Client-side WordPress wp-config.php constant snippet generator for debugging, memory limits, revisions, autosave, and trash retention with one-click copy, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side WordPress wp-config.php constant snippet generator for debugging, memory limits, revisions, autosave, trash retention, and file-editor hardening with environment presets, live warning badge, one-click copy, .PHP download, live usage counter, and full SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_wpc_slug   = 'wp_config_snippet_builder';
-$dnth_wpc_option = 'dnth_tool_usage_' . $dnth_wpc_slug;
-$dnth_wpc_base   = 2390;
-
-if ( false === get_option( $dnth_wpc_option ) ) {
-	add_option( $dnth_wpc_option, $dnth_wpc_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_wpc_usage'] ) && '1' === $_POST['dnth_bump_wpc_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_wpc_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_wpc_option, $dnth_wpc_base );
-		if ( $current < $dnth_wpc_base ) {
-			$current = $dnth_wpc_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_wpc_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'WordPress wp-config.php Snippet Builder', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'WordPress wp-config.php Snippet Builder', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,29 +30,60 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$server_wpc_count = max( $dnth_wpc_base, (int) get_option( $dnth_wpc_option, $dnth_wpc_base ) );
-$wpc_usage_nonce  = wp_create_nonce( 'dnth_wpc_usage_nonce' );
+$usage_count      = function_exists( 'devnahian_get_tool_usage_count' )
+	? devnahian_get_tool_usage_count( $current_page_id )
+	: absint( get_post_meta( $current_page_id, '_dnth_tool_usage_count', true ) );
+$usage_endpoint   = esc_url_raw( rest_url( 'dnth/v1/tool-use' ) );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
 	'@graph'   => array(
 		array(
-			'@type'               => 'SoftwareApplication',
+			'@type'               => 'WebApplication',
 			'name'                => $display_title,
 			'url'                 => $page_permalink,
 			'applicationCategory' => 'DeveloperApplication',
+			'browserRequirements' => 'Requires JavaScript. Works in all modern desktop and mobile browsers.',
 			'operatingSystem'     => 'Any (Web Browser)',
 			'isAccessibleForFree' => true,
+			'author'              => array(
+				'@type' => 'Person',
+				'name'  => 'Abdullah Nahian',
+				'url'   => home_url( '/' ),
+			),
 			'offers'              => array(
 				'@type'         => 'Offer',
 				'price'         => '0',
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'Generates WP_DEBUG, WP_DEBUG_LOG, and WP_DEBUG_DISPLAY constants safely',
-				'Configures WP_MEMORY_LIMIT and WP_MAX_MEMORY_LIMIT values',
-				'Sets WP_POST_REVISIONS, AUTOSAVE_INTERVAL, and EMPTY_TRASH_DAYS',
+				'Generates WP_DEBUG, WP_DEBUG_LOG, WP_DEBUG_DISPLAY, and SCRIPT_DEBUG constants safely',
+				'Configures WP_MEMORY_LIMIT, WP_MAX_MEMORY_LIMIT, WP_POST_REVISIONS, AUTOSAVE_INTERVAL, and EMPTY_TRASH_DAYS',
+				'Includes environment presets, live warning indicator, one-click copy, and .PHP snippet download',
 				'Zero server upload browser-only WordPress configuration snippet builder',
+			),
+		),
+		array(
+			'@type'           => 'BreadcrumbList',
+			'itemListElement' => array(
+				array(
+					'@type'    => 'ListItem',
+					'position' => 1,
+					'name'     => 'Home',
+					'item'     => home_url( '/' ),
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 2,
+					'name'     => 'Free Tools',
+					'item'     => $tools_hub_url,
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 3,
+					'name'     => $display_title,
+					'item'     => $page_permalink,
+				),
 			),
 		),
 		array(
@@ -109,7 +118,7 @@ $schema_data = array(
 					'name'           => 'Are my wp-config.php settings stored on this server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. Snippet generation runs locally inside your browser; only an anonymous usage counter increments when you copy.',
+						'text'  => 'No. Snippet generation runs locally inside your browser with zero server upload.',
 					),
 				),
 				array(
@@ -129,31 +138,32 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-wpc-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(14, 165, 233, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(16, 185, 129, 0.07), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
 		}
+		@media (max-width: 640px) { .dnth-wpc-wrap { padding: 20px 0 68px; } }
 		.dnth-wpc-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
-		@media (max-width: 640px) {
-			.dnth-wpc-card {
-				padding: 18px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-wpc-card { padding: 16px; border-radius: 20px; } }
 		.dnth-wpc-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-wpc-pills {
 			display: flex;
@@ -165,30 +175,78 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #f0f9ff;
 			border: 1px solid #bae6fd;
 			color: #0369a1;
+			line-height: 1.2;
 		}
-		.dnth-wpc-pill.is-green {
-			background: #ecfdf5;
-			border-color: #a7f3d0;
-			color: #047857;
+		.dnth-wpc-pill.is-green { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+		.dnth-wpc-pill.is-usage {
+			background: #0f172a;
+			border-color: #1e293b;
+			color: #38bdf8;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
-		.dnth-wpc-dot {
-			width: 8px;
-			height: 8px;
+		.dnth-wpc-usage-dot {
+			width: 7px;
+			height: 7px;
 			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+			background: #38bdf8;
+			display: inline-block;
 		}
-		.dnth-wpc-note {
-			font-size: 12.5px;
-			font-weight: 600;
+		.dnth-wpc-note { font-size: 12.5px; font-weight: 600; color: #64748b; }
+
+		/* Presets Bar */
+		.dnth-wpc-presets {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+			border: 1px solid #e2e8f0;
+			border-radius: 16px;
+			padding: 12px 15px;
+			margin-bottom: 20px;
+		}
+		.dnth-wpc-preset-group { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+		.dnth-wpc-plabel {
+			font-size: 11.5px;
+			font-weight: 800;
+			text-transform: uppercase;
+			letter-spacing: 0.04em;
 			color: #64748b;
+			margin-right: 2px;
+		}
+		.dnth-wpc-pchip {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			padding: 6px 12px;
+			min-height: 34px;
+			border-radius: 999px;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.14s ease;
+		}
+		.dnth-wpc-pchip:hover { border-color: #0284c7; color: #0369a1; background: #f0f9ff; }
+		.dnth-wpc-warn-badge {
+			font-size: 11.5px;
+			font-weight: 800;
+			padding: 4px 10px;
+			border-radius: 999px;
+			background: #dcfce7;
+			color: #15803d;
+		}
+		.dnth-wpc-warn-badge.is-alert {
+			background: #fee2e2;
+			color: #b91c1c;
 		}
 
 		/* Grid */
@@ -198,174 +256,159 @@ $schema_data = array(
 			gap: 24px;
 			align-items: start;
 		}
-		@media (max-width: 960px) {
-			.dnth-wpc-grid {
-				grid-template-columns: 1fr;
-			}
-		}
+		@media (max-width: 960px) { .dnth-wpc-grid { grid-template-columns: 1fr; gap: 18px; } }
 		.dnth-wpc-panel {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 20px;
+			border-radius: 20px;
+			padding: 22px;
 			display: flex;
 			flex-direction: column;
-			gap: 13px;
+			gap: 12px;
+			min-width: 0;
 		}
-		.dnth-wpc-panel h2 {
-			margin: 0;
-			font-size: 1.06rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-wpc-row-2 {
-			display: grid;
-			grid-template-columns: 1fr 1fr;
-			gap: 10px;
-		}
-		@media (max-width: 560px) {
-			.dnth-wpc-row-2 {
-				grid-template-columns: 1fr;
-			}
-		}
+		@media (max-width: 640px) { .dnth-wpc-panel { padding: 15px; border-radius: 16px; } }
+		.dnth-wpc-panel h2 { margin: 0; font-size: 1.08rem; font-weight: 800; color: #0f172a; }
+
+		.dnth-wpc-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+		@media (max-width: 560px) { .dnth-wpc-row-2 { grid-template-columns: 1fr; } }
+
 		.dnth-wpc-field {
 			display: flex;
 			flex-direction: column;
 			gap: 5px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 10px 12px;
+			border-radius: 14px;
+			padding: 11px 13px;
+			min-width: 0;
+			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
 		.dnth-wpc-field label {
 			font-size: 12px;
 			font-weight: 800;
 			color: #0f172a;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
 		.dnth-wpc-input,
 		.dnth-wpc-select {
 			width: 100%;
-			height: 35px;
-			padding: 0 10px;
-			border-radius: 8px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			height: 38px;
+			padding: 0 11px;
+			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
 			color: #0f172a;
-			font-size: 12.8px;
-			font-weight: 600;
+			font-size: 13px;
+			font-weight: 700;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
-		.dnth-wpc-input:focus,
-		.dnth-wpc-select:focus {
+		.dnth-wpc-input:focus, .dnth-wpc-select:focus, .dnth-wpc-code:focus {
 			outline: none;
 			background: #ffffff;
 			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 		}
+
 		.dnth-wpc-check {
 			display: flex;
 			align-items: center;
-			gap: 8px;
+			gap: 9px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
 			border-radius: 12px;
-			padding: 10px 12px;
+			padding: 10px 13px;
 			font-size: 12.6px;
 			font-weight: 700;
 			color: #0f172a;
 			cursor: pointer;
 		}
-		.dnth-wpc-check input {
-			width: 16px;
-			height: 16px;
-			accent-color: #0284c7;
-		}
+		.dnth-wpc-check input { width: 16px; height: 16px; accent-color: #0284c7; flex-shrink: 0; }
+
 		.dnth-wpc-out-head {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
 			gap: 10px;
+			flex-wrap: wrap;
 		}
-		.dnth-wpc-copy {
-			padding: 8px 15px;
+		.dnth-wpc-out-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+		@media (max-width: 480px) { .dnth-wpc-out-actions { width: 100%; } }
+		.dnth-wpc-sec-btn {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			padding: 8px 12px;
+			min-height: 38px;
 			border-radius: 10px;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-wpc-sec-btn:hover { border-color: #0284c7; color: #0369a1; background: #f0f9ff; }
+		.dnth-wpc-copy {
+			padding: 9px 14px;
+			min-height: 38px;
+			border-radius: 11px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			transition: all 0.15s ease;
 		}
-		.dnth-wpc-copy:hover {
-			background: #0284c7;
-		}
-		.dnth-wpc-copy.is-copied {
-			background: #15803d;
-		}
+		@media (max-width: 480px) { .dnth-wpc-sec-btn, .dnth-wpc-copy { flex: 1 1 auto; } }
+		.dnth-wpc-copy:hover { background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%); transform: translateY(-1px); }
+		.dnth-wpc-copy.is-copied { background: #15803d; }
+
 		.dnth-wpc-code {
 			width: 100%;
-			min-height: 330px;
-			padding: 14px;
-			border-radius: 13px;
-			border: 1px solid #cbd5e1;
-			background: #ffffff;
-			color: #0f172a;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			min-height: 350px;
+			padding: 15px;
+			border-radius: 14px;
+			border: 1px solid #1e293b;
+			background: #0f172a;
+			color: #f8fafc;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-			font-size: 12.2px;
-			line-height: 1.62;
+			font-size: 12.4px;
+			line-height: 1.65;
 			resize: vertical;
 		}
+		@media (max-width: 640px) { .dnth-wpc-code { min-height: 270px; padding: 13px; font-size: 12px; } }
+		.dnth-wpc-code:focus { border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2); }
 
 		/* SEO & FAQ */
-		.dnth-wpc-seo {
-			margin-top: 36px;
-			display: flex;
-			flex-direction: column;
-			gap: 24px;
-		}
-		.dnth-wpc-seo-grid {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
-		}
+		.dnth-wpc-seo { margin-top: 32px; display: flex; flex-direction: column; gap: 22px; }
+		.dnth-wpc-seo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
 		.dnth-wpc-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
 		}
-		.dnth-wpc-seo-card h2 {
-			margin: 0 0 12px;
-			font-size: 1.22rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-wpc-seo-card p,
-		.dnth-wpc-seo-card li {
-			font-size: 0.95rem;
-			line-height: 1.7;
-			color: #475569;
-		}
-		.dnth-wpc-seo-card p {
-			margin: 0 0 12px;
-		}
-		.dnth-wpc-seo-card ol,
-		.dnth-wpc-seo-card ul {
-			margin: 0;
-			padding-left: 20px;
-		}
-		.dnth-wpc-seo-card li + li {
-			margin-top: 8px;
-		}
+		@media (max-width: 640px) { .dnth-wpc-seo-card { padding: 18px; border-radius: 16px; } }
+		.dnth-wpc-seo-card h2 { margin: 0 0 12px; font-size: 1.2rem; font-weight: 800; color: #0f172a; }
+		.dnth-wpc-seo-card p, .dnth-wpc-seo-card li { font-size: 0.95rem; line-height: 1.7; color: #475569; }
+		.dnth-wpc-seo-card p { margin: 0 0 12px; }
+		.dnth-wpc-seo-card ol, .dnth-wpc-seo-card ul { margin: 0; padding-left: 20px; }
+		.dnth-wpc-seo-card li + li { margin-top: 8px; }
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
-		.dnth-wpfaq-list {
-			display: flex;
-			flex-direction: column;
-			gap: 12px;
-		}
+		/* Single-Open 5-Item Accordion FAQ */
+		.dnth-wpfaq-list { display: flex; flex-direction: column; gap: 12px; }
 		.dnth-wpfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -373,33 +416,29 @@ $schema_data = array(
 		.dnth-wpfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-wpfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
 		}
-		.dnth-wpfaq-item summary::-webkit-details-marker {
-			display: none;
-		}
-		.dnth-wpfaq-q-left {
-			display: flex;
-			align-items: center;
-			gap: 11px;
-		}
+		@media (max-width: 600px) { .dnth-wpfaq-item summary { font-size: 13.8px; padding: 14px; } }
+		.dnth-wpfaq-item summary::-webkit-details-marker { display: none; }
+		.dnth-wpfaq-q-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
 		.dnth-wpfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #f0f9ff;
 			color: #0369a1;
 			display: inline-flex;
@@ -407,14 +446,11 @@ $schema_data = array(
 			justify-content: center;
 			flex-shrink: 0;
 		}
-		.dnth-wpfaq-item[open] .dnth-wpfaq-q-icon {
-			background: #0284c7;
-			color: #ffffff;
-		}
+		.dnth-wpfaq-item[open] .dnth-wpfaq-q-icon { background: #0284c7; color: #ffffff; }
 		.dnth-wpfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -430,24 +466,13 @@ $schema_data = array(
 			border-color: #0f172a;
 			color: #ffffff;
 		}
-		.dnth-wpfaq-answer {
-			padding: 0 18px 16px 59px;
-		}
-		@media (max-width: 600px) {
-			.dnth-wpfaq-answer {
-				padding: 0 16px 16px 18px;
-			}
-		}
-		.dnth-wpfaq-answer p {
-			margin: 0;
-			font-size: 13.8px;
-			line-height: 1.68;
-			color: #475569;
-		}
+		.dnth-wpfaq-answer { padding: 0 18px 16px 61px; }
+		@media (max-width: 600px) { .dnth-wpfaq-answer { padding: 0 15px 15px 15px; } }
+		.dnth-wpfaq-answer p { margin: 0; font-size: 13.8px; line-height: 1.68; color: #475569; }
 		.dnth-wpfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -456,17 +481,15 @@ $schema_data = array(
 			gap: 14px;
 			flex-wrap: wrap;
 		}
-		.dnth-wpfaq-cta-text {
-			font-size: 13.5px;
-			font-weight: 700;
-			color: #0f172a;
-		}
+		.dnth-wpfaq-cta-text { font-size: 13.5px; font-weight: 700; color: #0f172a; }
 		.dnth-wpfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -474,11 +497,7 @@ $schema_data = array(
 			text-decoration: none;
 			transition: background 0.16s ease, transform 0.16s ease;
 		}
-		.dnth-wpfaq-cta-btn:hover {
-			background: #0369a1;
-			color: #ffffff;
-			transform: translateY(-1px);
-		}
+		.dnth-wpfaq-cta-btn:hover { background: #0369a1; color: #ffffff; transform: translateY(-1px); }
 	</style>
 
 	<!-- Theme-Matched Hero & Breadcrumb -->
@@ -495,7 +514,7 @@ $schema_data = array(
 				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
 			</nav>
 			<h1><?php echo esc_html( $display_title ); ?></h1>
-			<p><?php esc_html_e( 'Generate wp-config.php constants for debugging, memory limits, revisions, and autosave locally in your browser.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Generate wp-config.php constants for debugging, memory limits, revisions, autosave, and security locally in your browser.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
@@ -504,14 +523,29 @@ $schema_data = array(
 			<div class="dnth-wpc-card">
 				<div class="dnth-wpc-topbar">
 					<div class="dnth-wpc-pills">
-						<span class="dnth-wpc-pill"><?php esc_html_e( 'wp-config.php Constants', 'devnahian' ); ?></span>
-						<span class="dnth-wpc-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-wpc-pill is-green" title="<?php esc_attr_e( 'Total snippets copied', 'devnahian' ); ?>">
-							<span class="dnth-wpc-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-wpc-usage-num"><?php echo esc_html( number_format_i18n( $server_wpc_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
+						<span class="dnth-wpc-pill"><?php esc_html_e( 'wp-config.php Constants Pro', 'devnahian' ); ?></span>
+						<span class="dnth-wpc-pill is-green"><?php esc_html_e( 'Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-wpc-pill is-usage" title="<?php esc_attr_e( 'Live verified usage counter', 'devnahian' ); ?>">
+							<span class="dnth-wpc-usage-dot" aria-hidden="true"></span>
+							<span>
+								<?php esc_html_e( 'Used', 'devnahian' ); ?>
+								<strong id="dnth-tool-usage-num"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?></strong>
+								<?php esc_html_e( 'times', 'devnahian' ); ?>
+							</span>
 						</span>
 					</div>
-					<span class="dnth-wpc-note"><?php esc_html_e( 'Debug, memory, revisions & autosave', 'devnahian' ); ?></span>
+					<span class="dnth-wpc-note"><?php esc_html_e( 'Debug, memory, revisions, autosave & presets', 'devnahian' ); ?></span>
+				</div>
+
+				<!-- Presets Bar -->
+				<div class="dnth-wpc-presets">
+					<div class="dnth-wpc-preset-group" role="group" aria-label="<?php esc_attr_e( 'Environment presets', 'devnahian' ); ?>">
+						<span class="dnth-wpc-plabel"><?php esc_html_e( 'Presets:', 'devnahian' ); ?></span>
+						<button type="button" class="dnth-wpc-pchip" data-wpreset="prod"><?php esc_html_e( 'Production Safe', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-wpc-pchip" data-wpreset="debug"><?php esc_html_e( 'Debug Mode', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-wpc-pchip" data-wpreset="heavy"><?php esc_html_e( 'High Memory / Lean DB', 'devnahian' ); ?></button>
+					</div>
+					<span class="dnth-wpc-warn-badge" id="dnth-wpc-warn">✓ Screen Display Off</span>
 				</div>
 
 				<!-- Workspace -->
@@ -529,20 +563,29 @@ $schema_data = array(
 								</select>
 							</div>
 							<div class="dnth-wpc-field">
-								<label for="dnth-w-rev"><?php esc_html_e( 'WP_POST_REVISIONS', 'devnahian' ); ?></label>
-								<input type="number" id="dnth-w-rev" class="dnth-wpc-input" min="0" max="100" value="5" />
+								<label for="dnth-w-maxmem"><?php esc_html_e( 'WP_MAX_MEMORY_LIMIT', 'devnahian' ); ?></label>
+								<select id="dnth-w-maxmem" class="dnth-wpc-select">
+									<option value="256M">256M</option>
+									<option value="512M" selected>512M</option>
+									<option value="1024M">1024M</option>
+								</select>
 							</div>
 						</div>
 
 						<div class="dnth-wpc-row-2">
 							<div class="dnth-wpc-field">
-								<label for="dnth-w-auto"><?php esc_html_e( 'AUTOSAVE_INTERVAL (sec)', 'devnahian' ); ?></label>
-								<input type="number" id="dnth-w-auto" class="dnth-wpc-input" min="15" max="3600" value="120" />
+								<label for="dnth-w-rev"><?php esc_html_e( 'WP_POST_REVISIONS', 'devnahian' ); ?></label>
+								<input type="number" id="dnth-w-rev" class="dnth-wpc-input" min="0" max="100" value="5" />
 							</div>
 							<div class="dnth-wpc-field">
-								<label for="dnth-w-trash"><?php esc_html_e( 'EMPTY_TRASH_DAYS', 'devnahian' ); ?></label>
-								<input type="number" id="dnth-w-trash" class="dnth-wpc-input" min="0" max="365" value="14" />
+								<label for="dnth-w-auto"><?php esc_html_e( 'AUTOSAVE_INTERVAL (s)', 'devnahian' ); ?></label>
+								<input type="number" id="dnth-w-auto" class="dnth-wpc-input" min="15" max="3600" value="120" />
 							</div>
+						</div>
+
+						<div class="dnth-wpc-field">
+							<label for="dnth-w-trash"><?php esc_html_e( 'EMPTY_TRASH_DAYS', 'devnahian' ); ?></label>
+							<input type="number" id="dnth-w-trash" class="dnth-wpc-input" min="0" max="365" value="14" />
 						</div>
 
 						<label class="dnth-wpc-check">
@@ -559,14 +602,27 @@ $schema_data = array(
 							<input type="checkbox" id="dnth-w-debug-disp" />
 							<span><?php esc_html_e( 'Display errors on screen (WP_DEBUG_DISPLAY)', 'devnahian' ); ?></span>
 						</label>
+
+						<label class="dnth-wpc-check">
+							<input type="checkbox" id="dnth-w-file-edit" />
+							<span><?php esc_html_e( 'Disable theme/plugin file editor (DISALLOW_FILE_EDIT)', 'devnahian' ); ?></span>
+						</label>
+
+						<label class="dnth-wpc-check">
+							<input type="checkbox" id="dnth-w-script-dbg" />
+							<span><?php esc_html_e( 'Load unminified core scripts/styles (SCRIPT_DEBUG)', 'devnahian' ); ?></span>
+						</label>
 					</div>
 
 					<div class="dnth-wpc-panel">
 						<div class="dnth-wpc-out-head">
 							<h2><?php esc_html_e( 'Generated wp-config.php Snippet', 'devnahian' ); ?></h2>
-							<button type="button" class="dnth-wpc-copy" id="dnth-w-copy-btn">
-								<span id="dnth-w-copy-label"><?php esc_html_e( 'Copy Snippet', 'devnahian' ); ?></span>
-							</button>
+							<div class="dnth-wpc-out-actions">
+								<button type="button" class="dnth-wpc-copy" id="dnth-w-copy-btn">
+									<span id="dnth-w-copy-label"><?php esc_html_e( 'Copy Snippet', 'devnahian' ); ?></span>
+								</button>
+								<button type="button" class="dnth-wpc-sec-btn" id="dnth-w-dl-btn"><?php esc_html_e( '.PHP', 'devnahian' ); ?></button>
+							</div>
 						</div>
 						<textarea id="dnth-w-code" class="dnth-wpc-code" aria-label="<?php esc_attr_e( 'Generated wp-config.php PHP constants', 'devnahian' ); ?>"></textarea>
 					</div>
@@ -579,9 +635,9 @@ $schema_data = array(
 					<div class="dnth-wpc-seo-card">
 						<h2><?php esc_html_e( 'How to Use wp-config.php Constants', 'devnahian' ); ?></h2>
 						<ol>
-							<li><strong><?php esc_html_e( 'Select Limits & Revisions:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Choose memory limit, post revision count, autosave interval, and trash days.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Set Debug Flags Safely:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Toggle WP_DEBUG, WP_DEBUG_LOG, and WP_DEBUG_DISPLAY based on your environment.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Backup & Paste Carefully:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Back up wp-config.php first, then paste above the "stop editing" comment.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Select Limits, Revisions & Preset:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Choose memory limit, post revision count, autosave interval, and trash days or pick a preset.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Set Debug & Security Flags Safely:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Toggle WP_DEBUG, WP_DEBUG_LOG, WP_DEBUG_DISPLAY, and file editor hardening based on your environment.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Backup & Paste Carefully:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Back up wp-config.php first, then paste above the "stop editing" comment or download the .PHP snippet.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
 
@@ -683,7 +739,7 @@ $schema_data = array(
 								<p><?php esc_html_e( 'Yes. If you need custom WordPress configuration, performance tuning, or development, reach out via the contact page.', 'devnahian' ); ?></p>
 								<div class="dnth-wpfaq-cta-box">
 									<span class="dnth-wpfaq-cta-text"><?php esc_html_e( 'Need custom WordPress setup or tuning?', 'devnahian' ); ?></span>
-									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-wpfaq-cta-btn">
 										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
 										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
 									</a>
@@ -700,41 +756,64 @@ $schema_data = array(
 
 	<script>
 		(function() {
+			var toolPostId = <?php echo (int) $current_page_id; ?>;
+			var usageEndpoint = <?php echo wp_json_encode( $usage_endpoint ); ?>;
+			var usageNumEl = document.getElementById('dnth-tool-usage-num');
+			var usageTracked = false;
+
+			// Sync latest usage count on page load to bypass full-page cache.
+			if (toolPostId && usageEndpoint && usageNumEl) {
+				fetch(usageEndpoint + '?post_id=' + encodeURIComponent(toolPostId), {
+					method: 'GET',
+					credentials: 'omit'
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number') {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
+			function recordToolUsage() {
+				if (usageTracked || !toolPostId || !usageEndpoint) return;
+				usageTracked = true;
+				fetch(usageEndpoint, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ post_id: toolPostId }),
+					keepalive: true
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number' && usageNumEl) {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
+			var presetChips = document.querySelectorAll('.dnth-wpc-pchip');
+			var warnBadge = document.getElementById('dnth-wpc-warn');
+
 			var memEl = document.getElementById('dnth-w-mem');
+			var maxMemEl = document.getElementById('dnth-w-maxmem');
 			var revEl = document.getElementById('dnth-w-rev');
 			var autoEl = document.getElementById('dnth-w-auto');
 			var trashEl = document.getElementById('dnth-w-trash');
+
 			var debugEl = document.getElementById('dnth-w-debug');
 			var debugLogEl = document.getElementById('dnth-w-debug-log');
 			var debugDispEl = document.getElementById('dnth-w-debug-disp');
+			var fileEditEl = document.getElementById('dnth-w-file-edit');
+			var scriptDbgEl = document.getElementById('dnth-w-script-dbg');
+
 			var codeEl = document.getElementById('dnth-w-code');
 			var copyBtn = document.getElementById('dnth-w-copy-btn');
 			var copyLabel = document.getElementById('dnth-w-copy-label');
-			var usageNumEl = document.getElementById('dnth-wpc-usage-num');
+			var dlBtn = document.getElementById('dnth-w-dl-btn');
 			var faqDetails = document.querySelectorAll('#dnth-wpc-faq details.dnth-wpfaq-item');
-
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $wpc_usage_nonce ); ?>;
-
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_wpc_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
-					}
-				}).catch(function() {});
-			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -746,36 +825,110 @@ $schema_data = array(
 				});
 			});
 
-			function renderConfig() {
+			function renderConfig(isUserInteraction) {
+				if (isUserInteraction) recordToolUsage();
 				if (!codeEl) return;
+
 				var mem = (memEl ? memEl.value : '256M') || '256M';
+				var maxMem = (maxMemEl ? maxMemEl.value : '512M') || '512M';
 				var rev = Math.max(0, parseInt(revEl ? revEl.value : 5, 10) || 0);
 				var auto = Math.max(15, parseInt(autoEl ? autoEl.value : 120, 10) || 120);
 				var trash = Math.max(0, parseInt(trashEl ? trashEl.value : 14, 10) || 0);
+
 				var dbg = debugEl && debugEl.checked ? 'true' : 'false';
 				var dbgLog = debugLogEl && debugLogEl.checked ? 'true' : 'false';
 				var dbgDisp = debugDispEl && debugDispEl.checked ? 'true' : 'false';
+				var fileEdit = fileEditEl && fileEditEl.checked ? 'true' : 'false';
+				var scriptDbg = scriptDbgEl && scriptDbgEl.checked ? 'true' : 'false';
 
-				codeEl.value = [
-					'define( \'WP_MEMORY_LIMIT\', \'' + mem + '\' );',
-					'define( \'WP_POST_REVISIONS\', ' + rev + ' );',
-					'define( \'AUTOSAVE_INTERVAL\', ' + auto + ' );',
-					'define( \'EMPTY_TRASH_DAYS\', ' + trash + ' );',
-					'define( \'WP_DEBUG\', ' + dbg + ' );',
-					'define( \'WP_DEBUG_LOG\', ' + dbgLog + ' );',
-					'define( \'WP_DEBUG_DISPLAY\', ' + dbgDisp + ' );'
-				].join('\n');
+				if (warnBadge) {
+					if (dbgDisp === 'true') {
+						warnBadge.textContent = '⚠ Screen Display ON (Avoid on Live)';
+						warnBadge.classList.add('is-alert');
+					} else {
+						warnBadge.textContent = '✓ Screen Display Off';
+						warnBadge.classList.remove('is-alert');
+					}
+				}
+
+				var lines = [
+					"define( 'WP_MEMORY_LIMIT', '" + mem + "' );",
+					"define( 'WP_MAX_MEMORY_LIMIT', '" + maxMem + "' );",
+					"define( 'WP_POST_REVISIONS', " + rev + " );",
+					"define( 'AUTOSAVE_INTERVAL', " + auto + " );",
+					"define( 'EMPTY_TRASH_DAYS', " + trash + " );",
+					"define( 'WP_DEBUG', " + dbg + " );",
+					"define( 'WP_DEBUG_LOG', " + dbgLog + " );",
+					"define( 'WP_DEBUG_DISPLAY', " + dbgDisp + " );"
+				];
+
+				if (fileEdit === 'true') {
+					lines.push("define( 'DISALLOW_FILE_EDIT', true );");
+				}
+				if (scriptDbg === 'true') {
+					lines.push("define( 'SCRIPT_DEBUG', true );");
+				}
+
+				codeEl.value = lines.join('\n');
 			}
 
-			[memEl, revEl, autoEl, trashEl, debugEl, debugLogEl, debugDispEl].forEach(function(el) {
-				if (!el) return;
-				el.addEventListener(el.tagName === 'SELECT' || el.type === 'checkbox' ? 'change' : 'input', renderConfig);
+			presetChips.forEach(function(chip) {
+				chip.addEventListener('click', function() {
+					var key = chip.getAttribute('data-wpreset') || 'prod';
+					if (key === 'debug') {
+						if (debugEl) debugEl.checked = true;
+						if (debugLogEl) debugLogEl.checked = true;
+						if (debugDispEl) debugDispEl.checked = false;
+						if (scriptDbgEl) scriptDbgEl.checked = true;
+					} else if (key === 'heavy') {
+						if (memEl) memEl.value = '512M';
+						if (maxMemEl) maxMemEl.value = '1024M';
+						if (revEl) revEl.value = '3';
+						if (autoEl) autoEl.value = '180';
+						if (trashEl) trashEl.value = '7';
+					} else {
+						if (memEl) memEl.value = '256M';
+						if (maxMemEl) maxMemEl.value = '512M';
+						if (revEl) revEl.value = '5';
+						if (autoEl) autoEl.value = '120';
+						if (trashEl) trashEl.value = '14';
+						if (debugEl) debugEl.checked = false;
+						if (debugLogEl) debugLogEl.checked = true;
+						if (debugDispEl) debugDispEl.checked = false;
+						if (fileEditEl) fileEditEl.checked = true;
+						if (scriptDbgEl) scriptDbgEl.checked = false;
+					}
+					renderConfig(true);
+				});
 			});
+
+			[memEl, maxMemEl, revEl, autoEl, trashEl, debugEl, debugLogEl, debugDispEl, fileEditEl, scriptDbgEl].forEach(function(el) {
+				if (!el) return;
+				var evt = (el.tagName === 'SELECT' || el.type === 'checkbox') ? 'change' : 'input';
+				el.addEventListener(evt, function() { renderConfig(true); });
+			});
+
+			if (dlBtn && codeEl) {
+				dlBtn.addEventListener('click', function() {
+					if (!codeEl.value.trim()) return;
+					recordToolUsage();
+					var phpFile = '<?php\n' + codeEl.value + '\n';
+					var blob = new Blob([phpFile], { type: 'text/plain;charset=utf-8' });
+					var u = URL.createObjectURL(blob);
+					var a = document.createElement('a');
+					a.href = u;
+					a.download = 'wp-config-constants.php';
+					document.body.appendChild(a);
+					a.click();
+					document.body.removeChild(a);
+					URL.revokeObjectURL(u);
+				});
+			}
 
 			if (copyBtn && codeEl) {
 				copyBtn.addEventListener('click', function() {
 					if (!codeEl.value.trim()) return;
-					bumpUsage();
+					recordToolUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
@@ -792,7 +945,7 @@ $schema_data = array(
 				});
 			}
 
-			renderConfig();
+			renderConfig(false);
 		})();
 	</script>
 </main><!-- #main -->

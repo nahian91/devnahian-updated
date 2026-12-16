@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - Custom QR Code & UTM Link Builder
- * Description: Client-side UTM campaign URL builder and ISO-compliant scannable QR code generator with Reed-Solomon error correction, square/dot modules, PNG/SVG export, contrast check, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side UTM campaign URL builder and ISO-compliant scannable QR code generator with Reed-Solomon error correction, square/dot modules, live contrast check, local auto-save, PNG/SVG export, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
@@ -31,17 +31,28 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 
 $contact_page_url = home_url( '/contact/' );
 $default_base_url = $tools_hub_url;
+$usage_count      = function_exists( 'devnahian_get_tool_usage_count' )
+	? devnahian_get_tool_usage_count( $current_page_id )
+	: absint( get_post_meta( $current_page_id, '_dnth_tool_usage_count', true ) );
+$usage_endpoint   = esc_url_raw( rest_url( 'dnth/v1/tool-use' ) );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
 	'@graph'   => array(
 		array(
-			'@type'               => 'SoftwareApplication',
+			'@type'               => 'WebApplication',
 			'name'                => $display_title,
 			'url'                 => $page_permalink,
+			'description'         => 'Free online Custom QR Code & UTM Link Builder. Generate campaign UTM URLs and ISO-18004 scannable QR codes with channel presets, live contrast check, local auto-save, one-click URL copy, and PNG or SVG export.',
 			'applicationCategory' => 'UtilitiesApplication',
+			'browserRequirements' => 'Requires JavaScript. Works in all modern desktop and mobile browsers.',
 			'operatingSystem'     => 'Any (Web Browser)',
 			'isAccessibleForFree' => true,
+			'author'              => array(
+				'@type' => 'Person',
+				'name'  => 'Abdullah Nahian',
+				'url'   => home_url( '/' ),
+			),
 			'offers'              => array(
 				'@type'         => 'Offer',
 				'price'         => '0',
@@ -50,8 +61,31 @@ $schema_data = array(
 			'featureList'         => array(
 				'UTM tracking URL builder with source, medium, campaign, term, and content parameters',
 				'ISO-compliant scannable QR code renderer with Reed-Solomon error correction',
-				'Custom QR colors, contrast safety check, and high-res PNG or SVG export',
-				'Channel presets, one-click URL copy, and zero server upload',
+				'Custom QR colors, live contrast safety check, and high-res PNG or SVG export',
+				'Channel presets, local auto-save, one-click URL copy, and zero server upload',
+			),
+		),
+		array(
+			'@type'           => 'BreadcrumbList',
+			'itemListElement' => array(
+				array(
+					'@type'    => 'ListItem',
+					'position' => 1,
+					'name'     => 'Home',
+					'item'     => home_url( '/' ),
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 2,
+					'name'     => 'Free Tools',
+					'item'     => $tools_hub_url,
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 3,
+					'name'     => $display_title,
+					'item'     => $page_permalink,
+				),
 			),
 		),
 		array(
@@ -86,7 +120,7 @@ $schema_data = array(
 					'name'           => 'Are my campaign URLs or QR codes sent to a server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. URL assembly and QR rendering run locally in your browser without external tracking servers.',
+						'text'  => 'No. URL assembly, auto-save, and QR rendering run locally in your browser without external tracking servers.',
 					),
 				),
 				array(
@@ -114,11 +148,7 @@ $schema_data = array(
 			color: #0f172a;
 			overflow-x: clip;
 		}
-		@media (max-width: 640px) {
-			.dnth-qru-wrap {
-				padding: 20px 0 68px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-qru-wrap { padding: 20px 0 68px; } }
 		.dnth-qru-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -126,12 +156,7 @@ $schema_data = array(
 			padding: 32px;
 			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
-		@media (max-width: 640px) {
-			.dnth-qru-card {
-				padding: 16px;
-				border-radius: 20px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-qru-card { padding: 16px; border-radius: 20px; } }
 		.dnth-qru-topbar {
 			display: flex;
 			align-items: center;
@@ -166,11 +191,20 @@ $schema_data = array(
 			border-color: #a7f3d0;
 			color: #047857;
 		}
-		.dnth-qru-note {
-			font-size: 12.5px;
-			font-weight: 600;
-			color: #64748b;
+		.dnth-qru-pill.is-usage {
+			background: #0f172a;
+			border-color: #1e293b;
+			color: #38bdf8;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
+		.dnth-qru-usage-dot {
+			width: 7px;
+			height: 7px;
+			border-radius: 999px;
+			background: #38bdf8;
+			display: inline-block;
+		}
+		.dnth-qru-note { font-size: 12.5px; font-weight: 600; color: #64748b; }
 
 		/* Channel Preset Bar */
 		.dnth-qru-presets {
@@ -185,23 +219,9 @@ $schema_data = array(
 			padding: 13px 16px;
 			margin-bottom: 22px;
 		}
-		@media (max-width: 640px) {
-			.dnth-qru-presets {
-				padding: 12px;
-				border-radius: 14px;
-			}
-		}
-		.dnth-qru-preset-lbl {
-			font-size: 12.5px;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-qru-preset-btns {
-			display: flex;
-			align-items: center;
-			gap: 7px;
-			flex-wrap: wrap;
-		}
+		@media (max-width: 640px) { .dnth-qru-presets { padding: 12px; border-radius: 14px; } }
+		.dnth-qru-preset-lbl { font-size: 12.5px; font-weight: 800; color: #0f172a; }
+		.dnth-qru-preset-btns { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 		.dnth-qpreset {
 			appearance: none;
 			border: 1px solid #cbd5e1;
@@ -236,12 +256,7 @@ $schema_data = array(
 			gap: 24px;
 			align-items: start;
 		}
-		@media (max-width: 960px) {
-			.dnth-qru-grid {
-				grid-template-columns: 1fr;
-				gap: 18px;
-			}
-		}
+		@media (max-width: 960px) { .dnth-qru-grid { grid-template-columns: 1fr; gap: 18px; } }
 
 		.dnth-qru-form {
 			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
@@ -253,23 +268,9 @@ $schema_data = array(
 			gap: 14px;
 			min-width: 0;
 		}
-		@media (max-width: 640px) {
-			.dnth-qru-form {
-				padding: 15px;
-				border-radius: 16px;
-			}
-		}
-		.dnth-qfield {
-			display: flex;
-			flex-direction: column;
-			gap: 6px;
-			min-width: 0;
-		}
-		.dnth-qfield label {
-			font-size: 12.5px;
-			font-weight: 800;
-			color: #0f172a;
-		}
+		@media (max-width: 640px) { .dnth-qru-form { padding: 15px; border-radius: 16px; } }
+		.dnth-qfield { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+		.dnth-qfield label { font-size: 12.5px; font-weight: 800; color: #0f172a; }
 		.dnth-qinput,
 		.dnth-qselect {
 			width: 100%;
@@ -285,32 +286,15 @@ $schema_data = array(
 			font-size: 13px;
 			font-weight: 600;
 		}
-		.dnth-qinput:focus,
-		.dnth-qselect:focus {
+		.dnth-qinput:focus, .dnth-qselect:focus {
 			outline: none;
 			border-color: #0284c7;
 			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 		}
-		.dnth-qrow-2 {
-			display: grid;
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: 12px;
-		}
-		@media (max-width: 560px) {
-			.dnth-qrow-2 {
-				grid-template-columns: 1fr;
-			}
-		}
-		.dnth-qrow-3 {
-			display: grid;
-			grid-template-columns: repeat(3, minmax(0, 1fr));
-			gap: 10px;
-		}
-		@media (max-width: 640px) {
-			.dnth-qrow-3 {
-				grid-template-columns: 1fr;
-			}
-		}
+		.dnth-qrow-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+		@media (max-width: 560px) { .dnth-qrow-2 { grid-template-columns: 1fr; } }
+		.dnth-qrow-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+		@media (max-width: 640px) { .dnth-qrow-3 { grid-template-columns: 1fr; } }
 		.dnth-qcolor {
 			width: 100%;
 			max-width: 100%;
@@ -355,12 +339,7 @@ $schema_data = array(
 			gap: 16px;
 			min-width: 0;
 		}
-		@media (max-width: 640px) {
-			.dnth-qru-preview {
-				padding: 15px;
-				border-radius: 16px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-qru-preview { padding: 15px; border-radius: 16px; } }
 		.dnth-qru-url-box {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -399,21 +378,11 @@ $schema_data = array(
 			border-color: #38bdf8;
 			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
 		}
-		.dnth-qru-btn-row {
-			display: flex;
-			align-items: center;
-			gap: 8px;
-			flex-wrap: wrap;
-		}
+		.dnth-qru-btn-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 		@media (max-width: 480px) {
-			.dnth-qru-btn-row {
-				width: 100%;
-			}
+			.dnth-qru-btn-row { width: 100%; }
 			.dnth-qru-copy-btn,
-			.dnth-qru-sec-btn {
-				flex: 1 1 auto;
-				text-align: center;
-			}
+			.dnth-qru-sec-btn { flex: 1 1 auto; text-align: center; }
 		}
 		.dnth-qru-copy-btn {
 			padding: 9px 15px;
@@ -428,12 +397,8 @@ $schema_data = array(
 			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
 			transition: all 0.15s ease;
 		}
-		.dnth-qru-copy-btn:hover {
-			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
-		}
-		.dnth-qru-copy-btn.is-copied {
-			background: #15803d;
-		}
+		.dnth-qru-copy-btn:hover { background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%); }
+		.dnth-qru-copy-btn.is-copied { background: #15803d; }
 		.dnth-qru-sec-btn {
 			padding: 8px 13px;
 			min-height: 40px;
@@ -445,11 +410,8 @@ $schema_data = array(
 			font-weight: 700;
 			cursor: pointer;
 		}
-		.dnth-qru-sec-btn:hover {
-			border-color: #0284c7;
-			color: #0369a1;
-			background: #f0f9ff;
-		}
+		.dnth-qru-sec-btn:hover { border-color: #0284c7; color: #0369a1; background: #f0f9ff; }
+
 		.dnth-qru-qr-stage {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -468,6 +430,19 @@ $schema_data = array(
 			border-radius: 12px;
 			border: 1px solid #e2e8f0;
 			box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+		}
+		.dnth-qru-contrast-pill {
+			font-size: 11.5px;
+			font-weight: 800;
+			padding: 4px 10px;
+			border-radius: 999px;
+			background: #ecfdf5;
+			color: #047857;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		}
+		.dnth-qru-contrast-pill.is-low {
+			background: #fef2f2;
+			color: #b91c1c;
 		}
 		.dnth-qru-qr-warn {
 			display: none;
@@ -490,17 +465,8 @@ $schema_data = array(
 		}
 
 		/* SEO Section Below Tool */
-		.dnth-qru-seo {
-			margin-top: 32px;
-			display: flex;
-			flex-direction: column;
-			gap: 22px;
-		}
-		.dnth-qru-seo-grid {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-			gap: 20px;
-		}
+		.dnth-qru-seo { margin-top: 32px; display: flex; flex-direction: column; gap: 22px; }
+		.dnth-qru-seo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
 		.dnth-qru-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -508,42 +474,15 @@ $schema_data = array(
 			padding: 24px 26px;
 			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
 		}
-		@media (max-width: 640px) {
-			.dnth-qru-seo-card {
-				padding: 18px;
-				border-radius: 16px;
-			}
-		}
-		.dnth-qru-seo-card h2 {
-			margin: 0 0 12px;
-			font-size: 1.2rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-qru-seo-card p,
-		.dnth-qru-seo-card li {
-			font-size: 0.95rem;
-			line-height: 1.7;
-			color: #475569;
-		}
-		.dnth-qru-seo-card p {
-			margin: 0 0 12px;
-		}
-		.dnth-qru-seo-card ol,
-		.dnth-qru-seo-card ul {
-			margin: 0;
-			padding-left: 20px;
-		}
-		.dnth-qru-seo-card li + li {
-			margin-top: 8px;
-		}
+		@media (max-width: 640px) { .dnth-qru-seo-card { padding: 18px; border-radius: 16px; } }
+		.dnth-qru-seo-card h2 { margin: 0 0 12px; font-size: 1.2rem; font-weight: 800; color: #0f172a; }
+		.dnth-qru-seo-card p, .dnth-qru-seo-card li { font-size: 0.95rem; line-height: 1.7; color: #475569; }
+		.dnth-qru-seo-card p { margin: 0 0 12px; }
+		.dnth-qru-seo-card ol, .dnth-qru-seo-card ul { margin: 0; padding-left: 20px; }
+		.dnth-qru-seo-card li + li { margin-top: 8px; }
 
 		/* Single-Open 5-Item Accordion FAQ */
-		.dnth-qufaq-list {
-			display: flex;
-			flex-direction: column;
-			gap: 12px;
-		}
+		.dnth-qufaq-list { display: flex; flex-direction: column; gap: 12px; }
 		.dnth-qufaq-item {
 			border: 1px solid #e2e8f0;
 			border-radius: 15px;
@@ -570,21 +509,9 @@ $schema_data = array(
 			cursor: pointer;
 			user-select: none;
 		}
-		@media (max-width: 600px) {
-			.dnth-qufaq-item summary {
-				font-size: 13.8px;
-				padding: 14px;
-			}
-		}
-		.dnth-qufaq-item summary::-webkit-details-marker {
-			display: none;
-		}
-		.dnth-qufaq-q-left {
-			display: flex;
-			align-items: center;
-			gap: 11px;
-			min-width: 0;
-		}
+		@media (max-width: 600px) { .dnth-qufaq-item summary { font-size: 13.8px; padding: 14px; } }
+		.dnth-qufaq-item summary::-webkit-details-marker { display: none; }
+		.dnth-qufaq-q-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
 		.dnth-qufaq-q-icon {
 			width: 32px;
 			height: 32px;
@@ -596,10 +523,7 @@ $schema_data = array(
 			justify-content: center;
 			flex-shrink: 0;
 		}
-		.dnth-qufaq-item[open] .dnth-qufaq-q-icon {
-			background: #0284c7;
-			color: #ffffff;
-		}
+		.dnth-qufaq-item[open] .dnth-qufaq-q-icon { background: #0284c7; color: #ffffff; }
 		.dnth-qufaq-chevron {
 			width: 30px;
 			height: 30px;
@@ -619,20 +543,9 @@ $schema_data = array(
 			border-color: #0f172a;
 			color: #ffffff;
 		}
-		.dnth-qufaq-answer {
-			padding: 0 18px 16px 61px;
-		}
-		@media (max-width: 600px) {
-			.dnth-qufaq-answer {
-				padding: 0 15px 15px 15px;
-			}
-		}
-		.dnth-qufaq-answer p {
-			margin: 0;
-			font-size: 13.8px;
-			line-height: 1.68;
-			color: #475569;
-		}
+		.dnth-qufaq-answer { padding: 0 18px 16px 61px; }
+		@media (max-width: 600px) { .dnth-qufaq-answer { padding: 0 15px 15px 15px; } }
+		.dnth-qufaq-answer p { margin: 0; font-size: 13.8px; line-height: 1.68; color: #475569; }
 		.dnth-qufaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
@@ -645,11 +558,7 @@ $schema_data = array(
 			gap: 14px;
 			flex-wrap: wrap;
 		}
-		.dnth-qufaq-cta-text {
-			font-size: 13.5px;
-			font-weight: 700;
-			color: #0f172a;
-		}
+		.dnth-qufaq-cta-text { font-size: 13.5px; font-weight: 700; color: #0f172a; }
 		.dnth-qufaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
@@ -665,11 +574,7 @@ $schema_data = array(
 			text-decoration: none;
 			transition: background 0.16s ease, transform 0.16s ease;
 		}
-		.dnth-qufaq-cta-btn:hover {
-			background: #0369a1;
-			color: #ffffff;
-			transform: translateY(-1px);
-		}
+		.dnth-qufaq-cta-btn:hover { background: #0369a1; color: #ffffff; transform: translateY(-1px); }
 	</style>
 
 	<!-- Theme-Matched Hero & Breadcrumb -->
@@ -696,9 +601,17 @@ $schema_data = array(
 				<div class="dnth-qru-topbar">
 					<div class="dnth-qru-pills">
 						<span class="dnth-qru-pill"><?php esc_html_e( 'UTM & QR Studio Pro', 'devnahian' ); ?></span>
-						<span class="dnth-qru-pill is-blue"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-qru-pill is-blue"><?php esc_html_e( 'Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-qru-pill is-usage" title="<?php esc_attr_e( 'Live verified usage counter', 'devnahian' ); ?>">
+							<span class="dnth-qru-usage-dot" aria-hidden="true"></span>
+							<span>
+								<?php esc_html_e( 'Used', 'devnahian' ); ?>
+								<strong id="dnth-tool-usage-num"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?></strong>
+								<?php esc_html_e( 'times', 'devnahian' ); ?>
+							</span>
+						</span>
 					</div>
-					<span class="dnth-qru-note"><?php esc_html_e( 'ISO-standard scannable QR codes + clean UTM parameters', 'devnahian' ); ?></span>
+					<span class="dnth-qru-note"><?php esc_html_e( 'ISO-18004 QR codes, UTM builder & auto-save', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Channel Presets -->
@@ -797,6 +710,7 @@ $schema_data = array(
 
 						<div class="dnth-qru-qr-stage">
 							<canvas id="dnth-qru-canvas" class="dnth-qru-canvas" width="260" height="260" aria-label="<?php esc_attr_e( 'Generated QR code preview', 'devnahian' ); ?>"></canvas>
+							<span class="dnth-qru-contrast-pill" id="dnth-qru-contrast-pill">Contrast 21.0:1</span>
 							<div class="dnth-qru-qr-warn" id="dnth-qru-qr-warn"><?php esc_html_e( 'Low color contrast: Use a darker foreground and lighter background for reliable scanning.', 'devnahian' ); ?></div>
 							<div class="dnth-qru-btn-row">
 								<button type="button" class="dnth-qru-copy-btn" id="dnth-qru-dl-qr"><?php esc_html_e( 'Download PNG', 'devnahian' ); ?></button>
@@ -898,7 +812,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-qufaq-answer">
-								<p><?php esc_html_e( 'No. URL assembly and QR rendering run locally in your browser without external tracking servers.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'No. URL assembly, auto-save, and QR rendering run locally in your browser without external tracking servers.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -935,6 +849,44 @@ $schema_data = array(
 
 	<script>
 		(function() {
+			var toolPostId = <?php echo (int) $current_page_id; ?>;
+			var usageEndpoint = <?php echo wp_json_encode( $usage_endpoint ); ?>;
+			var usageNumEl = document.getElementById('dnth-tool-usage-num');
+			var usageTracked = false;
+
+			// Sync latest usage count on page load to bypass full-page cache.
+			if (toolPostId && usageEndpoint && usageNumEl) {
+				fetch(usageEndpoint + '?post_id=' + encodeURIComponent(toolPostId), {
+					method: 'GET',
+					credentials: 'omit'
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number') {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
+			function recordToolUsage() {
+				if (usageTracked || !toolPostId || !usageEndpoint) return;
+				usageTracked = true;
+				fetch(usageEndpoint, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ post_id: toolPostId }),
+					keepalive: true
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number' && usageNumEl) {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
 			var presetBtns = document.querySelectorAll('.dnth-qpreset');
 			var baseInput = document.getElementById('dnth-qru-base');
 			var sourceInput = document.getElementById('dnth-qru-source');
@@ -956,23 +908,61 @@ $schema_data = array(
 			var canvas = document.getElementById('dnth-qru-canvas');
 			var dlQrBtn = document.getElementById('dnth-qru-dl-qr');
 			var dlSvgBtn = document.getElementById('dnth-qru-dl-svg');
+			var contrastPill = document.getElementById('dnth-qru-contrast-pill');
 			var qrWarn = document.getElementById('dnth-qru-qr-warn');
 			var qrNote = document.getElementById('dnth-qru-qr-note');
 			var faqDetails = document.querySelectorAll('#dnth-qru-faq details.dnth-qufaq-item');
 
+			var draftKey = 'dnth_qr_utm_builder_v1';
 			var latestMatrix = null;
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
 					if (detail.open) {
 						faqDetails.forEach(function(other) {
-							if (other !== detail && other.open) {
-								other.open = false;
-							}
+							if (other !== detail && other.open) other.open = false;
 						});
 					}
 				});
 			});
+
+			function saveLocalState() {
+				try {
+					localStorage.setItem(draftKey, JSON.stringify({
+						base: baseInput ? baseInput.value : '',
+						source: sourceInput ? sourceInput.value : '',
+						medium: mediumInput ? mediumInput.value : '',
+						campaign: campaignInput ? campaignInput.value : '',
+						content: contentInput ? contentInput.value : '',
+						term: termInput ? termInput.value : '',
+						cleanCase: !!(cleanCaseCheck && cleanCaseCheck.checked),
+						fg: fgInput ? fgInput.value : '#0f172a',
+						bg: bgInput ? bgInput.value : '#ffffff',
+						dotStyle: dotStyleSelect ? dotStyleSelect.value : 'square',
+						size: sizeSelect ? sizeSelect.value : '512'
+					}));
+				} catch (e) {}
+			}
+
+			function loadLocalState() {
+				try {
+					var raw = localStorage.getItem(draftKey);
+					if (!raw) return;
+					var st = JSON.parse(raw);
+					if (!st || typeof st !== 'object') return;
+					if (baseInput && typeof st.base === 'string') baseInput.value = st.base;
+					if (sourceInput && typeof st.source === 'string') sourceInput.value = st.source;
+					if (mediumInput && typeof st.medium === 'string') mediumInput.value = st.medium;
+					if (campaignInput && typeof st.campaign === 'string') campaignInput.value = st.campaign;
+					if (contentInput && typeof st.content === 'string') contentInput.value = st.content;
+					if (termInput && typeof st.term === 'string') termInput.value = st.term;
+					if (cleanCaseCheck && typeof st.cleanCase === 'boolean') cleanCaseCheck.checked = st.cleanCase;
+					if (fgInput && typeof st.fg === 'string') fgInput.value = st.fg;
+					if (bgInput && typeof st.bg === 'string') bgInput.value = st.bg;
+					if (dotStyleSelect && typeof st.dotStyle === 'string') dotStyleSelect.value = st.dotStyle;
+					if (sizeSelect && typeof st.size === 'string') sizeSelect.value = st.size;
+				} catch (e) {}
+			}
 
 			/* ==========================================================================
 			   ISO/IEC 18004 Compliant QR Code Generator (Versions 1-12, Byte Mode, ECC L)
@@ -1253,7 +1243,7 @@ $schema_data = array(
 				return { generate: generate };
 			})();
 
-			var initialBase = baseInput ? baseInput.value : '';
+			var initialBase = <?php echo wp_json_encode( $default_base_url ); ?>;
 			var channelPresets = {
 				newsletter: { source: 'newsletter', medium: 'email', campaign: 'launch-promo', content: 'header-link', term: '' },
 				social: { source: 'linkedin', medium: 'social', campaign: 'tools-spotlight', content: 'post-link', term: '' },
@@ -1315,9 +1305,7 @@ $schema_data = array(
 					}
 				});
 
-				if (!keptPairs.length) {
-					return pathPart + hashPart;
-				}
+				if (!keptPairs.length) return pathPart + hashPart;
 				return pathPart + '?' + keptPairs.join('&') + hashPart;
 			}
 
@@ -1372,8 +1360,14 @@ $schema_data = array(
 				var l1 = hexLum(fg);
 				var l2 = hexLum(bg);
 				var ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+				var isLow = (ratio < 3.0 || l1 > l2);
+
+				if (contrastPill) {
+					contrastPill.textContent = 'Contrast ' + ratio.toFixed(1) + ':1';
+					contrastPill.classList.toggle('is-low', isLow);
+				}
 				if (qrWarn) {
-					qrWarn.style.display = (ratio < 3.0 || l1 > l2) ? 'block' : 'none';
+					qrWarn.style.display = isLow ? 'block' : 'none';
 				}
 
 				var matrix = QRCodeGen.generate(payloadText || 'https://example.com');
@@ -1385,13 +1379,15 @@ $schema_data = array(
 				}
 			}
 
-			function syncAll() {
+			function syncAll(isUserInteraction) {
+				if (isUserInteraction) recordToolUsage();
 				var url = buildUtmUrl();
-				if (outArea) {
-					outArea.value = url;
-				}
+				if (outArea) outArea.value = url;
 				renderQr(url);
+				saveLocalState();
 			}
+
+			loadLocalState();
 
 			presetBtns.forEach(function(btn) {
 				btn.addEventListener('click', function() {
@@ -1406,14 +1402,14 @@ $schema_data = array(
 					if (campaignInput) campaignInput.value = p.campaign;
 					if (contentInput) contentInput.value = p.content;
 					if (termInput) termInput.value = p.term;
-					syncAll();
+					syncAll(true);
 				});
 			});
 
-			[baseInput, sourceInput, mediumInput, campaignInput, contentInput, termInput, cleanCaseCheck, fgInput, bgInput, dotStyleSelect].forEach(function(el) {
+			[baseInput, sourceInput, mediumInput, campaignInput, contentInput, termInput, cleanCaseCheck, fgInput, bgInput, dotStyleSelect, sizeSelect].forEach(function(el) {
 				if (!el) return;
 				var evt = (el.type === 'color' || el.type === 'checkbox' || el.tagName === 'SELECT') ? 'change' : 'input';
-				el.addEventListener(evt, syncAll);
+				el.addEventListener(evt, function() { syncAll(true); });
 			});
 
 			if (outArea) {
@@ -1426,6 +1422,7 @@ $schema_data = array(
 				openBtn.addEventListener('click', function() {
 					var val = outArea.value.trim();
 					if (val && /^https?:\/\//i.test(val)) {
+						recordToolUsage();
 						window.open(val, '_blank', 'noopener,noreferrer');
 					}
 				});
@@ -1435,6 +1432,7 @@ $schema_data = array(
 				copyBtn.addEventListener('click', function() {
 					var val = outArea.value;
 					if (!val) return;
+					recordToolUsage();
 
 					var onCopied = function() {
 						copyBtn.classList.add('is-copied');
@@ -1477,13 +1475,14 @@ $schema_data = array(
 					if (bgInput) bgInput.value = '#ffffff';
 					if (dotStyleSelect) dotStyleSelect.value = 'square';
 					if (sizeSelect) sizeSelect.value = '512';
-					syncAll();
+					syncAll(true);
 				});
 			}
 
 			if (dlQrBtn) {
 				dlQrBtn.addEventListener('click', function() {
 					if (!latestMatrix) return;
+					recordToolUsage();
 					var exportSize = sizeSelect ? (parseInt(sizeSelect.value, 10) || 512) : 512;
 					var fg = fgInput ? fgInput.value : '#0f172a';
 					var bg = bgInput ? bgInput.value : '#ffffff';
@@ -1505,6 +1504,7 @@ $schema_data = array(
 			if (dlSvgBtn) {
 				dlSvgBtn.addEventListener('click', function() {
 					if (!latestMatrix) return;
+					recordToolUsage();
 					var fg = fgInput ? fgInput.value : '#0f172a';
 					var bg = bgInput ? bgInput.value : '#ffffff';
 					var dotStyle = dotStyleSelect ? dotStyleSelect.value : 'square';
@@ -1546,7 +1546,7 @@ $schema_data = array(
 				});
 			}
 
-			syncAll();
+			syncAll(false);
 		})();
 	</script>
 </main><!-- #main -->

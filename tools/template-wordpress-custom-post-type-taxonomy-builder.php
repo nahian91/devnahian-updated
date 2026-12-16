@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - WordPress CPT & Taxonomy Snippet Builder
- * Description: Client-side WordPress Custom Post Type (register_post_type) and Custom Taxonomy (register_taxonomy) PHP snippet builder with live code output, one-click copy, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side WordPress Custom Post Type (register_post_type) and Custom Taxonomy (register_taxonomy) PHP snippet builder with live code output, presets, one-click copy, .PHP download, live usage counter, and full SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_cpt_slug   = 'wp_cpt_taxonomy_builder';
-$dnth_cpt_option = 'dnth_tool_usage_' . $dnth_cpt_slug;
-$dnth_cpt_base   = 2140;
-
-if ( false === get_option( $dnth_cpt_option ) ) {
-	add_option( $dnth_cpt_option, $dnth_cpt_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_cpt_usage'] ) && '1' === $_POST['dnth_bump_cpt_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_cpt_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_cpt_option, $dnth_cpt_base );
-		if ( $current < $dnth_cpt_base ) {
-			$current = $dnth_cpt_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_cpt_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'WordPress CPT & Taxonomy Snippet Builder', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'WordPress CPT & Taxonomy Snippet Builder', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,19 +30,29 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$server_cpt_count = max( $dnth_cpt_base, (int) get_option( $dnth_cpt_option, $dnth_cpt_base ) );
-$cpt_usage_nonce  = wp_create_nonce( 'dnth_cpt_usage_nonce' );
+$site_home_url    = trailingslashit( home_url( '/' ) );
+$usage_count      = function_exists( 'devnahian_get_tool_usage_count' )
+	? devnahian_get_tool_usage_count( $current_page_id )
+	: absint( get_post_meta( $current_page_id, '_dnth_tool_usage_count', true ) );
+$usage_endpoint   = esc_url_raw( rest_url( 'dnth/v1/tool-use' ) );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
 	'@graph'   => array(
 		array(
-			'@type'               => 'SoftwareApplication',
+			'@type'               => 'WebApplication',
 			'name'                => $display_title,
 			'url'                 => $page_permalink,
+			'description'         => 'Free online WordPress CPT & Taxonomy Snippet Builder. Generate clean register_post_type() and register_taxonomy() PHP code with REST API support, rewrite slugs, presets, one-click copy, and .PHP download locally in your browser.',
 			'applicationCategory' => 'DeveloperApplication',
+			'browserRequirements' => 'Requires JavaScript. Works in all modern desktop and mobile browsers.',
 			'operatingSystem'     => 'Any (Web Browser)',
 			'isAccessibleForFree' => true,
+			'author'              => array(
+				'@type' => 'Person',
+				'name'  => 'Abdullah Nahian',
+				'url'   => home_url( '/' ),
+			),
 			'offers'              => array(
 				'@type'         => 'Offer',
 				'price'         => '0',
@@ -73,8 +61,31 @@ $schema_data = array(
 			'featureList'         => array(
 				'Generates register_post_type() PHP snippets hooked to init',
 				'Generates register_taxonomy() PHP snippets for hierarchical or tag taxonomies',
-				'Supports REST API exposure, archive slugs, and custom supports/labels',
+				'Supports REST API exposure, archive slugs, presets, one-click copy, and .PHP download',
 				'Zero server upload browser-only WordPress code generator',
+			),
+		),
+		array(
+			'@type'           => 'BreadcrumbList',
+			'itemListElement' => array(
+				array(
+					'@type'    => 'ListItem',
+					'position' => 1,
+					'name'     => 'Home',
+					'item'     => home_url( '/' ),
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 2,
+					'name'     => 'Free Tools',
+					'item'     => $tools_hub_url,
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 3,
+					'name'     => $display_title,
+					'item'     => $page_permalink,
+				),
 			),
 		),
 		array(
@@ -109,7 +120,7 @@ $schema_data = array(
 					'name'           => 'Are my post type keys, slugs, or labels stored on this server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. Snippet generation runs locally inside your browser; only an anonymous usage counter increments when you copy.',
+						'text'  => 'No. Snippet generation runs locally inside your browser with zero server upload.',
 					),
 				),
 				array(
@@ -129,31 +140,32 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-cpt-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(37, 99, 235, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(16, 185, 129, 0.07), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
 		}
+		@media (max-width: 640px) { .dnth-cpt-wrap { padding: 20px 0 68px; } }
 		.dnth-cpt-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
-		@media (max-width: 640px) {
-			.dnth-cpt-card {
-				padding: 18px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-cpt-card { padding: 16px; border-radius: 20px; } }
 		.dnth-cpt-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-cpt-pills {
 			display: flex;
@@ -165,31 +177,30 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
-			background: #f0f9ff;
-			border: 1px solid #bae6fd;
-			color: #0369a1;
+			background: #eff6ff;
+			border: 1px solid #bfdbfe;
+			color: #1d4ed8;
+			line-height: 1.2;
 		}
-		.dnth-cpt-pill.is-green {
-			background: #ecfdf5;
-			border-color: #a7f3d0;
-			color: #047857;
+		.dnth-cpt-pill.is-green { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+		.dnth-cpt-pill.is-usage {
+			background: #0f172a;
+			border-color: #1e293b;
+			color: #38bdf8;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
-		.dnth-cpt-dot {
-			width: 8px;
-			height: 8px;
+		.dnth-cpt-usage-dot {
+			width: 7px;
+			height: 7px;
 			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+			background: #38bdf8;
+			display: inline-block;
 		}
-		.dnth-cpt-note {
-			font-size: 12.5px;
-			font-weight: 600;
-			color: #64748b;
-		}
+		.dnth-cpt-note { font-size: 12.5px; font-weight: 600; color: #64748b; }
 
 		/* Mode Bar */
 		.dnth-cpt-bar {
@@ -198,38 +209,55 @@ $schema_data = array(
 			justify-content: space-between;
 			gap: 12px;
 			flex-wrap: wrap;
-			background: #f8fafc;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 16px;
-			padding: 14px 18px;
+			border-radius: 18px;
+			padding: 14px 16px;
 			margin-bottom: 22px;
 		}
-		.dnth-cpt-modes {
-			display: inline-flex;
-			gap: 8px;
-			flex-wrap: wrap;
-		}
+		@media (max-width: 640px) { .dnth-cpt-bar { padding: 12px; border-radius: 14px; } }
+		.dnth-cpt-modes { display: flex; gap: 8px; flex-wrap: wrap; width: 100%; }
+		@media (min-width: 641px) { .dnth-cpt-modes { width: auto; } }
 		.dnth-cpt-mode-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
-			padding: 7px 15px;
+			padding: 8px 16px;
+			min-height: 40px;
 			border-radius: 999px;
 			font-size: 12.5px;
 			font-weight: 800;
 			cursor: pointer;
 			transition: all 0.15s ease;
 		}
-		.dnth-cpt-mode-btn:hover {
+		@media (max-width: 640px) { .dnth-cpt-mode-btn { flex: 1 1 auto; text-align: center; } }
+		.dnth-cpt-mode-btn:hover,
+		.dnth-cpt-mode-btn:focus-visible {
 			border-color: #0284c7;
 			color: #0284c7;
+			background: #f0f9ff;
+			outline: none;
 		}
 		.dnth-cpt-mode-btn.is-active {
-			background: #0f172a;
+			background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
 			border-color: #0f172a;
 			color: #ffffff;
+			box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
 		}
+		.dnth-cpt-presets { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+		.dnth-cpt-pchip {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #334155;
+			padding: 5px 10px;
+			border-radius: 999px;
+			font-size: 11.5px;
+			font-weight: 700;
+			cursor: pointer;
+		}
+		.dnth-cpt-pchip:hover { border-color: #0284c7; color: #0369a1; background: #f0f9ff; }
 
 		/* Grid */
 		.dnth-cpt-grid {
@@ -238,174 +266,165 @@ $schema_data = array(
 			gap: 24px;
 			align-items: start;
 		}
-		@media (max-width: 960px) {
-			.dnth-cpt-grid {
-				grid-template-columns: 1fr;
-			}
-		}
+		@media (max-width: 960px) { .dnth-cpt-grid { grid-template-columns: 1fr; gap: 18px; } }
 		.dnth-cpt-panel {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 20px;
+			border-radius: 20px;
+			padding: 22px;
 			display: flex;
 			flex-direction: column;
 			gap: 13px;
+			min-width: 0;
 		}
-		.dnth-cpt-panel h2 {
-			margin: 0;
-			font-size: 1.06rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-cpt-row-2 {
-			display: grid;
-			grid-template-columns: 1fr 1fr;
-			gap: 10px;
-		}
-		@media (max-width: 560px) {
-			.dnth-cpt-row-2 {
-				grid-template-columns: 1fr;
-			}
-		}
+		@media (max-width: 640px) { .dnth-cpt-panel { padding: 15px; border-radius: 16px; gap: 12px; } }
+		.dnth-cpt-panel h2 { margin: 0; font-size: 1.08rem; font-weight: 800; color: #0f172a; }
+
+		.dnth-cpt-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+		@media (max-width: 560px) { .dnth-cpt-row-2 { grid-template-columns: 1fr; } }
+
 		.dnth-cpt-field {
 			display: flex;
 			flex-direction: column;
 			gap: 5px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 10px 12px;
+			border-radius: 14px;
+			padding: 11px 13px;
+			min-width: 0;
 		}
-		.dnth-cpt-field label {
-			font-size: 12px;
-			font-weight: 800;
-			color: #0f172a;
-		}
+		.dnth-cpt-field label { font-size: 12px; font-weight: 800; color: #0f172a; }
 		.dnth-cpt-input,
 		.dnth-cpt-select {
 			width: 100%;
-			height: 35px;
-			padding: 0 10px;
-			border-radius: 8px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			height: 38px;
+			padding: 0 11px;
+			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
 			color: #0f172a;
-			font-size: 12.8px;
-			font-weight: 600;
+			font-size: 13px;
+			font-weight: 700;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
-		.dnth-cpt-input:focus,
-		.dnth-cpt-select:focus {
+		.dnth-cpt-input:focus, .dnth-cpt-select:focus, .dnth-cpt-code:focus {
 			outline: none;
 			background: #ffffff;
 			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 		}
+
 		.dnth-cpt-check {
 			display: flex;
 			align-items: center;
-			gap: 8px;
+			gap: 9px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
 			border-radius: 12px;
-			padding: 10px 12px;
+			padding: 10px 13px;
 			font-size: 12.6px;
 			font-weight: 700;
 			color: #0f172a;
 			cursor: pointer;
 		}
-		.dnth-cpt-check input {
-			width: 16px;
-			height: 16px;
-			accent-color: #0284c7;
+		.dnth-cpt-check input { width: 16px; height: 16px; accent-color: #0284c7; flex-shrink: 0; }
+
+		.dnth-cpt-url-strip {
+			background: #f0f9ff;
+			border: 1px solid #bae6fd;
+			border-radius: 12px;
+			padding: 9px 12px;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			font-size: 11.5px;
+			font-weight: 700;
+			color: #0369a1;
+			word-break: break-all;
 		}
+
 		.dnth-cpt-out-head {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
 			gap: 10px;
+			flex-wrap: wrap;
 		}
-		.dnth-cpt-copy {
-			padding: 8px 15px;
+		.dnth-cpt-out-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+		@media (max-width: 480px) { .dnth-cpt-out-actions { width: 100%; } }
+		.dnth-cpt-sec-btn {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			padding: 8px 12px;
+			min-height: 38px;
 			border-radius: 10px;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-cpt-sec-btn:hover { border-color: #0284c7; color: #0369a1; background: #f0f9ff; }
+		.dnth-cpt-copy {
+			padding: 9px 14px;
+			min-height: 38px;
+			border-radius: 11px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			transition: all 0.15s ease;
 		}
-		.dnth-cpt-copy:hover {
-			background: #0284c7;
-		}
-		.dnth-cpt-copy.is-copied {
-			background: #15803d;
-		}
+		@media (max-width: 480px) { .dnth-cpt-sec-btn, .dnth-cpt-copy { flex: 1 1 auto; } }
+		.dnth-cpt-copy:hover { background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%); transform: translateY(-1px); }
+		.dnth-cpt-copy.is-copied { background: #15803d; }
+
 		.dnth-cpt-code {
 			width: 100%;
-			min-height: 340px;
-			padding: 14px;
-			border-radius: 13px;
-			border: 1px solid #cbd5e1;
-			background: #ffffff;
-			color: #0f172a;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			min-height: 350px;
+			padding: 15px;
+			border-radius: 14px;
+			border: 1px solid #1e293b;
+			background: #0f172a;
+			color: #f8fafc;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 			font-size: 12.2px;
 			line-height: 1.62;
 			resize: vertical;
 		}
+		@media (max-width: 640px) { .dnth-cpt-code { min-height: 270px; padding: 13px; font-size: 12px; } }
+		.dnth-cpt-code:focus { outline: none; border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2); }
 
 		/* SEO & FAQ */
-		.dnth-cpt-seo {
-			margin-top: 36px;
-			display: flex;
-			flex-direction: column;
-			gap: 24px;
-		}
-		.dnth-cpt-seo-grid {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
-		}
+		.dnth-cpt-seo { margin-top: 32px; display: flex; flex-direction: column; gap: 22px; }
+		.dnth-cpt-seo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
 		.dnth-cpt-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
 		}
-		.dnth-cpt-seo-card h2 {
-			margin: 0 0 12px;
-			font-size: 1.22rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-cpt-seo-card p,
-		.dnth-cpt-seo-card li {
-			font-size: 0.95rem;
-			line-height: 1.7;
-			color: #475569;
-		}
-		.dnth-cpt-seo-card p {
-			margin: 0 0 12px;
-		}
-		.dnth-cpt-seo-card ol,
-		.dnth-cpt-seo-card ul {
-			margin: 0;
-			padding-left: 20px;
-		}
-		.dnth-cpt-seo-card li + li {
-			margin-top: 8px;
-		}
+		@media (max-width: 640px) { .dnth-cpt-seo-card { padding: 18px; border-radius: 16px; } }
+		.dnth-cpt-seo-card h2 { margin: 0 0 12px; font-size: 1.2rem; font-weight: 800; color: #0f172a; }
+		.dnth-cpt-seo-card p, .dnth-cpt-seo-card li { font-size: 0.95rem; line-height: 1.7; color: #475569; }
+		.dnth-cpt-seo-card p { margin: 0 0 12px; }
+		.dnth-cpt-seo-card ol, .dnth-cpt-seo-card ul { margin: 0; padding-left: 20px; }
+		.dnth-cpt-seo-card li + li { margin-top: 8px; }
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
-		.dnth-cpfaq-list {
-			display: flex;
-			flex-direction: column;
-			gap: 12px;
-		}
+		/* Single-Open 5-Item Accordion FAQ */
+		.dnth-cpfaq-list { display: flex; flex-direction: column; gap: 12px; }
 		.dnth-cpfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -413,48 +432,41 @@ $schema_data = array(
 		.dnth-cpfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-cpfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
 		}
-		.dnth-cpfaq-item summary::-webkit-details-marker {
-			display: none;
-		}
-		.dnth-cpfaq-q-left {
-			display: flex;
-			align-items: center;
-			gap: 11px;
-		}
+		@media (max-width: 600px) { .dnth-cpfaq-item summary { font-size: 13.8px; padding: 14px; } }
+		.dnth-cpfaq-item summary::-webkit-details-marker { display: none; }
+		.dnth-cpfaq-q-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
 		.dnth-cpfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
-			background: #f0f9ff;
-			color: #0369a1;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
+			background: #eff6ff;
+			color: #1d4ed8;
 			display: inline-flex;
 			align-items: center;
 			justify-content: center;
 			flex-shrink: 0;
 		}
-		.dnth-cpfaq-item[open] .dnth-cpfaq-q-icon {
-			background: #0284c7;
-			color: #ffffff;
-		}
+		.dnth-cpfaq-item[open] .dnth-cpfaq-q-icon { background: #0284c7; color: #ffffff; }
 		.dnth-cpfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -470,24 +482,13 @@ $schema_data = array(
 			border-color: #0f172a;
 			color: #ffffff;
 		}
-		.dnth-cpfaq-answer {
-			padding: 0 18px 16px 59px;
-		}
-		@media (max-width: 600px) {
-			.dnth-cpfaq-answer {
-				padding: 0 16px 16px 18px;
-			}
-		}
-		.dnth-cpfaq-answer p {
-			margin: 0;
-			font-size: 13.8px;
-			line-height: 1.68;
-			color: #475569;
-		}
+		.dnth-cpfaq-answer { padding: 0 18px 16px 61px; }
+		@media (max-width: 600px) { .dnth-cpfaq-answer { padding: 0 15px 15px 15px; } }
+		.dnth-cpfaq-answer p { margin: 0; font-size: 13.8px; line-height: 1.68; color: #475569; }
 		.dnth-cpfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -496,17 +497,15 @@ $schema_data = array(
 			gap: 14px;
 			flex-wrap: wrap;
 		}
-		.dnth-cpfaq-cta-text {
-			font-size: 13.5px;
-			font-weight: 700;
-			color: #0f172a;
-		}
+		.dnth-cpfaq-cta-text { font-size: 13.5px; font-weight: 700; color: #0f172a; }
 		.dnth-cpfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -514,11 +513,7 @@ $schema_data = array(
 			text-decoration: none;
 			transition: background 0.16s ease, transform 0.16s ease;
 		}
-		.dnth-cpfaq-cta-btn:hover {
-			background: #0369a1;
-			color: #ffffff;
-			transform: translateY(-1px);
-		}
+		.dnth-cpfaq-cta-btn:hover { background: #0369a1; color: #ffffff; transform: translateY(-1px); }
 	</style>
 
 	<!-- Theme-Matched Hero & Breadcrumb -->
@@ -544,23 +539,32 @@ $schema_data = array(
 			<div class="dnth-cpt-card">
 				<div class="dnth-cpt-topbar">
 					<div class="dnth-cpt-pills">
-						<span class="dnth-cpt-pill"><?php esc_html_e( 'WP CPT & Taxonomy', 'devnahian' ); ?></span>
-						<span class="dnth-cpt-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-cpt-pill is-green" title="<?php esc_attr_e( 'Total snippets copied', 'devnahian' ); ?>">
-							<span class="dnth-cpt-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-cpt-usage-num"><?php echo esc_html( number_format_i18n( $server_cpt_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
+						<span class="dnth-cpt-pill"><?php esc_html_e( 'WP CPT & Taxonomy Pro', 'devnahian' ); ?></span>
+						<span class="dnth-cpt-pill is-green"><?php esc_html_e( 'Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-cpt-pill is-usage" title="<?php esc_attr_e( 'Live verified usage counter', 'devnahian' ); ?>">
+							<span class="dnth-cpt-usage-dot" aria-hidden="true"></span>
+							<span>
+								<?php esc_html_e( 'Used', 'devnahian' ); ?>
+								<strong id="dnth-tool-usage-num"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?></strong>
+								<?php esc_html_e( 'times', 'devnahian' ); ?>
+							</span>
 						</span>
 					</div>
-					<span class="dnth-cpt-note"><?php esc_html_e( 'register_post_type & register_taxonomy', 'devnahian' ); ?></span>
+					<span class="dnth-cpt-note"><?php esc_html_e( 'register_post_type, register_taxonomy & .PHP export', 'devnahian' ); ?></span>
 				</div>
 
-				<!-- Mode Bar -->
+				<!-- Mode & Presets Bar -->
 				<div class="dnth-cpt-bar">
 					<div class="dnth-cpt-modes" role="group" aria-label="<?php esc_attr_e( 'Snippet type', 'devnahian' ); ?>">
 						<button type="button" class="dnth-cpt-mode-btn is-active" data-pmode="cpt">Custom Post Type</button>
 						<button type="button" class="dnth-cpt-mode-btn" data-pmode="tax">Custom Taxonomy</button>
 					</div>
-					<span class="dnth-cpt-note" id="dnth-p-mode-note"><?php esc_html_e( 'Custom post type via register_post_type()', 'devnahian' ); ?></span>
+
+					<div class="dnth-cpt-presets" aria-label="<?php esc_attr_e( 'CPT presets', 'devnahian' ); ?>">
+						<button type="button" class="dnth-cpt-pchip" data-cpreset="case">Case Study</button>
+						<button type="button" class="dnth-cpt-pchip" data-cpreset="product">Product</button>
+						<button type="button" class="dnth-cpt-pchip" data-cpreset="event">Event</button>
+					</div>
 				</div>
 
 				<!-- Workspace -->
@@ -618,14 +622,19 @@ $schema_data = array(
 							<input type="checkbox" id="dnth-p-rest" checked />
 							<span><?php esc_html_e( 'Expose in REST API & Block Editor (show_in_rest => true)', 'devnahian' ); ?></span>
 						</label>
+
+						<div class="dnth-cpt-url-strip" id="dnth-p-url-preview"></div>
 					</div>
 
 					<div class="dnth-cpt-panel">
 						<div class="dnth-cpt-out-head">
 							<h2><?php esc_html_e( 'Generated PHP Code', 'devnahian' ); ?></h2>
-							<button type="button" class="dnth-cpt-copy" id="dnth-p-copy-btn">
-								<span id="dnth-p-copy-label"><?php esc_html_e( 'Copy PHP', 'devnahian' ); ?></span>
-							</button>
+							<div class="dnth-cpt-out-actions">
+								<button type="button" class="dnth-cpt-copy" id="dnth-p-copy-btn">
+									<span id="dnth-p-copy-label"><?php esc_html_e( 'Copy PHP', 'devnahian' ); ?></span>
+								</button>
+								<button type="button" class="dnth-cpt-sec-btn" id="dnth-p-dl-btn"><?php esc_html_e( '.PHP', 'devnahian' ); ?></button>
+							</div>
 						</div>
 						<textarea id="dnth-p-code" class="dnth-cpt-code" aria-label="<?php esc_attr_e( 'Generated WordPress CPT or Taxonomy PHP code', 'devnahian' ); ?>"></textarea>
 					</div>
@@ -638,9 +647,9 @@ $schema_data = array(
 					<div class="dnth-cpt-seo-card">
 						<h2><?php esc_html_e( 'How to Generate CPT & Taxonomy Code', 'devnahian' ); ?></h2>
 						<ol>
-							<li><strong><?php esc_html_e( 'Pick Post Type or Taxonomy:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Switch between Custom Post Type and Custom Taxonomy in the top bar.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Pick Post Type or Taxonomy:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Switch between Custom Post Type and Custom Taxonomy in the top bar or load a preset.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Set Labels, Key & Slug:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Enter singular/plural names, a lowercase key, and a clean URL rewrite slug.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Copy & Flush Permalinks:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Paste into a custom plugin or child theme functions.php, then save Permalinks once.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Copy or Download & Flush Permalinks:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Paste into a custom plugin or child theme functions.php, then save Permalinks once.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
 
@@ -742,7 +751,7 @@ $schema_data = array(
 								<p><?php esc_html_e( 'Yes. If you need custom post types, taxonomies, or full WordPress plugin/theme development, reach out via the contact page.', 'devnahian' ); ?></p>
 								<div class="dnth-cpfaq-cta-box">
 									<span class="dnth-cpfaq-cta-text"><?php esc_html_e( 'Need custom WordPress architecture or development?', 'devnahian' ); ?></span>
-									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-cpfaq-cta-btn">
 										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
 										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
 									</a>
@@ -759,12 +768,53 @@ $schema_data = array(
 
 	<script>
 		(function() {
+			var toolPostId = <?php echo (int) $current_page_id; ?>;
+			var usageEndpoint = <?php echo wp_json_encode( $usage_endpoint ); ?>;
+			var usageNumEl = document.getElementById('dnth-tool-usage-num');
+			var usageTracked = false;
+
+			// Sync latest usage count on page load to bypass full-page cache.
+			if (toolPostId && usageEndpoint && usageNumEl) {
+				fetch(usageEndpoint + '?post_id=' + encodeURIComponent(toolPostId), {
+					method: 'GET',
+					credentials: 'omit'
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number') {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
+			function recordToolUsage() {
+				if (usageTracked || !toolPostId || !usageEndpoint) return;
+				usageTracked = true;
+				fetch(usageEndpoint, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ post_id: toolPostId }),
+					keepalive: true
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number' && usageNumEl) {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
 			var modeBtns = document.querySelectorAll('.dnth-cpt-mode-btn');
+			var presetChips = document.querySelectorAll('.dnth-cpt-pchip');
 			var modeNoteEl = document.getElementById('dnth-p-mode-note');
+
 			var singEl = document.getElementById('dnth-p-singular');
 			var plurEl = document.getElementById('dnth-p-plural');
 			var keyEl = document.getElementById('dnth-p-key');
 			var slugEl = document.getElementById('dnth-p-slug');
+
 			var cptOpts = document.getElementById('dnth-p-cpt-opts');
 			var taxOpts = document.getElementById('dnth-p-tax-opts');
 			var iconEl = document.getElementById('dnth-p-icon');
@@ -772,35 +822,22 @@ $schema_data = array(
 			var postTypesEl = document.getElementById('dnth-p-post-types');
 			var hierEl = document.getElementById('dnth-p-hier');
 			var restEl = document.getElementById('dnth-p-rest');
+
+			var urlPreviewEl = document.getElementById('dnth-p-url-preview');
 			var codeEl = document.getElementById('dnth-p-code');
 			var copyBtn = document.getElementById('dnth-p-copy-btn');
 			var copyLabel = document.getElementById('dnth-p-copy-label');
-			var usageNumEl = document.getElementById('dnth-cpt-usage-num');
+			var dlBtn = document.getElementById('dnth-p-dl-btn');
 			var faqDetails = document.querySelectorAll('#dnth-cpt-faq details.dnth-cpfaq-item');
 
+			var siteHomeUrl = <?php echo wp_json_encode( $site_home_url ); ?>;
 			var currentMode = 'cpt';
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $cpt_usage_nonce ); ?>;
 
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_cpt_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
-					}
-				}).catch(function() {});
-			}
+			var cptPresets = {
+				case: { singular: 'Case Study', plural: 'Case Studies', key: 'case_study', slug: 'case-studies', icon: 'dashicons-portfolio' },
+				product: { singular: 'Product', plural: 'Products', key: 'product_item', slug: 'products', icon: 'dashicons-cart' },
+				event: { singular: 'Event', plural: 'Events', key: 'event_item', slug: 'events', icon: 'dashicons-calendar-alt' }
+			};
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -826,16 +863,22 @@ $schema_data = array(
 				return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 			}
 
-			function renderCode() {
+			function renderCode(isUserInteraction) {
+				if (isUserInteraction) recordToolUsage();
 				if (!codeEl) return;
-				var sing = escPhp((singEl ? singEl.value.trim() : '') || 'Case Study');
-				var plur = escPhp((plurEl ? plurEl.value.trim() : '') || 'Case Studies');
+
+				var rawSing = (singEl ? singEl.value.trim() : '') || 'Case Study';
+				var rawPlur = (plurEl ? plurEl.value.trim() : '') || 'Case Studies';
+				var sing = escPhp(rawSing);
+				var plur = escPhp(rawPlur);
 				var rest = restEl && restEl.checked ? 'true' : 'false';
 
 				if (currentMode === 'tax') {
 					if (modeNoteEl) modeNoteEl.textContent = 'Custom taxonomy via register_taxonomy()';
-					var tKey = escPhp(cleanKey(keyEl ? keyEl.value : 'topic', 'topic'));
-					var tSlug = escPhp(cleanSlug(slugEl ? slugEl.value : 'topics', 'topics'));
+					var rawTKey = cleanKey(keyEl ? keyEl.value : 'topic', 'topic');
+					var rawTSlug = cleanSlug(slugEl ? slugEl.value : 'topics', 'topics');
+					var tKey = escPhp(rawTKey);
+					var tSlug = escPhp(rawTSlug);
 					var hier = hierEl && hierEl.checked ? 'true' : 'false';
 					var pts = (postTypesEl ? postTypesEl.value : 'post')
 						.split(',')
@@ -843,6 +886,10 @@ $schema_data = array(
 						.filter(Boolean);
 					if (!pts.length) pts = ['post'];
 					var ptsPhp = 'array( ' + pts.map(function(p) { return '\'' + escPhp(p) + '\''; }).join(', ') + ' )';
+
+					if (urlPreviewEl) {
+						urlPreviewEl.textContent = 'Term URL: ' + siteHomeUrl + rawTSlug + '/sample-term/ • Key: ' + rawTKey;
+					}
 
 					codeEl.value = [
 						'add_action( \'init\', function() {',
@@ -864,10 +911,16 @@ $schema_data = array(
 					].join('\n');
 				} else {
 					if (modeNoteEl) modeNoteEl.textContent = 'Custom post type via register_post_type()';
-					var pKey = escPhp(cleanKey(keyEl ? keyEl.value : 'case_study', 'case_study'));
-					var pSlug = escPhp(cleanSlug(slugEl ? slugEl.value : 'case-studies', 'case-studies'));
+					var rawPKey = cleanKey(keyEl ? keyEl.value : 'case_study', 'case_study');
+					var rawPSlug = cleanSlug(slugEl ? slugEl.value : 'case-studies', 'case-studies');
+					var pKey = escPhp(rawPKey);
+					var pSlug = escPhp(rawPSlug);
 					var icon = escPhp((iconEl ? iconEl.value.trim() : '') || 'dashicons-portfolio');
 					var hasArch = archiveEl && archiveEl.checked ? 'true' : 'false';
+
+					if (urlPreviewEl) {
+						urlPreviewEl.textContent = 'Archive URL: ' + siteHomeUrl + rawPSlug + '/ • Key: ' + rawPKey;
+					}
 
 					codeEl.value = [
 						'add_action( \'init\', function() {',
@@ -891,6 +944,19 @@ $schema_data = array(
 				}
 			}
 
+			presetChips.forEach(function(chip) {
+				chip.addEventListener('click', function() {
+					var pr = cptPresets[chip.getAttribute('data-cpreset') || 'case'];
+					if (!pr) return;
+					if (singEl) singEl.value = pr.singular;
+					if (plurEl) plurEl.value = pr.plural;
+					if (keyEl) keyEl.value = pr.key;
+					if (slugEl) slugEl.value = pr.slug;
+					if (iconEl) iconEl.value = pr.icon;
+					renderCode(true);
+				});
+			});
+
 			modeBtns.forEach(function(btn) {
 				btn.addEventListener('click', function() {
 					currentMode = btn.getAttribute('data-pmode') || 'cpt';
@@ -898,19 +964,37 @@ $schema_data = array(
 					btn.classList.add('is-active');
 					if (cptOpts) cptOpts.style.display = currentMode === 'cpt' ? 'flex' : 'none';
 					if (taxOpts) taxOpts.style.display = currentMode === 'tax' ? 'flex' : 'none';
-					renderCode();
+					renderCode(true);
 				});
 			});
 
 			[singEl, plurEl, keyEl, slugEl, iconEl, archiveEl, postTypesEl, hierEl, restEl].forEach(function(el) {
 				if (!el) return;
-				el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', renderCode);
+				el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', function() { renderCode(true); });
 			});
+
+			if (dlBtn && codeEl) {
+				dlBtn.addEventListener('click', function() {
+					if (!codeEl.value.trim()) return;
+					recordToolUsage();
+					var slug = cleanSlug(slugEl ? slugEl.value : 'cpt', 'cpt');
+					var phpOut = '<?php\n' + codeEl.value + '\n';
+					var blob = new Blob([phpOut], { type: 'text/plain;charset=utf-8' });
+					var u = URL.createObjectURL(blob);
+					var a = document.createElement('a');
+					a.href = u;
+					a.download = 'wp-' + slug + '.php';
+					document.body.appendChild(a);
+					a.click();
+					document.body.removeChild(a);
+					URL.revokeObjectURL(u);
+				});
+			}
 
 			if (copyBtn && codeEl) {
 				copyBtn.addEventListener('click', function() {
 					if (!codeEl.value.trim()) return;
-					bumpUsage();
+					recordToolUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
@@ -927,7 +1011,7 @@ $schema_data = array(
 				});
 			}
 
-			renderCode();
+			renderCode(false);
 		})();
 	</script>
 </main><!-- #main -->

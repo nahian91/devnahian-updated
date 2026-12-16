@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - WooCommerce Cart & Checkout Snippet Generator
- * Description: Client-side WooCommerce functions.php snippet generator for checkout button label customization, free-shipping progress notice, optional phone/company fields, and order button text with live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side WooCommerce functions.php snippet generator for checkout button label customization, free-shipping progress notice, optional phone/company/address-2 fields, and order button text with presets, local auto-save, one-click copy, .PHP download, live usage counter, and full SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_wc_slug   = 'woo_cart_checkout_snippets';
-$dnth_wc_option = 'dnth_tool_usage_' . $dnth_wc_slug;
-$dnth_wc_base   = 3840;
-
-if ( false === get_option( $dnth_wc_option ) ) {
-	add_option( $dnth_wc_option, $dnth_wc_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_wc_usage'] ) && '1' === $_POST['dnth_bump_wc_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_wc_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_wc_option, $dnth_wc_base );
-		if ( $current < $dnth_wc_base ) {
-			$current = $dnth_wc_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_wc_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'WooCommerce Cart & Checkout Snippet Generator', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'WooCommerce Cart & Checkout Snippet Generator', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,19 +30,28 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$server_wc_count  = max( $dnth_wc_base, (int) get_option( $dnth_wc_option, $dnth_wc_base ) );
-$wc_usage_nonce   = wp_create_nonce( 'dnth_wc_usage_nonce' );
+$usage_count      = function_exists( 'devnahian_get_tool_usage_count' )
+	? devnahian_get_tool_usage_count( $current_page_id )
+	: absint( get_post_meta( $current_page_id, '_dnth_tool_usage_count', true ) );
+$usage_endpoint   = esc_url_raw( rest_url( 'dnth/v1/tool-use' ) );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
 	'@graph'   => array(
 		array(
-			'@type'               => 'SoftwareApplication',
+			'@type'               => 'WebApplication',
 			'name'                => $display_title,
 			'url'                 => $page_permalink,
+			'description'         => 'Free online WooCommerce Cart & Checkout Snippet Generator. Generate clean WooCommerce PHP code for place-order button labels, cart free-shipping threshold notices, and optional billing fields with presets, local auto-save, one-click copy, and .PHP download locally in your browser.',
 			'applicationCategory' => 'DeveloperApplication',
+			'browserRequirements' => 'Requires JavaScript. Works in all modern desktop and mobile browsers.',
 			'operatingSystem'     => 'Any (Web Browser)',
 			'isAccessibleForFree' => true,
+			'author'              => array(
+				'@type' => 'Person',
+				'name'  => 'Abdullah Nahian',
+				'url'   => home_url( '/' ),
+			),
 			'offers'              => array(
 				'@type'         => 'Offer',
 				'price'         => '0',
@@ -73,8 +60,31 @@ $schema_data = array(
 			'featureList'         => array(
 				'WooCommerce place-order button label customization snippet',
 				'Cart free-shipping threshold notice snippet builder',
-				'Optional billing phone and company field toggles for checkout',
-				'One-click copy and PHP snippet file download with zero server upload',
+				'Optional billing phone, company, and address-2 field toggles for checkout',
+				'Presets, local auto-save, one-click copy, and .PHP snippet download with zero server upload',
+			),
+		),
+		array(
+			'@type'           => 'BreadcrumbList',
+			'itemListElement' => array(
+				array(
+					'@type'    => 'ListItem',
+					'position' => 1,
+					'name'     => 'Home',
+					'item'     => home_url( '/' ),
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 2,
+					'name'     => 'Free Tools',
+					'item'     => $tools_hub_url,
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 3,
+					'name'     => $display_title,
+					'item'     => $page_permalink,
+				),
 			),
 		),
 		array(
@@ -109,7 +119,7 @@ $schema_data = array(
 					'name'           => 'Are my store values or snippet settings sent to a server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. Snippet code is generated locally in your browser; only an anonymous usage counter updates when you copy or download.',
+						'text'  => 'No. Snippet code is generated and auto-saved locally in your browser with zero server upload.',
 					),
 				),
 				array(
@@ -129,31 +139,32 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-wcc-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(124, 58, 237, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(16, 185, 129, 0.07), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
 		}
+		@media (max-width: 640px) { .dnth-wcc-wrap { padding: 20px 0 68px; } }
 		.dnth-wcc-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
-		@media (max-width: 640px) {
-			.dnth-wcc-card {
-				padding: 18px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-wcc-card { padding: 16px; border-radius: 20px; } }
 		.dnth-wcc-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-wcc-pills {
 			display: flex;
@@ -165,31 +176,65 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #f5f3ff;
 			border: 1px solid #ddd6fe;
 			color: #5b21b6;
+			line-height: 1.2;
 		}
-		.dnth-wcc-pill.is-green {
-			background: #ecfdf5;
-			border-color: #a7f3d0;
-			color: #047857;
+		.dnth-wcc-pill.is-green { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+		.dnth-wcc-pill.is-usage {
+			background: #0f172a;
+			border-color: #1e293b;
+			color: #38bdf8;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
-		.dnth-wcc-dot {
-			width: 8px;
-			height: 8px;
+		.dnth-wcc-usage-dot {
+			width: 7px;
+			height: 7px;
 			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+			background: #38bdf8;
+			display: inline-block;
 		}
-		.dnth-wcc-note {
-			font-size: 12.5px;
-			font-weight: 600;
+		.dnth-wcc-note { font-size: 12.5px; font-weight: 600; color: #64748b; }
+
+		/* Presets Strip */
+		.dnth-wcc-presets {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+			border: 1px solid #e2e8f0;
+			border-radius: 16px;
+			padding: 12px 15px;
+			margin-bottom: 20px;
+		}
+		.dnth-wcc-preset-group { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+		.dnth-wcc-plabel {
+			font-size: 11.5px;
+			font-weight: 800;
+			text-transform: uppercase;
+			letter-spacing: 0.04em;
 			color: #64748b;
 		}
+		.dnth-wcc-pchip {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			padding: 6px 12px;
+			min-height: 34px;
+			border-radius: 999px;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+		}
+		.dnth-wcc-pchip:hover { border-color: #0284c7; color: #0369a1; background: #f0f9ff; }
 
 		/* Grid */
 		.dnth-wcc-grid {
@@ -198,92 +243,82 @@ $schema_data = array(
 			gap: 24px;
 			align-items: start;
 		}
-		@media (max-width: 960px) {
-			.dnth-wcc-grid {
-				grid-template-columns: 1fr;
-			}
-		}
+		@media (max-width: 960px) { .dnth-wcc-grid { grid-template-columns: 1fr; gap: 18px; } }
 		.dnth-wcc-panel {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 20px;
+			border-radius: 20px;
+			padding: 22px;
 			display: flex;
 			flex-direction: column;
-			gap: 14px;
+			gap: 13px;
+			min-width: 0;
 		}
-		.dnth-wcc-panel h2 {
-			margin: 0;
-			font-size: 1.06rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
+		@media (max-width: 640px) { .dnth-wcc-panel { padding: 15px; border-radius: 16px; gap: 12px; } }
+		.dnth-wcc-panel h2 { margin: 0; font-size: 1.08rem; font-weight: 800; color: #0f172a; }
+
 		.dnth-wcc-checks {
 			display: flex;
 			flex-direction: column;
-			gap: 10px;
+			gap: 9px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
-			padding: 14px 16px;
+			border-radius: 15px;
+			padding: 13px 15px;
 		}
 		.dnth-wcc-check {
 			display: flex;
 			align-items: flex-start;
 			gap: 9px;
-			font-size: 13px;
+			font-size: 12.8px;
 			line-height: 1.45;
-			font-weight: 600;
+			font-weight: 700;
 			color: #334155;
 			cursor: pointer;
 		}
 		.dnth-wcc-check input {
 			margin-top: 2px;
 			accent-color: #0284c7;
-			width: 15px;
-			height: 15px;
+			width: 16px;
+			height: 16px;
 			flex-shrink: 0;
 			cursor: pointer;
 		}
-		.dnth-wcc-row-2 {
-			display: grid;
-			grid-template-columns: 1fr 1fr;
-			gap: 12px;
-		}
-		@media (max-width: 560px) {
-			.dnth-wcc-row-2 {
-				grid-template-columns: 1fr;
-			}
-		}
+
+		.dnth-wcc-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+		@media (max-width: 560px) { .dnth-wcc-row-2 { grid-template-columns: 1fr; } }
+
 		.dnth-wcc-field {
 			display: flex;
 			flex-direction: column;
-			gap: 6px;
+			gap: 5px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 12px 14px;
+			border-radius: 14px;
+			padding: 11px 13px;
+			min-width: 0;
 		}
-		.dnth-wcc-field label {
-			font-size: 12.5px;
-			font-weight: 800;
-			color: #0f172a;
-		}
+		.dnth-wcc-field label { font-size: 12px; font-weight: 800; color: #0f172a; }
 		.dnth-wcc-input {
 			width: 100%;
-			height: 36px;
-			padding: 0 10px;
-			border-radius: 9px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			height: 38px;
+			padding: 0 11px;
+			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
 			color: #0f172a;
 			font-size: 13px;
-			font-weight: 600;
+			font-weight: 700;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
-		.dnth-wcc-input:focus {
+		.dnth-wcc-input:focus, .dnth-wcc-code:focus {
 			outline: none;
 			background: #ffffff;
 			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 		}
 
 		/* Output */
@@ -294,60 +329,57 @@ $schema_data = array(
 			gap: 10px;
 			flex-wrap: wrap;
 		}
-		.dnth-wcc-btns {
-			display: flex;
-			align-items: center;
-			gap: 8px;
-			flex-wrap: wrap;
-		}
+		.dnth-wcc-btns { display: inline-flex; gap: 7px; flex-wrap: wrap; }
+		@media (max-width: 480px) { .dnth-wcc-btns { width: 100%; } }
 		.dnth-wcc-copy {
-			padding: 8px 15px;
-			border-radius: 10px;
+			padding: 9px 14px;
+			min-height: 38px;
+			border-radius: 11px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
-			transition: background 0.15s ease;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			transition: all 0.15s ease;
 		}
-		.dnth-wcc-copy:hover {
-			background: #0284c7;
-		}
-		.dnth-wcc-copy.is-copied {
-			background: #15803d;
-		}
+		@media (max-width: 480px) { .dnth-wcc-copy, .dnth-wcc-dl { flex: 1 1 auto; text-align: center; } }
+		.dnth-wcc-copy:hover { background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%); transform: translateY(-1px); }
+		.dnth-wcc-copy.is-copied { background: #15803d; }
 		.dnth-wcc-dl {
 			padding: 8px 13px;
+			min-height: 38px;
 			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #334155;
-			font-size: 12.5px;
+			font-size: 12px;
 			font-weight: 700;
 			cursor: pointer;
+			transition: all 0.15s ease;
 		}
-		.dnth-wcc-dl:hover {
-			border-color: #0284c7;
-			color: #0284c7;
-		}
+		.dnth-wcc-dl:hover { border-color: #0284c7; color: #0284c7; background: #f0f9ff; }
+
 		.dnth-wcc-code {
 			width: 100%;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
 			min-height: 410px;
 			padding: 15px;
 			border-radius: 14px;
-			border: 1px solid #cbd5e1;
-			background: #ffffff;
-			color: #0f172a;
+			border: 1px solid #1e293b;
+			background: #0f172a;
+			color: #f8fafc;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 			font-size: 12.2px;
 			line-height: 1.62;
 			resize: vertical;
 		}
-		.dnth-wcc-code:focus {
-			outline: none;
-			border-color: #0284c7;
-		}
+		@media (max-width: 640px) { .dnth-wcc-code { min-height: 300px; padding: 13px; font-size: 12px; } }
+		.dnth-wcc-code:focus { border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2); }
+
 		.dnth-wcc-foot {
 			display: flex;
 			align-items: center;
@@ -368,57 +400,27 @@ $schema_data = array(
 		}
 
 		/* SEO & FAQ */
-		.dnth-wcc-seo {
-			margin-top: 36px;
-			display: flex;
-			flex-direction: column;
-			gap: 24px;
-		}
-		.dnth-wcc-seo-grid {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
-		}
+		.dnth-wcc-seo { margin-top: 32px; display: flex; flex-direction: column; gap: 22px; }
+		.dnth-wcc-seo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
 		.dnth-wcc-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
 		}
-		.dnth-wcc-seo-card h2 {
-			margin: 0 0 12px;
-			font-size: 1.22rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-wcc-seo-card p,
-		.dnth-wcc-seo-card li {
-			font-size: 0.95rem;
-			line-height: 1.7;
-			color: #475569;
-		}
-		.dnth-wcc-seo-card p {
-			margin: 0 0 12px;
-		}
-		.dnth-wcc-seo-card ol,
-		.dnth-wcc-seo-card ul {
-			margin: 0;
-			padding-left: 20px;
-		}
-		.dnth-wcc-seo-card li + li {
-			margin-top: 8px;
-		}
+		@media (max-width: 640px) { .dnth-wcc-seo-card { padding: 18px; border-radius: 16px; } }
+		.dnth-wcc-seo-card h2 { margin: 0 0 12px; font-size: 1.2rem; font-weight: 800; color: #0f172a; }
+		.dnth-wcc-seo-card p, .dnth-wcc-seo-card li { font-size: 0.95rem; line-height: 1.7; color: #475569; }
+		.dnth-wcc-seo-card p { margin: 0 0 12px; }
+		.dnth-wcc-seo-card ol, .dnth-wcc-seo-card ul { margin: 0; padding-left: 20px; }
+		.dnth-wcc-seo-card li + li { margin-top: 8px; }
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
-		.dnth-wcfaq-list {
-			display: flex;
-			flex-direction: column;
-			gap: 12px;
-		}
+		/* Single-Open 5-Item Accordion FAQ */
+		.dnth-wcfaq-list { display: flex; flex-direction: column; gap: 12px; }
 		.dnth-wcfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -426,33 +428,29 @@ $schema_data = array(
 		.dnth-wcfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-wcfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
 		}
-		.dnth-wcfaq-item summary::-webkit-details-marker {
-			display: none;
-		}
-		.dnth-wcfaq-q-left {
-			display: flex;
-			align-items: center;
-			gap: 11px;
-		}
+		@media (max-width: 600px) { .dnth-wcfaq-item summary { font-size: 13.8px; padding: 14px; } }
+		.dnth-wcfaq-item summary::-webkit-details-marker { display: none; }
+		.dnth-wcfaq-q-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
 		.dnth-wcfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #f5f3ff;
 			color: #5b21b6;
 			display: inline-flex;
@@ -460,14 +458,11 @@ $schema_data = array(
 			justify-content: center;
 			flex-shrink: 0;
 		}
-		.dnth-wcfaq-item[open] .dnth-wcfaq-q-icon {
-			background: #0284c7;
-			color: #ffffff;
-		}
+		.dnth-wcfaq-item[open] .dnth-wcfaq-q-icon { background: #0284c7; color: #ffffff; }
 		.dnth-wcfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -483,24 +478,13 @@ $schema_data = array(
 			border-color: #0f172a;
 			color: #ffffff;
 		}
-		.dnth-wcfaq-answer {
-			padding: 0 18px 16px 59px;
-		}
-		@media (max-width: 600px) {
-			.dnth-wcfaq-answer {
-				padding: 0 16px 16px 18px;
-			}
-		}
-		.dnth-wcfaq-answer p {
-			margin: 0;
-			font-size: 13.8px;
-			line-height: 1.68;
-			color: #475569;
-		}
+		.dnth-wcfaq-answer { padding: 0 18px 16px 61px; }
+		@media (max-width: 600px) { .dnth-wcfaq-answer { padding: 0 15px 15px 15px; } }
+		.dnth-wcfaq-answer p { margin: 0; font-size: 13.8px; line-height: 1.68; color: #475569; }
 		.dnth-wcfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -509,17 +493,15 @@ $schema_data = array(
 			gap: 14px;
 			flex-wrap: wrap;
 		}
-		.dnth-wcfaq-cta-text {
-			font-size: 13.5px;
-			font-weight: 700;
-			color: #0f172a;
-		}
+		.dnth-wcfaq-cta-text { font-size: 13.5px; font-weight: 700; color: #0f172a; }
 		.dnth-wcfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -527,11 +509,7 @@ $schema_data = array(
 			text-decoration: none;
 			transition: background 0.16s ease, transform 0.16s ease;
 		}
-		.dnth-wcfaq-cta-btn:hover {
-			background: #0369a1;
-			color: #ffffff;
-			transform: translateY(-1px);
-		}
+		.dnth-wcfaq-cta-btn:hover { background: #0369a1; color: #ffffff; transform: translateY(-1px); }
 	</style>
 
 	<!-- Theme-Matched Hero & Breadcrumb -->
@@ -557,14 +535,28 @@ $schema_data = array(
 			<div class="dnth-wcc-card">
 				<div class="dnth-wcc-topbar">
 					<div class="dnth-wcc-pills">
-						<span class="dnth-wcc-pill"><?php esc_html_e( 'WooCommerce Hooks', 'devnahian' ); ?></span>
-						<span class="dnth-wcc-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-wcc-pill is-green" title="<?php esc_attr_e( 'Total WooCommerce snippets generated', 'devnahian' ); ?>">
-							<span class="dnth-wcc-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-wcc-usage-num"><?php echo esc_html( number_format_i18n( $server_wc_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
+						<span class="dnth-wcc-pill"><?php esc_html_e( 'WooCommerce Hooks Pro', 'devnahian' ); ?></span>
+						<span class="dnth-wcc-pill is-green"><?php esc_html_e( 'Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-wcc-pill is-usage" title="<?php esc_attr_e( 'Live verified usage counter', 'devnahian' ); ?>">
+							<span class="dnth-wcc-usage-dot" aria-hidden="true"></span>
+							<span>
+								<?php esc_html_e( 'Used', 'devnahian' ); ?>
+								<strong id="dnth-tool-usage-num"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?></strong>
+								<?php esc_html_e( 'times', 'devnahian' ); ?>
+							</span>
 						</span>
 					</div>
-					<span class="dnth-wcc-note"><?php esc_html_e( 'For child theme functions.php or custom plugin', 'devnahian' ); ?></span>
+					<span class="dnth-wcc-note"><?php esc_html_e( 'Order button, shipping bar, fields & auto-save', 'devnahian' ); ?></span>
+				</div>
+
+				<!-- Presets Strip -->
+				<div class="dnth-wcc-presets">
+					<div class="dnth-wcc-preset-group" role="group" aria-label="<?php esc_attr_e( 'Checkout presets', 'devnahian' ); ?>">
+						<span class="dnth-wcc-plabel"><?php esc_html_e( 'Presets:', 'devnahian' ); ?></span>
+						<button type="button" class="dnth-wcc-pchip" data-ccpreset="all"><?php esc_html_e( 'All Enabled', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-wcc-pchip" data-ccpreset="lean"><?php esc_html_e( 'Lean Checkout', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-wcc-pchip" data-ccpreset="none"><?php esc_html_e( 'Uncheck All', 'devnahian' ); ?></button>
+					</div>
 				</div>
 
 				<!-- Workspace -->
@@ -584,6 +576,10 @@ $schema_data = array(
 							<label class="dnth-wcc-check">
 								<input type="checkbox" id="dnth-wc-opt-fields-chk" />
 								<span><?php esc_html_e( 'Make billing phone and company fields optional on checkout', 'devnahian' ); ?></span>
+							</label>
+							<label class="dnth-wcc-check">
+								<input type="checkbox" id="dnth-wc-opt-addr2-chk" />
+								<span><?php esc_html_e( 'Make billing address line 2 (apartment/suite) optional on checkout', 'devnahian' ); ?></span>
 							</label>
 						</div>
 
@@ -626,8 +622,8 @@ $schema_data = array(
 					<div class="dnth-wcc-seo-card">
 						<h2><?php esc_html_e( 'How to Apply WooCommerce Snippets Safely', 'devnahian' ); ?></h2>
 						<ol>
-							<li><strong><?php esc_html_e( 'Select Cart & Checkout Adjustments:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Toggle the button text, cart shipping reminder, or optional checkout fields and set your values.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Add to Child Theme or Snippet Plugin:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Paste into a child theme functions.php or a custom site plugin so updates do not erase your rules.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Select Cart & Checkout Adjustments:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Toggle the button text, cart shipping reminder, or optional checkout fields and set your values or pick a preset.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Add to Child Theme or Snippet Plugin:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Paste or download into a child theme functions.php or a custom site plugin so updates do not erase your rules.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Test Cart & Checkout Flow:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Check the cart reminder and checkout form fields in a browser session before announcing changes.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
@@ -710,7 +706,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-wcfaq-answer">
-								<p><?php esc_html_e( 'No. Snippets are generated locally in your browser; only a non-identifying usage counter increments on copy or download.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'No. Snippets are generated and auto-saved locally in your browser with zero server upload.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -730,7 +726,7 @@ $schema_data = array(
 								<p><?php esc_html_e( 'Yes. If you need custom WooCommerce workflows, checkout tuning, or store performance optimization, reach out via the contact page.', 'devnahian' ); ?></p>
 								<div class="dnth-wcfaq-cta-box">
 									<span class="dnth-wcfaq-cta-text"><?php esc_html_e( 'Need custom WooCommerce tuning or store development?', 'devnahian' ); ?></span>
-									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-wcfaq-cta-btn">
 										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
 										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
 									</a>
@@ -747,9 +743,49 @@ $schema_data = array(
 
 	<script>
 		(function() {
+			var toolPostId = <?php echo (int) $current_page_id; ?>;
+			var usageEndpoint = <?php echo wp_json_encode( $usage_endpoint ); ?>;
+			var usageNumEl = document.getElementById('dnth-tool-usage-num');
+			var usageTracked = false;
+
+			// Sync latest usage count on page load to bypass full-page cache.
+			if (toolPostId && usageEndpoint && usageNumEl) {
+				fetch(usageEndpoint + '?post_id=' + encodeURIComponent(toolPostId), {
+					method: 'GET',
+					credentials: 'omit'
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number') {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
+			function recordToolUsage() {
+				if (usageTracked || !toolPostId || !usageEndpoint) return;
+				usageTracked = true;
+				fetch(usageEndpoint, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ post_id: toolPostId }),
+					keepalive: true
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number' && usageNumEl) {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
+			var presetChips = document.querySelectorAll('.dnth-wcc-pchip');
 			var btnChk = document.getElementById('dnth-wc-btn-chk');
 			var shipChk = document.getElementById('dnth-wc-ship-chk');
 			var optFieldsChk = document.getElementById('dnth-wc-opt-fields-chk');
+			var optAddr2Chk = document.getElementById('dnth-wc-opt-addr2-chk');
 			var btnTxtEl = document.getElementById('dnth-wc-btn-txt');
 			var minAmtEl = document.getElementById('dnth-wc-min-amt');
 
@@ -758,31 +794,9 @@ $schema_data = array(
 			var copyLabel = document.getElementById('dnth-wc-copy-label');
 			var dlBtn = document.getElementById('dnth-wc-dl-btn');
 			var statsEl = document.getElementById('dnth-wc-stats');
-			var usageNumEl = document.getElementById('dnth-wcc-usage-num');
 			var faqDetails = document.querySelectorAll('#dnth-wc-faq details.dnth-wcfaq-item');
 
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $wc_usage_nonce ); ?>;
-
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_wc_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
-					}
-				}).catch(function() {});
-			}
+			var draftKey = 'dnth_woo_cart_checkout_v1';
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -798,7 +812,37 @@ $schema_data = array(
 				return String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 			}
 
-			function buildWooPhp() {
+			function saveLocalState() {
+				try {
+					localStorage.setItem(draftKey, JSON.stringify({
+						btnChk: !!(btnChk && btnChk.checked),
+						shipChk: !!(shipChk && shipChk.checked),
+						optFields: !!(optFieldsChk && optFieldsChk.checked),
+						optAddr2: !!(optAddr2Chk && optAddr2Chk.checked),
+						btnTxt: btnTxtEl ? btnTxtEl.value : 'Complete Order',
+						minAmt: minAmtEl ? minAmtEl.value : '100'
+					}));
+				} catch (e) {}
+			}
+
+			function loadLocalState() {
+				try {
+					var raw = localStorage.getItem(draftKey);
+					if (!raw) return;
+					var st = JSON.parse(raw);
+					if (!st || typeof st !== 'object') return;
+					if (btnChk && typeof st.btnChk === 'boolean') btnChk.checked = st.btnChk;
+					if (shipChk && typeof st.shipChk === 'boolean') shipChk.checked = st.shipChk;
+					if (optFieldsChk && typeof st.optFields === 'boolean') optFieldsChk.checked = st.optFields;
+					if (optAddr2Chk && typeof st.optAddr2 === 'boolean') optAddr2Chk.checked = st.optAddr2;
+					if (btnTxtEl && typeof st.btnTxt === 'string') btnTxtEl.value = st.btnTxt;
+					if (minAmtEl && typeof st.minAmt === 'string') minAmtEl.value = st.minAmt;
+				} catch (e) {}
+			}
+
+			function buildWooPhp(isUserInteraction) {
+				if (isUserInteraction) recordToolUsage();
+
 				var blocks = ['<?php'];
 				var count = 0;
 
@@ -830,20 +874,31 @@ $schema_data = array(
 					].join('\n'));
 				}
 
-				if (optFieldsChk && optFieldsChk.checked) {
+				var optPhoneComp = !!(optFieldsChk && optFieldsChk.checked);
+				var optAddr2 = !!(optAddr2Chk && optAddr2Chk.checked);
+
+				if (optPhoneComp || optAddr2) {
 					count++;
-					blocks.push([
-						'// Make billing phone and company optional on checkout',
-						"add_filter( 'woocommerce_checkout_fields', function( \$fields ) {",
-						"  if ( isset( \$fields['billing']['billing_phone'] ) ) {",
-						"    \$fields['billing']['billing_phone']['required'] = false;",
-						'  }',
-						"  if ( isset( \$fields['billing']['billing_company'] ) ) {",
-						"    \$fields['billing']['billing_company']['required'] = false;",
-						'  }',
-						'  return $fields;',
-						'} );'
-					].join('\n'));
+					var fieldLines = ["add_filter( 'woocommerce_checkout_fields', function( \$fields ) {"];
+					if (optPhoneComp) {
+						fieldLines.push(
+							"  if ( isset( \$fields['billing']['billing_phone'] ) ) {",
+							"    \$fields['billing']['billing_phone']['required'] = false;",
+							'  }',
+							"  if ( isset( \$fields['billing']['billing_company'] ) ) {",
+							"    \$fields['billing']['billing_company']['required'] = false;",
+							'  }'
+						);
+					}
+					if (optAddr2) {
+						fieldLines.push(
+							"  if ( isset( \$fields['billing']['billing_address_2'] ) ) {",
+							"    \$fields['billing']['billing_address_2']['required'] = false;",
+							'  }'
+						);
+					}
+					fieldLines.push('  return $fields;', '} );');
+					blocks.push('// Make selected checkout fields optional\n' + fieldLines.join('\n'));
 				}
 
 				if (outEl) {
@@ -852,17 +907,43 @@ $schema_data = array(
 				if (statsEl) {
 					statsEl.textContent = count + (count === 1 ? ' hook active' : ' hooks active');
 				}
+				saveLocalState();
 			}
 
-			[btnChk, shipChk, optFieldsChk, btnTxtEl, minAmtEl].forEach(function(el) {
+			presetChips.forEach(function(chip) {
+				chip.addEventListener('click', function() {
+					var key = chip.getAttribute('data-ccpreset') || 'all';
+					if (key === 'lean') {
+						if (btnChk) btnChk.checked = true;
+						if (shipChk) shipChk.checked = false;
+						if (optFieldsChk) optFieldsChk.checked = true;
+						if (optAddr2Chk) optAddr2Chk.checked = true;
+					} else if (key === 'none') {
+						if (btnChk) btnChk.checked = false;
+						if (shipChk) shipChk.checked = false;
+						if (optFieldsChk) optFieldsChk.checked = false;
+						if (optAddr2Chk) optAddr2Chk.checked = false;
+					} else {
+						if (btnChk) btnChk.checked = true;
+						if (shipChk) shipChk.checked = true;
+						if (optFieldsChk) optFieldsChk.checked = true;
+						if (optAddr2Chk) optAddr2Chk.checked = false;
+					}
+					buildWooPhp(true);
+				});
+			});
+
+			loadLocalState();
+
+			[btnChk, shipChk, optFieldsChk, optAddr2Chk, btnTxtEl, minAmtEl].forEach(function(el) {
 				if (!el) return;
-				el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', buildWooPhp);
+				el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', function() { buildWooPhp(true); });
 			});
 
 			if (copyBtn && outEl) {
 				copyBtn.addEventListener('click', function() {
 					if (!outEl.value) return;
-					bumpUsage();
+					recordToolUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
@@ -888,8 +969,8 @@ $schema_data = array(
 			if (dlBtn && outEl) {
 				dlBtn.addEventListener('click', function() {
 					if (!outEl.value) return;
-					bumpUsage();
-					var blob = new Blob([outEl.value], { type: 'text/plain;charset=utf-8' });
+					recordToolUsage();
+					var blob = new Blob([outEl.value + '\n'], { type: 'text/plain;charset=utf-8' });
 					var u = URL.createObjectURL(blob);
 					var a = document.createElement('a');
 					a.href = u;
@@ -901,7 +982,7 @@ $schema_data = array(
 				});
 			}
 
-			buildWooPhp();
+			buildWooPhp(false);
 		})();
 	</script>
 </main><!-- #main -->

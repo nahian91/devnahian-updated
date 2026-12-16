@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - Bulk Image to WebP Converter
- * Description: Client-side Bulk Image to WebP, AVIF & JPEG Converter with Before/After visual inspector, Ctrl+V paste support, single-file ZIP export, custom width & suffix, mobile-first UI, rich SEO guide, 5-item single-open FAQ with CTA, and JSON-LD schema.
+ * Description: Client-side Bulk Image to WebP, AVIF & JPEG Converter with interactive split-slider Before/After visual inspector, Ctrl+V paste support, single-file ZIP export, custom width & suffix, local settings auto-save, live usage counter, rich SEO guide, 5-item single-open FAQ with CTA, and JSON-LD schema.
  *
  * @package devnahian
  */
@@ -30,17 +30,28 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
+$usage_count      = function_exists( 'devnahian_get_tool_usage_count' )
+	? devnahian_get_tool_usage_count( $current_page_id )
+	: absint( get_post_meta( $current_page_id, '_dnth_tool_usage_count', true ) );
+$usage_endpoint   = esc_url_raw( rest_url( 'dnth/v1/tool-use' ) );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
 	'@graph'   => array(
 		array(
-			'@type'               => 'SoftwareApplication',
+			'@type'               => 'WebApplication',
 			'name'                => $display_title,
 			'url'                 => $page_permalink,
+			'description'         => 'Free online Bulk Image to WebP, AVIF & JPEG Converter. Compress and resize up to 100 images locally in your browser with interactive Before/After split comparison, Ctrl+V paste, custom width, filename suffix, and single-file ZIP download.',
 			'applicationCategory' => 'MultimediaApplication',
+			'browserRequirements' => 'Requires JavaScript. Works in all modern desktop and mobile browsers.',
 			'operatingSystem'     => 'Any (Web Browser)',
 			'isAccessibleForFree' => true,
+			'author'              => array(
+				'@type' => 'Person',
+				'name'  => 'Abdullah Nahian',
+				'url'   => home_url( '/' ),
+			),
 			'offers'              => array(
 				'@type'         => 'Offer',
 				'price'         => '0',
@@ -48,11 +59,34 @@ $schema_data = array(
 			),
 			'featureList'         => array(
 				'Bulk PNG, JPG, and JPEG to WebP, AVIF, or JPEG conversion',
-				'Before/After visual quality comparison inspector',
+				'Interactive Before/After split-slider visual quality comparison inspector',
 				'Clipboard Ctrl+V image paste support and one-click PNG clipboard copy',
 				'Single-file ZIP batch download in browser',
-				'Quality slider with fast presets and custom max width resizing',
+				'Quality slider with fast presets, local settings auto-save, and custom max width resizing',
 				'Zero server upload client-side privacy',
+			),
+		),
+		array(
+			'@type'           => 'BreadcrumbList',
+			'itemListElement' => array(
+				array(
+					'@type'    => 'ListItem',
+					'position' => 1,
+					'name'     => 'Home',
+					'item'     => home_url( '/' ),
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 2,
+					'name'     => 'Free Tools',
+					'item'     => $tools_hub_url,
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 3,
+					'name'     => $display_title,
+					'item'     => $page_permalink,
+				),
 			),
 		),
 		array(
@@ -166,6 +200,19 @@ $schema_data = array(
 			background: #ecfdf5;
 			border-color: #a7f3d0;
 			color: #047857;
+		}
+		.dnth-pro10-pill.is-usage {
+			background: #0f172a;
+			border-color: #1e293b;
+			color: #38bdf8;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		}
+		.dnth-pro10-usage-dot {
+			width: 7px;
+			height: 7px;
+			border-radius: 999px;
+			background: #38bdf8;
+			display: inline-block;
 		}
 		.dnth-pro10-meta {
 			font-size: 12.5px;
@@ -661,13 +708,13 @@ $schema_data = array(
 			color: #ffffff;
 		}
 
-		/* Compare Modal */
+		/* Interactive Split-Slider Compare Modal */
 		.dnth-cmp-modal {
 			display: none;
 			position: fixed;
 			inset: 0;
 			z-index: 99999;
-			background: rgba(15, 23, 42, 0.78);
+			background: rgba(15, 23, 42, 0.8);
 			backdrop-filter: blur(4px);
 			align-items: center;
 			justify-content: center;
@@ -678,10 +725,10 @@ $schema_data = array(
 		}
 		.dnth-cmp-dialog {
 			background: #ffffff;
-			border-radius: 20px;
-			max-width: 920px;
+			border-radius: 22px;
+			max-width: 880px;
 			width: 100%;
-			max-height: 90vh;
+			max-height: 92vh;
 			overflow: auto;
 			padding: 20px;
 			box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
@@ -692,7 +739,7 @@ $schema_data = array(
 			justify-content: space-between;
 			gap: 12px;
 			padding-bottom: 14px;
-			margin-bottom: 16px;
+			margin-bottom: 14px;
 			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-cmp-head h3 {
@@ -712,35 +759,90 @@ $schema_data = array(
 			font-weight: 700;
 			cursor: pointer;
 		}
-		.dnth-cmp-grid {
-			display: grid;
-			grid-template-columns: 1fr 1fr;
-			gap: 16px;
-		}
-		@media (max-width: 680px) {
-			.dnth-cmp-grid {
-				grid-template-columns: 1fr;
-			}
-		}
-		.dnth-cmp-pane {
-			background: #f8fafc;
-			border: 1px solid #e2e8f0;
+		.dnth-cmp-stage {
+			position: relative;
+			width: 100%;
+			max-height: 440px;
+			overflow: hidden;
 			border-radius: 14px;
-			padding: 12px;
-			text-align: center;
-		}
-		.dnth-cmp-pane img {
-			max-width: 100%;
-			max-height: 360px;
-			object-fit: contain;
-			border-radius: 8px;
+			border: 1px solid #cbd5e1;
 			background: repeating-conic-gradient(#e2e8f0 0% 25%, #ffffff 0% 50%) 50% / 16px 16px;
+			user-select: none;
+			touch-action: none;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+		}
+		.dnth-cmp-stage img.is-base {
+			display: block;
+			max-width: 100%;
+			max-height: 440px;
+			width: auto;
+			height: auto;
+			object-fit: contain;
+		}
+		.dnth-cmp-overlay {
+			position: absolute;
+			inset: 0;
+			overflow: hidden;
+			clip-path: inset(0 50% 0 0);
+			display: flex;
+			align-items: center;
+			justify-content: center;
+		}
+		.dnth-cmp-overlay img {
+			display: block;
+			max-width: 100%;
+			max-height: 440px;
+			width: auto;
+			height: auto;
+			object-fit: contain;
+		}
+		.dnth-cmp-divider {
+			position: absolute;
+			top: 0;
+			bottom: 0;
+			left: 50%;
+			width: 2px;
+			background: #0284c7;
+			box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.8);
+			pointer-events: none;
+		}
+		.dnth-cmp-handle {
+			position: absolute;
+			top: 50%;
+			left: 50%;
+			transform: translate(-50%, -50%);
+			width: 34px;
+			height: 34px;
+			border-radius: 999px;
+			background: #0284c7;
+			color: #ffffff;
+			font-size: 12px;
+			font-weight: 900;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			box-shadow: 0 4px 12px rgba(2, 132, 199, 0.4);
+		}
+		.dnth-cmp-bar {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			flex-wrap: wrap;
+			margin-top: 12px;
 		}
 		.dnth-cmp-cap {
-			margin-top: 8px;
 			font-size: 12.5px;
 			font-weight: 800;
 			color: #334155;
+		}
+		.dnth-cmp-range {
+			width: 100%;
+			margin-top: 10px;
+			accent-color: #0284c7;
+			cursor: ew-resize;
 		}
 
 		/* SEO Content & Comparison Section */
@@ -977,7 +1079,15 @@ $schema_data = array(
 				<div class="dnth-pro10-topbar">
 					<div class="dnth-pro10-pill-row">
 						<span class="dnth-pro10-pill"><?php esc_html_e( 'Bulk ZIP Export Ready', 'devnahian' ); ?></span>
-						<span class="dnth-pro10-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-pro10-pill is-green"><?php esc_html_e( 'Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-pro10-pill is-usage" title="<?php esc_attr_e( 'Live verified usage counter', 'devnahian' ); ?>">
+							<span class="dnth-pro10-usage-dot" aria-hidden="true"></span>
+							<span>
+								<?php esc_html_e( 'Used', 'devnahian' ); ?>
+								<strong id="dnth-tool-usage-num"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?></strong>
+								<?php esc_html_e( 'times', 'devnahian' ); ?>
+							</span>
+						</span>
 					</div>
 					<span class="dnth-pro10-meta"><?php esc_html_e( 'Supports Drag & Drop, File Picker & Ctrl+V Clipboard Paste', 'devnahian' ); ?></span>
 				</div>
@@ -1104,7 +1214,7 @@ $schema_data = array(
 					<ol>
 						<li><strong><?php esc_html_e( 'Choose Quality, Format & Width:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Select WebP or AVIF for modern web speed or JPEG for standard photo compatibility, pick a quality preset (82% Recommended), and optionally set a max width such as 1280px or a custom pixel width.', 'devnahian' ); ?></li>
 						<li><strong><?php esc_html_e( 'Queue Images & Click Compress:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Select, drop, or paste (Ctrl+V) your PNG/JPG files, then click Compress Images to encode them locally.', 'devnahian' ); ?></li>
-						<li><strong><?php esc_html_e( 'Inspect Quality or Download ZIP:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Use Before/After Compare to verify sharpness, copy to clipboard, download single files, or click Download All (.ZIP).', 'devnahian' ); ?></li>
+						<li><strong><?php esc_html_e( 'Inspect Quality or Download ZIP:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Use the Before/After split slider to verify sharpness, copy to clipboard, download single files, or click Download All (.ZIP).', 'devnahian' ); ?></li>
 					</ol>
 				</div>
 
@@ -1256,22 +1366,26 @@ $schema_data = array(
 		</div>
 	</section>
 
-	<!-- Visual Compare Modal -->
+	<!-- Interactive Split-Slider Visual Compare Modal -->
 	<div class="dnth-cmp-modal" id="dnth-cmp-modal" role="dialog" aria-modal="true" aria-labelledby="dnth-cmp-title">
 		<div class="dnth-cmp-dialog">
 			<div class="dnth-cmp-head">
 				<h3 id="dnth-cmp-title"><?php esc_html_e( 'Before vs. After Visual Comparison', 'devnahian' ); ?></h3>
 				<button type="button" class="dnth-cmp-close" id="dnth-cmp-close"><?php esc_html_e( 'Close', 'devnahian' ); ?></button>
 			</div>
-			<div class="dnth-cmp-grid">
-				<div class="dnth-cmp-pane">
+			<div class="dnth-cmp-stage" id="dnth-cmp-stage">
+				<img class="is-base" id="dnth-cmp-new-img" src="" alt="Compressed preview" />
+				<div class="dnth-cmp-overlay" id="dnth-cmp-overlay">
 					<img id="dnth-cmp-orig-img" src="" alt="Original preview" />
-					<div class="dnth-cmp-cap" id="dnth-cmp-orig-cap">Original</div>
 				</div>
-				<div class="dnth-cmp-pane">
-					<img id="dnth-cmp-new-img" src="" alt="Compressed preview" />
-					<div class="dnth-cmp-cap" id="dnth-cmp-new-cap">Compressed</div>
+				<div class="dnth-cmp-divider" id="dnth-cmp-divider">
+					<div class="dnth-cmp-handle">&#8596;</div>
 				</div>
+			</div>
+			<input type="range" id="dnth-cmp-range" class="dnth-cmp-range" min="0" max="100" value="50" aria-label="<?php esc_attr_e( 'Before and after split slider', 'devnahian' ); ?>" />
+			<div class="dnth-cmp-bar">
+				<span class="dnth-cmp-cap" id="dnth-cmp-orig-cap">Left: Original</span>
+				<span class="dnth-cmp-cap" id="dnth-cmp-new-cap">Right: Compressed</span>
 			</div>
 		</div>
 	</div>
@@ -1280,6 +1394,44 @@ $schema_data = array(
 
 	<script>
 		(function() {
+			var toolPostId = <?php echo (int) $current_page_id; ?>;
+			var usageEndpoint = <?php echo wp_json_encode( $usage_endpoint ); ?>;
+			var usageNumEl = document.getElementById('dnth-tool-usage-num');
+			var usageTracked = false;
+
+			// Sync latest usage count on page load to bypass full-page cache.
+			if (toolPostId && usageEndpoint && usageNumEl) {
+				fetch(usageEndpoint + '?post_id=' + encodeURIComponent(toolPostId), {
+					method: 'GET',
+					credentials: 'omit'
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number') {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
+			function recordToolUsage() {
+				if (usageTracked || !toolPostId || !usageEndpoint) return;
+				usageTracked = true;
+				fetch(usageEndpoint, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ post_id: toolPostId }),
+					keepalive: true
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number' && usageNumEl) {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
 			var dropzone = document.getElementById('dnth-webp-dropzone');
 			var fileInput = document.getElementById('dnth-webp-input');
 			var browseBtn = document.getElementById('dnth-webp-browse-btn');
@@ -1307,11 +1459,16 @@ $schema_data = array(
 
 			var cmpModal = document.getElementById('dnth-cmp-modal');
 			var cmpClose = document.getElementById('dnth-cmp-close');
+			var cmpStage = document.getElementById('dnth-cmp-stage');
+			var cmpOverlay = document.getElementById('dnth-cmp-overlay');
+			var cmpDivider = document.getElementById('dnth-cmp-divider');
+			var cmpRange = document.getElementById('dnth-cmp-range');
 			var cmpOrigImg = document.getElementById('dnth-cmp-orig-img');
 			var cmpNewImg = document.getElementById('dnth-cmp-new-img');
 			var cmpOrigCap = document.getElementById('dnth-cmp-orig-cap');
 			var cmpNewCap = document.getElementById('dnth-cmp-new-cap');
 
+			var settingsKey = 'dnth_bulk_webp_settings_v1';
 			var MAX_BATCH_FILES = 100;
 			var isCompressing = false;
 			var items = [];
@@ -1320,13 +1477,76 @@ $schema_data = array(
 				detail.addEventListener('toggle', function() {
 					if (detail.open) {
 						faqDetails.forEach(function(other) {
-							if (other !== detail && other.open) {
-								other.open = false;
-							}
+							if (other !== detail && other.open) other.open = false;
 						});
 					}
 				});
 			});
+
+			function saveLocalSettings() {
+				try {
+					localStorage.setItem(settingsKey, JSON.stringify({
+						quality: qualityInput ? qualityInput.value : '82',
+						format: formatSelect ? formatSelect.value : 'image/webp',
+						suffix: suffixInput ? suffixInput.value : '',
+						maxWidth: maxWidthSelect ? maxWidthSelect.value : '0',
+						customWidth: customWidthInput ? customWidthInput.value : '1200'
+					}));
+				} catch (e) {}
+			}
+
+			function loadLocalSettings() {
+				try {
+					var raw = localStorage.getItem(settingsKey);
+					if (!raw) return;
+					var st = JSON.parse(raw);
+					if (!st || typeof st !== 'object') return;
+					if (qualityInput && typeof st.quality === 'string') {
+						qualityInput.value = st.quality;
+						if (qualityLabel) qualityLabel.textContent = st.quality + '%';
+						syncPresetButtons(st.quality);
+					}
+					if (formatSelect && typeof st.format === 'string') formatSelect.value = st.format;
+					if (suffixInput && typeof st.suffix === 'string') suffixInput.value = st.suffix;
+					if (maxWidthSelect && typeof st.maxWidth === 'string') {
+						maxWidthSelect.value = st.maxWidth;
+						if (customWidthWrap) customWidthWrap.style.display = (st.maxWidth === 'custom') ? 'flex' : 'none';
+					}
+					if (customWidthInput && typeof st.customWidth === 'string') customWidthInput.value = st.customWidth;
+				} catch (e) {}
+			}
+
+			function setSplitPos(pct) {
+				var p = Math.max(0, Math.min(100, Number(pct) || 50));
+				if (cmpOverlay) cmpOverlay.style.clipPath = 'inset(0 ' + (100 - p) + '% 0 0)';
+				if (cmpDivider) cmpDivider.style.left = p + '%';
+				if (cmpRange) cmpRange.value = String(p);
+			}
+
+			if (cmpRange) {
+				cmpRange.addEventListener('input', function() {
+					setSplitPos(cmpRange.value);
+				});
+			}
+
+			if (cmpStage) {
+				var moveSplit = function(clientX) {
+					var rect = cmpStage.getBoundingClientRect();
+					if (!rect.width) return;
+					var pct = ((clientX - rect.left) / rect.width) * 100;
+					setSplitPos(pct);
+				};
+				cmpStage.addEventListener('pointerdown', function(e) {
+					moveSplit(e.clientX);
+					var onMove = function(ev) { moveSplit(ev.clientX); };
+					var onUp = function() {
+						window.removeEventListener('pointermove', onMove);
+						window.removeEventListener('pointerup', onUp);
+					};
+					window.addEventListener('pointermove', onMove);
+					window.addEventListener('pointerup', onUp);
+				});
+			}
 
 			// Pure client-side ZIP builder (STORE method with CRC-32)
 			var crcTable = (function() {
@@ -1661,6 +1881,7 @@ $schema_data = array(
 			}
 
 			function recompressAlreadyConverted() {
+				saveLocalSettings();
 				var convertedIndices = [];
 				items.forEach(function(it, idx) {
 					if (it.outBlob) convertedIndices.push(idx);
@@ -1688,6 +1909,7 @@ $schema_data = array(
 				});
 				if (!pendingIndices.length) return;
 
+				recordToolUsage();
 				isCompressing = true;
 				if (compressBtn) compressBtn.disabled = true;
 				showStatus('Compressing ' + pendingIndices.length + ' image(s)...');
@@ -1760,6 +1982,8 @@ $schema_data = array(
 				});
 			}
 
+			loadLocalSettings();
+
 			document.addEventListener('paste', function(e) {
 				if (!e.clipboardData || !e.clipboardData.items) return;
 				var pastedFiles = [];
@@ -1800,8 +2024,9 @@ $schema_data = array(
 						if (target && target.outBlob) {
 							if (cmpOrigImg) cmpOrigImg.src = target.previewUrl;
 							if (cmpNewImg) cmpNewImg.src = target.blobUrl;
-							if (cmpOrigCap) cmpOrigCap.textContent = 'Original (' + formatBytes(target.file.size) + ' • ' + target.origWidth + '×' + target.origHeight + ')';
-							if (cmpNewCap) cmpNewCap.textContent = 'Compressed (' + formatBytes(target.outSize) + ' • ' + target.outWidth + '×' + target.outHeight + ')';
+							if (cmpOrigCap) cmpOrigCap.textContent = 'Left: Original (' + formatBytes(target.file.size) + ' • ' + target.origWidth + '×' + target.origHeight + ')';
+							if (cmpNewCap) cmpNewCap.textContent = 'Right: Compressed (' + formatBytes(target.outSize) + ' • ' + target.outWidth + '×' + target.outHeight + ')';
+							setSplitPos(50);
 							cmpModal.classList.add('is-open');
 						}
 						return;
@@ -1812,6 +2037,7 @@ $schema_data = array(
 						var cIdx = parseInt(copyBtn.getAttribute('data-idx'), 10);
 						var target = items[cIdx];
 						if (target && target.outBlob && navigator.clipboard && window.ClipboardItem) {
+							recordToolUsage();
 							var tempImg = new Image();
 							tempImg.onload = function() {
 								var c = document.createElement('canvas');
@@ -1933,6 +2159,7 @@ $schema_data = array(
 					var readyItems = items.filter(function(it) { return !!it.outBlob; });
 					if (!readyItems.length) return;
 
+					recordToolUsage();
 					showStatus('Building ZIP archive...');
 					Promise.all(readyItems.map(function(item) {
 						return item.outBlob.arrayBuffer().then(function(buf) {

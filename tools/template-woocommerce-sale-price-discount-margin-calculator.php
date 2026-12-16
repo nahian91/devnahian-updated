@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - WooCommerce Sale Price, Discount & Margin Calculator
- * Description: Client-side WooCommerce sale price, discount savings, net profit, and gross margin calculator with CSV export, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side WooCommerce sale price, discount savings, net profit, gross margin, markup, and break-even discount calculator with currency selector, discount presets, CSV export, live usage counter, and full SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_wcs_slug   = 'woo_sale_margin_calc';
-$dnth_wcs_option = 'dnth_tool_usage_' . $dnth_wcs_slug;
-$dnth_wcs_base   = 2740;
-
-if ( false === get_option( $dnth_wcs_option ) ) {
-	add_option( $dnth_wcs_option, $dnth_wcs_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_wcs_usage'] ) && '1' === $_POST['dnth_bump_wcs_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_wcs_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_wcs_option, $dnth_wcs_base );
-		if ( $current < $dnth_wcs_base ) {
-			$current = $dnth_wcs_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_wcs_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'WooCommerce Sale Price, Discount & Margin Calculator', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'WooCommerce Sale Price, Discount & Margin Calculator', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,29 +30,60 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$server_wcs_count = max( $dnth_wcs_base, (int) get_option( $dnth_wcs_option, $dnth_wcs_base ) );
-$wcs_usage_nonce  = wp_create_nonce( 'dnth_wcs_usage_nonce' );
+$usage_count      = function_exists( 'devnahian_get_tool_usage_count' )
+	? devnahian_get_tool_usage_count( $current_page_id )
+	: absint( get_post_meta( $current_page_id, '_dnth_tool_usage_count', true ) );
+$usage_endpoint   = esc_url_raw( rest_url( 'dnth/v1/tool-use' ) );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
 	'@graph'   => array(
 		array(
-			'@type'               => 'SoftwareApplication',
+			'@type'               => 'WebApplication',
 			'name'                => $display_title,
 			'url'                 => $page_permalink,
 			'applicationCategory' => 'BusinessApplication',
+			'browserRequirements' => 'Requires JavaScript. Works in all modern desktop and mobile browsers.',
 			'operatingSystem'     => 'Any (Web Browser)',
 			'isAccessibleForFree' => true,
+			'author'              => array(
+				'@type' => 'Person',
+				'name'  => 'Abdullah Nahian',
+				'url'   => home_url( '/' ),
+			),
 			'offers'              => array(
 				'@type'         => 'Offer',
 				'price'         => '0',
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'Calculates WooCommerce sale price and customer discount savings',
-				'Computes unit and batch profit and gross margin after product cost and fees',
-				'One-click summary copy and CSV export',
+				'Calculates WooCommerce sale price, discount savings, and break-even discount limit',
+				'Computes unit and batch profit, gross margin, and markup after product cost and payment fees',
+				'Supports currency selection, discount presets, one-click summary copy, and CSV export',
 				'Zero server upload browser-only store pricing calculator',
+			),
+		),
+		array(
+			'@type'           => 'BreadcrumbList',
+			'itemListElement' => array(
+				array(
+					'@type'    => 'ListItem',
+					'position' => 1,
+					'name'     => 'Home',
+					'item'     => home_url( '/' ),
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 2,
+					'name'     => 'Free Tools',
+					'item'     => $tools_hub_url,
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 3,
+					'name'     => $display_title,
+					'item'     => $page_permalink,
+				),
 			),
 		),
 		array(
@@ -109,7 +118,7 @@ $schema_data = array(
 					'name'           => 'Are my product prices or cost figures saved on this server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. All pricing math runs locally in your browser.',
+						'text'  => 'No. All pricing math runs locally in your browser with zero server upload.',
 					),
 				),
 				array(
@@ -129,31 +138,32 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-wcs-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(14, 165, 233, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(16, 185, 129, 0.07), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
 		}
+		@media (max-width: 640px) { .dnth-wcs-wrap { padding: 20px 0 68px; } }
 		.dnth-wcs-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
-		@media (max-width: 640px) {
-			.dnth-wcs-card {
-				padding: 18px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-wcs-card { padding: 16px; border-radius: 20px; } }
 		.dnth-wcs-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-wcs-pills {
 			display: flex;
@@ -165,31 +175,65 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #f0f9ff;
 			border: 1px solid #bae6fd;
 			color: #0369a1;
+			line-height: 1.2;
 		}
-		.dnth-wcs-pill.is-green {
-			background: #ecfdf5;
-			border-color: #a7f3d0;
-			color: #047857;
+		.dnth-wcs-pill.is-green { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+		.dnth-wcs-pill.is-usage {
+			background: #0f172a;
+			border-color: #1e293b;
+			color: #38bdf8;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
-		.dnth-wcs-dot {
-			width: 8px;
-			height: 8px;
+		.dnth-wcs-usage-dot {
+			width: 7px;
+			height: 7px;
 			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+			background: #38bdf8;
+			display: inline-block;
 		}
-		.dnth-wcs-note {
-			font-size: 12.5px;
-			font-weight: 600;
+		.dnth-wcs-note { font-size: 12.5px; font-weight: 600; color: #64748b; }
+
+		/* Presets Strip */
+		.dnth-wcs-presets {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+			border: 1px solid #e2e8f0;
+			border-radius: 16px;
+			padding: 12px 15px;
+			margin-bottom: 20px;
+		}
+		.dnth-wcs-preset-group { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+		.dnth-wcs-plabel {
+			font-size: 11.5px;
+			font-weight: 800;
+			text-transform: uppercase;
+			letter-spacing: 0.04em;
 			color: #64748b;
 		}
+		.dnth-wcs-pchip {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			padding: 6px 12px;
+			min-height: 34px;
+			border-radius: 999px;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+		}
+		.dnth-wcs-pchip:hover { border-color: #0284c7; color: #0369a1; background: #f0f9ff; }
 
 		/* Grid */
 		.dnth-wcs-grid {
@@ -198,66 +242,57 @@ $schema_data = array(
 			gap: 24px;
 			align-items: start;
 		}
-		@media (max-width: 960px) {
-			.dnth-wcs-grid {
-				grid-template-columns: 1fr;
-			}
-		}
+		@media (max-width: 960px) { .dnth-wcs-grid { grid-template-columns: 1fr; gap: 18px; } }
 		.dnth-wcs-panel {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 20px;
+			border-radius: 20px;
+			padding: 22px;
 			display: flex;
 			flex-direction: column;
-			gap: 14px;
+			gap: 13px;
+			min-width: 0;
 		}
-		.dnth-wcs-panel h2 {
-			margin: 0;
-			font-size: 1.06rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-wcs-row-2 {
-			display: grid;
-			grid-template-columns: 1fr 1fr;
-			gap: 12px;
-		}
-		@media (max-width: 560px) {
-			.dnth-wcs-row-2 {
-				grid-template-columns: 1fr;
-			}
-		}
+		@media (max-width: 640px) { .dnth-wcs-panel { padding: 15px; border-radius: 16px; gap: 12px; } }
+		.dnth-wcs-panel h2 { margin: 0; font-size: 1.08rem; font-weight: 800; color: #0f172a; }
+
+		.dnth-wcs-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+		@media (max-width: 560px) { .dnth-wcs-row-2 { grid-template-columns: 1fr; } }
+
 		.dnth-wcs-field {
 			display: flex;
 			flex-direction: column;
-			gap: 6px;
+			gap: 5px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 12px 14px;
+			border-radius: 14px;
+			padding: 11px 13px;
+			min-width: 0;
 		}
-		.dnth-wcs-field label {
-			font-size: 12.5px;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-wcs-input {
+		.dnth-wcs-field label { font-size: 12px; font-weight: 800; color: #0f172a; }
+		.dnth-wcs-input,
+		.dnth-wcs-select {
 			width: 100%;
-			height: 36px;
-			padding: 0 10px;
-			border-radius: 9px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			height: 38px;
+			padding: 0 11px;
+			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
 			color: #0f172a;
 			font-size: 13px;
 			font-weight: 700;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
-		.dnth-wcs-input:focus {
+		.dnth-wcs-input:focus, .dnth-wcs-select:focus {
 			outline: none;
 			background: #ffffff;
 			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 		}
+
 		.dnth-wcs-out-head {
 			display: flex;
 			align-items: center;
@@ -265,13 +300,11 @@ $schema_data = array(
 			gap: 10px;
 			flex-wrap: wrap;
 		}
-		.dnth-wcs-btns {
-			display: inline-flex;
-			gap: 8px;
-			flex-wrap: wrap;
-		}
+		.dnth-wcs-btns { display: inline-flex; gap: 7px; flex-wrap: wrap; }
+		@media (max-width: 480px) { .dnth-wcs-btns { width: 100%; } }
 		.dnth-wcs-btn {
-			padding: 8px 14px;
+			padding: 8px 13px;
+			min-height: 38px;
 			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
@@ -279,32 +312,26 @@ $schema_data = array(
 			font-size: 12px;
 			font-weight: 700;
 			cursor: pointer;
+			transition: all 0.15s ease;
 		}
-		.dnth-wcs-btn:hover {
-			border-color: #0284c7;
-			color: #0284c7;
-		}
+		@media (max-width: 480px) { .dnth-wcs-btn { flex: 1 1 auto; text-align: center; } }
+		.dnth-wcs-btn:hover { border-color: #0284c7; color: #0369a1; background: #f0f9ff; }
 		.dnth-wcs-btn.is-dark {
-			background: #0f172a;
-			border-color: #0f172a;
-			color: #ffffff;
-		}
-		.dnth-wcs-btn.is-dark:hover {
-			background: #0284c7;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			border-color: #0284c7;
+			color: #ffffff;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
 		}
-		.dnth-wcs-btn.is-copied {
-			background: #15803d;
-			border-color: #15803d;
-		}
+		.dnth-wcs-btn.is-dark:hover { background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%); border-color: #0f172a; color: #ffffff; }
+		.dnth-wcs-btn.is-copied { background: #15803d; border-color: #15803d; color: #ffffff; }
+
 		.dnth-wcs-rows {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
-			padding: 14px 16px;
+			border-radius: 15px;
+			padding: 10px 16px;
 			display: flex;
 			flex-direction: column;
-			gap: 8px;
 		}
 		.dnth-wcs-rrow {
 			display: flex;
@@ -312,74 +339,42 @@ $schema_data = array(
 			justify-content: space-between;
 			gap: 10px;
 			font-size: 13px;
-			padding: 6px 0;
+			padding: 9px 0;
 			border-bottom: 1px solid #f1f5f9;
 		}
-		.dnth-wcs-rrow:last-child {
-			border-bottom: none;
-		}
-		.dnth-wcs-rrow span {
-			color: #475569;
-			font-weight: 600;
-		}
+		.dnth-wcs-rrow:last-child { border-bottom: none; }
+		.dnth-wcs-rrow span { color: #475569; font-weight: 600; }
 		.dnth-wcs-rrow strong {
 			color: #0f172a;
 			font-weight: 800;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			text-align: right;
 		}
+		.dnth-wcs-rrow strong.is-loss { color: #b91c1c; }
+		.dnth-wcs-rrow strong.is-gain { color: #047857; }
 
 		/* SEO & FAQ */
-		.dnth-wcs-seo {
-			margin-top: 36px;
-			display: flex;
-			flex-direction: column;
-			gap: 24px;
-		}
-		.dnth-wcs-seo-grid {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
-		}
+		.dnth-wcs-seo { margin-top: 32px; display: flex; flex-direction: column; gap: 22px; }
+		.dnth-wcs-seo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
 		.dnth-wcs-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
 		}
-		.dnth-wcs-seo-card h2 {
-			margin: 0 0 12px;
-			font-size: 1.22rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-wcs-seo-card p,
-		.dnth-wcs-seo-card li {
-			font-size: 0.95rem;
-			line-height: 1.7;
-			color: #475569;
-		}
-		.dnth-wcs-seo-card p {
-			margin: 0 0 12px;
-		}
-		.dnth-wcs-seo-card ol,
-		.dnth-wcs-seo-card ul {
-			margin: 0;
-			padding-left: 20px;
-		}
-		.dnth-wcs-seo-card li + li {
-			margin-top: 8px;
-		}
+		@media (max-width: 640px) { .dnth-wcs-seo-card { padding: 18px; border-radius: 16px; } }
+		.dnth-wcs-seo-card h2 { margin: 0 0 12px; font-size: 1.2rem; font-weight: 800; color: #0f172a; }
+		.dnth-wcs-seo-card p, .dnth-wcs-seo-card li { font-size: 0.95rem; line-height: 1.7; color: #475569; }
+		.dnth-wcs-seo-card p { margin: 0 0 12px; }
+		.dnth-wcs-seo-card ol, .dnth-wcs-seo-card ul { margin: 0; padding-left: 20px; }
+		.dnth-wcs-seo-card li + li { margin-top: 8px; }
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
-		.dnth-wsfaq-list {
-			display: flex;
-			flex-direction: column;
-			gap: 12px;
-		}
+		/* Single-Open 5-Item Accordion FAQ */
+		.dnth-wsfaq-list { display: flex; flex-direction: column; gap: 12px; }
 		.dnth-wsfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -387,33 +382,29 @@ $schema_data = array(
 		.dnth-wsfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-wsfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
 		}
-		.dnth-wsfaq-item summary::-webkit-details-marker {
-			display: none;
-		}
-		.dnth-wsfaq-q-left {
-			display: flex;
-			align-items: center;
-			gap: 11px;
-		}
+		@media (max-width: 600px) { .dnth-wsfaq-item summary { font-size: 13.8px; padding: 14px; } }
+		.dnth-wsfaq-item summary::-webkit-details-marker { display: none; }
+		.dnth-wsfaq-q-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
 		.dnth-wsfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #f0f9ff;
 			color: #0369a1;
 			display: inline-flex;
@@ -421,14 +412,11 @@ $schema_data = array(
 			justify-content: center;
 			flex-shrink: 0;
 		}
-		.dnth-wsfaq-item[open] .dnth-wsfaq-q-icon {
-			background: #0284c7;
-			color: #ffffff;
-		}
+		.dnth-wsfaq-item[open] .dnth-wsfaq-q-icon { background: #0284c7; color: #ffffff; }
 		.dnth-wsfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -444,24 +432,13 @@ $schema_data = array(
 			border-color: #0f172a;
 			color: #ffffff;
 		}
-		.dnth-wsfaq-answer {
-			padding: 0 18px 16px 59px;
-		}
-		@media (max-width: 600px) {
-			.dnth-wsfaq-answer {
-				padding: 0 16px 16px 18px;
-			}
-		}
-		.dnth-wsfaq-answer p {
-			margin: 0;
-			font-size: 13.8px;
-			line-height: 1.68;
-			color: #475569;
-		}
+		.dnth-wsfaq-answer { padding: 0 18px 16px 61px; }
+		@media (max-width: 600px) { .dnth-wsfaq-answer { padding: 0 15px 15px 15px; } }
+		.dnth-wsfaq-answer p { margin: 0; font-size: 13.8px; line-height: 1.68; color: #475569; }
 		.dnth-wsfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -470,17 +447,15 @@ $schema_data = array(
 			gap: 14px;
 			flex-wrap: wrap;
 		}
-		.dnth-wsfaq-cta-text {
-			font-size: 13.5px;
-			font-weight: 700;
-			color: #0f172a;
-		}
+		.dnth-wsfaq-cta-text { font-size: 13.5px; font-weight: 700; color: #0f172a; }
 		.dnth-wsfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -488,11 +463,7 @@ $schema_data = array(
 			text-decoration: none;
 			transition: background 0.16s ease, transform 0.16s ease;
 		}
-		.dnth-wsfaq-cta-btn:hover {
-			background: #0369a1;
-			color: #ffffff;
-			transform: translateY(-1px);
-		}
+		.dnth-wsfaq-cta-btn:hover { background: #0369a1; color: #ffffff; transform: translateY(-1px); }
 	</style>
 
 	<!-- Theme-Matched Hero & Breadcrumb -->
@@ -509,7 +480,7 @@ $schema_data = array(
 				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
 			</nav>
 			<h1><?php echo esc_html( $display_title ); ?></h1>
-			<p><?php esc_html_e( 'Calculate sale prices, discount amounts, net profit, and gross margin for store items locally in your browser.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Calculate sale prices, discount amounts, net profit, gross margin, markup, and break-even discount limits locally in your browser.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
@@ -518,14 +489,29 @@ $schema_data = array(
 			<div class="dnth-wcs-card">
 				<div class="dnth-wcs-topbar">
 					<div class="dnth-wcs-pills">
-						<span class="dnth-wcs-pill"><?php esc_html_e( 'Store Pricing & Margin', 'devnahian' ); ?></span>
-						<span class="dnth-wcs-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-wcs-pill is-green" title="<?php esc_attr_e( 'Total pricing calculations exported', 'devnahian' ); ?>">
-							<span class="dnth-wcs-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-wcs-usage-num"><?php echo esc_html( number_format_i18n( $server_wcs_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
+						<span class="dnth-wcs-pill"><?php esc_html_e( 'Store Pricing & Margin Pro', 'devnahian' ); ?></span>
+						<span class="dnth-wcs-pill is-green"><?php esc_html_e( 'Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-wcs-pill is-usage" title="<?php esc_attr_e( 'Live verified usage counter', 'devnahian' ); ?>">
+							<span class="dnth-wcs-usage-dot" aria-hidden="true"></span>
+							<span>
+								<?php esc_html_e( 'Used', 'devnahian' ); ?>
+								<strong id="dnth-tool-usage-num"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?></strong>
+								<?php esc_html_e( 'times', 'devnahian' ); ?>
+							</span>
 						</span>
 					</div>
-					<span class="dnth-wcs-note"><?php esc_html_e( 'Includes unit & quantity profit breakdown', 'devnahian' ); ?></span>
+					<span class="dnth-wcs-note"><?php esc_html_e( 'Includes unit & batch profit, markup & break-even discount', 'devnahian' ); ?></span>
+				</div>
+
+				<!-- Discount Presets Strip -->
+				<div class="dnth-wcs-presets">
+					<div class="dnth-wcs-preset-group" role="group" aria-label="<?php esc_attr_e( 'Discount presets', 'devnahian' ); ?>">
+						<span class="dnth-wcs-plabel"><?php esc_html_e( 'Discount:', 'devnahian' ); ?></span>
+						<button type="button" class="dnth-wcs-pchip" data-disc="10">10% Off</button>
+						<button type="button" class="dnth-wcs-pchip" data-disc="20">20% Off</button>
+						<button type="button" class="dnth-wcs-pchip" data-disc="30">30% Off</button>
+						<button type="button" class="dnth-wcs-pchip" data-disc="50">50% Off</button>
+					</div>
 				</div>
 
 				<!-- Workspace -->
@@ -555,9 +541,20 @@ $schema_data = array(
 							</div>
 						</div>
 
-						<div class="dnth-wcs-field">
-							<label for="dnth-s-qty"><?php esc_html_e( 'Estimated Quantity', 'devnahian' ); ?></label>
-							<input type="number" id="dnth-s-qty" class="dnth-wcs-input" min="1" value="10" />
+						<div class="dnth-wcs-row-2">
+							<div class="dnth-wcs-field">
+								<label for="dnth-s-qty"><?php esc_html_e( 'Estimated Quantity', 'devnahian' ); ?></label>
+								<input type="number" id="dnth-s-qty" class="dnth-wcs-input" min="1" value="10" />
+							</div>
+							<div class="dnth-wcs-field">
+								<label for="dnth-s-curr"><?php esc_html_e( 'Currency', 'devnahian' ); ?></label>
+								<select id="dnth-s-curr" class="dnth-wcs-select">
+									<option value="$" selected>$ (USD)</option>
+									<option value="৳">৳ (BDT)</option>
+									<option value="€">€ (EUR)</option>
+									<option value="£">£ (GBP)</option>
+								</select>
+							</div>
 						</div>
 					</div>
 
@@ -583,15 +580,19 @@ $schema_data = array(
 							</div>
 							<div class="dnth-wcs-rrow">
 								<span><?php esc_html_e( 'Net Profit per Unit', 'devnahian' ); ?></span>
-								<strong id="dnth-s-unit-profit">$27.14</strong>
+								<strong id="dnth-s-unit-profit" class="is-gain">$27.14</strong>
 							</div>
 							<div class="dnth-wcs-rrow">
-								<span><?php esc_html_e( 'Gross Margin', 'devnahian' ); ?></span>
-								<strong id="dnth-s-margin">42.4%</strong>
+								<span><?php esc_html_e( 'Gross Margin / Markup', 'devnahian' ); ?></span>
+								<strong id="dnth-s-margin">42.4% / 77.6%</strong>
+							</div>
+							<div class="dnth-wcs-rrow">
+								<span><?php esc_html_e( 'Max Break-Even Discount', 'devnahian' ); ?></span>
+								<strong id="dnth-s-breakeven">54.9%</strong>
 							</div>
 							<div class="dnth-wcs-rrow">
 								<span><?php esc_html_e( 'Total Batch Net Profit', 'devnahian' ); ?></span>
-								<strong id="dnth-s-batch-profit">$271.44</strong>
+								<strong id="dnth-s-batch-profit" class="is-gain">$271.44</strong>
 							</div>
 						</div>
 					</div>
@@ -604,9 +605,9 @@ $schema_data = array(
 					<div class="dnth-wcs-seo-card">
 						<h2><?php esc_html_e( 'How to Check Sale Margins Before Running Promotions', 'devnahian' ); ?></h2>
 						<ol>
-							<li><strong><?php esc_html_e( 'Enter Regular Price & Discount:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Set your standard product price and proposed sale discount percentage.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Enter Regular Price & Discount:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Set your standard product price and proposed sale discount percentage or preset.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Add Product Cost, Fee & Quantity:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Include unit cost, transaction fee percentage, and expected order volume.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Review & Export Numbers:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Check net profit per unit, gross margin, and total batch profit, then copy or export CSV.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Review & Export Numbers:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Check net profit per unit, gross margin, markup, break-even discount, and total batch profit, then copy or export CSV.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
 
@@ -688,7 +689,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-wsfaq-answer">
-								<p><?php esc_html_e( 'No. All calculations happen locally inside your browser.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'No. All calculations happen locally inside your browser with zero server upload.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -708,7 +709,7 @@ $schema_data = array(
 								<p><?php esc_html_e( 'Yes. If you need custom WooCommerce tools, bulk pricing workflows, or store engineering, reach out via the contact page.', 'devnahian' ); ?></p>
 								<div class="dnth-wsfaq-cta-box">
 									<span class="dnth-wsfaq-cta-text"><?php esc_html_e( 'Need custom WooCommerce tools or store engineering?', 'devnahian' ); ?></span>
-									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-wsfaq-cta-btn">
 										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
 										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
 									</a>
@@ -725,47 +726,65 @@ $schema_data = array(
 
 	<script>
 		(function() {
+			var toolPostId = <?php echo (int) $current_page_id; ?>;
+			var usageEndpoint = <?php echo wp_json_encode( $usage_endpoint ); ?>;
+			var usageNumEl = document.getElementById('dnth-tool-usage-num');
+			var usageTracked = false;
+
+			// Sync latest usage count on page load to bypass full-page cache.
+			if (toolPostId && usageEndpoint && usageNumEl) {
+				fetch(usageEndpoint + '?post_id=' + encodeURIComponent(toolPostId), {
+					method: 'GET',
+					credentials: 'omit'
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number') {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
+			function recordToolUsage() {
+				if (usageTracked || !toolPostId || !usageEndpoint) return;
+				usageTracked = true;
+				fetch(usageEndpoint, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ post_id: toolPostId }),
+					keepalive: true
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number' && usageNumEl) {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
+			var discChips = document.querySelectorAll('.dnth-wcs-pchip');
 			var regEl = document.getElementById('dnth-s-reg');
 			var discEl = document.getElementById('dnth-s-disc');
 			var costEl = document.getElementById('dnth-s-cost');
 			var feeEl = document.getElementById('dnth-s-fee');
 			var qtyEl = document.getElementById('dnth-s-qty');
+			var currEl = document.getElementById('dnth-s-curr');
 
 			var salePriceEl = document.getElementById('dnth-s-sale-price');
 			var discAmtEl = document.getElementById('dnth-s-disc-amt');
 			var unitProfitEl = document.getElementById('dnth-s-unit-profit');
 			var marginEl = document.getElementById('dnth-s-margin');
+			var breakevenEl = document.getElementById('dnth-s-breakeven');
 			var batchProfitEl = document.getElementById('dnth-s-batch-profit');
 
 			var copyBtn = document.getElementById('dnth-s-copy-btn');
 			var copyLabel = document.getElementById('dnth-s-copy-label');
 			var dlBtn = document.getElementById('dnth-s-dl-btn');
-			var usageNumEl = document.getElementById('dnth-wcs-usage-num');
 			var faqDetails = document.querySelectorAll('#dnth-wcs-faq details.dnth-wsfaq-item');
 
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $wcs_usage_nonce ); ?>;
 			var latestData = null;
-
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_wcs_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
-					}
-				}).catch(function() {});
-			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -777,11 +796,20 @@ $schema_data = array(
 				});
 			});
 
-			function fmtMoney(n) {
-				return '$' + Number(n || 0).toFixed(2);
+			function getSym() {
+				return (currEl && currEl.value) ? currEl.value : '$';
 			}
 
-			function calcSaleMargin() {
+			function fmtMoney(n, sym) {
+				var v = Number(n || 0);
+				var neg = v < 0;
+				return (neg ? '-' : '') + sym + Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+			}
+
+			function calcSaleMargin(isUserInteraction) {
+				if (isUserInteraction) recordToolUsage();
+
+				var sym = getSym();
 				var reg = Math.max(0, parseFloat(regEl ? regEl.value : 0) || 0);
 				var disc = Math.max(0, Math.min(99, parseFloat(discEl ? discEl.value : 0) || 0));
 				var cost = Math.max(0, parseFloat(costEl ? costEl.value : 0) || 0);
@@ -793,15 +821,31 @@ $schema_data = array(
 				var feeCost = salePrice * (fee / 100);
 				var unitProfit = salePrice - cost - feeCost;
 				var marginPct = salePrice > 0 ? (unitProfit / salePrice) * 100 : 0;
+				var markupPct = cost > 0 ? (unitProfit / cost) * 100 : 0;
 				var batchProfit = unitProfit * qty;
 
-				if (salePriceEl) salePriceEl.textContent = fmtMoney(salePrice);
-				if (discAmtEl) discAmtEl.textContent = fmtMoney(discAmt);
-				if (unitProfitEl) unitProfitEl.textContent = fmtMoney(unitProfit);
-				if (marginEl) marginEl.textContent = marginPct.toFixed(1) + '%';
-				if (batchProfitEl) batchProfitEl.textContent = fmtMoney(batchProfit);
+				// Break-even sale price: P_be * (1 - fee/100) = cost
+				var netFactor = 1 - (fee / 100);
+				var breakEvenSale = (netFactor > 0) ? (cost / netFactor) : cost;
+				var maxDiscountPct = (reg > 0) ? Math.max(0, (1 - (breakEvenSale / reg)) * 100) : 0;
+
+				if (salePriceEl) salePriceEl.textContent = fmtMoney(salePrice, sym);
+				if (discAmtEl) discAmtEl.textContent = fmtMoney(discAmt, sym);
+				if (unitProfitEl) {
+					unitProfitEl.textContent = fmtMoney(unitProfit, sym);
+					unitProfitEl.classList.toggle('is-loss', unitProfit < 0);
+					unitProfitEl.classList.toggle('is-gain', unitProfit >= 0);
+				}
+				if (marginEl) marginEl.textContent = marginPct.toFixed(1) + '% / ' + markupPct.toFixed(1) + '%';
+				if (breakevenEl) breakevenEl.textContent = maxDiscountPct.toFixed(1) + '%';
+				if (batchProfitEl) {
+					batchProfitEl.textContent = fmtMoney(batchProfit, sym);
+					batchProfitEl.classList.toggle('is-loss', batchProfit < 0);
+					batchProfitEl.classList.toggle('is-gain', batchProfit >= 0);
+				}
 
 				latestData = {
+					currency: sym,
 					regular_price: reg.toFixed(2),
 					discount_pct: disc.toFixed(1),
 					sale_price: salePrice.toFixed(2),
@@ -811,24 +855,40 @@ $schema_data = array(
 					quantity: qty,
 					unit_profit: unitProfit.toFixed(2),
 					gross_margin_pct: marginPct.toFixed(1),
+					markup_pct: markupPct.toFixed(1),
+					max_breakeven_discount_pct: maxDiscountPct.toFixed(1),
 					batch_profit: batchProfit.toFixed(2)
 				};
 			}
 
-			[regEl, discEl, costEl, feeEl, qtyEl].forEach(function(el) {
-				if (el) el.addEventListener('input', calcSaleMargin);
+			discChips.forEach(function(chip) {
+				chip.addEventListener('click', function() {
+					var dv = chip.getAttribute('data-disc') || '20';
+					if (discEl) discEl.value = dv;
+					calcSaleMargin(true);
+				});
 			});
+
+			[regEl, discEl, costEl, feeEl, qtyEl].forEach(function(el) {
+				if (el) el.addEventListener('input', function() { calcSaleMargin(true); });
+			});
+
+			if (currEl) {
+				currEl.addEventListener('change', function() { calcSaleMargin(true); });
+			}
 
 			if (copyBtn) {
 				copyBtn.addEventListener('click', function() {
 					if (!latestData) return;
-					bumpUsage();
+					recordToolUsage();
+					var sym = latestData.currency;
 					var txt = [
-						'Sale Price per Unit: $' + latestData.sale_price,
-						'Discount per Unit: $' + latestData.discount_amount + ' (' + latestData.discount_pct + '%)',
-						'Net Profit per Unit: $' + latestData.unit_profit,
-						'Gross Margin: ' + latestData.gross_margin_pct + '%',
-						'Total Batch Net Profit (' + latestData.quantity + ' units): $' + latestData.batch_profit
+						'Sale Price per Unit: ' + sym + latestData.sale_price,
+						'Discount per Unit: ' + sym + latestData.discount_amount + ' (' + latestData.discount_pct + '%)',
+						'Net Profit per Unit: ' + sym + latestData.unit_profit,
+						'Gross Margin / Markup: ' + latestData.gross_margin_pct + '% / ' + latestData.markup_pct + '%',
+						'Max Break-Even Discount: ' + latestData.max_breakeven_discount_pct + '%',
+						'Total Batch Net Profit (' + latestData.quantity + ' units): ' + sym + latestData.batch_profit
 					].join('\n');
 					var done = function() {
 						copyBtn.classList.add('is-copied');
@@ -839,7 +899,15 @@ $schema_data = array(
 						}, 1500);
 					};
 					if (navigator.clipboard && navigator.clipboard.writeText) {
-						navigator.clipboard.writeText(txt).then(done).catch(function() { done(); });
+						navigator.clipboard.writeText(txt).then(done).catch(function() {
+							var ta = document.createElement('textarea');
+							ta.value = txt;
+							document.body.appendChild(ta);
+							ta.select();
+							try { document.execCommand('copy'); } catch (e) {}
+							document.body.removeChild(ta);
+							done();
+						});
 					} else {
 						done();
 					}
@@ -849,10 +917,10 @@ $schema_data = array(
 			if (dlBtn) {
 				dlBtn.addEventListener('click', function() {
 					if (!latestData) return;
-					bumpUsage();
+					recordToolUsage();
 					var headers = Object.keys(latestData).join(',');
-					var vals = Object.keys(latestData).map(function(k) { return latestData[k]; }).join(',');
-					var blob = new Blob([headers + '\n' + vals], { type: 'text/csv;charset=utf-8' });
+					var vals = Object.keys(latestData).map(function(k) { return '"' + String(latestData[k]).replace(/"/g, '""') + '"'; }).join(',');
+					var blob = new Blob([headers + '\n' + vals + '\n'], { type: 'text/csv;charset=utf-8' });
 					var u = URL.createObjectURL(blob);
 					var a = document.createElement('a');
 					a.href = u;
@@ -864,7 +932,7 @@ $schema_data = array(
 				});
 			}
 
-			calcSaleMargin();
+			calcSaleMargin(false);
 		})();
 	</script>
 </main><!-- #main -->

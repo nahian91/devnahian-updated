@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - Strong Password & API Key Generator
- * Description: Client-side strong password, memorable passphrase, API key, and WordPress wp-config.php salts generator using Web Crypto API with entropy & crack-time meter, quick presets, batch output, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side strong password, memorable passphrase, API key, and WordPress wp-config.php salts generator using Web Crypto API with entropy & crack-time meter, quick presets, local preferences auto-save, batch output, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
@@ -30,17 +30,28 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
+$usage_count      = function_exists( 'devnahian_get_tool_usage_count' )
+	? devnahian_get_tool_usage_count( $current_page_id )
+	: absint( get_post_meta( $current_page_id, '_dnth_tool_usage_count', true ) );
+$usage_endpoint   = esc_url_raw( rest_url( 'dnth/v1/tool-use' ) );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
 	'@graph'   => array(
 		array(
-			'@type'               => 'SoftwareApplication',
+			'@type'               => 'WebApplication',
 			'name'                => $display_title,
 			'url'                 => $page_permalink,
+			'description'         => 'Free online Strong Password & API Key Generator. Generate cryptographically random passwords, passphrases, API keys, and WordPress wp-config.php salts locally in your browser using Web Crypto with entropy scoring, one-click copy, and .TXT export.',
 			'applicationCategory' => 'SecurityApplication',
+			'browserRequirements' => 'Requires JavaScript and Web Crypto API. Works in all modern desktop and mobile browsers.',
 			'operatingSystem'     => 'Any (Web Browser)',
 			'isAccessibleForFree' => true,
+			'author'              => array(
+				'@type' => 'Person',
+				'name'  => 'Abdullah Nahian',
+				'url'   => home_url( '/' ),
+			),
 			'offers'              => array(
 				'@type'         => 'Offer',
 				'price'         => '0',
@@ -50,7 +61,30 @@ $schema_data = array(
 				'Cryptographically random password, passphrase, and API key generator',
 				'WordPress wp-config.php security salts generator',
 				'Customizable length, character pools, and prefix formats',
-				'Entropy and crack-time estimation with one-click copy or export with zero server upload',
+				'Entropy and crack-time estimation with one-click copy or .TXT export with zero server upload',
+			),
+		),
+		array(
+			'@type'           => 'BreadcrumbList',
+			'itemListElement' => array(
+				array(
+					'@type'    => 'ListItem',
+					'position' => 1,
+					'name'     => 'Home',
+					'item'     => home_url( '/' ),
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 2,
+					'name'     => 'Free Tools',
+					'item'     => $tools_hub_url,
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 3,
+					'name'     => $display_title,
+					'item'     => $page_permalink,
+				),
 			),
 		),
 		array(
@@ -113,11 +147,7 @@ $schema_data = array(
 			color: #0f172a;
 			overflow-x: clip;
 		}
-		@media (max-width: 640px) {
-			.dnth-pk-wrap {
-				padding: 20px 0 68px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-pk-wrap { padding: 20px 0 68px; } }
 		.dnth-pk-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -125,12 +155,7 @@ $schema_data = array(
 			padding: 32px;
 			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
-		@media (max-width: 640px) {
-			.dnth-pk-card {
-				padding: 16px;
-				border-radius: 20px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-pk-card { padding: 16px; border-radius: 20px; } }
 		.dnth-pk-topbar {
 			display: flex;
 			align-items: center;
@@ -165,11 +190,20 @@ $schema_data = array(
 			border-color: #a7f3d0;
 			color: #047857;
 		}
-		.dnth-pk-note {
-			font-size: 12.5px;
-			font-weight: 600;
-			color: #64748b;
+		.dnth-pk-pill.is-usage {
+			background: #0f172a;
+			border-color: #1e293b;
+			color: #38bdf8;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
+		.dnth-pk-usage-dot {
+			width: 7px;
+			height: 7px;
+			border-radius: 999px;
+			background: #38bdf8;
+			display: inline-block;
+		}
+		.dnth-pk-note { font-size: 12.5px; font-weight: 600; color: #64748b; }
 
 		/* Mode & Quick Action Bar */
 		.dnth-pk-bar {
@@ -184,23 +218,14 @@ $schema_data = array(
 			padding: 14px 16px;
 			margin-bottom: 22px;
 		}
-		@media (max-width: 640px) {
-			.dnth-pk-bar {
-				padding: 12px;
-				border-radius: 14px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-pk-bar { padding: 12px; border-radius: 14px; } }
 		.dnth-pk-modes {
 			display: flex;
 			gap: 8px;
 			flex-wrap: wrap;
 			width: 100%;
 		}
-		@media (min-width: 720px) {
-			.dnth-pk-modes {
-				width: auto;
-			}
-		}
+		@media (min-width: 720px) { .dnth-pk-modes { width: auto; } }
 		.dnth-pk-mode-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
@@ -248,14 +273,8 @@ $schema_data = array(
 			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
 			transition: all 0.15s ease;
 		}
-		@media (max-width: 640px) {
-			.dnth-pk-regen-btn {
-				width: 100%;
-			}
-		}
-		.dnth-pk-regen-btn:hover {
-			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
-		}
+		@media (max-width: 640px) { .dnth-pk-regen-btn { width: 100%; } }
+		.dnth-pk-regen-btn:hover { background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%); }
 
 		/* Main Workspace */
 		.dnth-pk-grid {
@@ -264,12 +283,7 @@ $schema_data = array(
 			gap: 24px;
 			align-items: start;
 		}
-		@media (max-width: 960px) {
-			.dnth-pk-grid {
-				grid-template-columns: 1fr;
-				gap: 18px;
-			}
-		}
+		@media (max-width: 960px) { .dnth-pk-grid { grid-template-columns: 1fr; gap: 18px; } }
 
 		.dnth-pk-controls {
 			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
@@ -281,12 +295,7 @@ $schema_data = array(
 			gap: 14px;
 			min-width: 0;
 		}
-		@media (max-width: 640px) {
-			.dnth-pk-controls {
-				padding: 15px;
-				border-radius: 16px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-pk-controls { padding: 15px; border-radius: 16px; } }
 		.dnth-pk-slider-row {
 			display: flex;
 			flex-direction: column;
@@ -321,11 +330,7 @@ $schema_data = array(
 			cursor: pointer;
 			min-height: 26px;
 		}
-		.dnth-pk-len-presets {
-			display: flex;
-			gap: 6px;
-			flex-wrap: wrap;
-		}
+		.dnth-pk-len-presets { display: flex; gap: 6px; flex-wrap: wrap; }
 		.dnth-pk-lpreset {
 			appearance: none;
 			border: 1px solid #cbd5e1;
@@ -339,11 +344,7 @@ $schema_data = array(
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 			cursor: pointer;
 		}
-		.dnth-pk-lpreset:hover {
-			border-color: #0284c7;
-			color: #0369a1;
-			background: #f0f9ff;
-		}
+		.dnth-pk-lpreset:hover { border-color: #0284c7; color: #0369a1; background: #f0f9ff; }
 		.dnth-pk-checks {
 			display: grid;
 			grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -353,11 +354,7 @@ $schema_data = array(
 			border-radius: 14px;
 			padding: 13px 14px;
 		}
-		@media (max-width: 520px) {
-			.dnth-pk-checks {
-				grid-template-columns: 1fr;
-			}
-		}
+		@media (max-width: 520px) { .dnth-pk-checks { grid-template-columns: 1fr; } }
 		.dnth-pk-check {
 			display: flex;
 			align-items: center;
@@ -374,17 +371,8 @@ $schema_data = array(
 			flex-shrink: 0;
 			cursor: pointer;
 		}
-		.dnth-pk-field {
-			display: flex;
-			flex-direction: column;
-			gap: 6px;
-			min-width: 0;
-		}
-		.dnth-pk-field label {
-			font-size: 12.5px;
-			font-weight: 800;
-			color: #0f172a;
-		}
+		.dnth-pk-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+		.dnth-pk-field label { font-size: 12.5px; font-weight: 800; color: #0f172a; }
 		.dnth-pk-input,
 		.dnth-pk-select {
 			width: 100%;
@@ -400,22 +388,13 @@ $schema_data = array(
 			font-size: 13px;
 			font-weight: 600;
 		}
-		.dnth-pk-input:focus,
-		.dnth-pk-select:focus {
+		.dnth-pk-input:focus, .dnth-pk-select:focus {
 			outline: none;
 			border-color: #0284c7;
 			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 		}
-		.dnth-pk-row-2 {
-			display: grid;
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: 12px;
-		}
-		@media (max-width: 520px) {
-			.dnth-pk-row-2 {
-				grid-template-columns: 1fr;
-			}
-		}
+		.dnth-pk-row-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+		@media (max-width: 520px) { .dnth-pk-row-2 { grid-template-columns: 1fr; } }
 
 		/* Results Panel */
 		.dnth-pk-results {
@@ -428,12 +407,7 @@ $schema_data = array(
 			gap: 14px;
 			min-width: 0;
 		}
-		@media (max-width: 640px) {
-			.dnth-pk-results {
-				padding: 15px;
-				border-radius: 16px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-pk-results { padding: 15px; border-radius: 16px; } }
 		.dnth-pk-strength-box {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -471,27 +445,12 @@ $schema_data = array(
 			gap: 10px;
 			flex-wrap: wrap;
 		}
-		.dnth-pk-out-head h2 {
-			margin: 0;
-			font-size: 1.06rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-pk-out-btns {
-			display: flex;
-			align-items: center;
-			gap: 8px;
-			flex-wrap: wrap;
-		}
+		.dnth-pk-out-head h2 { margin: 0; font-size: 1.06rem; font-weight: 800; color: #0f172a; }
+		.dnth-pk-out-btns { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 		@media (max-width: 480px) {
-			.dnth-pk-out-btns {
-				width: 100%;
-			}
+			.dnth-pk-out-btns { width: 100%; }
 			.dnth-pk-copy-all,
-			.dnth-pk-dl-btn {
-				flex: 1 1 auto;
-				text-align: center;
-			}
+			.dnth-pk-dl-btn { flex: 1 1 auto; text-align: center; }
 		}
 		.dnth-pk-copy-all {
 			padding: 9px 15px;
@@ -506,12 +465,8 @@ $schema_data = array(
 			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
 			transition: all 0.15s ease;
 		}
-		.dnth-pk-copy-all:hover {
-			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
-		}
-		.dnth-pk-copy-all.is-copied {
-			background: #15803d;
-		}
+		.dnth-pk-copy-all:hover { background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%); }
+		.dnth-pk-copy-all.is-copied { background: #15803d; }
 		.dnth-pk-dl-btn {
 			padding: 8px 13px;
 			min-height: 40px;
@@ -523,16 +478,8 @@ $schema_data = array(
 			font-weight: 700;
 			cursor: pointer;
 		}
-		.dnth-pk-dl-btn:hover {
-			border-color: #0284c7;
-			color: #0369a1;
-			background: #f0f9ff;
-		}
-		.dnth-pk-list {
-			display: flex;
-			flex-direction: column;
-			gap: 9px;
-		}
+		.dnth-pk-dl-btn:hover { border-color: #0284c7; color: #0369a1; background: #f0f9ff; }
+		.dnth-pk-list { display: flex; flex-direction: column; gap: 9px; }
 		.dnth-pk-item {
 			display: flex;
 			align-items: center;
@@ -566,11 +513,7 @@ $schema_data = array(
 			cursor: pointer;
 			flex-shrink: 0;
 		}
-		.dnth-pk-item-copy:hover {
-			border-color: #38bdf8;
-			background: #0284c7;
-			color: #ffffff;
-		}
+		.dnth-pk-item-copy:hover { border-color: #38bdf8; background: #0284c7; color: #ffffff; }
 		.dnth-pk-salts-area {
 			display: none;
 			width: 100%;
@@ -590,17 +533,8 @@ $schema_data = array(
 		}
 
 		/* SEO Section Below Tool */
-		.dnth-pk-seo {
-			margin-top: 32px;
-			display: flex;
-			flex-direction: column;
-			gap: 22px;
-		}
-		.dnth-pk-seo-grid {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-			gap: 20px;
-		}
+		.dnth-pk-seo { margin-top: 32px; display: flex; flex-direction: column; gap: 22px; }
+		.dnth-pk-seo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
 		.dnth-pk-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -608,42 +542,15 @@ $schema_data = array(
 			padding: 24px 26px;
 			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
 		}
-		@media (max-width: 640px) {
-			.dnth-pk-seo-card {
-				padding: 18px;
-				border-radius: 16px;
-			}
-		}
-		.dnth-pk-seo-card h2 {
-			margin: 0 0 12px;
-			font-size: 1.2rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-pk-seo-card p,
-		.dnth-pk-seo-card li {
-			font-size: 0.95rem;
-			line-height: 1.7;
-			color: #475569;
-		}
-		.dnth-pk-seo-card p {
-			margin: 0 0 12px;
-		}
-		.dnth-pk-seo-card ol,
-		.dnth-pk-seo-card ul {
-			margin: 0;
-			padding-left: 20px;
-		}
-		.dnth-pk-seo-card li + li {
-			margin-top: 8px;
-		}
+		@media (max-width: 640px) { .dnth-pk-seo-card { padding: 18px; border-radius: 16px; } }
+		.dnth-pk-seo-card h2 { margin: 0 0 12px; font-size: 1.2rem; font-weight: 800; color: #0f172a; }
+		.dnth-pk-seo-card p, .dnth-pk-seo-card li { font-size: 0.95rem; line-height: 1.7; color: #475569; }
+		.dnth-pk-seo-card p { margin: 0 0 12px; }
+		.dnth-pk-seo-card ol, .dnth-pk-seo-card ul { margin: 0; padding-left: 20px; }
+		.dnth-pk-seo-card li + li { margin-top: 8px; }
 
 		/* Single-Open 5-Item Accordion FAQ */
-		.dnth-pkfaq-list {
-			display: flex;
-			flex-direction: column;
-			gap: 12px;
-		}
+		.dnth-pkfaq-list { display: flex; flex-direction: column; gap: 12px; }
 		.dnth-pkfaq-item {
 			border: 1px solid #e2e8f0;
 			border-radius: 15px;
@@ -670,21 +577,9 @@ $schema_data = array(
 			cursor: pointer;
 			user-select: none;
 		}
-		@media (max-width: 600px) {
-			.dnth-pkfaq-item summary {
-				font-size: 13.8px;
-				padding: 14px;
-			}
-		}
-		.dnth-pkfaq-item summary::-webkit-details-marker {
-			display: none;
-		}
-		.dnth-pkfaq-q-left {
-			display: flex;
-			align-items: center;
-			gap: 11px;
-			min-width: 0;
-		}
+		@media (max-width: 600px) { .dnth-pkfaq-item summary { font-size: 13.8px; padding: 14px; } }
+		.dnth-pkfaq-item summary::-webkit-details-marker { display: none; }
+		.dnth-pkfaq-q-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
 		.dnth-pkfaq-q-icon {
 			width: 32px;
 			height: 32px;
@@ -696,10 +591,7 @@ $schema_data = array(
 			justify-content: center;
 			flex-shrink: 0;
 		}
-		.dnth-pkfaq-item[open] .dnth-pkfaq-q-icon {
-			background: #0284c7;
-			color: #ffffff;
-		}
+		.dnth-pkfaq-item[open] .dnth-pkfaq-q-icon { background: #0284c7; color: #ffffff; }
 		.dnth-pkfaq-chevron {
 			width: 30px;
 			height: 30px;
@@ -719,20 +611,9 @@ $schema_data = array(
 			border-color: #0f172a;
 			color: #ffffff;
 		}
-		.dnth-pkfaq-answer {
-			padding: 0 18px 16px 61px;
-		}
-		@media (max-width: 600px) {
-			.dnth-pkfaq-answer {
-				padding: 0 15px 15px 15px;
-			}
-		}
-		.dnth-pkfaq-answer p {
-			margin: 0;
-			font-size: 13.8px;
-			line-height: 1.68;
-			color: #475569;
-		}
+		.dnth-pkfaq-answer { padding: 0 18px 16px 61px; }
+		@media (max-width: 600px) { .dnth-pkfaq-answer { padding: 0 15px 15px 15px; } }
+		.dnth-pkfaq-answer p { margin: 0; font-size: 13.8px; line-height: 1.68; color: #475569; }
 		.dnth-pkfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
@@ -745,11 +626,7 @@ $schema_data = array(
 			gap: 14px;
 			flex-wrap: wrap;
 		}
-		.dnth-pkfaq-cta-text {
-			font-size: 13.5px;
-			font-weight: 700;
-			color: #0f172a;
-		}
+		.dnth-pkfaq-cta-text { font-size: 13.5px; font-weight: 700; color: #0f172a; }
 		.dnth-pkfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
@@ -765,11 +642,7 @@ $schema_data = array(
 			text-decoration: none;
 			transition: background 0.16s ease, transform 0.16s ease;
 		}
-		.dnth-pkfaq-cta-btn:hover {
-			background: #0369a1;
-			color: #ffffff;
-			transform: translateY(-1px);
-		}
+		.dnth-pkfaq-cta-btn:hover { background: #0369a1; color: #ffffff; transform: translateY(-1px); }
 	</style>
 
 	<!-- Theme-Matched Hero & Breadcrumb -->
@@ -796,7 +669,15 @@ $schema_data = array(
 				<div class="dnth-pk-topbar">
 					<div class="dnth-pk-pills">
 						<span class="dnth-pk-pill"><?php esc_html_e( 'Web Crypto Generator Pro', 'devnahian' ); ?></span>
-						<span class="dnth-pk-pill is-blue"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-pk-pill is-blue"><?php esc_html_e( 'Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-pk-pill is-usage" title="<?php esc_attr_e( 'Live verified usage counter', 'devnahian' ); ?>">
+							<span class="dnth-pk-usage-dot" aria-hidden="true"></span>
+							<span>
+								<?php esc_html_e( 'Used', 'devnahian' ); ?>
+								<strong id="dnth-tool-usage-num"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?></strong>
+								<?php esc_html_e( 'times', 'devnahian' ); ?>
+							</span>
+						</span>
 					</div>
 					<span class="dnth-pk-note"><?php esc_html_e( 'Generated locally with crypto.getRandomValues()', 'devnahian' ); ?></span>
 				</div>
@@ -1066,6 +947,44 @@ $schema_data = array(
 
 	<script>
 		(function() {
+			var toolPostId = <?php echo (int) $current_page_id; ?>;
+			var usageEndpoint = <?php echo wp_json_encode( $usage_endpoint ); ?>;
+			var usageNumEl = document.getElementById('dnth-tool-usage-num');
+			var usageTracked = false;
+
+			// Sync latest usage count on page load to bypass full-page cache.
+			if (toolPostId && usageEndpoint && usageNumEl) {
+				fetch(usageEndpoint + '?post_id=' + encodeURIComponent(toolPostId), {
+					method: 'GET',
+					credentials: 'omit'
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number') {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
+			function recordToolUsage() {
+				if (usageTracked || !toolPostId || !usageEndpoint) return;
+				usageTracked = true;
+				fetch(usageEndpoint, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ post_id: toolPostId }),
+					keepalive: true
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number' && usageNumEl) {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
 			var modeBtns = document.querySelectorAll('.dnth-pk-mode-btn');
 			var regenBtn = document.getElementById('dnth-pk-regen-btn');
 			var lenWrap = document.getElementById('dnth-pk-len-wrap');
@@ -1102,13 +1021,13 @@ $schema_data = array(
 			var dlBtn = document.getElementById('dnth-pk-dl-btn');
 			var faqDetails = document.querySelectorAll('#dnth-pk-faq details.dnth-pkfaq-item');
 
+			var prefsKey = 'dnth_pass_key_prefs_v1';
+
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
 					if (detail.open) {
 						faqDetails.forEach(function(other) {
-							if (other !== detail && other.open) {
-								other.open = false;
-							}
+							if (other !== detail && other.open) other.open = false;
 						});
 					}
 				});
@@ -1128,6 +1047,92 @@ $schema_data = array(
 
 			var activeMode = 'password';
 			var generatedItems = [];
+
+			function savePrefs() {
+				try {
+					localStorage.setItem(prefsKey, JSON.stringify({
+						mode: activeMode,
+						length: lengthEl ? lengthEl.value : '20',
+						upper: !!(upperEl && upperEl.checked),
+						lower: !!(lowerEl && lowerEl.checked),
+						digits: !!(digitsEl && digitsEl.checked),
+						symbols: !!(symbolsEl && symbolsEl.checked),
+						sep: sepEl ? sepEl.value : '-',
+						phraseNum: !!(phraseNumEl && phraseNumEl.checked),
+						phraseCap: !!(phraseCapEl && phraseCapEl.checked),
+						prefix: prefixEl ? prefixEl.value : 'key_live_',
+						charset: charsetEl ? charsetEl.value : 'alnum',
+						count: countEl ? countEl.value : '5',
+						excludeAmb: !!(excludeAmbEl && excludeAmbEl.checked)
+					}));
+				} catch (e) {}
+			}
+
+			function loadPrefs() {
+				try {
+					var raw = localStorage.getItem(prefsKey);
+					if (!raw) return;
+					var st = JSON.parse(raw);
+					if (!st || typeof st !== 'object') return;
+					if (typeof st.mode === 'string') activeMode = st.mode;
+					if (upperEl && typeof st.upper === 'boolean') upperEl.checked = st.upper;
+					if (lowerEl && typeof st.lower === 'boolean') lowerEl.checked = st.lower;
+					if (digitsEl && typeof st.digits === 'boolean') digitsEl.checked = st.digits;
+					if (symbolsEl && typeof st.symbols === 'boolean') symbolsEl.checked = st.symbols;
+					if (sepEl && typeof st.sep === 'string') sepEl.value = st.sep;
+					if (phraseNumEl && typeof st.phraseNum === 'boolean') phraseNumEl.checked = st.phraseNum;
+					if (phraseCapEl && typeof st.phraseCap === 'boolean') phraseCapEl.checked = st.phraseCap;
+					if (prefixEl && typeof st.prefix === 'string') prefixEl.value = st.prefix;
+					if (charsetEl && typeof st.charset === 'string') charsetEl.value = st.charset;
+					if (countEl && typeof st.count === 'string') countEl.value = st.count;
+					if (excludeAmbEl && typeof st.excludeAmb === 'boolean') excludeAmbEl.checked = st.excludeAmb;
+					if (lengthEl && typeof st.length === 'string') {
+						applyModeRangeBounds(activeMode, false);
+						var minV = parseInt(lengthEl.min, 10) || 8;
+						var maxV = parseInt(lengthEl.max, 10) || 64;
+						var parsed = parseInt(st.length, 10);
+						if (!isNaN(parsed)) {
+							lengthEl.value = String(Math.max(minV, Math.min(maxV, parsed)));
+						}
+					}
+				} catch (e) {}
+			}
+
+			function applyModeRangeBounds(mode, resetLength) {
+				if (lenWrap) lenWrap.style.display = mode === 'wpsalts' ? 'none' : 'flex';
+				if (lenPresetsWrap) lenPresetsWrap.style.display = mode === 'passphrase' ? 'none' : 'flex';
+				if (charChecksWrap) charChecksWrap.style.display = mode === 'password' ? 'grid' : 'none';
+				if (phraseOptsWrap) phraseOptsWrap.style.display = mode === 'passphrase' ? 'grid' : 'none';
+				if (apiOptsWrap) apiOptsWrap.style.display = mode === 'apikey' ? 'grid' : 'none';
+				if (batchRow) batchRow.style.display = mode === 'wpsalts' ? 'none' : 'grid';
+				if (ambWrap) ambWrap.style.display = mode === 'passphrase' ? 'none' : 'flex';
+
+				if (outTitle) {
+					if (mode === 'wpsalts') outTitle.textContent = 'wp-config.php Security Salts';
+					else if (mode === 'passphrase') outTitle.textContent = 'Generated Passphrases';
+					else if (mode === 'apikey') outTitle.textContent = 'Generated API Keys / Tokens';
+					else outTitle.textContent = 'Generated Strong Passwords';
+				}
+
+				if (lengthEl && lenTitle) {
+					if (mode === 'passphrase') {
+						lenTitle.textContent = 'Word Count';
+						lengthEl.min = '3';
+						lengthEl.max = '10';
+						if (resetLength) lengthEl.value = '5';
+					} else if (mode === 'apikey') {
+						lenTitle.textContent = 'Token Body Length';
+						lengthEl.min = '16';
+						lengthEl.max = '64';
+						if (resetLength) lengthEl.value = '32';
+					} else {
+						lenTitle.textContent = 'Password Length';
+						lengthEl.min = '8';
+						lengthEl.max = '64';
+						if (resetLength) lengthEl.value = '20';
+					}
+				}
+			}
 
 			function escapeHtml(str) {
 				return String(str || '')
@@ -1290,7 +1295,9 @@ $schema_data = array(
 				}
 			}
 
-			function regenerateBatch() {
+			function regenerateBatch(isUserInteraction) {
+				if (isUserInteraction) recordToolUsage();
+
 				if (activeMode === 'wpsalts') {
 					var saltsText = generateWpSalts();
 					generatedItems = [saltsText];
@@ -1300,6 +1307,7 @@ $schema_data = array(
 						saltsArea.style.display = 'block';
 						saltsArea.value = saltsText;
 					}
+					savePrefs();
 					return;
 				}
 
@@ -1334,6 +1342,8 @@ $schema_data = array(
 							'</div>';
 					}).join('');
 				}
+
+				savePrefs();
 			}
 
 			function fallbackCopy(text) {
@@ -1350,6 +1360,7 @@ $schema_data = array(
 
 			function copyTextToClipboard(text, onSuccess) {
 				if (!text) return;
+				recordToolUsage();
 
 				if (navigator.clipboard && navigator.clipboard.writeText) {
 					navigator.clipboard.writeText(text).then(onSuccess).catch(function() {
@@ -1362,47 +1373,19 @@ $schema_data = array(
 				}
 			}
 
+			loadPrefs();
+			modeBtns.forEach(function(b) {
+				b.classList.toggle('is-active', (b.getAttribute('data-pkmode') || 'password') === activeMode);
+			});
+			applyModeRangeBounds(activeMode, false);
+
 			modeBtns.forEach(function(btn) {
 				btn.addEventListener('click', function() {
 					activeMode = btn.getAttribute('data-pkmode') || 'password';
 					modeBtns.forEach(function(b) { b.classList.remove('is-active'); });
 					btn.classList.add('is-active');
-
-					if (lenWrap) lenWrap.style.display = activeMode === 'wpsalts' ? 'none' : 'flex';
-					if (lenPresetsWrap) lenPresetsWrap.style.display = activeMode === 'passphrase' ? 'none' : 'flex';
-					if (charChecksWrap) charChecksWrap.style.display = activeMode === 'password' ? 'grid' : 'none';
-					if (phraseOptsWrap) phraseOptsWrap.style.display = activeMode === 'passphrase' ? 'grid' : 'none';
-					if (apiOptsWrap) apiOptsWrap.style.display = activeMode === 'apikey' ? 'grid' : 'none';
-					if (batchRow) batchRow.style.display = activeMode === 'wpsalts' ? 'none' : 'grid';
-					if (ambWrap) ambWrap.style.display = activeMode === 'passphrase' ? 'none' : 'flex';
-
-					if (outTitle) {
-						if (activeMode === 'wpsalts') outTitle.textContent = 'wp-config.php Security Salts';
-						else if (activeMode === 'passphrase') outTitle.textContent = 'Generated Passphrases';
-						else if (activeMode === 'apikey') outTitle.textContent = 'Generated API Keys / Tokens';
-						else outTitle.textContent = 'Generated Strong Passwords';
-					}
-
-					if (lengthEl && lenTitle) {
-						if (activeMode === 'passphrase') {
-							lenTitle.textContent = 'Word Count';
-							lengthEl.min = '3';
-							lengthEl.max = '10';
-							lengthEl.value = '5';
-						} else if (activeMode === 'apikey') {
-							lenTitle.textContent = 'Token Body Length';
-							lengthEl.min = '16';
-							lengthEl.max = '64';
-							lengthEl.value = '32';
-						} else {
-							lenTitle.textContent = 'Password Length';
-							lengthEl.min = '8';
-							lengthEl.max = '64';
-							lengthEl.value = '20';
-						}
-					}
-
-					regenerateBatch();
+					applyModeRangeBounds(activeMode, true);
+					regenerateBatch(true);
 				});
 			});
 
@@ -1413,18 +1396,18 @@ $schema_data = array(
 					var minV = parseInt(lengthEl.min, 10) || 8;
 					var maxV = parseInt(lengthEl.max, 10) || 64;
 					lengthEl.value = String(Math.max(minV, Math.min(maxV, val)));
-					regenerateBatch();
+					regenerateBatch(true);
 				});
 			});
 
 			if (regenBtn) {
-				regenBtn.addEventListener('click', regenerateBatch);
+				regenBtn.addEventListener('click', function() { regenerateBatch(true); });
 			}
 
 			[lengthEl, upperEl, lowerEl, digitsEl, symbolsEl, sepEl, phraseNumEl, phraseCapEl, prefixEl, charsetEl, countEl, excludeAmbEl].forEach(function(el) {
 				if (!el) return;
 				var evt = (el.tagName === 'SELECT' || el.type === 'checkbox') ? 'change' : 'input';
-				el.addEventListener(evt, regenerateBatch);
+				el.addEventListener(evt, function() { regenerateBatch(true); });
 			});
 
 			if (listWrap) {
@@ -1458,6 +1441,7 @@ $schema_data = array(
 				dlBtn.addEventListener('click', function() {
 					var joined = generatedItems.join('\n');
 					if (!joined) return;
+					recordToolUsage();
 					var fname = activeMode === 'wpsalts' ? 'wp-config-salts.php.txt' : (activeMode === 'apikey' ? 'generated-api-keys.txt' : 'generated-passwords.txt');
 					var blob = new Blob([joined + '\n'], { type: 'text/plain;charset=utf-8' });
 					var url = URL.createObjectURL(blob);
@@ -1471,7 +1455,7 @@ $schema_data = array(
 				});
 			}
 
-			regenerateBatch();
+			regenerateBatch(false);
 		})();
 	</script>
 </main><!-- #main -->

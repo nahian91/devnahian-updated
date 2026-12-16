@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - Meta Tag, Open Graph & Social Card Previewer
- * Description: Client-side SEO meta tag and Open Graph social card previewer with Google Desktop/Mobile SERP, Facebook/LinkedIn & X/Twitter previews, image dimension & aspect-ratio detector, robots & twitter handle support, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side SEO meta tag and Open Graph social card previewer with Google Desktop/Mobile SERP, Facebook/LinkedIn & X/Twitter previews, image dimension & aspect-ratio detector, local auto-save, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
  *
  * @package devnahian
  */
@@ -32,17 +32,28 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 $contact_page_url = home_url( '/contact/' );
 $site_name_val    = (string) get_bloginfo( 'name' );
 $default_og_img   = home_url( '/wp-content/uploads/og-preview.webp' );
+$usage_count      = function_exists( 'devnahian_get_tool_usage_count' )
+	? devnahian_get_tool_usage_count( $current_page_id )
+	: absint( get_post_meta( $current_page_id, '_dnth_tool_usage_count', true ) );
+$usage_endpoint   = esc_url_raw( rest_url( 'dnth/v1/tool-use' ) );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
 	'@graph'   => array(
 		array(
-			'@type'               => 'SoftwareApplication',
+			'@type'               => 'WebApplication',
 			'name'                => $display_title,
 			'url'                 => $page_permalink,
+			'description'         => 'Free online Meta Tag, Open Graph & Social Card Previewer. Preview Google Search snippets and Facebook, LinkedIn & X share cards with image dimension checks, local auto-save, and one-click HTML meta tag copy or download.',
 			'applicationCategory' => 'UtilitiesApplication',
+			'browserRequirements' => 'Requires JavaScript. Works in all modern desktop and mobile browsers.',
 			'operatingSystem'     => 'Any (Web Browser)',
 			'isAccessibleForFree' => true,
+			'author'              => array(
+				'@type' => 'Person',
+				'name'  => 'Abdullah Nahian',
+				'url'   => home_url( '/' ),
+			),
 			'offers'              => array(
 				'@type'         => 'Offer',
 				'price'         => '0',
@@ -53,7 +64,30 @@ $schema_data = array(
 				'Facebook, LinkedIn, and X (Twitter) Open Graph card simulator',
 				'OG image resolution and aspect-ratio checker',
 				'Meta title and meta description length status indicators',
-				'One-click HTML meta, canonical, robots, and Open Graph tag generator with zero server upload',
+				'One-click HTML meta, canonical, robots, and Open Graph tag generator with local auto-save and zero server upload',
+			),
+		),
+		array(
+			'@type'           => 'BreadcrumbList',
+			'itemListElement' => array(
+				array(
+					'@type'    => 'ListItem',
+					'position' => 1,
+					'name'     => 'Home',
+					'item'     => home_url( '/' ),
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 2,
+					'name'     => 'Free Tools',
+					'item'     => $tools_hub_url,
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 3,
+					'name'     => $display_title,
+					'item'     => $page_permalink,
+				),
 			),
 		),
 		array(
@@ -88,7 +122,7 @@ $schema_data = array(
 					'name'           => 'Are my draft titles, URLs, or preview images uploaded to a server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. All previews and tag generation run locally in your browser with zero server upload.',
+						'text'  => 'No. All previews, auto-save, and tag generation run locally in your browser with zero server upload.',
 					),
 				),
 				array(
@@ -116,11 +150,7 @@ $schema_data = array(
 			color: #0f172a;
 			overflow-x: clip;
 		}
-		@media (max-width: 640px) {
-			.dnth-og-wrap {
-				padding: 20px 0 68px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-og-wrap { padding: 20px 0 68px; } }
 		.dnth-og-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -128,12 +158,7 @@ $schema_data = array(
 			padding: 32px;
 			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
-		@media (max-width: 640px) {
-			.dnth-og-card {
-				padding: 16px;
-				border-radius: 20px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-og-card { padding: 16px; border-radius: 20px; } }
 		.dnth-og-topbar {
 			display: flex;
 			align-items: center;
@@ -163,16 +188,21 @@ $schema_data = array(
 			color: #0369a1;
 			line-height: 1.2;
 		}
-		.dnth-og-pill.is-green {
-			background: #ecfdf5;
-			border-color: #a7f3d0;
-			color: #047857;
+		.dnth-og-pill.is-green { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+		.dnth-og-pill.is-usage {
+			background: #0f172a;
+			border-color: #1e293b;
+			color: #38bdf8;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
-		.dnth-og-note {
-			font-size: 12.5px;
-			font-weight: 600;
-			color: #64748b;
+		.dnth-og-usage-dot {
+			width: 7px;
+			height: 7px;
+			border-radius: 999px;
+			background: #38bdf8;
+			display: inline-block;
 		}
+		.dnth-og-note { font-size: 12.5px; font-weight: 600; color: #64748b; }
 
 		/* Main Grid */
 		.dnth-og-grid {
@@ -181,12 +211,7 @@ $schema_data = array(
 			gap: 24px;
 			align-items: start;
 		}
-		@media (max-width: 960px) {
-			.dnth-og-grid {
-				grid-template-columns: 1fr;
-				gap: 18px;
-			}
-		}
+		@media (max-width: 960px) { .dnth-og-grid { grid-template-columns: 1fr; gap: 18px; } }
 
 		.dnth-og-form {
 			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
@@ -198,18 +223,8 @@ $schema_data = array(
 			gap: 14px;
 			min-width: 0;
 		}
-		@media (max-width: 640px) {
-			.dnth-og-form {
-				padding: 15px;
-				border-radius: 16px;
-			}
-		}
-		.dnth-ofield {
-			display: flex;
-			flex-direction: column;
-			gap: 6px;
-			min-width: 0;
-		}
+		@media (max-width: 640px) { .dnth-og-form { padding: 15px; border-radius: 16px; } }
+		.dnth-ofield { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 		.dnth-ofield-top {
 			display: flex;
 			align-items: center;
@@ -217,11 +232,7 @@ $schema_data = array(
 			gap: 8px;
 			flex-wrap: wrap;
 		}
-		.dnth-ofield label {
-			font-size: 13px;
-			font-weight: 800;
-			color: #0f172a;
-		}
+		.dnth-ofield label { font-size: 13px; font-weight: 800; color: #0f172a; }
 		.dnth-ocount {
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 			font-size: 11.5px;
@@ -231,14 +242,9 @@ $schema_data = array(
 			background: #dcfce7;
 			color: #15803d;
 		}
-		.dnth-ocount.is-warn {
-			background: #fef3c7;
-			color: #92400e;
-		}
-		.dnth-ocount.is-over {
-			background: #fee2e2;
-			color: #b91c1c;
-		}
+		.dnth-ocount.is-warn { background: #fef3c7; color: #92400e; }
+		.dnth-ocount.is-over { background: #fee2e2; color: #b91c1c; }
+
 		.dnth-oinput,
 		.dnth-oselect,
 		.dnth-otextarea {
@@ -254,41 +260,17 @@ $schema_data = array(
 			font-family: inherit;
 		}
 		.dnth-oinput,
-		.dnth-oselect {
-			height: 40px;
-			padding: 0 12px;
-		}
-		.dnth-otextarea {
-			padding: 10px 12px;
-			line-height: 1.55;
-			resize: vertical;
-		}
-		.dnth-oinput:focus,
-		.dnth-oselect:focus,
-		.dnth-otextarea:focus {
+		.dnth-oselect { height: 40px; padding: 0 12px; }
+		.dnth-otextarea { padding: 10px 12px; line-height: 1.55; resize: vertical; }
+		.dnth-oinput:focus, .dnth-oselect:focus, .dnth-otextarea:focus {
 			outline: none;
 			border-color: #0284c7;
 			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 		}
-		.dnth-ofield-row-2 {
-			display: grid;
-			grid-template-columns: 1fr 1fr;
-			gap: 12px;
-		}
-		@media (max-width: 560px) {
-			.dnth-ofield-row-2 {
-				grid-template-columns: 1fr;
-			}
-		}
-		.dnth-oimg-row {
-			display: flex;
-			gap: 8px;
-			align-items: center;
-			flex-wrap: wrap;
-		}
-		.dnth-oimg-row .dnth-oinput {
-			flex: 1 1 180px;
-		}
+		.dnth-ofield-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+		@media (max-width: 560px) { .dnth-ofield-row-2 { grid-template-columns: 1fr; } }
+		.dnth-oimg-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+		.dnth-oimg-row .dnth-oinput { flex: 1 1 180px; }
 		.dnth-oupload-btn {
 			height: 40px;
 			padding: 0 14px;
@@ -301,29 +283,12 @@ $schema_data = array(
 			cursor: pointer;
 			transition: all 0.15s ease;
 		}
-		@media (max-width: 480px) {
-			.dnth-oupload-btn {
-				width: 100%;
-			}
-		}
-		.dnth-oupload-btn:hover {
-			border-color: #0284c7;
-			color: #0369a1;
-			background: #f0f9ff;
-		}
-		.dnth-oimg-meta {
-			font-size: 11.8px;
-			font-weight: 600;
-			color: #64748b;
-		}
+		@media (max-width: 480px) { .dnth-oupload-btn { width: 100%; } }
+		.dnth-oupload-btn:hover { border-color: #0284c7; color: #0369a1; background: #f0f9ff; }
+		.dnth-oimg-meta { font-size: 11.8px; font-weight: 600; color: #64748b; }
 
 		/* Preview + Tags Stack */
-		.dnth-og-right-stack {
-			display: flex;
-			flex-direction: column;
-			gap: 18px;
-			min-width: 0;
-		}
+		.dnth-og-right-stack { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 		.dnth-og-preview-box {
 			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
@@ -334,12 +299,7 @@ $schema_data = array(
 			gap: 16px;
 			min-width: 0;
 		}
-		@media (max-width: 640px) {
-			.dnth-og-preview-box {
-				padding: 14px;
-				border-radius: 16px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-og-preview-box { padding: 14px; border-radius: 16px; } }
 		.dnth-og-serp {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -349,9 +309,7 @@ $schema_data = array(
 			box-sizing: border-box;
 			transition: max-width 0.2s ease;
 		}
-		.dnth-og-serp.is-mobile {
-			max-width: 375px;
-		}
+		.dnth-og-serp.is-mobile { max-width: 375px; }
 		.dnth-og-serp-head {
 			display: flex;
 			align-items: center;
@@ -390,12 +348,7 @@ $schema_data = array(
 			color: #0f172a;
 			box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 		}
-		.dnth-og-serp-url {
-			font-size: 12.5px;
-			color: #475569;
-			margin: 0 0 4px;
-			word-break: break-all;
-		}
+		.dnth-og-serp-url { font-size: 12.5px; color: #475569; margin: 0 0 4px; word-break: break-all; }
 		.dnth-og-serp-title {
 			margin: 0 0 6px;
 			font-size: 18px;
@@ -404,13 +357,7 @@ $schema_data = array(
 			color: #1a0dab;
 			word-break: break-word;
 		}
-		.dnth-og-serp-desc {
-			margin: 0;
-			font-size: 13.5px;
-			line-height: 1.55;
-			color: #4d5156;
-			word-break: break-word;
-		}
+		.dnth-og-serp-desc { margin: 0; font-size: 13.5px; line-height: 1.55; color: #4d5156; word-break: break-word; }
 
 		/* Social Card Preview */
 		.dnth-og-social {
@@ -420,9 +367,7 @@ $schema_data = array(
 			overflow: hidden;
 			min-width: 0;
 		}
-		.dnth-og-social.is-x {
-			border-radius: 16px;
-		}
+		.dnth-og-social.is-x { border-radius: 16px; }
 		.dnth-og-social-img-wrap {
 			position: relative;
 			aspect-ratio: 1200 / 630;
@@ -432,12 +377,7 @@ $schema_data = array(
 			align-items: center;
 			justify-content: center;
 		}
-		.dnth-og-social-img-wrap img {
-			display: block;
-			width: 100%;
-			height: 100%;
-			object-fit: cover;
-		}
+		.dnth-og-social-img-wrap img { display: block; width: 100%; height: 100%; object-fit: cover; }
 		.dnth-og-img-fallback {
 			display: none;
 			flex-direction: column;
@@ -447,33 +387,17 @@ $schema_data = array(
 			text-align: center;
 			padding: 20px;
 		}
-		.dnth-og-img-fallback strong {
-			font-size: 14px;
-			font-weight: 800;
-		}
-		.dnth-og-img-fallback span {
-			font-size: 12px;
-			opacity: 0.85;
-		}
+		.dnth-og-img-fallback strong { font-size: 14px; font-weight: 800; }
+		.dnth-og-img-fallback span { font-size: 12px; opacity: 0.85; }
 		.dnth-og-social-body {
 			padding: 14px 16px;
 			background: #f8fafc;
 			border-top: 1px solid #e2e8f0;
 			min-width: 0;
 		}
-		.dnth-og-social.is-x .dnth-og-social-body {
-			background: #ffffff;
-		}
-		.dnth-og-social-host {
-			font-size: 11px;
-			font-weight: 700;
-			text-transform: uppercase;
-			color: #64748b;
-			margin: 0;
-		}
-		.dnth-og-social.is-x .dnth-og-social-host {
-			text-transform: lowercase;
-		}
+		.dnth-og-social.is-x .dnth-og-social-body { background: #ffffff; }
+		.dnth-og-social-host { font-size: 11px; font-weight: 700; text-transform: uppercase; color: #64748b; margin: 0; }
+		.dnth-og-social.is-x .dnth-og-social-host { text-transform: lowercase; }
 		.dnth-og-social-title {
 			margin: 0 0 5px;
 			font-size: 15px;
@@ -482,13 +406,7 @@ $schema_data = array(
 			line-height: 1.35;
 			word-break: break-word;
 		}
-		.dnth-og-social-desc {
-			margin: 0;
-			font-size: 12.5px;
-			line-height: 1.5;
-			color: #475569;
-			word-break: break-word;
-		}
+		.dnth-og-social-desc { margin: 0; font-size: 12.5px; line-height: 1.5; color: #475569; word-break: break-word; }
 
 		/* Generated Meta Tags Box */
 		.dnth-og-code-box {
@@ -501,12 +419,7 @@ $schema_data = array(
 			gap: 12px;
 			min-width: 0;
 		}
-		@media (max-width: 640px) {
-			.dnth-og-code-box {
-				padding: 15px;
-				border-radius: 16px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-og-code-box { padding: 15px; border-radius: 16px; } }
 		.dnth-og-code-head {
 			display: flex;
 			align-items: center;
@@ -514,27 +427,12 @@ $schema_data = array(
 			gap: 10px;
 			flex-wrap: wrap;
 		}
-		.dnth-og-code-head h2 {
-			margin: 0;
-			font-size: 1.06rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-og-code-btns {
-			display: flex;
-			align-items: center;
-			gap: 8px;
-			flex-wrap: wrap;
-		}
+		.dnth-og-code-head h2 { margin: 0; font-size: 1.06rem; font-weight: 800; color: #0f172a; }
+		.dnth-og-code-btns { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 		@media (max-width: 480px) {
-			.dnth-og-code-btns {
-				width: 100%;
-			}
+			.dnth-og-code-btns { width: 100%; }
 			.dnth-og-copy-btn,
-			.dnth-og-dl-btn {
-				flex: 1 1 auto;
-				text-align: center;
-			}
+			.dnth-og-dl-btn { flex: 1 1 auto; text-align: center; }
 		}
 		.dnth-og-copy-btn {
 			padding: 9px 15px;
@@ -549,12 +447,8 @@ $schema_data = array(
 			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
 			transition: all 0.15s ease;
 		}
-		.dnth-og-copy-btn:hover {
-			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
-		}
-		.dnth-og-copy-btn.is-copied {
-			background: #15803d;
-		}
+		.dnth-og-copy-btn:hover { background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%); }
+		.dnth-og-copy-btn.is-copied { background: #15803d; }
 		.dnth-og-dl-btn {
 			padding: 8px 13px;
 			min-height: 40px;
@@ -566,11 +460,7 @@ $schema_data = array(
 			font-weight: 700;
 			cursor: pointer;
 		}
-		.dnth-og-dl-btn:hover {
-			border-color: #0284c7;
-			color: #0369a1;
-			background: #f0f9ff;
-		}
+		.dnth-og-dl-btn:hover { border-color: #0284c7; color: #0369a1; background: #f0f9ff; }
 		.dnth-og-code-area {
 			width: 100%;
 			max-width: 100%;
@@ -587,24 +477,11 @@ $schema_data = array(
 			line-height: 1.62;
 			resize: vertical;
 		}
-		.dnth-og-code-area:focus {
-			outline: none;
-			border-color: #38bdf8;
-			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
-		}
+		.dnth-og-code-area:focus { outline: none; border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2); }
 
 		/* SEO Content & FAQ */
-		.dnth-og-seo {
-			margin-top: 32px;
-			display: flex;
-			flex-direction: column;
-			gap: 22px;
-		}
-		.dnth-og-seo-grid {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-			gap: 20px;
-		}
+		.dnth-og-seo { margin-top: 32px; display: flex; flex-direction: column; gap: 22px; }
+		.dnth-og-seo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
 		.dnth-og-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -612,42 +489,15 @@ $schema_data = array(
 			padding: 24px 26px;
 			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
 		}
-		@media (max-width: 640px) {
-			.dnth-og-seo-card {
-				padding: 18px;
-				border-radius: 16px;
-			}
-		}
-		.dnth-og-seo-card h2 {
-			margin: 0 0 12px;
-			font-size: 1.2rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-og-seo-card p,
-		.dnth-og-seo-card li {
-			font-size: 0.95rem;
-			line-height: 1.7;
-			color: #475569;
-		}
-		.dnth-og-seo-card p {
-			margin: 0 0 12px;
-		}
-		.dnth-og-seo-card ol,
-		.dnth-og-seo-card ul {
-			margin: 0;
-			padding-left: 20px;
-		}
-		.dnth-og-seo-card li + li {
-			margin-top: 8px;
-		}
+		@media (max-width: 640px) { .dnth-og-seo-card { padding: 18px; border-radius: 16px; } }
+		.dnth-og-seo-card h2 { margin: 0 0 12px; font-size: 1.2rem; font-weight: 800; color: #0f172a; }
+		.dnth-og-seo-card p, .dnth-og-seo-card li { font-size: 0.95rem; line-height: 1.7; color: #475569; }
+		.dnth-og-seo-card p { margin: 0 0 12px; }
+		.dnth-og-seo-card ol, .dnth-og-seo-card ul { margin: 0; padding-left: 20px; }
+		.dnth-og-seo-card li + li { margin-top: 8px; }
 
 		/* Single-Open 5-Item Accordion FAQ */
-		.dnth-ofaq-list {
-			display: flex;
-			flex-direction: column;
-			gap: 12px;
-		}
+		.dnth-ofaq-list { display: flex; flex-direction: column; gap: 12px; }
 		.dnth-ofaq-item {
 			border: 1px solid #e2e8f0;
 			border-radius: 15px;
@@ -674,21 +524,9 @@ $schema_data = array(
 			cursor: pointer;
 			user-select: none;
 		}
-		@media (max-width: 600px) {
-			.dnth-ofaq-item summary {
-				font-size: 13.8px;
-				padding: 14px;
-			}
-		}
-		.dnth-ofaq-item summary::-webkit-details-marker {
-			display: none;
-		}
-		.dnth-ofaq-q-left {
-			display: flex;
-			align-items: center;
-			gap: 11px;
-			min-width: 0;
-		}
+		@media (max-width: 600px) { .dnth-ofaq-item summary { font-size: 13.8px; padding: 14px; } }
+		.dnth-ofaq-item summary::-webkit-details-marker { display: none; }
+		.dnth-ofaq-q-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
 		.dnth-ofaq-q-icon {
 			width: 32px;
 			height: 32px;
@@ -700,10 +538,7 @@ $schema_data = array(
 			justify-content: center;
 			flex-shrink: 0;
 		}
-		.dnth-ofaq-item[open] .dnth-ofaq-q-icon {
-			background: #0284c7;
-			color: #ffffff;
-		}
+		.dnth-ofaq-item[open] .dnth-ofaq-q-icon { background: #0284c7; color: #ffffff; }
 		.dnth-ofaq-chevron {
 			width: 30px;
 			height: 30px;
@@ -723,20 +558,9 @@ $schema_data = array(
 			border-color: #0f172a;
 			color: #ffffff;
 		}
-		.dnth-ofaq-answer {
-			padding: 0 18px 16px 61px;
-		}
-		@media (max-width: 600px) {
-			.dnth-ofaq-answer {
-				padding: 0 15px 15px 15px;
-			}
-		}
-		.dnth-ofaq-answer p {
-			margin: 0;
-			font-size: 13.8px;
-			line-height: 1.68;
-			color: #475569;
-		}
+		.dnth-ofaq-answer { padding: 0 18px 16px 61px; }
+		@media (max-width: 600px) { .dnth-ofaq-answer { padding: 0 15px 15px 15px; } }
+		.dnth-ofaq-answer p { margin: 0; font-size: 13.8px; line-height: 1.68; color: #475569; }
 		.dnth-ofaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
@@ -749,11 +573,7 @@ $schema_data = array(
 			gap: 14px;
 			flex-wrap: wrap;
 		}
-		.dnth-ofaq-cta-text {
-			font-size: 13.5px;
-			font-weight: 700;
-			color: #0f172a;
-		}
+		.dnth-ofaq-cta-text { font-size: 13.5px; font-weight: 700; color: #0f172a; }
 		.dnth-ofaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
@@ -769,11 +589,7 @@ $schema_data = array(
 			text-decoration: none;
 			transition: background 0.16s ease, transform 0.16s ease;
 		}
-		.dnth-ofaq-cta-btn:hover {
-			background: #0369a1;
-			color: #ffffff;
-			transform: translateY(-1px);
-		}
+		.dnth-ofaq-cta-btn:hover { background: #0369a1; color: #ffffff; transform: translateY(-1px); }
 	</style>
 
 	<!-- Theme-Matched Hero & Breadcrumb -->
@@ -800,9 +616,17 @@ $schema_data = array(
 				<div class="dnth-og-topbar">
 					<div class="dnth-og-pills">
 						<span class="dnth-og-pill"><?php esc_html_e( 'Meta & Open Graph Studio Pro', 'devnahian' ); ?></span>
-						<span class="dnth-og-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-og-pill is-green"><?php esc_html_e( 'Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-og-pill is-usage" title="<?php esc_attr_e( 'Live verified usage counter', 'devnahian' ); ?>">
+							<span class="dnth-og-usage-dot" aria-hidden="true"></span>
+							<span>
+								<?php esc_html_e( 'Used', 'devnahian' ); ?>
+								<strong id="dnth-tool-usage-num"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?></strong>
+								<?php esc_html_e( 'times', 'devnahian' ); ?>
+							</span>
+						</span>
 					</div>
-					<span class="dnth-og-note"><?php esc_html_e( 'Live Google SERP + Social Card + Image Dimension Check', 'devnahian' ); ?></span>
+					<span class="dnth-og-note"><?php esc_html_e( 'Live SERP, Social Card, Image Check & Auto-Save', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Workspace -->
@@ -1006,7 +830,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-ofaq-answer">
-								<p><?php esc_html_e( 'No. All previews and tag generation run locally in your browser with zero server storage.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'No. All previews, auto-save, and tag generation run locally in your browser with zero server storage.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -1043,6 +867,44 @@ $schema_data = array(
 
 	<script>
 		(function() {
+			var toolPostId = <?php echo (int) $current_page_id; ?>;
+			var usageEndpoint = <?php echo wp_json_encode( $usage_endpoint ); ?>;
+			var usageNumEl = document.getElementById('dnth-tool-usage-num');
+			var usageTracked = false;
+
+			// Sync latest usage count on page load to bypass full-page cache.
+			if (toolPostId && usageEndpoint && usageNumEl) {
+				fetch(usageEndpoint + '?post_id=' + encodeURIComponent(toolPostId), {
+					method: 'GET',
+					credentials: 'omit'
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number') {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
+			function recordToolUsage() {
+				if (usageTracked || !toolPostId || !usageEndpoint) return;
+				usageTracked = true;
+				fetch(usageEndpoint, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ post_id: toolPostId }),
+					keepalive: true
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number' && usageNumEl) {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
 			var titleInput = document.getElementById('dnth-og-title');
 			var descInput = document.getElementById('dnth-og-desc');
 			var urlInput = document.getElementById('dnth-og-url');
@@ -1078,18 +940,7 @@ $schema_data = array(
 			var socialBtns = document.querySelectorAll('[data-social]');
 			var faqDetails = document.querySelectorAll('#dnth-og-faq details.dnth-ofaq-item');
 
-			faqDetails.forEach(function(detail) {
-				detail.addEventListener('toggle', function() {
-					if (detail.open) {
-						faqDetails.forEach(function(other) {
-							if (other !== detail && other.open) {
-								other.open = false;
-							}
-						});
-					}
-				});
-			});
-
+			var draftKey = 'dnth_meta_og_previewer_v1';
 			var defaults = {
 				title: 'Fast Client-Side WordPress Tools & SEO Utilities',
 				desc: 'Lightweight, browser-based WordPress and web tools for image optimization, schema generation, text cleanup, and developer workflows.',
@@ -1099,6 +950,46 @@ $schema_data = array(
 			};
 
 			var localBlobUrl = '';
+
+			faqDetails.forEach(function(detail) {
+				detail.addEventListener('toggle', function() {
+					if (detail.open) {
+						faqDetails.forEach(function(other) {
+							if (other !== detail && other.open) other.open = false;
+						});
+					}
+				});
+			});
+
+			function saveLocalState() {
+				try {
+					localStorage.setItem(draftKey, JSON.stringify({
+						title: titleInput ? titleInput.value : '',
+						desc: descInput ? descInput.value : '',
+						url: urlInput ? urlInput.value : '',
+						site: siteInput ? siteInput.value : '',
+						twitter: twitterInput ? twitterInput.value : '',
+						robots: robotsSelect ? robotsSelect.value : 'index, follow',
+						img: imgInput ? imgInput.value : ''
+					}));
+				} catch (e) {}
+			}
+
+			function loadLocalState() {
+				try {
+					var raw = localStorage.getItem(draftKey);
+					if (!raw) return;
+					var st = JSON.parse(raw);
+					if (!st || typeof st !== 'object') return;
+					if (titleInput && typeof st.title === 'string') titleInput.value = st.title;
+					if (descInput && typeof st.desc === 'string') descInput.value = st.desc;
+					if (urlInput && typeof st.url === 'string') urlInput.value = st.url;
+					if (siteInput && typeof st.site === 'string') siteInput.value = st.site;
+					if (twitterInput && typeof st.twitter === 'string') twitterInput.value = st.twitter;
+					if (robotsSelect && typeof st.robots === 'string') robotsSelect.value = st.robots;
+					if (imgInput && typeof st.img === 'string') imgInput.value = st.img;
+				} catch (e) {}
+			}
 
 			function escapeAttr(str) {
 				return String(str || '')
@@ -1149,7 +1040,9 @@ $schema_data = array(
 				});
 			}
 
-			function syncPreviewAndTags() {
+			function syncPreviewAndTags(isUserInteraction) {
+				if (isUserInteraction) recordToolUsage();
+
 				var t = titleInput ? titleInput.value.trim() : '';
 				var d = descInput ? descInput.value.trim() : '';
 				var u = urlInput ? urlInput.value.trim() : '';
@@ -1208,20 +1101,18 @@ $schema_data = array(
 					lines.push('<meta name="twitter:site" content="' + escapeAttr(tw) + '" />');
 				}
 
-				if (codeOut) {
-					codeOut.value = lines.join('\n');
-				}
+				if (codeOut) codeOut.value = lines.join('\n');
+				saveLocalState();
 			}
+
+			loadLocalState();
 
 			serpBtns.forEach(function(btn) {
 				btn.addEventListener('click', function() {
 					serpBtns.forEach(function(b) { b.classList.remove('is-active'); });
 					btn.classList.add('is-active');
 					var mode = btn.getAttribute('data-serp');
-					if (serpBox) {
-						if (mode === 'mobile') serpBox.classList.add('is-mobile');
-						else serpBox.classList.remove('is-mobile');
-					}
+					if (serpBox) serpBox.classList.toggle('is-mobile', mode === 'mobile');
 				});
 			});
 
@@ -1230,10 +1121,7 @@ $schema_data = array(
 					socialBtns.forEach(function(b) { b.classList.remove('is-active'); });
 					btn.classList.add('is-active');
 					var mode = btn.getAttribute('data-social');
-					if (socialCard) {
-						if (mode === 'x') socialCard.classList.add('is-x');
-						else socialCard.classList.remove('is-x');
-					}
+					if (socialCard) socialCard.classList.toggle('is-x', mode === 'x');
 				});
 			});
 
@@ -1243,27 +1131,26 @@ $schema_data = array(
 						URL.revokeObjectURL(localBlobUrl);
 						localBlobUrl = '';
 					}
-					syncPreviewAndTags();
+					syncPreviewAndTags(true);
 				});
 			}
 
 			[titleInput, descInput, urlInput, siteInput, twitterInput].forEach(function(el) {
-				if (el) el.addEventListener('input', syncPreviewAndTags);
+				if (el) el.addEventListener('input', function() { syncPreviewAndTags(true); });
 			});
 			if (robotsSelect) {
-				robotsSelect.addEventListener('change', syncPreviewAndTags);
+				robotsSelect.addEventListener('change', function() { syncPreviewAndTags(true); });
 			}
 
 			if (uploadBtn && fileInput) {
-				uploadBtn.addEventListener('click', function() {
-					fileInput.click();
-				});
+				uploadBtn.addEventListener('click', function() { fileInput.click(); });
 				fileInput.addEventListener('change', function() {
 					var f = fileInput.files && fileInput.files[0];
 					if (!f) return;
 					if (localBlobUrl) URL.revokeObjectURL(localBlobUrl);
 					localBlobUrl = URL.createObjectURL(f);
 					if (ogImgEl) ogImgEl.src = localBlobUrl;
+					recordToolUsage();
 					fileInput.value = '';
 				});
 			}
@@ -1282,7 +1169,7 @@ $schema_data = array(
 					if (robotsSelect) robotsSelect.value = 'index, follow';
 					if (imgInput) imgInput.value = defaults.img;
 					if (ogImgEl) ogImgEl.src = defaults.img;
-					syncPreviewAndTags();
+					syncPreviewAndTags(true);
 				});
 			}
 
@@ -1290,6 +1177,7 @@ $schema_data = array(
 				copyBtn.addEventListener('click', function() {
 					var val = codeOut.value;
 					if (!val) return;
+					recordToolUsage();
 
 					var onCopied = function() {
 						copyBtn.classList.add('is-copied');
@@ -1316,7 +1204,8 @@ $schema_data = array(
 
 			if (dlBtn && codeOut) {
 				dlBtn.addEventListener('click', function() {
-					var blob = new Blob([codeOut.value], { type: 'text/html;charset=utf-8' });
+					recordToolUsage();
+					var blob = new Blob([codeOut.value + '\n'], { type: 'text/html;charset=utf-8' });
 					var url = URL.createObjectURL(blob);
 					var a = document.createElement('a');
 					a.href = url;
@@ -1328,7 +1217,7 @@ $schema_data = array(
 				});
 			}
 
-			syncPreviewAndTags();
+			syncPreviewAndTags(false);
 		})();
 	</script>
 </main><!-- #main -->

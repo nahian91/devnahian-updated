@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - WooCommerce Shipping & Volumetric Weight Calculator
- * Description: Client-side WooCommerce volumetric weight calculator, billable weight comparator, and free-shipping threshold shortfall calculator with live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side WooCommerce volumetric weight calculator, billable weight comparator, carrier divisor presets, currency selector, and free-shipping threshold progress/shortfall calculator with one-click copy, TXT download, live usage counter, and full SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_wcw_slug   = 'woo_shipping_vol_weight_calc';
-$dnth_wcw_option = 'dnth_tool_usage_' . $dnth_wcw_slug;
-$dnth_wcw_base   = 2510;
-
-if ( false === get_option( $dnth_wcw_option ) ) {
-	add_option( $dnth_wcw_option, $dnth_wcw_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_wcw_usage'] ) && '1' === $_POST['dnth_bump_wcw_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_wcw_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_wcw_option, $dnth_wcw_base );
-		if ( $current < $dnth_wcw_base ) {
-			$current = $dnth_wcw_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_wcw_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'WooCommerce Shipping & Volumetric Weight Calculator', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'WooCommerce Shipping & Volumetric Weight Calculator', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,19 +30,27 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$server_wcw_count = max( $dnth_wcw_base, (int) get_option( $dnth_wcw_option, $dnth_wcw_base ) );
-$wcw_usage_nonce  = wp_create_nonce( 'dnth_wcw_usage_nonce' );
+$usage_count      = function_exists( 'devnahian_get_tool_usage_count' )
+	? devnahian_get_tool_usage_count( $current_page_id )
+	: absint( get_post_meta( $current_page_id, '_dnth_tool_usage_count', true ) );
+$usage_endpoint   = esc_url_raw( rest_url( 'dnth/v1/tool-use' ) );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
 	'@graph'   => array(
 		array(
-			'@type'               => 'SoftwareApplication',
+			'@type'               => 'WebApplication',
 			'name'                => $display_title,
 			'url'                 => $page_permalink,
 			'applicationCategory' => 'BusinessApplication',
+			'browserRequirements' => 'Requires JavaScript. Works in all modern desktop and mobile browsers.',
 			'operatingSystem'     => 'Any (Web Browser)',
 			'isAccessibleForFree' => true,
+			'author'              => array(
+				'@type' => 'Person',
+				'name'  => 'Abdullah Nahian',
+				'url'   => home_url( '/' ),
+			),
 			'offers'              => array(
 				'@type'         => 'Offer',
 				'price'         => '0',
@@ -73,8 +59,31 @@ $schema_data = array(
 			'featureList'         => array(
 				'Volumetric weight calculation from package dimensions and carrier divisor',
 				'Comparison of actual dead weight vs. volumetric weight for billable shipping weight',
-				'Free-shipping threshold shortfall and progress calculation',
-				'One-click summary copy with zero server upload browser-only store calculator',
+				'Free-shipping threshold shortfall, progress bar, and currency support',
+				'One-click summary copy, TXT export, and zero server upload browser-only store calculator',
+			),
+		),
+		array(
+			'@type'           => 'BreadcrumbList',
+			'itemListElement' => array(
+				array(
+					'@type'    => 'ListItem',
+					'position' => 1,
+					'name'     => 'Home',
+					'item'     => home_url( '/' ),
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 2,
+					'name'     => 'Free Tools',
+					'item'     => $tools_hub_url,
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 3,
+					'name'     => $display_title,
+					'item'     => $page_permalink,
+				),
 			),
 		),
 		array(
@@ -109,7 +118,7 @@ $schema_data = array(
 					'name'           => 'Are my package dimensions or order totals saved on a server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. All shipping and threshold calculations run locally inside your browser.',
+						'text'  => 'No. All shipping and threshold calculations run locally inside your browser with zero server upload.',
 					),
 				),
 				array(
@@ -129,31 +138,32 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-wcw-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(14, 165, 233, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(16, 185, 129, 0.07), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
 		}
+		@media (max-width: 640px) { .dnth-wcw-wrap { padding: 20px 0 68px; } }
 		.dnth-wcw-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
-		@media (max-width: 640px) {
-			.dnth-wcw-card {
-				padding: 18px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-wcw-card { padding: 16px; border-radius: 20px; } }
 		.dnth-wcw-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-wcw-pills {
 			display: flex;
@@ -165,31 +175,65 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #f0f9ff;
 			border: 1px solid #bae6fd;
 			color: #0369a1;
+			line-height: 1.2;
 		}
-		.dnth-wcw-pill.is-green {
-			background: #ecfdf5;
-			border-color: #a7f3d0;
-			color: #047857;
+		.dnth-wcw-pill.is-green { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+		.dnth-wcw-pill.is-usage {
+			background: #0f172a;
+			border-color: #1e293b;
+			color: #38bdf8;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
-		.dnth-wcw-dot {
-			width: 8px;
-			height: 8px;
+		.dnth-wcw-usage-dot {
+			width: 7px;
+			height: 7px;
 			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+			background: #38bdf8;
+			display: inline-block;
 		}
-		.dnth-wcw-note {
-			font-size: 12.5px;
-			font-weight: 600;
+		.dnth-wcw-note { font-size: 12.5px; font-weight: 600; color: #64748b; }
+
+		/* Presets Strip */
+		.dnth-wcw-presets {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+			border: 1px solid #e2e8f0;
+			border-radius: 16px;
+			padding: 12px 15px;
+			margin-bottom: 20px;
+		}
+		.dnth-wcw-preset-group { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+		.dnth-wcw-plabel {
+			font-size: 11.5px;
+			font-weight: 800;
+			text-transform: uppercase;
+			letter-spacing: 0.04em;
 			color: #64748b;
 		}
+		.dnth-wcw-pchip {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			padding: 6px 12px;
+			min-height: 34px;
+			border-radius: 999px;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+		}
+		.dnth-wcw-pchip:hover { border-color: #0284c7; color: #0369a1; background: #f0f9ff; }
 
 		/* Grid */
 		.dnth-wcw-grid {
@@ -198,102 +242,128 @@ $schema_data = array(
 			gap: 24px;
 			align-items: start;
 		}
-		@media (max-width: 960px) {
-			.dnth-wcw-grid {
-				grid-template-columns: 1fr;
-			}
-		}
+		@media (max-width: 960px) { .dnth-wcw-grid { grid-template-columns: 1fr; gap: 18px; } }
 		.dnth-wcw-panel {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 20px;
+			border-radius: 20px;
+			padding: 22px;
 			display: flex;
 			flex-direction: column;
-			gap: 14px;
+			gap: 13px;
+			min-width: 0;
 		}
-		.dnth-wcw-panel h2 {
-			margin: 0;
-			font-size: 1.06rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-wcw-row-3 {
-			display: grid;
-			grid-template-columns: repeat(3, 1fr);
-			gap: 10px;
-		}
-		.dnth-wcw-row-2 {
-			display: grid;
-			grid-template-columns: 1fr 1fr;
-			gap: 12px;
-		}
+		@media (max-width: 640px) { .dnth-wcw-panel { padding: 15px; border-radius: 16px; gap: 12px; } }
+		.dnth-wcw-panel h2 { margin: 0; font-size: 1.08rem; font-weight: 800; color: #0f172a; }
+
+		.dnth-wcw-row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+		.dnth-wcw-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
 		@media (max-width: 560px) {
 			.dnth-wcw-row-3,
-			.dnth-wcw-row-2 {
-				grid-template-columns: 1fr;
-			}
+			.dnth-wcw-row-2 { grid-template-columns: 1fr; }
 		}
+
 		.dnth-wcw-field {
 			display: flex;
 			flex-direction: column;
-			gap: 6px;
+			gap: 5px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 12px 14px;
+			border-radius: 14px;
+			padding: 11px 13px;
+			min-width: 0;
 		}
-		.dnth-wcw-field label {
-			font-size: 12px;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-wcw-input {
+		.dnth-wcw-field label { font-size: 12px; font-weight: 800; color: #0f172a; }
+		.dnth-wcw-input,
+		.dnth-wcw-select {
 			width: 100%;
-			height: 36px;
-			padding: 0 10px;
-			border-radius: 9px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			height: 38px;
+			padding: 0 11px;
+			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
 			color: #0f172a;
 			font-size: 13px;
 			font-weight: 700;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
-		.dnth-wcw-input:focus {
+		.dnth-wcw-input:focus, .dnth-wcw-select:focus {
 			outline: none;
 			background: #ffffff;
 			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 		}
+
 		.dnth-wcw-out-head {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
 			gap: 10px;
+			flex-wrap: wrap;
 		}
-		.dnth-wcw-copy {
-			padding: 8px 15px;
+		.dnth-wcw-out-actions { display: inline-flex; gap: 7px; flex-wrap: wrap; }
+		@media (max-width: 480px) { .dnth-wcw-out-actions { width: 100%; } }
+		.dnth-wcw-sec-btn {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			padding: 8px 12px;
+			min-height: 38px;
 			border-radius: 10px;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+		}
+		.dnth-wcw-sec-btn:hover { border-color: #0284c7; color: #0369a1; background: #f0f9ff; }
+		.dnth-wcw-copy {
+			padding: 9px 14px;
+			min-height: 38px;
+			border-radius: 11px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
 		}
-		.dnth-wcw-copy:hover {
-			background: #0284c7;
+		@media (max-width: 480px) { .dnth-wcw-sec-btn, .dnth-wcw-copy { flex: 1 1 auto; } }
+		.dnth-wcw-copy:hover { background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%); transform: translateY(-1px); }
+		.dnth-wcw-copy.is-copied { background: #15803d; }
+
+		.dnth-wcw-prog-wrap { display: flex; flex-direction: column; gap: 5px; }
+		.dnth-wcw-prog-meta {
+			display: flex;
+			justify-content: space-between;
+			font-size: 11.5px;
+			font-weight: 700;
+			color: #475569;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
-		.dnth-wcw-copy.is-copied {
-			background: #15803d;
+		.dnth-wcw-prog-track {
+			height: 9px;
+			background: #e2e8f0;
+			border-radius: 999px;
+			overflow: hidden;
 		}
+		.dnth-wcw-prog-fill {
+			height: 100%;
+			width: 75%;
+			background: linear-gradient(90deg, #0284c7, #10b981);
+			transition: width 0.2s ease;
+		}
+
 		.dnth-wcw-rows {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
-			padding: 14px 16px;
+			border-radius: 15px;
+			padding: 10px 16px;
 			display: flex;
 			flex-direction: column;
-			gap: 8px;
 		}
 		.dnth-wcw-rrow {
 			display: flex;
@@ -301,74 +371,40 @@ $schema_data = array(
 			justify-content: space-between;
 			gap: 10px;
 			font-size: 13px;
-			padding: 6px 0;
+			padding: 9px 0;
 			border-bottom: 1px solid #f1f5f9;
 		}
-		.dnth-wcw-rrow:last-child {
-			border-bottom: none;
-		}
-		.dnth-wcw-rrow span {
-			color: #475569;
-			font-weight: 600;
-		}
+		.dnth-wcw-rrow:last-child { border-bottom: none; }
+		.dnth-wcw-rrow span { color: #475569; font-weight: 600; }
 		.dnth-wcw-rrow strong {
 			color: #0f172a;
 			font-weight: 800;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			text-align: right;
 		}
 
 		/* SEO & FAQ */
-		.dnth-wcw-seo {
-			margin-top: 36px;
-			display: flex;
-			flex-direction: column;
-			gap: 24px;
-		}
-		.dnth-wcw-seo-grid {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
-		}
+		.dnth-wcw-seo { margin-top: 32px; display: flex; flex-direction: column; gap: 22px; }
+		.dnth-wcw-seo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
 		.dnth-wcw-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
 		}
-		.dnth-wcw-seo-card h2 {
-			margin: 0 0 12px;
-			font-size: 1.22rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-wcw-seo-card p,
-		.dnth-wcw-seo-card li {
-			font-size: 0.95rem;
-			line-height: 1.7;
-			color: #475569;
-		}
-		.dnth-wcw-seo-card p {
-			margin: 0 0 12px;
-		}
-		.dnth-wcw-seo-card ol,
-		.dnth-wcw-seo-card ul {
-			margin: 0;
-			padding-left: 20px;
-		}
-		.dnth-wcw-seo-card li + li {
-			margin-top: 8px;
-		}
+		@media (max-width: 640px) { .dnth-wcw-seo-card { padding: 18px; border-radius: 16px; } }
+		.dnth-wcw-seo-card h2 { margin: 0 0 12px; font-size: 1.2rem; font-weight: 800; color: #0f172a; }
+		.dnth-wcw-seo-card p, .dnth-wcw-seo-card li { font-size: 0.95rem; line-height: 1.7; color: #475569; }
+		.dnth-wcw-seo-card p { margin: 0 0 12px; }
+		.dnth-wcw-seo-card ol, .dnth-wcw-seo-card ul { margin: 0; padding-left: 20px; }
+		.dnth-wcw-seo-card li + li { margin-top: 8px; }
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
-		.dnth-wwfaq-list {
-			display: flex;
-			flex-direction: column;
-			gap: 12px;
-		}
+		/* Single-Open 5-Item Accordion FAQ */
+		.dnth-wwfaq-list { display: flex; flex-direction: column; gap: 12px; }
 		.dnth-wwfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -376,33 +412,29 @@ $schema_data = array(
 		.dnth-wwfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-wwfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
 		}
-		.dnth-wwfaq-item summary::-webkit-details-marker {
-			display: none;
-		}
-		.dnth-wwfaq-q-left {
-			display: flex;
-			align-items: center;
-			gap: 11px;
-		}
+		@media (max-width: 600px) { .dnth-wwfaq-item summary { font-size: 13.8px; padding: 14px; } }
+		.dnth-wwfaq-item summary::-webkit-details-marker { display: none; }
+		.dnth-wwfaq-q-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
 		.dnth-wwfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #f0f9ff;
 			color: #0369a1;
 			display: inline-flex;
@@ -410,14 +442,11 @@ $schema_data = array(
 			justify-content: center;
 			flex-shrink: 0;
 		}
-		.dnth-wwfaq-item[open] .dnth-wwfaq-q-icon {
-			background: #0284c7;
-			color: #ffffff;
-		}
+		.dnth-wwfaq-item[open] .dnth-wwfaq-q-icon { background: #0284c7; color: #ffffff; }
 		.dnth-wwfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -433,24 +462,13 @@ $schema_data = array(
 			border-color: #0f172a;
 			color: #ffffff;
 		}
-		.dnth-wwfaq-answer {
-			padding: 0 18px 16px 59px;
-		}
-		@media (max-width: 600px) {
-			.dnth-wwfaq-answer {
-				padding: 0 16px 16px 18px;
-			}
-		}
-		.dnth-wwfaq-answer p {
-			margin: 0;
-			font-size: 13.8px;
-			line-height: 1.68;
-			color: #475569;
-		}
+		.dnth-wwfaq-answer { padding: 0 18px 16px 61px; }
+		@media (max-width: 600px) { .dnth-wwfaq-answer { padding: 0 15px 15px 15px; } }
+		.dnth-wwfaq-answer p { margin: 0; font-size: 13.8px; line-height: 1.68; color: #475569; }
 		.dnth-wwfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -459,17 +477,15 @@ $schema_data = array(
 			gap: 14px;
 			flex-wrap: wrap;
 		}
-		.dnth-wwfaq-cta-text {
-			font-size: 13.5px;
-			font-weight: 700;
-			color: #0f172a;
-		}
+		.dnth-wwfaq-cta-text { font-size: 13.5px; font-weight: 700; color: #0f172a; }
 		.dnth-wwfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -477,11 +493,7 @@ $schema_data = array(
 			text-decoration: none;
 			transition: background 0.16s ease, transform 0.16s ease;
 		}
-		.dnth-wwfaq-cta-btn:hover {
-			background: #0369a1;
-			color: #ffffff;
-			transform: translateY(-1px);
-		}
+		.dnth-wwfaq-cta-btn:hover { background: #0369a1; color: #ffffff; transform: translateY(-1px); }
 	</style>
 
 	<!-- Theme-Matched Hero & Breadcrumb -->
@@ -507,14 +519,28 @@ $schema_data = array(
 			<div class="dnth-wcw-card">
 				<div class="dnth-wcw-topbar">
 					<div class="dnth-wcw-pills">
-						<span class="dnth-wcw-pill"><?php esc_html_e( 'Shipping & Weight Calc', 'devnahian' ); ?></span>
-						<span class="dnth-wcw-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-wcw-pill is-green" title="<?php esc_attr_e( 'Total shipping calculations copied', 'devnahian' ); ?>">
-							<span class="dnth-wcw-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-wcw-usage-num"><?php echo esc_html( number_format_i18n( $server_wcw_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
+						<span class="dnth-wcw-pill"><?php esc_html_e( 'Shipping & Weight Calc Pro', 'devnahian' ); ?></span>
+						<span class="dnth-wcw-pill is-green"><?php esc_html_e( 'Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-wcw-pill is-usage" title="<?php esc_attr_e( 'Live verified usage counter', 'devnahian' ); ?>">
+							<span class="dnth-wcw-usage-dot" aria-hidden="true"></span>
+							<span>
+								<?php esc_html_e( 'Used', 'devnahian' ); ?>
+								<strong id="dnth-tool-usage-num"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?></strong>
+								<?php esc_html_e( 'times', 'devnahian' ); ?>
+							</span>
 						</span>
 					</div>
-					<span class="dnth-wcw-note"><?php esc_html_e( 'Volumetric weight & free-shipping helper', 'devnahian' ); ?></span>
+					<span class="dnth-wcw-note"><?php esc_html_e( 'Volumetric weight, presets & free-shipping tracker', 'devnahian' ); ?></span>
+				</div>
+
+				<!-- Divisor Presets -->
+				<div class="dnth-wcw-presets">
+					<div class="dnth-wcw-preset-group" role="group" aria-label="<?php esc_attr_e( 'Carrier divisor presets', 'devnahian' ); ?>">
+						<span class="dnth-wcw-plabel"><?php esc_html_e( 'Divisor:', 'devnahian' ); ?></span>
+						<button type="button" class="dnth-wcw-pchip" data-div="5000">5000 (Standard)</button>
+						<button type="button" class="dnth-wcw-pchip" data-div="4000">4000 (Express/LTL)</button>
+						<button type="button" class="dnth-wcw-pchip" data-div="6000">6000 (Regional)</button>
+					</div>
 				</div>
 
 				<!-- Workspace -->
@@ -548,14 +574,23 @@ $schema_data = array(
 							</div>
 						</div>
 
-						<div class="dnth-wcw-row-2">
+						<div class="dnth-wcw-row-3">
 							<div class="dnth-wcw-field">
-								<label for="dnth-w-sub"><?php esc_html_e( 'Current Cart Subtotal', 'devnahian' ); ?></label>
+								<label for="dnth-w-sub"><?php esc_html_e( 'Cart Subtotal', 'devnahian' ); ?></label>
 								<input type="number" id="dnth-w-sub" class="dnth-wcw-input" min="0" step="0.01" value="75" />
 							</div>
 							<div class="dnth-wcw-field">
-								<label for="dnth-w-free"><?php esc_html_e( 'Free Shipping Threshold', 'devnahian' ); ?></label>
+								<label for="dnth-w-free"><?php esc_html_e( 'Free Shipping Min', 'devnahian' ); ?></label>
 								<input type="number" id="dnth-w-free" class="dnth-wcw-input" min="0" step="0.01" value="100" />
+							</div>
+							<div class="dnth-wcw-field">
+								<label for="dnth-w-curr"><?php esc_html_e( 'Currency', 'devnahian' ); ?></label>
+								<select id="dnth-w-curr" class="dnth-wcw-select">
+									<option value="$" selected>$ (USD)</option>
+									<option value="৳">৳ (BDT)</option>
+									<option value="€">€ (EUR)</option>
+									<option value="£">£ (GBP)</option>
+								</select>
 							</div>
 						</div>
 					</div>
@@ -563,9 +598,22 @@ $schema_data = array(
 					<div class="dnth-wcw-panel">
 						<div class="dnth-wcw-out-head">
 							<h2><?php esc_html_e( 'Weight & Threshold Summary', 'devnahian' ); ?></h2>
-							<button type="button" class="dnth-wcw-copy" id="dnth-w-copy-btn">
-								<span id="dnth-w-copy-label"><?php esc_html_e( 'Copy Summary', 'devnahian' ); ?></span>
-							</button>
+							<div class="dnth-wcw-out-actions">
+								<button type="button" class="dnth-wcw-copy" id="dnth-w-copy-btn">
+									<span id="dnth-w-copy-label"><?php esc_html_e( 'Copy Summary', 'devnahian' ); ?></span>
+								</button>
+								<button type="button" class="dnth-wcw-sec-btn" id="dnth-w-dl-btn"><?php esc_html_e( '.TXT', 'devnahian' ); ?></button>
+							</div>
+						</div>
+
+						<div class="dnth-wcw-prog-wrap">
+							<div class="dnth-wcw-prog-meta">
+								<span><?php esc_html_e( 'Free Shipping Progress', 'devnahian' ); ?></span>
+								<span id="dnth-w-prog-pct">75%</span>
+							</div>
+							<div class="dnth-wcw-prog-track">
+								<div class="dnth-wcw-prog-fill" id="dnth-w-prog-fill"></div>
+							</div>
 						</div>
 
 						<div class="dnth-wcw-rows">
@@ -592,9 +640,9 @@ $schema_data = array(
 					<div class="dnth-wcw-seo-card">
 						<h2><?php esc_html_e( 'How to Estimate Parcel & Shipping Thresholds', 'devnahian' ); ?></h2>
 						<ol>
-							<li><strong><?php esc_html_e( 'Enter Box Dimensions & Weight:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Input length, width, height, actual weight, and your carrier dimensional divisor.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Check Free-Shipping Threshold:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Enter a sample cart subtotal and free-shipping minimum to see how much more is needed.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Copy & Verify Store Rules:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Copy the summary and double-check your WooCommerce shipping zone settings.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Enter Box Dimensions & Weight:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Input length, width, height, actual weight, and your carrier dimensional divisor or preset.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Check Free-Shipping Threshold:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Enter a sample cart subtotal and free-shipping minimum to see progress and shortfall.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Copy or Download & Verify Store Rules:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Copy or download the .TXT summary and double-check your WooCommerce shipping zone settings.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
 
@@ -676,7 +724,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-wwfaq-answer">
-								<p><?php esc_html_e( 'No. All calculations happen locally inside your browser.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'No. All calculations happen locally inside your browser with zero server upload.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -713,6 +761,45 @@ $schema_data = array(
 
 	<script>
 		(function() {
+			var toolPostId = <?php echo (int) $current_page_id; ?>;
+			var usageEndpoint = <?php echo wp_json_encode( $usage_endpoint ); ?>;
+			var usageNumEl = document.getElementById('dnth-tool-usage-num');
+			var usageTracked = false;
+
+			// Sync latest usage count on page load to bypass full-page cache.
+			if (toolPostId && usageEndpoint && usageNumEl) {
+				fetch(usageEndpoint + '?post_id=' + encodeURIComponent(toolPostId), {
+					method: 'GET',
+					credentials: 'omit'
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number') {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
+			function recordToolUsage() {
+				if (usageTracked || !toolPostId || !usageEndpoint) return;
+				usageTracked = true;
+				fetch(usageEndpoint, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ post_id: toolPostId }),
+					keepalive: true
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number' && usageNumEl) {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
+			var divChips = document.querySelectorAll('.dnth-wcw-pchip');
 			var lEl = document.getElementById('dnth-w-l');
 			var wEl = document.getElementById('dnth-w-w');
 			var hEl = document.getElementById('dnth-w-h');
@@ -720,39 +807,20 @@ $schema_data = array(
 			var divEl = document.getElementById('dnth-w-div');
 			var subEl = document.getElementById('dnth-w-sub');
 			var freeEl = document.getElementById('dnth-w-free');
+			var currEl = document.getElementById('dnth-w-curr');
 
+			var progPctEl = document.getElementById('dnth-w-prog-pct');
+			var progFillEl = document.getElementById('dnth-w-prog-fill');
 			var volEl = document.getElementById('dnth-w-vol');
 			var billEl = document.getElementById('dnth-w-bill');
 			var shipMsgEl = document.getElementById('dnth-w-ship-msg');
 
 			var copyBtn = document.getElementById('dnth-w-copy-btn');
 			var copyLabel = document.getElementById('dnth-w-copy-label');
-			var usageNumEl = document.getElementById('dnth-wcw-usage-num');
+			var dlBtn = document.getElementById('dnth-w-dl-btn');
 			var faqDetails = document.querySelectorAll('#dnth-wcw-faq details.dnth-wwfaq-item');
 
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $wcw_usage_nonce ); ?>;
 			var summaryStr = '';
-
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_wcw_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
-					}
-				}).catch(function() {});
-			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -764,7 +832,18 @@ $schema_data = array(
 				});
 			});
 
-			function calcShipping() {
+			function getSym() {
+				return (currEl && currEl.value) ? currEl.value : '$';
+			}
+
+			function fmtMoney(n, sym) {
+				return sym + Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+			}
+
+			function calcShipping(isUserInteraction) {
+				if (isUserInteraction) recordToolUsage();
+
+				var sym = getSym();
 				var l = Math.max(0, parseFloat(lEl ? lEl.value : 0) || 0);
 				var w = Math.max(0, parseFloat(wEl ? wEl.value : 0) || 0);
 				var h = Math.max(0, parseFloat(hEl ? hEl.value : 0) || 0);
@@ -776,27 +855,61 @@ $schema_data = array(
 				var vol = (l * w * h) / div;
 				var bill = Math.max(actual, vol);
 				var rem = Math.max(0, freeMin - sub);
-				var shipText = rem <= 0 ? 'Free shipping unlocked' : ('Add $' + rem.toFixed(2) + ' more');
+				var shipText = freeMin <= 0 ? 'No threshold set' : (rem <= 0 ? 'Free shipping unlocked' : ('Add ' + fmtMoney(rem, sym) + ' more'));
+
+				var pct = freeMin > 0 ? Math.min(100, Math.round((sub / freeMin) * 100)) : 100;
+				if (progPctEl) progPctEl.textContent = pct + '%';
+				if (progFillEl) progFillEl.style.width = pct + '%';
 
 				if (volEl) volEl.textContent = vol.toFixed(2) + ' kg';
 				if (billEl) billEl.textContent = bill.toFixed(2) + ' kg';
 				if (shipMsgEl) shipMsgEl.textContent = shipText;
 
 				summaryStr = [
+					'Dimensions: ' + l + ' x ' + w + ' x ' + h + ' cm (Divisor: ' + div + ')',
+					'Actual Weight: ' + actual.toFixed(2) + ' kg',
 					'Volumetric Weight: ' + vol.toFixed(2) + ' kg',
 					'Billable Weight: ' + bill.toFixed(2) + ' kg',
-					'Free Shipping Status: ' + shipText
+					'Free Shipping Status: ' + shipText + ' (' + pct + '%)'
 				].join('\n');
 			}
 
-			[lEl, wEl, hEl, actEl, divEl, subEl, freeEl].forEach(function(el) {
-				if (el) el.addEventListener('input', calcShipping);
+			divChips.forEach(function(chip) {
+				chip.addEventListener('click', function() {
+					var dv = chip.getAttribute('data-div') || '5000';
+					if (divEl) divEl.value = dv;
+					calcShipping(true);
+				});
 			});
+
+			[lEl, wEl, hEl, actEl, divEl, subEl, freeEl].forEach(function(el) {
+				if (el) el.addEventListener('input', function() { calcShipping(true); });
+			});
+
+			if (currEl) {
+				currEl.addEventListener('change', function() { calcShipping(true); });
+			}
+
+			if (dlBtn) {
+				dlBtn.addEventListener('click', function() {
+					if (!summaryStr) return;
+					recordToolUsage();
+					var blob = new Blob([summaryStr + '\n'], { type: 'text/plain;charset=utf-8' });
+					var u = URL.createObjectURL(blob);
+					var a = document.createElement('a');
+					a.href = u;
+					a.download = 'shipping-weight-summary.txt';
+					document.body.appendChild(a);
+					a.click();
+					document.body.removeChild(a);
+					URL.revokeObjectURL(u);
+				});
+			}
 
 			if (copyBtn) {
 				copyBtn.addEventListener('click', function() {
 					if (!summaryStr) return;
-					bumpUsage();
+					recordToolUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
@@ -806,14 +919,22 @@ $schema_data = array(
 						}, 1500);
 					};
 					if (navigator.clipboard && navigator.clipboard.writeText) {
-						navigator.clipboard.writeText(summaryStr).then(done).catch(function() { done(); });
+						navigator.clipboard.writeText(summaryStr).then(done).catch(function() {
+							var ta = document.createElement('textarea');
+							ta.value = summaryStr;
+							document.body.appendChild(ta);
+							ta.select();
+							try { document.execCommand('copy'); } catch (e) {}
+							document.body.removeChild(ta);
+							done();
+						});
 					} else {
 						done();
 					}
 				});
 			}
 
-			calcShipping();
+			calcShipping(false);
 		})();
 	</script>
 </main><!-- #main -->

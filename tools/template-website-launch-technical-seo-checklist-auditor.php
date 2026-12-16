@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - Website Launch & Technical SEO Checklist Auditor
- * Description: Client-side website launch and technical SEO readiness checklist with live completion progress, reset/export report actions, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side website launch and technical SEO readiness checklist with live completion progress, filter tabs, target site label, local auto-save, reset/export report actions, live usage counter, and full SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_chk_slug   = 'launch_seo_checklist_auditor';
-$dnth_chk_option = 'dnth_tool_usage_' . $dnth_chk_slug;
-$dnth_chk_base   = 3450;
-
-if ( false === get_option( $dnth_chk_option ) ) {
-	add_option( $dnth_chk_option, $dnth_chk_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_chk_usage'] ) && '1' === $_POST['dnth_bump_chk_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_chk_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_chk_option, $dnth_chk_base );
-		if ( $current < $dnth_chk_base ) {
-			$current = $dnth_chk_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_chk_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'Website Launch & Technical SEO Checklist Auditor', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'Website Launch & Technical SEO Checklist Auditor', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,19 +30,28 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$server_chk_count = max( $dnth_chk_base, (int) get_option( $dnth_chk_option, $dnth_chk_base ) );
-$chk_usage_nonce  = wp_create_nonce( 'dnth_chk_usage_nonce' );
+$usage_count      = function_exists( 'devnahian_get_tool_usage_count' )
+	? devnahian_get_tool_usage_count( $current_page_id )
+	: absint( get_post_meta( $current_page_id, '_dnth_tool_usage_count', true ) );
+$usage_endpoint   = esc_url_raw( rest_url( 'dnth/v1/tool-use' ) );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
 	'@graph'   => array(
 		array(
-			'@type'               => 'SoftwareApplication',
+			'@type'               => 'WebApplication',
 			'name'                => $display_title,
 			'url'                 => $page_permalink,
+			'description'         => 'Free online Website Launch & Technical SEO Checklist Auditor. Audit HTTPS, canonicals, indexing, XML sitemaps, meta tags, redirects, mobile UX, and backups with live progress, filters, local auto-save, one-click copy, and .TXT report download locally in your browser.',
 			'applicationCategory' => 'UtilitiesApplication',
+			'browserRequirements' => 'Requires JavaScript. Works in all modern desktop and mobile browsers.',
 			'operatingSystem'     => 'Any (Web Browser)',
 			'isAccessibleForFree' => true,
+			'author'              => array(
+				'@type' => 'Person',
+				'name'  => 'Abdullah Nahian',
+				'url'   => home_url( '/' ),
+			),
 			'offers'              => array(
 				'@type'         => 'Offer',
 				'price'         => '0',
@@ -72,9 +59,32 @@ $schema_data = array(
 			),
 			'featureList'         => array(
 				'Interactive website launch and technical SEO readiness checklist',
-				'Real-time completion percentage and progress bar',
-				'One-click checklist report copy and text download',
+				'Real-time completion percentage, progress bar, and pending/completed filters',
+				'Local auto-save, one-click checklist report copy, and .TXT download',
 				'Zero server upload browser-only audit checklist',
+			),
+		),
+		array(
+			'@type'           => 'BreadcrumbList',
+			'itemListElement' => array(
+				array(
+					'@type'    => 'ListItem',
+					'position' => 1,
+					'name'     => 'Home',
+					'item'     => home_url( '/' ),
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 2,
+					'name'     => 'Free Tools',
+					'item'     => $tools_hub_url,
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 3,
+					'name'     => $display_title,
+					'item'     => $page_permalink,
+				),
 			),
 		),
 		array(
@@ -93,7 +103,7 @@ $schema_data = array(
 					'name'           => 'Can I save or export my completed checklist status?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Yes. You can copy a formatted status summary or download a .txt report with completed and remaining items.',
+						'text'  => 'Yes. Progress auto-saves locally in your browser, and you can copy a formatted status summary or download a .txt report with completed and remaining items.',
 					),
 				),
 				array(
@@ -109,7 +119,7 @@ $schema_data = array(
 					'name'           => 'Is my checklist progress stored on a server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. Checklist toggles and report exports happen locally in your browser.',
+						'text'  => 'No. Checklist toggles, local auto-save, and report exports happen locally in your browser with zero server upload.',
 					),
 				),
 				array(
@@ -129,31 +139,32 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-chk-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(37, 99, 235, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(16, 185, 129, 0.07), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
 		}
+		@media (max-width: 640px) { .dnth-chk-wrap { padding: 20px 0 68px; } }
 		.dnth-chk-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
-		@media (max-width: 640px) {
-			.dnth-chk-card {
-				padding: 18px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-chk-card { padding: 16px; border-radius: 20px; } }
 		.dnth-chk-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-chk-pills {
 			display: flex;
@@ -165,85 +176,76 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #eff6ff;
 			border: 1px solid #bfdbfe;
 			color: #1d4ed8;
+			line-height: 1.2;
 		}
-		.dnth-chk-pill.is-green {
-			background: #ecfdf5;
-			border-color: #a7f3d0;
-			color: #047857;
+		.dnth-chk-pill.is-green { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+		.dnth-chk-pill.is-usage {
+			background: #0f172a;
+			border-color: #1e293b;
+			color: #38bdf8;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
-		.dnth-chk-dot {
-			width: 8px;
-			height: 8px;
+		.dnth-chk-usage-dot {
+			width: 7px;
+			height: 7px;
 			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+			background: #38bdf8;
+			display: inline-block;
 		}
-		.dnth-chk-note {
-			font-size: 12.5px;
-			font-weight: 600;
-			color: #64748b;
-		}
+		.dnth-chk-note { font-size: 12.5px; font-weight: 600; color: #64748b; }
 
-		/* Progress & Actions */
+		/* Progress & Controls */
 		.dnth-chk-prog-box {
-			background: #f8fafc;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
 			border: 1px solid #e2e8f0;
 			border-radius: 18px;
 			padding: 18px 20px;
-			margin-bottom: 22px;
+			margin-bottom: 18px;
+			display: flex;
+			flex-direction: column;
+			gap: 12px;
 		}
+		@media (max-width: 640px) { .dnth-chk-prog-box { padding: 14px; border-radius: 14px; } }
 		.dnth-chk-prog-top {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
 			gap: 12px;
 			flex-wrap: wrap;
-			margin-bottom: 10px;
 		}
-		.dnth-chk-prog-label {
-			font-size: 14px;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-chk-prog-btns {
-			display: flex;
-			gap: 8px;
-			flex-wrap: wrap;
-		}
+		.dnth-chk-prog-label { font-size: 14px; font-weight: 800; color: #0f172a; }
+		.dnth-chk-prog-btns { display: flex; gap: 7px; flex-wrap: wrap; }
+		@media (max-width: 480px) { .dnth-chk-prog-btns { width: 100%; } }
 		.dnth-chk-btn {
-			padding: 7px 14px;
-			border-radius: 9px;
+			padding: 8px 13px;
+			min-height: 38px;
+			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
 			font-size: 12px;
 			font-weight: 700;
 			cursor: pointer;
+			transition: all 0.15s ease;
 		}
-		.dnth-chk-btn:hover {
-			border-color: #0284c7;
-			color: #0284c7;
-		}
+		@media (max-width: 480px) { .dnth-chk-btn { flex: 1 1 auto; text-align: center; } }
+		.dnth-chk-btn:hover { border-color: #0284c7; color: #0369a1; background: #f0f9ff; }
 		.dnth-chk-btn.is-dark {
-			background: #0f172a;
-			border-color: #0f172a;
-			color: #ffffff;
-		}
-		.dnth-chk-btn.is-dark:hover {
-			background: #0284c7;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			border-color: #0284c7;
+			color: #ffffff;
+			box-shadow: 0 4px 12px rgba(2, 132, 199, 0.2);
 		}
-		.dnth-chk-btn.is-copied {
-			background: #15803d;
-			border-color: #15803d;
-		}
+		.dnth-chk-btn.is-dark:hover { background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%); border-color: #0f172a; color: #ffffff; }
+		.dnth-chk-btn.is-copied { background: #15803d; border-color: #15803d; color: #ffffff; }
+
 		.dnth-chk-track {
 			width: 100%;
 			height: 10px;
@@ -255,31 +257,72 @@ $schema_data = array(
 			height: 100%;
 			width: 0%;
 			border-radius: 999px;
-			background: #0284c7;
+			background: linear-gradient(90deg, #0284c7, #10b981);
 			transition: width 0.2s ease;
 		}
 
-		/* Checklist Items */
-		.dnth-chk-list {
+		.dnth-chk-toolbar {
 			display: flex;
-			flex-direction: column;
-			gap: 10px;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			flex-wrap: wrap;
+			margin-bottom: 16px;
 		}
+		.dnth-chk-filters { display: inline-flex; gap: 7px; flex-wrap: wrap; }
+		.dnth-chk-fbtn {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #334155;
+			padding: 6px 13px;
+			min-height: 35px;
+			border-radius: 999px;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+		}
+		.dnth-chk-fbtn:hover,
+		.dnth-chk-fbtn.is-active {
+			border-color: #0284c7;
+			color: #ffffff;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+		}
+		.dnth-chk-site-input {
+			width: 100%;
+			max-width: 280px;
+			height: 36px;
+			padding: 0 11px;
+			border-radius: 10px;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			font-size: 12.5px;
+			font-weight: 600;
+			box-sizing: border-box;
+		}
+		@media (max-width: 640px) { .dnth-chk-site-input { max-width: 100%; } }
+		.dnth-chk-site-input:focus {
+			outline: none;
+			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+		}
+
+		/* Checklist Items */
+		.dnth-chk-list { display: flex; flex-direction: column; gap: 10px; }
 		.dnth-chk-row {
 			display: flex;
 			align-items: flex-start;
 			gap: 11px;
 			background: #f8fafc;
 			border: 1px solid #e2e8f0;
-			border-radius: 13px;
+			border-radius: 14px;
 			padding: 13px 16px;
 			cursor: pointer;
 			transition: border-color 0.15s ease, background 0.15s ease;
 		}
-		.dnth-chk-row:hover {
-			border-color: #7dd3fc;
-			background: #ffffff;
-		}
+		.dnth-chk-row:hover { border-color: #7dd3fc; background: #ffffff; }
+		.dnth-chk-row.is-done { background: #f0fdf4; border-color: #bbf7d0; }
 		.dnth-chk-row input {
 			margin-top: 2px;
 			width: 16px;
@@ -288,71 +331,31 @@ $schema_data = array(
 			flex-shrink: 0;
 			cursor: pointer;
 		}
-		.dnth-chk-title {
-			display: block;
-			font-size: 13.8px;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-chk-sub {
-			display: block;
-			font-size: 12.5px;
-			color: #475569;
-			margin-top: 2px;
-		}
+		.dnth-chk-title { display: block; font-size: 13.8px; font-weight: 800; color: #0f172a; }
+		.dnth-chk-sub { display: block; font-size: 12.5px; color: #475569; margin-top: 2px; }
 
 		/* SEO & FAQ */
-		.dnth-chk-seo {
-			margin-top: 36px;
-			display: flex;
-			flex-direction: column;
-			gap: 24px;
-		}
-		.dnth-chk-seo-grid {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
-		}
+		.dnth-chk-seo { margin-top: 32px; display: flex; flex-direction: column; gap: 22px; }
+		.dnth-chk-seo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
 		.dnth-chk-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
 		}
-		.dnth-chk-seo-card h2 {
-			margin: 0 0 12px;
-			font-size: 1.22rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-chk-seo-card p,
-		.dnth-chk-seo-card li {
-			font-size: 0.95rem;
-			line-height: 1.7;
-			color: #475569;
-		}
-		.dnth-chk-seo-card p {
-			margin: 0 0 12px;
-		}
-		.dnth-chk-seo-card ol,
-		.dnth-chk-seo-card ul {
-			margin: 0;
-			padding-left: 20px;
-		}
-		.dnth-chk-seo-card li + li {
-			margin-top: 8px;
-		}
+		@media (max-width: 640px) { .dnth-chk-seo-card { padding: 18px; border-radius: 16px; } }
+		.dnth-chk-seo-card h2 { margin: 0 0 12px; font-size: 1.2rem; font-weight: 800; color: #0f172a; }
+		.dnth-chk-seo-card p, .dnth-chk-seo-card li { font-size: 0.95rem; line-height: 1.7; color: #475569; }
+		.dnth-chk-seo-card p { margin: 0 0 12px; }
+		.dnth-chk-seo-card ol, .dnth-chk-seo-card ul { margin: 0; padding-left: 20px; }
+		.dnth-chk-seo-card li + li { margin-top: 8px; }
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
-		.dnth-kfaq-list {
-			display: flex;
-			flex-direction: column;
-			gap: 12px;
-		}
+		/* Single-Open 5-Item Accordion FAQ */
+		.dnth-kfaq-list { display: flex; flex-direction: column; gap: 12px; }
 		.dnth-kfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -360,33 +363,29 @@ $schema_data = array(
 		.dnth-kfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-kfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
 		}
-		.dnth-kfaq-item summary::-webkit-details-marker {
-			display: none;
-		}
-		.dnth-kfaq-q-left {
-			display: flex;
-			align-items: center;
-			gap: 11px;
-		}
+		@media (max-width: 600px) { .dnth-kfaq-item summary { font-size: 13.8px; padding: 14px; } }
+		.dnth-kfaq-item summary::-webkit-details-marker { display: none; }
+		.dnth-kfaq-q-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
 		.dnth-kfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #eff6ff;
 			color: #1d4ed8;
 			display: inline-flex;
@@ -394,14 +393,11 @@ $schema_data = array(
 			justify-content: center;
 			flex-shrink: 0;
 		}
-		.dnth-kfaq-item[open] .dnth-kfaq-q-icon {
-			background: #0284c7;
-			color: #ffffff;
-		}
+		.dnth-kfaq-item[open] .dnth-kfaq-q-icon { background: #0284c7; color: #ffffff; }
 		.dnth-kfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -417,24 +413,13 @@ $schema_data = array(
 			border-color: #0f172a;
 			color: #ffffff;
 		}
-		.dnth-kfaq-answer {
-			padding: 0 18px 16px 59px;
-		}
-		@media (max-width: 600px) {
-			.dnth-kfaq-answer {
-				padding: 0 16px 16px 18px;
-			}
-		}
-		.dnth-kfaq-answer p {
-			margin: 0;
-			font-size: 13.8px;
-			line-height: 1.68;
-			color: #475569;
-		}
+		.dnth-kfaq-answer { padding: 0 18px 16px 61px; }
+		@media (max-width: 600px) { .dnth-kfaq-answer { padding: 0 15px 15px 15px; } }
+		.dnth-kfaq-answer p { margin: 0; font-size: 13.8px; line-height: 1.68; color: #475569; }
 		.dnth-kfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -443,17 +428,15 @@ $schema_data = array(
 			gap: 14px;
 			flex-wrap: wrap;
 		}
-		.dnth-kfaq-cta-text {
-			font-size: 13.5px;
-			font-weight: 700;
-			color: #0f172a;
-		}
+		.dnth-kfaq-cta-text { font-size: 13.5px; font-weight: 700; color: #0f172a; }
 		.dnth-kfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -461,11 +444,7 @@ $schema_data = array(
 			text-decoration: none;
 			transition: background 0.16s ease, transform 0.16s ease;
 		}
-		.dnth-kfaq-cta-btn:hover {
-			background: #0369a1;
-			color: #ffffff;
-			transform: translateY(-1px);
-		}
+		.dnth-kfaq-cta-btn:hover { background: #0369a1; color: #ffffff; transform: translateY(-1px); }
 	</style>
 
 	<!-- Theme-Matched Hero & Breadcrumb -->
@@ -482,7 +461,7 @@ $schema_data = array(
 				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
 			</nav>
 			<h1><?php echo esc_html( $display_title ); ?></h1>
-			<p><?php esc_html_e( 'Verify essential launch and technical SEO checks before going live, track progress, and export a summary report.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Verify essential launch and technical SEO checks before going live, track progress, and export a summary report locally in your browser.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
@@ -491,14 +470,18 @@ $schema_data = array(
 			<div class="dnth-chk-card">
 				<div class="dnth-chk-topbar">
 					<div class="dnth-chk-pills">
-						<span class="dnth-chk-pill"><?php esc_html_e( 'Launch & SEO Audit', 'devnahian' ); ?></span>
-						<span class="dnth-chk-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-chk-pill is-green" title="<?php esc_attr_e( 'Total launch reports copied or exported', 'devnahian' ); ?>">
-							<span class="dnth-chk-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-chk-usage-num"><?php echo esc_html( number_format_i18n( $server_chk_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
+						<span class="dnth-chk-pill"><?php esc_html_e( 'Launch & SEO Audit Pro', 'devnahian' ); ?></span>
+						<span class="dnth-chk-pill is-green"><?php esc_html_e( 'Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-chk-pill is-usage" title="<?php esc_attr_e( 'Live verified usage counter', 'devnahian' ); ?>">
+							<span class="dnth-chk-usage-dot" aria-hidden="true"></span>
+							<span>
+								<?php esc_html_e( 'Used', 'devnahian' ); ?>
+								<strong id="dnth-tool-usage-num"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?></strong>
+								<?php esc_html_e( 'times', 'devnahian' ); ?>
+							</span>
 						</span>
 					</div>
-					<span class="dnth-chk-note"><?php esc_html_e( 'Pre-launch technical SEO & readiness tracker', 'devnahian' ); ?></span>
+					<span class="dnth-chk-note"><?php esc_html_e( 'Pre-launch SEO, filters, auto-save & .TXT export', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Progress Bar & Actions -->
@@ -516,6 +499,16 @@ $schema_data = array(
 					<div class="dnth-chk-track">
 						<div class="dnth-chk-fill" id="dnth-c-prog-fill"></div>
 					</div>
+				</div>
+
+				<!-- Filter & Target Site Toolbar -->
+				<div class="dnth-chk-toolbar">
+					<div class="dnth-chk-filters" role="group" aria-label="<?php esc_attr_e( 'Filter checklist items', 'devnahian' ); ?>">
+						<button type="button" class="dnth-chk-fbtn is-active" data-cfilter="all"><?php esc_html_e( 'All', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-chk-fbtn" data-cfilter="pending"><?php esc_html_e( 'Pending', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-chk-fbtn" data-cfilter="done"><?php esc_html_e( 'Completed', 'devnahian' ); ?></button>
+					</div>
+					<input type="text" id="dnth-c-site" class="dnth-chk-site-input" placeholder="<?php esc_attr_e( 'Target site / URL (optional)', 'devnahian' ); ?>" aria-label="<?php esc_attr_e( 'Target site or URL', 'devnahian' ); ?>" />
 				</div>
 
 				<!-- Checklist -->
@@ -642,7 +635,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-kfaq-answer">
-								<p><?php esc_html_e( 'Yes. You can copy a formatted report or download it as a .txt file.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'Yes. Progress auto-saves locally in your browser, and you can copy a formatted report or download it as a .txt file.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -696,7 +689,7 @@ $schema_data = array(
 								<p><?php esc_html_e( 'Yes. If you need pre-launch WordPress checks, technical SEO auditing, or migration support, reach out via the contact page.', 'devnahian' ); ?></p>
 								<div class="dnth-kfaq-cta-box">
 									<span class="dnth-kfaq-cta-text"><?php esc_html_e( 'Need WordPress launch support or a technical SEO audit?', 'devnahian' ); ?></span>
-									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-kfaq-cta-btn">
 										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
 										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
 									</a>
@@ -713,38 +706,58 @@ $schema_data = array(
 
 	<script>
 		(function() {
+			var toolPostId = <?php echo (int) $current_page_id; ?>;
+			var usageEndpoint = <?php echo wp_json_encode( $usage_endpoint ); ?>;
+			var usageNumEl = document.getElementById('dnth-tool-usage-num');
+			var usageTracked = false;
+
+			// Sync latest usage count on page load to bypass full-page cache.
+			if (toolPostId && usageEndpoint && usageNumEl) {
+				fetch(usageEndpoint + '?post_id=' + encodeURIComponent(toolPostId), {
+					method: 'GET',
+					credentials: 'omit'
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number') {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
+			function recordToolUsage() {
+				if (usageTracked || !toolPostId || !usageEndpoint) return;
+				usageTracked = true;
+				fetch(usageEndpoint, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ post_id: toolPostId }),
+					keepalive: true
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number' && usageNumEl) {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
 			var boxes = Array.prototype.slice.call(document.querySelectorAll('.js-launch-chk'));
 			var progLabel = document.getElementById('dnth-c-prog-label');
 			var progFill = document.getElementById('dnth-c-prog-fill');
+			var filterBtns = document.querySelectorAll('.dnth-chk-fbtn');
+			var siteInput = document.getElementById('dnth-c-site');
+
 			var resetBtn = document.getElementById('dnth-c-reset-btn');
 			var dlBtn = document.getElementById('dnth-c-dl-btn');
 			var copyBtn = document.getElementById('dnth-c-copy-btn');
 			var copyLabel = document.getElementById('dnth-c-copy-label');
-			var usageNumEl = document.getElementById('dnth-chk-usage-num');
 			var faqDetails = document.querySelectorAll('#dnth-chk-faq details.dnth-kfaq-item');
 
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $chk_usage_nonce ); ?>;
-
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_chk_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
-					}
-				}).catch(function() {});
-			}
+			var storageKey = 'dnth_launch_seo_checklist_v1';
+			var activeFilter = 'all';
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -756,16 +769,71 @@ $schema_data = array(
 				});
 			});
 
-			function updateProgress() {
+			function saveLocalState() {
+				try {
+					var states = boxes.map(function(b) { return !!b.checked; });
+					localStorage.setItem(storageKey, JSON.stringify({
+						states: states,
+						site: siteInput ? siteInput.value : ''
+					}));
+				} catch (e) {}
+			}
+
+			function loadLocalState() {
+				try {
+					var raw = localStorage.getItem(storageKey);
+					if (!raw) return;
+					var st = JSON.parse(raw);
+					if (!st || typeof st !== 'object') return;
+					if (Array.isArray(st.states)) {
+						st.states.forEach(function(val, idx) {
+							if (boxes[idx] && typeof val === 'boolean') boxes[idx].checked = val;
+						});
+					}
+					if (siteInput && typeof st.site === 'string') {
+						siteInput.value = st.site;
+					}
+				} catch (e) {}
+			}
+
+			function applyFilterVisibility() {
+				boxes.forEach(function(b) {
+					var row = b.closest('.dnth-chk-row');
+					if (!row) return;
+					row.classList.toggle('is-done', !!b.checked);
+					if (activeFilter === 'pending') {
+						row.style.display = b.checked ? 'none' : '';
+					} else if (activeFilter === 'done') {
+						row.style.display = b.checked ? '' : 'none';
+					} else {
+						row.style.display = '';
+					}
+				});
+			}
+
+			function updateProgress(isUserInteraction) {
+				if (isUserInteraction) recordToolUsage();
+
 				var total = boxes.length;
 				var done = boxes.filter(function(b) { return b.checked; }).length;
 				var pct = total > 0 ? Math.round((done / total) * 100) : 0;
 				if (progLabel) progLabel.textContent = done + ' / ' + total + ' completed (' + pct + '%)';
 				if (progFill) progFill.style.width = pct + '%';
+
+				applyFilterVisibility();
+				saveLocalState();
 			}
 
 			function buildReportText() {
-				var lines = ['Website Launch & Technical SEO Checklist Report', ''];
+				var siteVal = (siteInput && siteInput.value.trim()) || '';
+				var total = boxes.length;
+				var done = boxes.filter(function(b) { return b.checked; }).length;
+				var pct = total > 0 ? Math.round((done / total) * 100) : 0;
+
+				var lines = ['Website Launch & Technical SEO Checklist Report'];
+				if (siteVal) lines.push('Target Site: ' + siteVal);
+				lines.push('Readiness: ' + done + ' / ' + total + ' (' + pct + '%)', '');
+
 				boxes.forEach(function(b) {
 					var label = b.getAttribute('data-item') || '';
 					lines.push((b.checked ? '[x] ' : '[ ] ') + label);
@@ -773,21 +841,38 @@ $schema_data = array(
 				return lines.join('\n');
 			}
 
+			loadLocalState();
+
+			filterBtns.forEach(function(btn) {
+				btn.addEventListener('click', function() {
+					activeFilter = btn.getAttribute('data-cfilter') || 'all';
+					filterBtns.forEach(function(b) { b.classList.remove('is-active'); });
+					btn.classList.add('is-active');
+					applyFilterVisibility();
+				});
+			});
+
+			if (siteInput) {
+				siteInput.addEventListener('input', function() {
+					saveLocalState();
+				});
+			}
+
 			boxes.forEach(function(b) {
-				b.addEventListener('change', updateProgress);
+				b.addEventListener('change', function() { updateProgress(true); });
 			});
 
 			if (resetBtn) {
 				resetBtn.addEventListener('click', function() {
 					boxes.forEach(function(b) { b.checked = false; });
-					updateProgress();
+					updateProgress(true);
 				});
 			}
 
 			if (copyBtn) {
 				copyBtn.addEventListener('click', function() {
 					var txt = buildReportText();
-					bumpUsage();
+					recordToolUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
@@ -797,7 +882,15 @@ $schema_data = array(
 						}, 1500);
 					};
 					if (navigator.clipboard && navigator.clipboard.writeText) {
-						navigator.clipboard.writeText(txt).then(done).catch(function() { done(); });
+						navigator.clipboard.writeText(txt).then(done).catch(function() {
+							var ta = document.createElement('textarea');
+							ta.value = txt;
+							document.body.appendChild(ta);
+							ta.select();
+							try { document.execCommand('copy'); } catch (e) {}
+							document.body.removeChild(ta);
+							done();
+						});
 					} else {
 						done();
 					}
@@ -806,8 +899,8 @@ $schema_data = array(
 
 			if (dlBtn) {
 				dlBtn.addEventListener('click', function() {
-					bumpUsage();
-					var blob = new Blob([buildReportText()], { type: 'text/plain;charset=utf-8' });
+					recordToolUsage();
+					var blob = new Blob([buildReportText() + '\n'], { type: 'text/plain;charset=utf-8' });
 					var u = URL.createObjectURL(blob);
 					var a = document.createElement('a');
 					a.href = u;
@@ -819,7 +912,7 @@ $schema_data = array(
 				});
 			}
 
-			updateProgress();
+			updateProgress(false);
 		})();
 	</script>
 </main><!-- #main -->

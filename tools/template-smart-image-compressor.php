@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - TinyPNG & TinyJPG Smart Image Compressor
- * Description: Client-side TinyPNG & TinyJPG style smart image compressor with alpha-preserving PNG color quantization, smart JPEG/WebP compression, optional max-width resize, Before/After comparison modal, Ctrl+V paste, and single-file ZIP export with mobile-first UI, accordion FAQ, and SEO schema.
+ * Description: Client-side TinyPNG & TinyJPG style smart image compressor with alpha-preserving PNG color quantization, smart JPEG/WebP compression, optional max-width resize, local settings auto-save, Before/After comparison modal, Ctrl+V paste, single-file ZIP export, live usage counter, mobile-first UI, accordion FAQ, and SEO schema.
  *
  * @package devnahian
  */
@@ -30,17 +30,28 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
+$usage_count      = function_exists( 'devnahian_get_tool_usage_count' )
+	? devnahian_get_tool_usage_count( $current_page_id )
+	: absint( get_post_meta( $current_page_id, '_dnth_tool_usage_count', true ) );
+$usage_endpoint   = esc_url_raw( rest_url( 'dnth/v1/tool-use' ) );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
 	'@graph'   => array(
 		array(
-			'@type'               => 'SoftwareApplication',
+			'@type'               => 'WebApplication',
 			'name'                => $display_title,
 			'url'                 => $page_permalink,
+			'description'         => 'Free online TinyPNG & TinyJPG Smart Image Compressor. Shrink PNG, JPEG, and WebP images locally in your browser with alpha-preserving palette reduction, optional max-width resize, Before/After preview, and single-file ZIP export.',
 			'applicationCategory' => 'MultimediaApplication',
+			'browserRequirements' => 'Requires JavaScript. Works in all modern desktop and mobile browsers.',
 			'operatingSystem'     => 'Any (Web Browser)',
 			'isAccessibleForFree' => true,
+			'author'              => array(
+				'@type' => 'Person',
+				'name'  => 'Abdullah Nahian',
+				'url'   => home_url( '/' ),
+			),
 			'offers'              => array(
 				'@type'         => 'Offer',
 				'price'         => '0',
@@ -49,8 +60,31 @@ $schema_data = array(
 			'featureList'         => array(
 				'Smart PNG color quantization preserving alpha transparency',
 				'Smart JPEG and WebP lossy-balanced compression with optional max-width scaling',
-				'Before and After visual comparison modal',
+				'Before and After visual comparison modal and local settings auto-save',
 				'Single-file ZIP archive export in browser with zero server upload',
+			),
+		),
+		array(
+			'@type'           => 'BreadcrumbList',
+			'itemListElement' => array(
+				array(
+					'@type'    => 'ListItem',
+					'position' => 1,
+					'name'     => 'Home',
+					'item'     => home_url( '/' ),
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 2,
+					'name'     => 'Free Tools',
+					'item'     => $tools_hub_url,
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 3,
+					'name'     => $display_title,
+					'item'     => $page_permalink,
+				),
 			),
 		),
 		array(
@@ -113,11 +147,7 @@ $schema_data = array(
 			color: #0f172a;
 			overflow-x: clip;
 		}
-		@media (max-width: 640px) {
-			.dnth-tiny-wrap {
-				padding: 20px 0 68px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-tiny-wrap { padding: 20px 0 68px; } }
 		.dnth-tiny-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -125,12 +155,7 @@ $schema_data = array(
 			padding: 32px;
 			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
-		@media (max-width: 640px) {
-			.dnth-tiny-card {
-				padding: 16px;
-				border-radius: 20px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-tiny-card { padding: 16px; border-radius: 20px; } }
 		.dnth-tiny-topbar {
 			display: flex;
 			align-items: center;
@@ -165,11 +190,20 @@ $schema_data = array(
 			border-color: #bae6fd;
 			color: #0369a1;
 		}
-		.dnth-tiny-note {
-			font-size: 12.5px;
-			font-weight: 600;
-			color: #64748b;
+		.dnth-tiny-pill.is-usage {
+			background: #0f172a;
+			border-color: #1e293b;
+			color: #38bdf8;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
+		.dnth-tiny-usage-dot {
+			width: 7px;
+			height: 7px;
+			border-radius: 999px;
+			background: #38bdf8;
+			display: inline-block;
+		}
+		.dnth-tiny-note { font-size: 12.5px; font-weight: 600; color: #64748b; }
 
 		/* Controls */
 		.dnth-tiny-controls {
@@ -182,13 +216,7 @@ $schema_data = array(
 			padding: 16px;
 			margin-bottom: 22px;
 		}
-		@media (max-width: 640px) {
-			.dnth-tiny-controls {
-				grid-template-columns: 1fr;
-				padding: 12px;
-				border-radius: 14px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-tiny-controls { grid-template-columns: 1fr; padding: 12px; border-radius: 14px; } }
 		.dnth-tiny-cbox {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -207,11 +235,7 @@ $schema_data = array(
 			gap: 8px;
 			flex-wrap: wrap;
 		}
-		.dnth-tiny-label {
-			font-size: 12.5px;
-			font-weight: 800;
-			color: #0f172a;
-		}
+		.dnth-tiny-label { font-size: 12.5px; font-weight: 800; color: #0f172a; }
 		.dnth-tiny-badge {
 			padding: 3px 10px;
 			border-radius: 999px;
@@ -219,6 +243,7 @@ $schema_data = array(
 			font-weight: 800;
 			background: #0284c7;
 			color: #ffffff;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
 		.dnth-tiny-slider {
 			width: 100%;
@@ -227,12 +252,7 @@ $schema_data = array(
 			cursor: pointer;
 			min-height: 28px;
 		}
-		.dnth-tiny-presets {
-			display: flex;
-			align-items: center;
-			gap: 6px;
-			flex-wrap: wrap;
-		}
+		.dnth-tiny-presets { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 		.dnth-tiny-preset {
 			appearance: none;
 			border: 1px solid #cbd5e1;
@@ -246,16 +266,8 @@ $schema_data = array(
 			cursor: pointer;
 			transition: all 0.15s ease;
 		}
-		@media (max-width: 480px) {
-			.dnth-tiny-preset {
-				flex: 1 1 auto;
-				text-align: center;
-			}
-		}
-		.dnth-tiny-preset:hover {
-			border-color: #0284c7;
-			color: #0284c7;
-		}
+		@media (max-width: 480px) { .dnth-tiny-preset { flex: 1 1 auto; text-align: center; } }
+		.dnth-tiny-preset:hover { border-color: #0284c7; color: #0284c7; }
 		.dnth-tiny-preset.is-active {
 			background: #0f172a;
 			border-color: #0f172a;
@@ -276,8 +288,7 @@ $schema_data = array(
 			font-size: 13px;
 			font-weight: 600;
 		}
-		.dnth-tiny-select:focus,
-		.dnth-tiny-input:focus {
+		.dnth-tiny-select:focus, .dnth-tiny-input:focus {
 			outline: none;
 			background: #ffffff;
 			border-color: #0284c7;
@@ -294,12 +305,7 @@ $schema_data = array(
 			cursor: pointer;
 			transition: all 0.2s ease;
 		}
-		@media (max-width: 640px) {
-			.dnth-tiny-dropzone {
-				padding: 26px 16px;
-				border-radius: 16px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-tiny-dropzone { padding: 26px 16px; border-radius: 16px; } }
 		.dnth-tiny-dropzone:hover,
 		.dnth-tiny-dropzone.is-dragover {
 			border-color: #059669;
@@ -318,22 +324,9 @@ $schema_data = array(
 			justify-content: center;
 			box-shadow: 0 8px 20px rgba(5, 150, 105, 0.24);
 		}
-		.dnth-tiny-dropzone h2 {
-			margin: 0 0 6px;
-			font-size: 1.24rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		@media (max-width: 640px) {
-			.dnth-tiny-dropzone h2 {
-				font-size: 1.08rem;
-			}
-		}
-		.dnth-tiny-dropzone p {
-			margin: 0 0 18px;
-			font-size: 0.94rem;
-			color: #475569;
-		}
+		.dnth-tiny-dropzone h2 { margin: 0 0 6px; font-size: 1.24rem; font-weight: 800; color: #0f172a; }
+		@media (max-width: 640px) { .dnth-tiny-dropzone h2 { font-size: 1.08rem; } }
+		.dnth-tiny-dropzone p { margin: 0 0 18px; font-size: 0.94rem; color: #475569; }
 		.dnth-tiny-btn-main {
 			display: inline-flex;
 			align-items: center;
@@ -350,9 +343,7 @@ $schema_data = array(
 			cursor: pointer;
 			transition: background 0.16s ease;
 		}
-		.dnth-tiny-btn-main:hover {
-			background: #059669;
-		}
+		.dnth-tiny-btn-main:hover { background: #059669; }
 
 		/* Batch Trigger Bar */
 		.dnth-tiny-batch-bar {
@@ -367,14 +358,8 @@ $schema_data = array(
 			padding: 14px 18px;
 			margin-top: 20px;
 		}
-		.dnth-tiny-batch-bar.is-visible {
-			display: flex;
-		}
-		.dnth-tiny-batch-info {
-			font-size: 13.5px;
-			font-weight: 700;
-			color: #0f172a;
-		}
+		.dnth-tiny-batch-bar.is-visible { display: flex; }
+		.dnth-tiny-batch-info { font-size: 13.5px; font-weight: 700; color: #0f172a; }
 		.dnth-tiny-compress-btn {
 			display: inline-flex;
 			align-items: center;
@@ -392,20 +377,9 @@ $schema_data = array(
 			box-shadow: 0 6px 16px rgba(5, 150, 105, 0.24);
 			transition: background 0.16s ease, transform 0.16s ease;
 		}
-		@media (max-width: 480px) {
-			.dnth-tiny-compress-btn {
-				width: 100%;
-			}
-		}
-		.dnth-tiny-compress-btn:hover {
-			background: #047857;
-			transform: translateY(-1px);
-		}
-		.dnth-tiny-compress-btn:disabled {
-			opacity: 0.65;
-			cursor: not-allowed;
-			transform: none;
-		}
+		@media (max-width: 480px) { .dnth-tiny-compress-btn { width: 100%; } }
+		.dnth-tiny-compress-btn:hover { background: #047857; transform: translateY(-1px); }
+		.dnth-tiny-compress-btn:disabled { opacity: 0.65; cursor: not-allowed; transform: none; }
 
 		/* Status & Summary */
 		.dnth-tiny-status {
@@ -420,9 +394,7 @@ $schema_data = array(
 			font-weight: 700;
 			text-align: center;
 		}
-		.dnth-tiny-status.is-visible {
-			display: block;
-		}
+		.dnth-tiny-status.is-visible { display: block; }
 		.dnth-tiny-summary {
 			display: none;
 			align-items: center;
@@ -435,15 +407,8 @@ $schema_data = array(
 			padding: 16px 20px;
 			margin-top: 20px;
 		}
-		.dnth-tiny-summary.is-visible {
-			display: flex;
-		}
-		.dnth-tiny-stats {
-			display: flex;
-			align-items: center;
-			gap: 20px;
-			flex-wrap: wrap;
-		}
+		.dnth-tiny-summary.is-visible { display: flex; }
+		.dnth-tiny-stats { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
 		.dnth-tiny-stat span {
 			display: block;
 			font-size: 11px;
@@ -455,25 +420,14 @@ $schema_data = array(
 			font-size: 15.5px;
 			font-weight: 800;
 			color: #ffffff;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
-		.dnth-tiny-stat strong.is-green {
-			color: #34d399;
-		}
-		.dnth-tiny-sum-actions {
-			display: flex;
-			align-items: center;
-			gap: 10px;
-			flex-wrap: wrap;
-		}
+		.dnth-tiny-stat strong.is-green { color: #34d399; }
+		.dnth-tiny-sum-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 		@media (max-width: 480px) {
-			.dnth-tiny-sum-actions {
-				width: 100%;
-			}
+			.dnth-tiny-sum-actions { width: 100%; }
 			.dnth-tiny-dl-all,
-			.dnth-tiny-clear {
-				flex: 1 1 auto;
-				justify-content: center;
-			}
+			.dnth-tiny-clear { flex: 1 1 auto; justify-content: center; }
 		}
 		.dnth-tiny-dl-all {
 			display: inline-flex;
@@ -489,9 +443,7 @@ $schema_data = array(
 			font-weight: 800;
 			cursor: pointer;
 		}
-		.dnth-tiny-dl-all:hover {
-			background: #6ee7b7;
-		}
+		.dnth-tiny-dl-all:hover { background: #6ee7b7; }
 		.dnth-tiny-clear {
 			padding: 10px 15px;
 			min-height: 40px;
@@ -505,12 +457,7 @@ $schema_data = array(
 		}
 
 		/* Queue Items */
-		.dnth-tiny-list {
-			display: flex;
-			flex-direction: column;
-			gap: 10px;
-			margin-top: 18px;
-		}
+		.dnth-tiny-list { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
 		.dnth-tiny-row {
 			display: flex;
 			align-items: center;
@@ -523,13 +470,7 @@ $schema_data = array(
 			padding: 12px 15px;
 			min-width: 0;
 		}
-		.dnth-tiny-row-left {
-			display: flex;
-			align-items: center;
-			gap: 12px;
-			flex: 1 1 220px;
-			min-width: 0;
-		}
+		.dnth-tiny-row-left { display: flex; align-items: center; gap: 12px; flex: 1 1 220px; min-width: 0; }
 		.dnth-tiny-thumb {
 			width: 52px;
 			height: 52px;
@@ -539,29 +480,10 @@ $schema_data = array(
 			background: repeating-conic-gradient(#e2e8f0 0% 25%, #ffffff 0% 50%) 50% / 10px 10px;
 			flex-shrink: 0;
 		}
-		.dnth-tiny-name {
-			margin: 0 0 3px;
-			font-size: 14px;
-			font-weight: 800;
-			color: #0f172a;
-			word-break: break-word;
-		}
-		.dnth-tiny-meta {
-			font-size: 12px;
-			font-weight: 600;
-			color: #64748b;
-		}
-		.dnth-tiny-row-right {
-			display: flex;
-			align-items: center;
-			gap: 8px;
-			flex-wrap: wrap;
-		}
-		@media (max-width: 600px) {
-			.dnth-tiny-row-right {
-				width: 100%;
-			}
-		}
+		.dnth-tiny-name { margin: 0 0 3px; font-size: 14px; font-weight: 800; color: #0f172a; word-break: break-word; }
+		.dnth-tiny-meta { font-size: 12px; font-weight: 600; color: #64748b; }
+		.dnth-tiny-row-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+		@media (max-width: 600px) { .dnth-tiny-row-right { width: 100%; } }
 		.dnth-tiny-sizes {
 			font-size: 12.5px;
 			font-weight: 700;
@@ -572,10 +494,7 @@ $schema_data = array(
 			border-radius: 9px;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
-		.dnth-tiny-sizes del {
-			color: #94a3b8;
-			margin-right: 4px;
-		}
+		.dnth-tiny-sizes del { color: #94a3b8; margin-right: 4px; }
 		.dnth-tiny-saved-pill {
 			padding: 5px 10px;
 			border-radius: 999px;
@@ -585,10 +504,7 @@ $schema_data = array(
 			color: #15803d;
 		}
 		.dnth-tiny-saved-pill.is-pending,
-		.dnth-tiny-saved-pill.is-flat {
-			background: #f1f5f9;
-			color: #475569;
-		}
+		.dnth-tiny-saved-pill.is-flat { background: #f1f5f9; color: #475569; }
 		.dnth-tiny-small-btn {
 			padding: 8px 12px;
 			min-height: 36px;
@@ -600,10 +516,7 @@ $schema_data = array(
 			font-weight: 700;
 			cursor: pointer;
 		}
-		.dnth-tiny-small-btn:hover {
-			border-color: #0284c7;
-			color: #0284c7;
-		}
+		.dnth-tiny-small-btn:hover { border-color: #0284c7; color: #0284c7; }
 		.dnth-tiny-dl-one {
 			display: inline-flex;
 			align-items: center;
@@ -617,10 +530,7 @@ $schema_data = array(
 			font-weight: 700;
 			text-decoration: none;
 		}
-		.dnth-tiny-dl-one:hover {
-			background: #059669;
-			color: #ffffff;
-		}
+		.dnth-tiny-dl-one:hover { background: #059669; color: #ffffff; }
 
 		/* Compare Modal */
 		.dnth-tcmp-modal {
@@ -633,9 +543,7 @@ $schema_data = array(
 			justify-content: center;
 			padding: 16px;
 		}
-		.dnth-tcmp-modal.is-open {
-			display: flex;
-		}
+		.dnth-tcmp-modal.is-open { display: flex; }
 		.dnth-tcmp-dialog {
 			background: #ffffff;
 			border-radius: 20px;
@@ -654,11 +562,7 @@ $schema_data = array(
 			margin-bottom: 16px;
 			border-bottom: 1px solid #e2e8f0;
 		}
-		.dnth-tcmp-head h3 {
-			margin: 0;
-			font-size: 1.06rem;
-			font-weight: 800;
-		}
+		.dnth-tcmp-head h3 { margin: 0; font-size: 1.06rem; font-weight: 800; }
 		.dnth-tcmp-close {
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
@@ -668,16 +572,8 @@ $schema_data = array(
 			font-weight: 700;
 			cursor: pointer;
 		}
-		.dnth-tcmp-grid {
-			display: grid;
-			grid-template-columns: 1fr 1fr;
-			gap: 16px;
-		}
-		@media (max-width: 680px) {
-			.dnth-tcmp-grid {
-				grid-template-columns: 1fr;
-			}
-		}
+		.dnth-tcmp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+		@media (max-width: 680px) { .dnth-tcmp-grid { grid-template-columns: 1fr; } }
 		.dnth-tcmp-pane {
 			background: #f8fafc;
 			border: 1px solid #e2e8f0;
@@ -692,25 +588,11 @@ $schema_data = array(
 			border-radius: 8px;
 			background: repeating-conic-gradient(#e2e8f0 0% 25%, #ffffff 0% 50%) 50% / 16px 16px;
 		}
-		.dnth-tcmp-cap {
-			margin-top: 8px;
-			font-size: 12.5px;
-			font-weight: 800;
-			color: #334155;
-		}
+		.dnth-tcmp-cap { margin-top: 8px; font-size: 12.5px; font-weight: 800; color: #334155; }
 
 		/* SEO & FAQ */
-		.dnth-tiny-seo {
-			margin-top: 32px;
-			display: flex;
-			flex-direction: column;
-			gap: 22px;
-		}
-		.dnth-tiny-seo-grid {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-			gap: 20px;
-		}
+		.dnth-tiny-seo { margin-top: 32px; display: flex; flex-direction: column; gap: 22px; }
+		.dnth-tiny-seo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
 		.dnth-tiny-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -718,42 +600,15 @@ $schema_data = array(
 			padding: 24px 26px;
 			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
 		}
-		@media (max-width: 640px) {
-			.dnth-tiny-seo-card {
-				padding: 18px;
-				border-radius: 16px;
-			}
-		}
-		.dnth-tiny-seo-card h2 {
-			margin: 0 0 12px;
-			font-size: 1.2rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-tiny-seo-card p,
-		.dnth-tiny-seo-card li {
-			font-size: 0.95rem;
-			line-height: 1.7;
-			color: #475569;
-		}
-		.dnth-tiny-seo-card p {
-			margin: 0 0 12px;
-		}
-		.dnth-tiny-seo-card ol,
-		.dnth-tiny-seo-card ul {
-			margin: 0;
-			padding-left: 20px;
-		}
-		.dnth-tiny-seo-card li + li {
-			margin-top: 8px;
-		}
+		@media (max-width: 640px) { .dnth-tiny-seo-card { padding: 18px; border-radius: 16px; } }
+		.dnth-tiny-seo-card h2 { margin: 0 0 12px; font-size: 1.2rem; font-weight: 800; color: #0f172a; }
+		.dnth-tiny-seo-card p, .dnth-tiny-seo-card li { font-size: 0.95rem; line-height: 1.7; color: #475569; }
+		.dnth-tiny-seo-card p { margin: 0 0 12px; }
+		.dnth-tiny-seo-card ol, .dnth-tiny-seo-card ul { margin: 0; padding-left: 20px; }
+		.dnth-tiny-seo-card li + li { margin-top: 8px; }
 
 		/* Single-Open 5-Item Accordion FAQ */
-		.dnth-tfaq-list {
-			display: flex;
-			flex-direction: column;
-			gap: 12px;
-		}
+		.dnth-tfaq-list { display: flex; flex-direction: column; gap: 12px; }
 		.dnth-tfaq-item {
 			border: 1px solid #e2e8f0;
 			border-radius: 15px;
@@ -780,21 +635,9 @@ $schema_data = array(
 			cursor: pointer;
 			user-select: none;
 		}
-		@media (max-width: 600px) {
-			.dnth-tfaq-item summary {
-				font-size: 13.8px;
-				padding: 14px;
-			}
-		}
-		.dnth-tfaq-item summary::-webkit-details-marker {
-			display: none;
-		}
-		.dnth-tfaq-q-left {
-			display: flex;
-			align-items: center;
-			gap: 11px;
-			min-width: 0;
-		}
+		@media (max-width: 600px) { .dnth-tfaq-item summary { font-size: 13.8px; padding: 14px; } }
+		.dnth-tfaq-item summary::-webkit-details-marker { display: none; }
+		.dnth-tfaq-q-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
 		.dnth-tfaq-q-icon {
 			width: 32px;
 			height: 32px;
@@ -806,10 +649,7 @@ $schema_data = array(
 			justify-content: center;
 			flex-shrink: 0;
 		}
-		.dnth-tfaq-item[open] .dnth-tfaq-q-icon {
-			background: #0284c7;
-			color: #ffffff;
-		}
+		.dnth-tfaq-item[open] .dnth-tfaq-q-icon { background: #0284c7; color: #ffffff; }
 		.dnth-tfaq-chevron {
 			width: 30px;
 			height: 30px;
@@ -829,20 +669,9 @@ $schema_data = array(
 			border-color: #0f172a;
 			color: #ffffff;
 		}
-		.dnth-tfaq-answer {
-			padding: 0 18px 16px 61px;
-		}
-		@media (max-width: 600px) {
-			.dnth-tfaq-answer {
-				padding: 0 15px 15px 15px;
-			}
-		}
-		.dnth-tfaq-answer p {
-			margin: 0;
-			font-size: 13.8px;
-			line-height: 1.68;
-			color: #475569;
-		}
+		.dnth-tfaq-answer { padding: 0 18px 16px 61px; }
+		@media (max-width: 600px) { .dnth-tfaq-answer { padding: 0 15px 15px 15px; } }
+		.dnth-tfaq-answer p { margin: 0; font-size: 13.8px; line-height: 1.68; color: #475569; }
 		.dnth-tfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
@@ -855,11 +684,7 @@ $schema_data = array(
 			gap: 14px;
 			flex-wrap: wrap;
 		}
-		.dnth-tfaq-cta-text {
-			font-size: 13.5px;
-			font-weight: 700;
-			color: #0f172a;
-		}
+		.dnth-tfaq-cta-text { font-size: 13.5px; font-weight: 700; color: #0f172a; }
 		.dnth-tfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
@@ -875,11 +700,7 @@ $schema_data = array(
 			text-decoration: none;
 			transition: background 0.16s ease, transform 0.16s ease;
 		}
-		.dnth-tfaq-cta-btn:hover {
-			background: #0369a1;
-			color: #ffffff;
-			transform: translateY(-1px);
-		}
+		.dnth-tfaq-cta-btn:hover { background: #0369a1; color: #ffffff; transform: translateY(-1px); }
 	</style>
 
 	<!-- Theme-Matched Hero & Breadcrumb -->
@@ -906,9 +727,17 @@ $schema_data = array(
 				<div class="dnth-tiny-topbar">
 					<div class="dnth-tiny-pills">
 						<span class="dnth-tiny-pill"><?php esc_html_e( 'Smart PNG & JPG Engine Pro', 'devnahian' ); ?></span>
-						<span class="dnth-tiny-pill is-blue"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-tiny-pill is-blue"><?php esc_html_e( 'Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-tiny-pill is-usage" title="<?php esc_attr_e( 'Live verified usage counter', 'devnahian' ); ?>">
+							<span class="dnth-tiny-usage-dot" aria-hidden="true"></span>
+							<span>
+								<?php esc_html_e( 'Used', 'devnahian' ); ?>
+								<strong id="dnth-tool-usage-num"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?></strong>
+								<?php esc_html_e( 'times', 'devnahian' ); ?>
+							</span>
+						</span>
 					</div>
-					<span class="dnth-tiny-note"><?php esc_html_e( 'Drag & Drop, File Picker, or Paste (Ctrl+V)', 'devnahian' ); ?></span>
+					<span class="dnth-tiny-note"><?php esc_html_e( 'Drag & Drop, File Picker, Paste (Ctrl+V) & Auto-Save', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Controls -->
@@ -1118,7 +947,7 @@ $schema_data = array(
 								<p><?php esc_html_e( 'Yes. If you need WordPress performance optimization, custom media pipelines, or bespoke browser tools, reach out via the contact page.', 'devnahian' ); ?></p>
 								<div class="dnth-tfaq-cta-box">
 									<span class="dnth-tfaq-cta-text"><?php esc_html_e( 'Need WordPress speed optimization or a custom tool?', 'devnahian' ); ?></span>
-									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-tfaq-cta-btn">
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
 										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
 										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
 									</a>
@@ -1155,6 +984,44 @@ $schema_data = array(
 
 	<script>
 		(function() {
+			var toolPostId = <?php echo (int) $current_page_id; ?>;
+			var usageEndpoint = <?php echo wp_json_encode( $usage_endpoint ); ?>;
+			var usageNumEl = document.getElementById('dnth-tool-usage-num');
+			var usageTracked = false;
+
+			// Sync latest usage count on page load to bypass full-page cache.
+			if (toolPostId && usageEndpoint && usageNumEl) {
+				fetch(usageEndpoint + '?post_id=' + encodeURIComponent(toolPostId), {
+					method: 'GET',
+					credentials: 'omit'
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number') {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
+			function recordToolUsage() {
+				if (usageTracked || !toolPostId || !usageEndpoint) return;
+				usageTracked = true;
+				fetch(usageEndpoint, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ post_id: toolPostId }),
+					keepalive: true
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number' && usageNumEl) {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
 			var dropzone = document.getElementById('dnth-tiny-dropzone');
 			var fileInput = document.getElementById('dnth-tiny-input');
 			var browseBtn = document.getElementById('dnth-tiny-browse-btn');
@@ -1186,6 +1053,7 @@ $schema_data = array(
 			var cmpOrigCap = document.getElementById('dnth-tcmp-orig-cap');
 			var cmpNewCap = document.getElementById('dnth-tcmp-new-cap');
 
+			var settingsKey = 'dnth_tiny_smart_compressor_v1';
 			var MAX_BATCH = 100;
 			var isBusy = false;
 			var items = [];
@@ -1199,6 +1067,30 @@ $schema_data = array(
 					}
 				});
 			});
+
+			function saveLocalSettings() {
+				try {
+					localStorage.setItem(settingsKey, JSON.stringify({
+						mode: modeSelect ? modeSelect.value : 'smart-png',
+						quality: qualityInput ? qualityInput.value : '80',
+						maxW: maxWSelect ? maxWSelect.value : '0',
+						suffix: suffixInput ? suffixInput.value : ''
+					}));
+				} catch (e) {}
+			}
+
+			function loadLocalSettings() {
+				try {
+					var raw = localStorage.getItem(settingsKey);
+					if (!raw) return;
+					var st = JSON.parse(raw);
+					if (!st || typeof st !== 'object') return;
+					if (modeSelect && typeof st.mode === 'string') modeSelect.value = st.mode;
+					if (qualityInput && typeof st.quality === 'string') qualityInput.value = st.quality;
+					if (maxWSelect && typeof st.maxW === 'string') maxWSelect.value = st.maxW;
+					if (suffixInput && typeof st.suffix === 'string') suffixInput.value = st.suffix;
+				} catch (e) {}
+			}
 
 			// CRC-32 + ZIP Builder
 			var crcTable = (function() {
@@ -1453,7 +1345,7 @@ $schema_data = array(
 					html += '<span class="dnth-tiny-saved-pill ' + pillCls + '">' + esc(pillTxt) + '</span>';
 					if (ok) {
 						html += '<button type="button" class="dnth-tiny-small-btn js-tcmp" data-idx="' + idx + '">Compare</button>';
-						html += '<a class="dnth-tiny-dl-one" href="' + esc(it.blobUrl) + '" download="' + esc(it.outName) + '">Download</a>';
+						html += '<a class="dnth-tiny-dl-one js-tdl-one" href="' + esc(it.blobUrl) + '" download="' + esc(it.outName) + '">Download</a>';
 					}
 					html += '<button type="button" class="dnth-tiny-small-btn js-trem" data-idx="' + idx + '" aria-label="Remove">&times;</button>';
 					html += '</div></div>';
@@ -1474,6 +1366,7 @@ $schema_data = array(
 				items.forEach(function(it, i) { if (!it.outBlob) todo.push(i); });
 				if (!todo.length) return;
 
+				recordToolUsage();
 				isBusy = true;
 				if (compressBtn) compressBtn.disabled = true;
 				setStatus('Compressing ' + todo.length + ' image(s) locally...');
@@ -1487,7 +1380,9 @@ $schema_data = array(
 				});
 			}
 
-			function recompressExisting() {
+			function recompressExisting(isUserInteraction) {
+				if (isUserInteraction) recordToolUsage();
+				saveLocalSettings();
 				var doneIdxs = [];
 				items.forEach(function(it, i) { if (it.outBlob) doneIdxs.push(i); });
 				if (!doneIdxs.length || isBusy) { renderQueue(); return; }
@@ -1542,6 +1437,8 @@ $schema_data = array(
 				});
 			}
 
+			loadLocalSettings();
+
 			document.addEventListener('paste', function(e) {
 				if (!e.clipboardData || !e.clipboardData.items) return;
 				var pf = [];
@@ -1579,20 +1476,20 @@ $schema_data = array(
 			}
 
 			if (compressBtn) compressBtn.addEventListener('click', runCompress);
-			if (modeSelect) modeSelect.addEventListener('change', function() { syncQualityLabel(); recompressExisting(); });
-			if (maxWSelect) maxWSelect.addEventListener('change', recompressExisting);
+			if (modeSelect) modeSelect.addEventListener('change', function() { syncQualityLabel(); recompressExisting(true); });
+			if (maxWSelect) maxWSelect.addEventListener('change', function() { recompressExisting(true); });
 			if (qualityInput) {
-				qualityInput.addEventListener('input', syncQualityLabel);
-				qualityInput.addEventListener('change', recompressExisting);
+				qualityInput.addEventListener('input', function() { syncQualityLabel(); saveLocalSettings(); });
+				qualityInput.addEventListener('change', function() { recompressExisting(true); });
 			}
 			presetBtns.forEach(function(b) {
 				b.addEventListener('click', function() {
 					qualityInput.value = b.getAttribute('data-q');
 					syncQualityLabel();
-					recompressExisting();
+					recompressExisting(true);
 				});
 			});
-			if (suffixInput) suffixInput.addEventListener('input', recompressExisting);
+			if (suffixInput) suffixInput.addEventListener('input', function() { recompressExisting(true); });
 
 			if (cmpClose && cmpModal) {
 				cmpClose.addEventListener('click', function() { cmpModal.classList.remove('is-open'); });
@@ -1606,6 +1503,10 @@ $schema_data = array(
 
 			if (listWrap) {
 				listWrap.addEventListener('click', function(e) {
+					var dlOne = e.target.closest('.js-tdl-one');
+					if (dlOne) {
+						recordToolUsage();
+					}
 					var cBtn = e.target.closest('.js-tcmp');
 					if (cBtn && cmpModal) {
 						var idx = parseInt(cBtn.getAttribute('data-idx'), 10);
@@ -1636,6 +1537,7 @@ $schema_data = array(
 				dlAllBtn.addEventListener('click', function() {
 					var ready = items.filter(function(i) { return !!i.outBlob; });
 					if (!ready.length) return;
+					recordToolUsage();
 					setStatus('Creating ZIP archive...');
 					Promise.all(ready.map(function(it) {
 						return it.outBlob.arrayBuffer().then(function(buf) {

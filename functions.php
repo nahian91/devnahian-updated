@@ -134,12 +134,459 @@ function devnahian_scripts() {
 }
 add_action( 'wp_enqueue_scripts', 'devnahian_scripts' );
 
+/**
+ * Universal Live Tool Usage Counter (Cache-Proof GET + POST REST API with Today & Overall Stats)
+ */
+if ( ! function_exists( 'devnahian_get_tool_usage_count' ) ) {
+	function devnahian_get_tool_usage_count( $post_id ) {
+		return absint( get_post_meta( absint( $post_id ), '_dnth_tool_usage_count', true ) );
+	}
+}
+
+if ( ! function_exists( 'devnahian_get_tool_today_count' ) ) {
+	function devnahian_get_tool_today_count( $post_id ) {
+		$post_id = absint( $post_id );
+		if ( $post_id <= 0 ) {
+			return 0;
+		}
+		$today_key = wp_date( 'Y-m-d' );
+		$daily_map = get_post_meta( $post_id, '_dnth_tool_daily_usage', true );
+		if ( ! is_array( $daily_map ) ) {
+			return 0;
+		}
+		return isset( $daily_map[ $today_key ] ) ? absint( $daily_map[ $today_key ] ) : 0;
+	}
+}
+
+add_action(
+	'rest_api_init',
+	function () {
+		register_rest_route(
+			'dnth/v1',
+			'/tool-use',
+			array(
+				array(
+					'methods'             => 'GET',
+					'callback'            => function ( WP_REST_Request $request ) {
+						$post_id = absint( $request->get_param( 'post_id' ) );
+						if ( $post_id <= 0 || 'publish' !== get_post_status( $post_id ) ) {
+							return new WP_REST_Response( array( 'ok' => false ), 200 );
+						}
+						return new WP_REST_Response(
+							array(
+								'ok'    => true,
+								'today' => devnahian_get_tool_today_count( $post_id ),
+								'count' => devnahian_get_tool_usage_count( $post_id ),
+							),
+							200
+						);
+					},
+					'permission_callback' => '__return_true',
+				),
+				array(
+					'methods'             => 'POST',
+					'callback'            => function ( WP_REST_Request $request ) {
+						$params  = $request->get_json_params();
+						$post_id = isset( $params['post_id'] ) ? absint( $params['post_id'] ) : 0;
+
+						if ( $post_id <= 0 || 'publish' !== get_post_status( $post_id ) ) {
+							return new WP_REST_Response( array( 'ok' => false ), 200 );
+						}
+
+						$ua = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : '';
+						if ( '' === trim( $ua ) || preg_match( '/(bot|crawl|spider|slurp|curl|wget|python|headless|lighthouse)/i', $ua ) ) {
+							return new WP_REST_Response( array( 'ok' => false ), 200 );
+						}
+
+						$ip_raw  = isset( $_SERVER['HTTP_CF_CONNECTING_IP'] )
+							? sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_CONNECTING_IP'] ) )
+							: ( isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '' );
+						$dedup   = 'dnth_tu_' . md5( $post_id . '|' . $ip_raw . '|' . $ua );
+						$overall = absint( get_post_meta( $post_id, '_dnth_tool_usage_count', true ) );
+						$today_k = wp_date( 'Y-m-d' );
+						$today_c = devnahian_get_tool_today_count( $post_id );
+
+						if ( false === get_transient( $dedup ) ) {
+							set_transient( $dedup, 1, 10 * MINUTE_IN_SECONDS );
+							++$overall;
+							++$today_c;
+							update_post_meta( $post_id, '_dnth_tool_usage_count', $overall );
+							update_post_meta( $post_id, '_dnth_tool_daily_usage', array( $today_k => $today_c ) );
+						}
+
+						return new WP_REST_Response(
+							array(
+								'ok'    => true,
+								'today' => $today_c,
+								'count' => $overall,
+							),
+							200
+						);
+					},
+					'permission_callback' => '__return_true',
+				),
+			)
+		);
+	}
+);
+
+if ( ! function_exists( 'devnahian_get_tools_usage_summary_list' ) ) {
+	/**
+	 * Collect individual Today and Overall usage stats for all tool pages.
+	 *
+	 * @return array{
+	 *   rows: array<int, array{id: int, title: string, tool_name: string, url: string, today: int, overall: int}>,
+	 *   total_today: int,
+	 *   total_overall: int
+	 * }
+	 */
+	function devnahian_get_tools_usage_summary_list() {
+		$posts = get_posts(
+			array(
+				'post_type'        => array( 'page', 'post' ),
+				'post_status'      => 'publish',
+				'posts_per_page'   => -1,
+				'orderby'          => 'title',
+				'order'            => 'ASC',
+				'suppress_filters' => false,
+				'meta_query'       => array(
+					'relation' => 'OR',
+					array(
+						'key'     => '_wp_page_template',
+						'value'   => 'Tool -',
+						'compare' => 'LIKE',
+					),
+					array(
+						'key'     => '_dnth_tool_usage_count',
+						'compare' => 'EXISTS',
+					),
+				),
+			)
+		);
+
+		$theme         = wp_get_theme();
+		$templates_map = method_exists( $theme, 'get_page_templates' ) ? $theme->get_page_templates() : array();
+		$rows          = array();
+		$total_today   = 0;
+		$total_overall = 0;
+
+		if ( is_array( $posts ) ) {
+			foreach ( $posts as $post_obj ) {
+				if ( ! ( $post_obj instanceof WP_Post ) ) {
+					continue;
+				}
+				$pid        = (int) $post_obj->ID;
+				$tpl_file   = (string) get_post_meta( $pid, '_wp_page_template', true );
+				$tpl_label  = ( '' !== $tpl_file && isset( $templates_map[ $tpl_file ] ) ) ? (string) $templates_map[ $tpl_file ] : '';
+				$clean_name = '' !== $tpl_label ? trim( (string) preg_replace( '/^Tool\s*-\s*/i', '', $tpl_label ) ) : '';
+				$title      = get_the_title( $pid );
+
+				$today_val   = devnahian_get_tool_today_count( $pid );
+				$overall_val = devnahian_get_tool_usage_count( $pid );
+
+				$total_today   += $today_val;
+				$total_overall += $overall_val;
+
+				$rows[] = array(
+					'id'        => $pid,
+					'title'     => $title,
+					'tool_name' => '' !== $clean_name ? $clean_name : $title,
+					'url'       => (string) get_permalink( $pid ),
+					'today'     => $today_val,
+					'overall'   => $overall_val,
+				);
+			}
+		}
+
+		usort(
+			$rows,
+			static function ( $a, $b ) {
+				if ( $b['overall'] !== $a['overall'] ) {
+					return $b['overall'] <=> $a['overall'];
+				}
+				return $b['today'] <=> $a['today'];
+			}
+		);
+
+		return array(
+			'rows'          => $rows,
+			'total_today'   => $total_today,
+			'total_overall' => $total_overall,
+		);
+	}
+}
+
 // Modular theme includes.
 require get_template_directory() . '/inc/custom-post.php';
 require get_template_directory() . '/inc/theme-collection-block.php';
 require get_template_directory() . '/inc/php-code-highlighter.php';
 require get_template_directory() . '/inc/asset-trimmer.php';
 require get_template_directory() . '/inc/analytics.php';
+
+if ( ! function_exists( 'devnahian_get_today_combined_views_comparison' ) ) {
+	/**
+	 * Calculate today's combined (Posts + Pages/CPTs) views and compare against yesterday.
+	 *
+	 * @return array{today_total:int,today_posts:int,today_pages:int,yesterday_total:int,diff:int,pct:float|null}
+	 */
+	function devnahian_get_today_combined_views_comparison() {
+		$today_key     = function_exists( 'devnahian_analytics_date_key' ) ? devnahian_analytics_date_key( 'now' ) : wp_date( 'Y-m-d' );
+		$yesterday_key = function_exists( 'devnahian_analytics_date_key' ) ? devnahian_analytics_date_key( '-1 days' ) : wp_date( 'Y-m-d', strtotime( '-1 day' ) );
+
+		$today_post_views = 0;
+		$today_post_opt   = get_option( 'dnth_today_post_views', array() );
+		if ( is_array( $today_post_opt ) && ( $today_post_opt['date'] ?? '' ) === $today_key ) {
+			$today_post_views = absint( $today_post_opt['views'] ?? 0 );
+		}
+
+		$today_page_views = 0;
+		$today_page_opt   = get_option( 'dnth_today_page_views', array() );
+		if ( is_array( $today_page_opt ) && ( $today_page_opt['date'] ?? '' ) === $today_key && ! empty( $today_page_opt['page_ids'] ) && is_array( $today_page_opt['page_ids'] ) ) {
+			foreach ( $today_page_opt['page_ids'] as $cnt ) {
+				$today_page_views += absint( $cnt );
+			}
+		}
+
+		$post_log = get_option( 'dnth_daily_post_view_log', array() );
+		if ( is_array( $post_log ) && ! empty( $post_log[ $today_key ] ) && is_array( $post_log[ $today_key ] ) ) {
+			$log_today_posts = 0;
+			foreach ( $post_log[ $today_key ] as $cnt ) {
+				$log_today_posts += absint( $cnt );
+			}
+			if ( $log_today_posts > $today_post_views ) {
+				$today_post_views = $log_today_posts;
+			}
+		}
+
+		$page_log = get_option( 'dnth_daily_page_view_log', array() );
+		if ( is_array( $page_log ) && ! empty( $page_log[ $today_key ] ) && is_array( $page_log[ $today_key ] ) ) {
+			$log_today_pages = 0;
+			foreach ( $page_log[ $today_key ] as $cnt ) {
+				$log_today_pages += absint( $cnt );
+			}
+			if ( $log_today_pages > $today_page_views ) {
+				$today_page_views = $log_today_pages;
+			}
+		}
+
+		$yesterday_post_views = 0;
+		if ( is_array( $post_log ) && ! empty( $post_log[ $yesterday_key ] ) && is_array( $post_log[ $yesterday_key ] ) ) {
+			foreach ( $post_log[ $yesterday_key ] as $cnt ) {
+				$yesterday_post_views += absint( $cnt );
+			}
+		}
+
+		$yesterday_page_views = 0;
+		if ( is_array( $page_log ) && ! empty( $page_log[ $yesterday_key ] ) && is_array( $page_log[ $yesterday_key ] ) ) {
+			foreach ( $page_log[ $yesterday_key ] as $cnt ) {
+				$yesterday_page_views += absint( $cnt );
+			}
+		}
+
+		$today_total     = $today_post_views + $today_page_views;
+		$yesterday_total = $yesterday_post_views + $yesterday_page_views;
+		$diff            = $today_total - $yesterday_total;
+
+		$pct = null;
+		if ( $yesterday_total > 0 ) {
+			$pct = round( ( $diff / $yesterday_total ) * 100, 1 );
+		} elseif ( $today_total > 0 ) {
+			$pct = 100.0;
+		}
+
+		return array(
+			'today_total'     => $today_total,
+			'today_posts'     => $today_post_views,
+			'today_pages'     => $today_page_views,
+			'yesterday_total' => $yesterday_total,
+			'diff'            => $diff,
+			'pct'             => $pct,
+		);
+	}
+}
+
+if ( ! function_exists( 'devnahian_render_post_analytics_page' ) ) {
+	/**
+	 * Render Posts -> Analytics admin page and load the active tab template.
+	 */
+	function devnahian_render_post_analytics_page() {
+		if ( ! current_user_can( 'edit_posts' ) ) {
+			wp_die( esc_html__( 'You do not have permission to access this page.', 'devnahian' ) );
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$active_period = isset( $_GET['period'] ) ? sanitize_key( wp_unslash( $_GET['period'] ) ) : 'milestones';
+		$allowed_tabs  = array(
+			'milestones'  => array(
+				'label'   => __( 'Post Milestones', 'devnahian' ),
+				'compare' => __( 'Milestone share across all published posts • +N = newly crossed today • Today Top 20 cards below', 'devnahian' ),
+				'empty'   => __( 'No published posts found.', 'devnahian' ),
+				'file'    => 'tab-milestones.php',
+			),
+			'leaderboard' => array(
+				'label'   => __( 'Leaderboard', 'devnahian' ),
+				'compare' => __( 'Top 20 period filter + Category filter + Post Search + Avg. View Duration + 7-Day Trending List', 'devnahian' ),
+				'empty'   => __( 'No published posts match the current view.', 'devnahian' ),
+				'file'    => 'tab-leaderboard.php',
+			),
+			'pages'       => array(
+				'label'   => __( 'Page & CPT Views', 'devnahian' ),
+				'compare' => __( 'Ordered by Today Views • Pages & Custom Post Types (lessons excluded)', 'devnahian' ),
+				'empty'   => __( 'No published pages or custom post types found.', 'devnahian' ),
+				'file'    => 'tab-pages.php',
+			),
+			'days30'      => array(
+				'label'   => __( '30-Day Daily Views', 'devnahian' ),
+				'compare' => __( 'Per-day Total Views, Post Views & Page/CPT Views compared against previous day', 'devnahian' ),
+				'empty'   => __( 'No daily view data recorded yet.', 'devnahian' ),
+				'file'    => 'tab-days30.php',
+			),
+			'search_idx'  => array(
+				'label'   => __( 'Auto Index Status', 'devnahian' ),
+				'compare' => __( 'Automatic: Google Search visits + Googlebot crawls + Background HTTP/SEO readiness audit', 'devnahian' ),
+				'empty'   => __( 'No posts match the current auto-index filter.', 'devnahian' ),
+				'file'    => 'tab-search-idx.php',
+			),
+			'tools'       => array(
+				'label'   => __( 'Tools', 'devnahian' ),
+				'compare' => __( 'Individual Today Used and Overall Used counts across all browser tools', 'devnahian' ),
+				'empty'   => __( 'No tools found.', 'devnahian' ),
+				'file'    => 'tab-tools.php',
+			),
+		);
+
+		if ( ! isset( $allowed_tabs[ $active_period ] ) ) {
+			$active_period = 'milestones';
+		}
+
+		$analytics_dir  = defined( 'DNTH_ANALYTICS_DIR' ) ? DNTH_ANALYTICS_DIR : trailingslashit( get_template_directory() ) . 'inc/analytics/';
+		$bundle         = function_exists( 'devnahian_get_posts_analytics_bundle' )
+			? devnahian_get_posts_analytics_bundle()
+			: array( 'total_posts' => 0 );
+		$total_posts    = (int) ( $bundle['total_posts'] ?? 0 );
+		$today_summary  = function_exists( 'devnahian_get_today_post_views_summary' )
+			? devnahian_get_today_post_views_summary()
+			: array( 'views' => 0, 'avg_duration' => 0 );
+		$today_avg_sec  = (int) ( $today_summary['avg_duration'] ?? 0 );
+		$today_avg_text = function_exists( 'devnahian_format_duration_seconds' )
+			? devnahian_format_duration_seconds( $today_avg_sec )
+			: ( $today_avg_sec > 0 ? $today_avg_sec . 's' : '—' );
+
+		$combined       = devnahian_get_today_combined_views_comparison();
+		$comb_total     = (int) $combined['today_total'];
+		$comb_posts     = (int) $combined['today_posts'];
+		$comb_pages     = (int) $combined['today_pages'];
+		$comb_yest      = (int) $combined['yesterday_total'];
+		$comb_diff      = (int) $combined['diff'];
+		$comb_pct       = $combined['pct'];
+
+		$base_url       = admin_url( 'edit.php?page=devnahian-post-analytics' );
+		?>
+		<div class="wrap dnth-analytics-wrap">
+			<div class="dnth-today-card">
+				<div class="dnth-today-copy">
+					<span class="dnth-today-eyebrow">
+						<span class="dnth-today-eyebrow-dot" aria-hidden="true"></span>
+						<span><?php echo esc_html( wp_date( get_option( 'date_format' ) ) ); ?></span>
+					</span>
+					<h2><?php esc_html_e( "Today's Total Site Views (Posts + Pages)", 'devnahian' ); ?></h2>
+					<p>
+						<?php
+						printf(
+							/* translators: 1: Today post views, 2: Today page/CPT views, 3: Yesterday combined views. */
+							esc_html__( 'Posts: %1$s • Pages & CPTs: %2$s • Yesterday Total: %3$s (resets at 12:00 AM site time)', 'devnahian' ),
+							'<strong>' . esc_html( number_format_i18n( $comb_posts ) ) . '</strong>',
+							'<strong>' . esc_html( number_format_i18n( $comb_pages ) ) . '</strong>',
+							'<strong>' . esc_html( number_format_i18n( $comb_yest ) ) . '</strong>'
+						);
+						?>
+					</p>
+				</div>
+
+				<div style="display:flex;align-items:stretch;gap:14px;flex-wrap:wrap;">
+					<div class="dnth-today-stat">
+						<strong><?php echo esc_html( number_format_i18n( $comb_total ) ); ?></strong>
+						<span><?php esc_html_e( 'Total Views Today', 'devnahian' ); ?></span>
+
+						<div style="margin-top:8px;">
+							<?php if ( null === $comb_pct ) : ?>
+								<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:700;background:rgba(148,163,184,0.18);color:#cbd5e1;border:1px solid rgba(148,163,184,0.35);">
+									&#8212; <?php esc_html_e( 'No data yesterday', 'devnahian' ); ?>
+								</span>
+							<?php elseif ( $comb_diff > 0 ) : ?>
+								<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:800;background:rgba(16,185,129,0.22);color:#6ee7b7;border:1px solid rgba(52,211,153,0.45);">
+									&#9650; +<?php echo esc_html( number_format_i18n( (float) $comb_pct, 1 ) ); ?>% (+<?php echo esc_html( number_format_i18n( $comb_diff ) ); ?> <?php esc_html_e( 'vs yesterday', 'devnahian' ); ?>)
+								</span>
+							<?php elseif ( $comb_diff < 0 ) : ?>
+								<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:800;background:rgba(239,68,68,0.22);color:#fca5a5;border:1px solid rgba(248,113,113,0.45);">
+									&#9660; <?php echo esc_html( number_format_i18n( (float) $comb_pct, 1 ) ); ?>% (<?php echo esc_html( number_format_i18n( $comb_diff ) ); ?> <?php esc_html_e( 'vs yesterday', 'devnahian' ); ?>)
+								</span>
+							<?php else : ?>
+								<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:800;background:rgba(148,163,184,0.18);color:#e2e8f0;border:1px solid rgba(148,163,184,0.35);">
+									&#8212; 0.0% (<?php esc_html_e( 'same as yesterday', 'devnahian' ); ?>)
+								</span>
+							<?php endif; ?>
+						</div>
+					</div>
+
+					<div class="dnth-today-stat" style="display:flex;flex-direction:column;justify-content:center;">
+						<strong style="color:#34d399;"><?php echo esc_html( $today_avg_text ); ?></strong>
+						<span><?php esc_html_e( 'Avg. Read Time Today', 'devnahian' ); ?></span>
+					</div>
+				</div>
+			</div>
+
+			<div class="dnth-analytics-topbar">
+				<div>
+					<h1><?php esc_html_e( 'Post Analytics', 'devnahian' ); ?></h1>
+					<p class="description">
+						<?php
+						printf(
+							/* translators: %s: Total published posts count. */
+							esc_html__( 'Tracking performance across %s published posts.', 'devnahian' ),
+							'<strong>' . esc_html( number_format_i18n( $total_posts ) ) . '</strong>'
+						);
+						?>
+					</p>
+				</div>
+			</div>
+
+			<div class="dnth-top-section">
+				<div class="dnth-top-tabs-row">
+					<nav class="dnth-top-tabs" aria-label="<?php esc_attr_e( 'Analytics Sections', 'devnahian' ); ?>">
+						<?php foreach ( $allowed_tabs as $tab_key => $tab_info ) : ?>
+							<?php
+							$tab_url    = add_query_arg(
+								array(
+									'period' => $tab_key,
+									'paged'  => 1,
+								),
+								$base_url
+							);
+							$is_current = ( $active_period === $tab_key );
+							?>
+							<a href="<?php echo esc_url( $tab_url ); ?>" class="dnth-top-tab-btn <?php echo $is_current ? 'is-active' : ''; ?>" <?php echo $is_current ? 'aria-current="page"' : ''; ?>>
+								<?php echo esc_html( $tab_info['label'] ); ?>
+							</a>
+						<?php endforeach; ?>
+					</nav>
+
+					<span class="dnth-top-compare-note">
+						<?php echo esc_html( $allowed_tabs[ $active_period ]['compare'] ); ?>
+					</span>
+				</div>
+
+				<?php
+				$tab_file_path = $analytics_dir . 'tabs/' . $allowed_tabs[ $active_period ]['file'];
+				if ( file_exists( $tab_file_path ) ) {
+					include $tab_file_path;
+				}
+				?>
+			</div>
+		</div>
+		<?php
+	}
+}
 
 /**
  * Block obvious bad scraper/CLI User-Agents on front-end requests.
@@ -600,7 +1047,7 @@ function devnahian_serve_wporg_plugin_single_template( $template ) {
 }
 add_filter( 'template_include', 'devnahian_serve_wporg_plugin_single_template', 99 );
 
-// ১. WordPress-এর নতুন ইউজার রেজিস্ট্রেশন অপশন নিষ্ক্রিয় রাখা
+// ১. WordPress-এর নতুন ইউজার রেজিস্ট্রেশন অপশন নিষ্ক্রিয় রাখা
 add_filter( 'pre_option_users_can_register', '__return_zero' );
 
 // ২. স্টুডেন্ট রেজিস্ট্রেশন পেজে কেউ গেলে হোমপেজে রিডাইরেক্ট করা
@@ -616,7 +1063,7 @@ add_action( 'template_redirect', function () {
 	}
 }, 1 );
 
-// ৩. নতুন ইউজার তৈরি হওয়ার চেষ্টা আটকে দেওয়া (Tutor LMS / wp-login / REST সহ)
+// ৩. নতুন ইউজার তৈরি হওয়ার চেষ্টা আটকে দেওয়া (Tutor LMS / wp-login / REST সহ)
 add_filter( 'registration_errors', function ( $errors ) {
 	$errors->add( 'registration_disabled', __( 'Student registration is disabled on this site.', 'devnahian' ) );
 	return $errors;
@@ -631,8 +1078,6 @@ add_filter( 'tutor_student_register_validation', function ( $validation ) {
  *
  * @package devnahian
  */
-
-defined( 'ABSPATH' ) || exit;
 
 /**
  * Count unique enrolled courses for a user in Tutor LMS.
@@ -785,78 +1230,3 @@ function devnahian_users_courses_column_styles() {
 	<?php
 }
 add_action( 'admin_head-users.php', 'devnahian_users_courses_column_styles' );
-
-/**
- * Universal Live Tool Usage Counter (Cache-Proof GET + POST REST API)
- */
-if ( ! function_exists( 'devnahian_get_tool_usage_count' ) ) {
-	function devnahian_get_tool_usage_count( $post_id ) {
-		return absint( get_post_meta( absint( $post_id ), '_dnth_tool_usage_count', true ) );
-	}
-}
-
-add_action(
-	'rest_api_init',
-	function () {
-		register_rest_route(
-			'dnth/v1',
-			'/tool-use',
-			array(
-				array(
-					'methods'             => 'GET',
-					'callback'            => function ( WP_REST_Request $request ) {
-						$post_id = absint( $request->get_param( 'post_id' ) );
-						if ( $post_id <= 0 || 'publish' !== get_post_status( $post_id ) ) {
-							return new WP_REST_Response( array( 'ok' => false ), 200 );
-						}
-						return new WP_REST_Response(
-							array(
-								'ok'    => true,
-								'count' => devnahian_get_tool_usage_count( $post_id ),
-							),
-							200
-						);
-					},
-					'permission_callback' => '__return_true',
-				),
-				array(
-					'methods'             => 'POST',
-					'callback'            => function ( WP_REST_Request $request ) {
-						$params  = $request->get_json_params();
-						$post_id = isset( $params['post_id'] ) ? absint( $params['post_id'] ) : 0;
-
-						if ( $post_id <= 0 || 'publish' !== get_post_status( $post_id ) ) {
-							return new WP_REST_Response( array( 'ok' => false ), 200 );
-						}
-
-						$ua = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : '';
-						if ( '' === trim( $ua ) || preg_match( '/(bot|crawl|spider|slurp|curl|wget|python|headless|lighthouse)/i', $ua ) ) {
-							return new WP_REST_Response( array( 'ok' => false ), 200 );
-						}
-
-						$ip_raw  = isset( $_SERVER['HTTP_CF_CONNECTING_IP'] )
-							? sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_CONNECTING_IP'] ) )
-							: ( isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '' );
-						$dedup   = 'dnth_tu_' . md5( $post_id . '|' . $ip_raw . '|' . $ua );
-						$current = absint( get_post_meta( $post_id, '_dnth_tool_usage_count', true ) );
-
-						if ( false === get_transient( $dedup ) ) {
-							set_transient( $dedup, 1, 10 * MINUTE_IN_SECONDS );
-							++$current;
-							update_post_meta( $post_id, '_dnth_tool_usage_count', $current );
-						}
-
-						return new WP_REST_Response(
-							array(
-								'ok'    => true,
-								'count' => $current,
-							),
-							200
-						);
-					},
-					'permission_callback' => '__return_true',
-				),
-			)
-		);
-	}
-);

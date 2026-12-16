@@ -135,12 +135,19 @@ if ( ! function_exists( 'devnahian_render_post_analytics_page' ) ) {
 				'empty'   => __( 'No posts match the current auto-index filter.', 'devnahian' ),
 				'file'    => 'tab-search-idx.php',
 			),
+			'tools'       => array(
+				'label'   => __( 'Tools', 'devnahian' ),
+				'compare' => __( 'Individual Today Used and Overall Used counts across all browser tools', 'devnahian' ),
+				'empty'   => __( 'No tools found.', 'devnahian' ),
+				'file'    => 'tab-tools.php',
+			),
 		);
 
 		if ( ! isset( $allowed_tabs[ $active_period ] ) ) {
 			$active_period = 'milestones';
 		}
 
+		$analytics_dir  = defined( 'DNTH_ANALYTICS_DIR' ) ? DNTH_ANALYTICS_DIR : trailingslashit( get_template_directory() ) . 'inc/analytics/';
 		$bundle         = function_exists( 'devnahian_get_posts_analytics_bundle' )
 			? devnahian_get_posts_analytics_bundle()
 			: array( 'total_posts' => 0 );
@@ -258,9 +265,16 @@ if ( ! function_exists( 'devnahian_render_post_analytics_page' ) ) {
 				</div>
 
 				<?php
-				$tab_file_path = DNTH_ANALYTICS_DIR . 'tabs/' . $allowed_tabs[ $active_period ]['file'];
-				if ( file_exists( $tab_file_path ) ) {
-					include $tab_file_path;
+				$tab_file_name = (string) ( $allowed_tabs[ $active_period ]['file'] ?? '' );
+				if ( '' !== $tab_file_name ) {
+					if ( 'tab-tools.php' === $tab_file_name && 'tools' !== $active_period ) {
+						// Do not render Tools tab when another tab is active.
+					} else {
+						$tab_file_path = $analytics_dir . 'tabs/' . $tab_file_name;
+						if ( file_exists( $tab_file_path ) ) {
+							include $tab_file_path;
+						}
+					}
 				}
 				?>
 			</div>

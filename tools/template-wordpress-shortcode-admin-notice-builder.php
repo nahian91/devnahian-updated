@@ -1,44 +1,22 @@
 <?php
 /**
  * Template Name: Tool - WordPress Shortcode & Admin Notice Builder
- * Description: Client-side WordPress shortcode and admin notice PHP snippet builder with live preview, one-click copy, live usage counter, 5-item single-open FAQ with CTA, theme-matched breadcrumb, and SEO schema.
+ * Description: Client-side WordPress shortcode and admin notice PHP snippet builder with live visual preview, local auto-save, one-click copy, .PHP download, live usage counter, and full SEO schema.
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$dnth_snb_slug   = 'wp_shortcode_admin_notice_builder';
-$dnth_snb_option = 'dnth_tool_usage_' . $dnth_snb_slug;
-$dnth_snb_base   = 2280;
-
-if ( false === get_option( $dnth_snb_option ) ) {
-	add_option( $dnth_snb_option, $dnth_snb_base, '', 'no' );
-}
-
-if ( isset( $_POST['dnth_bump_snb_usage'] ) && '1' === $_POST['dnth_bump_snb_usage'] ) {
-	if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'dnth_snb_usage_nonce' ) ) {
-		$added   = isset( $_POST['added'] ) ? absint( wp_unslash( $_POST['added'] ) ) : 1;
-		$current = (int) get_option( $dnth_snb_option, $dnth_snb_base );
-		if ( $current < $dnth_snb_base ) {
-			$current = $dnth_snb_base;
-		}
-		if ( $added > 0 && $added <= 50 ) {
-			$updated = $current + $added;
-			update_option( $dnth_snb_option, $updated, false );
-			wp_send_json_success( array( 'total' => $updated ) );
-		}
-		wp_send_json_success( array( 'total' => $current ) );
-	}
-	wp_send_json_error();
-}
-
 get_header();
 
 $current_page_id = (int) get_queried_object_id();
 $page_title      = get_the_title( $current_page_id );
-$display_title   = '' !== trim( (string) $page_title ) ? $page_title : __( 'WordPress Shortcode & Admin Notice Builder', 'devnahian' );
-$page_permalink  = get_permalink( $current_page_id );
+$display_title   = '' !== trim( (string) $page_title )
+	? $page_title
+	: __( 'WordPress Shortcode & Admin Notice Builder', 'devnahian' );
+
+$page_permalink = get_permalink( $current_page_id );
 if ( ! is_string( $page_permalink ) || '' === $page_permalink ) {
 	$page_permalink = home_url( '/' );
 }
@@ -52,19 +30,28 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
-$server_snb_count = max( $dnth_snb_base, (int) get_option( $dnth_snb_option, $dnth_snb_base ) );
-$snb_usage_nonce  = wp_create_nonce( 'dnth_snb_usage_nonce' );
+$usage_count      = function_exists( 'devnahian_get_tool_usage_count' )
+	? devnahian_get_tool_usage_count( $current_page_id )
+	: absint( get_post_meta( $current_page_id, '_dnth_tool_usage_count', true ) );
+$usage_endpoint   = esc_url_raw( rest_url( 'dnth/v1/tool-use' ) );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
 	'@graph'   => array(
 		array(
-			'@type'               => 'SoftwareApplication',
+			'@type'               => 'WebApplication',
 			'name'                => $display_title,
 			'url'                 => $page_permalink,
+			'description'         => 'Free online WordPress Shortcode & Admin Notice Builder. Generate escaped add_shortcode() and admin_notices PHP snippets with live preview, capability checks, dismissible option, one-click copy, and .PHP download locally in your browser.',
 			'applicationCategory' => 'DeveloperApplication',
+			'browserRequirements' => 'Requires JavaScript. Works in all modern desktop and mobile browsers.',
 			'operatingSystem'     => 'Any (Web Browser)',
 			'isAccessibleForFree' => true,
+			'author'              => array(
+				'@type' => 'Person',
+				'name'  => 'Abdullah Nahian',
+				'url'   => home_url( '/' ),
+			),
 			'offers'              => array(
 				'@type'         => 'Offer',
 				'price'         => '0',
@@ -73,8 +60,31 @@ $schema_data = array(
 			'featureList'         => array(
 				'Generates escaped WordPress shortcode PHP snippets with shortcode_atts()',
 				'Generates WordPress admin_notices PHP snippets (info, success, warning, error)',
-				'Supports dismissible notices and capability checks',
+				'Live visual preview, capability checks, dismissible option, one-click copy, and .PHP download',
 				'Zero server upload browser-only WordPress snippet generator',
+			),
+		),
+		array(
+			'@type'           => 'BreadcrumbList',
+			'itemListElement' => array(
+				array(
+					'@type'    => 'ListItem',
+					'position' => 1,
+					'name'     => 'Home',
+					'item'     => home_url( '/' ),
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 2,
+					'name'     => 'Free Tools',
+					'item'     => $tools_hub_url,
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 3,
+					'name'     => $display_title,
+					'item'     => $page_permalink,
+				),
 			),
 		),
 		array(
@@ -109,7 +119,7 @@ $schema_data = array(
 					'name'           => 'Are my snippet inputs or prefixes stored on this server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. Code generation runs locally inside your browser; only an anonymous usage counter increments when you copy.',
+						'text'  => 'No. Code generation and local auto-save run locally inside your browser with zero server upload.',
 					),
 				),
 				array(
@@ -129,31 +139,32 @@ $schema_data = array(
 <main id="primary" class="site-main">
 	<style>
 		.dnth-snb-wrap {
-			padding: 36px 0 88px;
-			background: #f8fafc;
+			padding: 32px 0 84px;
+			background:
+				radial-gradient(circle at 12% 8%, rgba(14, 165, 233, 0.08), transparent 42%),
+				radial-gradient(circle at 88% 18%, rgba(16, 185, 129, 0.07), transparent 40%),
+				#f8fafc;
 			color: #0f172a;
+			overflow-x: clip;
 		}
+		@media (max-width: 640px) { .dnth-snb-wrap { padding: 20px 0 68px; } }
 		.dnth-snb-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 24px;
-			padding: 30px;
-			box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
+			border-radius: 26px;
+			padding: 32px;
+			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
-		@media (max-width: 640px) {
-			.dnth-snb-card {
-				padding: 18px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-snb-card { padding: 16px; border-radius: 20px; } }
 		.dnth-snb-topbar {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
+			gap: 12px;
 			flex-wrap: wrap;
 			padding-bottom: 18px;
 			margin-bottom: 22px;
-			border-bottom: 1px solid #f1f5f9;
+			border-bottom: 1px solid #e2e8f0;
 		}
 		.dnth-snb-pills {
 			display: flex;
@@ -165,31 +176,30 @@ $schema_data = array(
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
-			padding: 5px 12px;
+			padding: 6px 12px;
 			border-radius: 999px;
 			font-size: 12px;
 			font-weight: 700;
 			background: #f0f9ff;
 			border: 1px solid #bae6fd;
 			color: #0369a1;
+			line-height: 1.2;
 		}
-		.dnth-snb-pill.is-green {
-			background: #ecfdf5;
-			border-color: #a7f3d0;
-			color: #047857;
+		.dnth-snb-pill.is-green { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+		.dnth-snb-pill.is-usage {
+			background: #0f172a;
+			border-color: #1e293b;
+			color: #38bdf8;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
-		.dnth-snb-dot {
-			width: 8px;
-			height: 8px;
+		.dnth-snb-usage-dot {
+			width: 7px;
+			height: 7px;
 			border-radius: 999px;
-			background: #10b981;
-			box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+			background: #38bdf8;
+			display: inline-block;
 		}
-		.dnth-snb-note {
-			font-size: 12.5px;
-			font-weight: 600;
-			color: #64748b;
-		}
+		.dnth-snb-note { font-size: 12.5px; font-weight: 600; color: #64748b; }
 
 		/* Mode Bar */
 		.dnth-snb-bar {
@@ -198,37 +208,41 @@ $schema_data = array(
 			justify-content: space-between;
 			gap: 12px;
 			flex-wrap: wrap;
-			background: #f8fafc;
+			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 16px;
-			padding: 14px 18px;
+			border-radius: 18px;
+			padding: 14px 16px;
 			margin-bottom: 22px;
 		}
-		.dnth-snb-modes {
-			display: inline-flex;
-			gap: 8px;
-			flex-wrap: wrap;
-		}
+		@media (max-width: 640px) { .dnth-snb-bar { padding: 12px; border-radius: 14px; } }
+		.dnth-snb-modes { display: flex; gap: 8px; flex-wrap: wrap; width: 100%; }
+		@media (min-width: 641px) { .dnth-snb-modes { width: auto; } }
 		.dnth-snb-mode-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
-			padding: 7px 15px;
+			padding: 8px 16px;
+			min-height: 40px;
 			border-radius: 999px;
 			font-size: 12.5px;
 			font-weight: 800;
 			cursor: pointer;
 			transition: all 0.15s ease;
 		}
-		.dnth-snb-mode-btn:hover {
+		@media (max-width: 640px) { .dnth-snb-mode-btn { flex: 1 1 auto; text-align: center; } }
+		.dnth-snb-mode-btn:hover,
+		.dnth-snb-mode-btn:focus-visible {
 			border-color: #0284c7;
 			color: #0284c7;
+			background: #f0f9ff;
+			outline: none;
 		}
 		.dnth-snb-mode-btn.is-active {
-			background: #0f172a;
+			background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
 			border-color: #0f172a;
 			color: #ffffff;
+			box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
 		}
 
 		/* Grid */
@@ -238,174 +252,182 @@ $schema_data = array(
 			gap: 24px;
 			align-items: start;
 		}
-		@media (max-width: 960px) {
-			.dnth-snb-grid {
-				grid-template-columns: 1fr;
-			}
-		}
+		@media (max-width: 960px) { .dnth-snb-grid { grid-template-columns: 1fr; gap: 18px; } }
 		.dnth-snb-panel {
-			background: #f8fafc;
+			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 20px;
+			border-radius: 20px;
+			padding: 22px;
 			display: flex;
 			flex-direction: column;
 			gap: 13px;
+			min-width: 0;
 		}
-		.dnth-snb-panel h2 {
-			margin: 0;
-			font-size: 1.06rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-snb-row-2 {
-			display: grid;
-			grid-template-columns: 1fr 1fr;
-			gap: 10px;
-		}
-		@media (max-width: 560px) {
-			.dnth-snb-row-2 {
-				grid-template-columns: 1fr;
-			}
-		}
+		@media (max-width: 640px) { .dnth-snb-panel { padding: 15px; border-radius: 16px; gap: 12px; } }
+		.dnth-snb-panel h2 { margin: 0; font-size: 1.08rem; font-weight: 800; color: #0f172a; }
+		.dnth-snb-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+		@media (max-width: 560px) { .dnth-snb-row-2 { grid-template-columns: 1fr; } }
+
 		.dnth-snb-field {
 			display: flex;
 			flex-direction: column;
 			gap: 5px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 12px;
-			padding: 10px 12px;
+			border-radius: 14px;
+			padding: 11px 13px;
+			min-width: 0;
+			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
-		.dnth-snb-field label {
-			font-size: 12px;
-			font-weight: 800;
-			color: #0f172a;
-		}
+		.dnth-snb-field label { font-size: 12px; font-weight: 800; color: #0f172a; }
 		.dnth-snb-input,
 		.dnth-snb-select {
 			width: 100%;
-			height: 35px;
-			padding: 0 10px;
-			border-radius: 8px;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
+			height: 38px;
+			padding: 0 11px;
+			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #f8fafc;
 			color: #0f172a;
-			font-size: 12.8px;
-			font-weight: 600;
+			font-size: 13px;
+			font-weight: 700;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
-		.dnth-snb-input:focus,
-		.dnth-snb-select:focus {
+		.dnth-snb-input:focus, .dnth-snb-select:focus, .dnth-snb-code:focus {
 			outline: none;
 			background: #ffffff;
 			border-color: #0284c7;
+			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 		}
+
 		.dnth-snb-check {
 			display: flex;
 			align-items: center;
-			gap: 8px;
+			gap: 9px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
 			border-radius: 12px;
-			padding: 10px 12px;
+			padding: 10px 13px;
 			font-size: 12.6px;
 			font-weight: 700;
 			color: #0f172a;
 			cursor: pointer;
 		}
-		.dnth-snb-check input {
-			width: 16px;
-			height: 16px;
-			accent-color: #0284c7;
+		.dnth-snb-check input { width: 16px; height: 16px; accent-color: #0284c7; flex-shrink: 0; }
+
+		/* Live Visual Preview */
+		.dnth-snb-preview-box {
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 14px;
+			padding: 12px 14px;
 		}
+		.dnth-snb-mock-notice {
+			border-left: 4px solid #0284c7;
+			background: #f0f9ff;
+			color: #0f172a;
+			padding: 10px 12px;
+			border-radius: 6px;
+			font-size: 12.5px;
+			font-weight: 600;
+		}
+		.dnth-snb-mock-notice.is-success { border-left-color: #16a34a; background: #f0fdf4; }
+		.dnth-snb-mock-notice.is-warning { border-left-color: #d97706; background: #fffbeb; }
+		.dnth-snb-mock-notice.is-error { border-left-color: #dc2626; background: #fef2f2; }
+		.dnth-snb-mock-sc {
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			font-size: 12px;
+			color: #0369a1;
+			background: #f8fafc;
+			border: 1px dashed #cbd5e1;
+			padding: 8px 11px;
+			border-radius: 8px;
+		}
+
 		.dnth-snb-out-head {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
 			gap: 10px;
+			flex-wrap: wrap;
 		}
-		.dnth-snb-copy {
-			padding: 8px 15px;
+		.dnth-snb-out-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+		@media (max-width: 480px) { .dnth-snb-out-actions { width: 100%; } }
+		.dnth-snb-sec-btn {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #0f172a;
+			padding: 8px 12px;
+			min-height: 38px;
 			border-radius: 10px;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-snb-sec-btn:hover { border-color: #0284c7; color: #0369a1; background: #f0f9ff; }
+		.dnth-snb-copy {
+			padding: 9px 14px;
+			min-height: 38px;
+			border-radius: 11px;
 			border: none;
-			background: #0f172a;
+			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			color: #ffffff;
 			font-size: 12.5px;
 			font-weight: 700;
 			cursor: pointer;
+			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
+			transition: all 0.15s ease;
 		}
-		.dnth-snb-copy:hover {
-			background: #0284c7;
-		}
-		.dnth-snb-copy.is-copied {
-			background: #15803d;
-		}
+		@media (max-width: 480px) { .dnth-snb-sec-btn, .dnth-snb-copy { flex: 1 1 auto; } }
+		.dnth-snb-copy:hover { background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%); transform: translateY(-1px); }
+		.dnth-snb-copy.is-copied { background: #15803d; }
+
 		.dnth-snb-code {
 			width: 100%;
+			max-width: 100%;
+			min-width: 0;
+			box-sizing: border-box;
 			min-height: 290px;
-			padding: 14px;
-			border-radius: 13px;
-			border: 1px solid #cbd5e1;
-			background: #ffffff;
-			color: #0f172a;
+			padding: 15px;
+			border-radius: 14px;
+			border: 1px solid #1e293b;
+			background: #0f172a;
+			color: #f8fafc;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-			font-size: 12.2px;
-			line-height: 1.62;
+			font-size: 12.4px;
+			line-height: 1.65;
 			resize: vertical;
 		}
+		@media (max-width: 640px) { .dnth-snb-code { min-height: 240px; padding: 13px; font-size: 12px; } }
+		.dnth-snb-code:focus { outline: none; border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2); }
 
 		/* SEO & FAQ */
-		.dnth-snb-seo {
-			margin-top: 36px;
-			display: flex;
-			flex-direction: column;
-			gap: 24px;
-		}
-		.dnth-snb-seo-grid {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-			gap: 22px;
-		}
+		.dnth-snb-seo { margin-top: 32px; display: flex; flex-direction: column; gap: 22px; }
+		.dnth-snb-seo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
 		.dnth-snb-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
-			border-radius: 18px;
-			padding: 26px 28px;
-			box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+			border-radius: 20px;
+			padding: 24px 26px;
+			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
 		}
-		.dnth-snb-seo-card h2 {
-			margin: 0 0 12px;
-			font-size: 1.22rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-snb-seo-card p,
-		.dnth-snb-seo-card li {
-			font-size: 0.95rem;
-			line-height: 1.7;
-			color: #475569;
-		}
-		.dnth-snb-seo-card p {
-			margin: 0 0 12px;
-		}
-		.dnth-snb-seo-card ol,
-		.dnth-snb-seo-card ul {
-			margin: 0;
-			padding-left: 20px;
-		}
-		.dnth-snb-seo-card li + li {
-			margin-top: 8px;
-		}
+		@media (max-width: 640px) { .dnth-snb-seo-card { padding: 18px; border-radius: 16px; } }
+		.dnth-snb-seo-card h2 { margin: 0 0 12px; font-size: 1.2rem; font-weight: 800; color: #0f172a; }
+		.dnth-snb-seo-card p, .dnth-snb-seo-card li { font-size: 0.95rem; line-height: 1.7; color: #475569; }
+		.dnth-snb-seo-card p { margin: 0 0 12px; }
+		.dnth-snb-seo-card ol, .dnth-snb-seo-card ul { margin: 0; padding-left: 20px; }
+		.dnth-snb-seo-card li + li { margin-top: 8px; }
 
-		/* Single-Open 5-Item Accordion FAQ with Proper Icons */
-		.dnth-snfaq-list {
-			display: flex;
-			flex-direction: column;
-			gap: 12px;
-		}
+		/* Single-Open 5-Item Accordion FAQ */
+		.dnth-snfaq-list { display: flex; flex-direction: column; gap: 12px; }
 		.dnth-snfaq-item {
 			border: 1px solid #e2e8f0;
-			border-radius: 14px;
+			border-radius: 15px;
 			background: #f8fafc;
 			overflow: hidden;
 			transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -413,33 +435,29 @@ $schema_data = array(
 		.dnth-snfaq-item[open] {
 			background: #ffffff;
 			border-color: #7dd3fc;
-			box-shadow: 0 6px 18px rgba(2, 132, 199, 0.06);
+			box-shadow: 0 8px 20px rgba(2, 132, 199, 0.07);
 		}
 		.dnth-snfaq-item summary {
 			list-style: none;
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 14px;
-			padding: 15px 18px;
+			gap: 12px;
+			padding: 15px 16px;
+			min-height: 52px;
 			font-size: 14.5px;
 			font-weight: 800;
 			color: #0f172a;
 			cursor: pointer;
 			user-select: none;
 		}
-		.dnth-snfaq-item summary::-webkit-details-marker {
-			display: none;
-		}
-		.dnth-snfaq-q-left {
-			display: flex;
-			align-items: center;
-			gap: 11px;
-		}
+		@media (max-width: 600px) { .dnth-snfaq-item summary { font-size: 13.8px; padding: 14px; } }
+		.dnth-snfaq-item summary::-webkit-details-marker { display: none; }
+		.dnth-snfaq-q-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
 		.dnth-snfaq-q-icon {
-			width: 30px;
-			height: 30px;
-			border-radius: 9px;
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
 			background: #f0f9ff;
 			color: #0369a1;
 			display: inline-flex;
@@ -447,14 +465,11 @@ $schema_data = array(
 			justify-content: center;
 			flex-shrink: 0;
 		}
-		.dnth-snfaq-item[open] .dnth-snfaq-q-icon {
-			background: #0284c7;
-			color: #ffffff;
-		}
+		.dnth-snfaq-item[open] .dnth-snfaq-q-icon { background: #0284c7; color: #ffffff; }
 		.dnth-snfaq-chevron {
-			width: 28px;
-			height: 28px;
-			border-radius: 8px;
+			width: 30px;
+			height: 30px;
+			border-radius: 9px;
 			background: #ffffff;
 			border: 1px solid #cbd5e1;
 			color: #475569;
@@ -470,24 +485,13 @@ $schema_data = array(
 			border-color: #0f172a;
 			color: #ffffff;
 		}
-		.dnth-snfaq-answer {
-			padding: 0 18px 16px 59px;
-		}
-		@media (max-width: 600px) {
-			.dnth-snfaq-answer {
-				padding: 0 16px 16px 18px;
-			}
-		}
-		.dnth-snfaq-answer p {
-			margin: 0;
-			font-size: 13.8px;
-			line-height: 1.68;
-			color: #475569;
-		}
+		.dnth-snfaq-answer { padding: 0 18px 16px 61px; }
+		@media (max-width: 600px) { .dnth-snfaq-answer { padding: 0 15px 15px 15px; } }
+		.dnth-snfaq-answer p { margin: 0; font-size: 13.8px; line-height: 1.68; color: #475569; }
 		.dnth-snfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
-			border-radius: 12px;
+			border-radius: 14px;
 			background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
 			border: 1px solid #bae6fd;
 			display: flex;
@@ -496,17 +500,15 @@ $schema_data = array(
 			gap: 14px;
 			flex-wrap: wrap;
 		}
-		.dnth-snfaq-cta-text {
-			font-size: 13.5px;
-			font-weight: 700;
-			color: #0f172a;
-		}
+		.dnth-snfaq-cta-text { font-size: 13.5px; font-weight: 700; color: #0f172a; }
 		.dnth-snfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
+			justify-content: center;
 			gap: 7px;
-			padding: 9px 16px;
-			border-radius: 10px;
+			padding: 10px 16px;
+			min-height: 40px;
+			border-radius: 11px;
 			background: #0284c7;
 			color: #ffffff;
 			font-size: 13px;
@@ -514,11 +516,7 @@ $schema_data = array(
 			text-decoration: none;
 			transition: background 0.16s ease, transform 0.16s ease;
 		}
-		.dnth-snfaq-cta-btn:hover {
-			background: #0369a1;
-			color: #ffffff;
-			transform: translateY(-1px);
-		}
+		.dnth-snfaq-cta-btn:hover { background: #0369a1; color: #ffffff; transform: translateY(-1px); }
 	</style>
 
 	<!-- Theme-Matched Hero & Breadcrumb -->
@@ -535,7 +533,7 @@ $schema_data = array(
 				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
 			</nav>
 			<h1><?php echo esc_html( $display_title ); ?></h1>
-			<p><?php esc_html_e( 'Generate clean WordPress shortcode and admin notice PHP snippets with escaping locally in your browser.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Generate clean WordPress shortcode and admin notice PHP snippets with escaping and live preview locally in your browser.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
@@ -544,14 +542,18 @@ $schema_data = array(
 			<div class="dnth-snb-card">
 				<div class="dnth-snb-topbar">
 					<div class="dnth-snb-pills">
-						<span class="dnth-snb-pill"><?php esc_html_e( 'WP Shortcode & Notice', 'devnahian' ); ?></span>
-						<span class="dnth-snb-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-snb-pill is-green" title="<?php esc_attr_e( 'Total snippets copied', 'devnahian' ); ?>">
-							<span class="dnth-snb-dot" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Used', 'devnahian' ); ?> <strong id="dnth-snb-usage-num"><?php echo esc_html( number_format_i18n( $server_snb_count ) ); ?>+</strong> <?php esc_html_e( 'times', 'devnahian' ); ?></span>
+						<span class="dnth-snb-pill"><?php esc_html_e( 'WP Shortcode & Notice Pro', 'devnahian' ); ?></span>
+						<span class="dnth-snb-pill is-green"><?php esc_html_e( 'Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-snb-pill is-usage" title="<?php esc_attr_e( 'Live verified usage counter', 'devnahian' ); ?>">
+							<span class="dnth-snb-usage-dot" aria-hidden="true"></span>
+							<span>
+								<?php esc_html_e( 'Used', 'devnahian' ); ?>
+								<strong id="dnth-tool-usage-num"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?></strong>
+								<?php esc_html_e( 'times', 'devnahian' ); ?>
+							</span>
 						</span>
 					</div>
-					<span class="dnth-snb-note"><?php esc_html_e( 'add_shortcode() & admin_notices', 'devnahian' ); ?></span>
+					<span class="dnth-snb-note"><?php esc_html_e( 'add_shortcode() & admin_notices + live preview', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Mode Bar -->
@@ -574,7 +576,7 @@ $schema_data = array(
 								<input type="text" id="dnth-s-prefix" class="dnth-snb-input" value="dnth" />
 							</div>
 							<div class="dnth-snb-field">
-								<label for="dnth-s-tag"><?php esc_html_e( 'Shortcode Tag', 'devnahian' ); ?></label>
+								<label for="dnth-s-tag"><?php esc_html_e( 'Shortcode / Hook Slug', 'devnahian' ); ?></label>
 								<input type="text" id="dnth-s-tag" class="dnth-snb-input" value="cta_banner" />
 							</div>
 						</div>
@@ -619,14 +621,19 @@ $schema_data = array(
 								<span><?php esc_html_e( 'Add dismissible class (is-dismissible)', 'devnahian' ); ?></span>
 							</label>
 						</div>
+
+						<div class="dnth-snb-preview-box" id="dnth-s-preview"></div>
 					</div>
 
 					<div class="dnth-snb-panel">
 						<div class="dnth-snb-out-head">
 							<h2><?php esc_html_e( 'Generated PHP Snippet', 'devnahian' ); ?></h2>
-							<button type="button" class="dnth-snb-copy" id="dnth-s-copy-btn">
-								<span id="dnth-s-copy-label"><?php esc_html_e( 'Copy PHP', 'devnahian' ); ?></span>
-							</button>
+							<div class="dnth-snb-out-actions">
+								<button type="button" class="dnth-snb-copy" id="dnth-s-copy-btn">
+									<span id="dnth-s-copy-label"><?php esc_html_e( 'Copy PHP', 'devnahian' ); ?></span>
+								</button>
+								<button type="button" class="dnth-snb-sec-btn" id="dnth-s-dl-btn"><?php esc_html_e( '.PHP', 'devnahian' ); ?></button>
+							</div>
 						</div>
 						<textarea id="dnth-s-code" class="dnth-snb-code" aria-label="<?php esc_attr_e( 'Generated WordPress PHP snippet', 'devnahian' ); ?>"></textarea>
 					</div>
@@ -640,8 +647,8 @@ $schema_data = array(
 						<h2><?php esc_html_e( 'How to Generate Shortcodes & Admin Notices', 'devnahian' ); ?></h2>
 						<ol>
 							<li><strong><?php esc_html_e( 'Choose Snippet Mode:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Select Shortcode Snippet or Admin Notice Snippet above the controls.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Configure Name & Options:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Set your prefix, shortcode tag or notice type, capability, and message.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Copy & Paste into WordPress:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Click Copy PHP and paste the code into a custom plugin or child theme functions.php.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Configure Name & Options:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Set your prefix, shortcode tag or notice type, capability, and message while checking the live preview.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Copy or Download into WordPress:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Click Copy PHP or download the .PHP snippet for a custom plugin or child theme functions.php.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
 
@@ -723,7 +730,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-snfaq-answer">
-								<p><?php esc_html_e( 'No. Code generation runs locally inside your browser with zero server upload.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'No. Code generation and local auto-save run locally inside your browser with zero server upload.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -743,7 +750,7 @@ $schema_data = array(
 								<p><?php esc_html_e( 'Yes. If you need custom WordPress plugins, themes, or web utilities, reach out via the contact page.', 'devnahian' ); ?></p>
 								<div class="dnth-snfaq-cta-box">
 									<span class="dnth-snfaq-cta-text"><?php esc_html_e( 'Need custom WordPress development or utilities?', 'devnahian' ); ?></span>
-									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-snfaq-cta-btn">
 										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
 										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
 									</a>
@@ -760,10 +767,49 @@ $schema_data = array(
 
 	<script>
 		(function() {
+			var toolPostId = <?php echo (int) $current_page_id; ?>;
+			var usageEndpoint = <?php echo wp_json_encode( $usage_endpoint ); ?>;
+			var usageNumEl = document.getElementById('dnth-tool-usage-num');
+			var usageTracked = false;
+
+			// Sync latest usage count on page load to bypass full-page cache.
+			if (toolPostId && usageEndpoint && usageNumEl) {
+				fetch(usageEndpoint + '?post_id=' + encodeURIComponent(toolPostId), {
+					method: 'GET',
+					credentials: 'omit'
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number') {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
+			function recordToolUsage() {
+				if (usageTracked || !toolPostId || !usageEndpoint) return;
+				usageTracked = true;
+				fetch(usageEndpoint, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ post_id: toolPostId }),
+					keepalive: true
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number' && usageNumEl) {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
 			var modeBtns = document.querySelectorAll('.dnth-snb-mode-btn');
 			var modeNoteEl = document.getElementById('dnth-s-mode-note');
 			var prefixEl = document.getElementById('dnth-s-prefix');
 			var tagEl = document.getElementById('dnth-s-tag');
+
 			var scFields = document.getElementById('dnth-s-sc-fields');
 			var ntFields = document.getElementById('dnth-s-nt-fields');
 			var attrEl = document.getElementById('dnth-s-attr');
@@ -772,35 +818,16 @@ $schema_data = array(
 			var capEl = document.getElementById('dnth-s-cap');
 			var nmsgEl = document.getElementById('dnth-s-nmsg');
 			var dismissEl = document.getElementById('dnth-s-dismiss');
+
+			var previewBox = document.getElementById('dnth-s-preview');
 			var codeEl = document.getElementById('dnth-s-code');
 			var copyBtn = document.getElementById('dnth-s-copy-btn');
 			var copyLabel = document.getElementById('dnth-s-copy-label');
-			var usageNumEl = document.getElementById('dnth-snb-usage-num');
+			var dlBtn = document.getElementById('dnth-s-dl-btn');
 			var faqDetails = document.querySelectorAll('#dnth-snb-faq details.dnth-snfaq-item');
 
+			var draftKey = 'dnth_wp_snb_draft_v1';
 			var currentMode = 'shortcode';
-			var tracked = false;
-			var trackUrl = <?php echo wp_json_encode( $page_permalink ); ?>;
-			var trackNonce = <?php echo wp_json_encode( $snb_usage_nonce ); ?>;
-
-			function bumpUsage() {
-				if (tracked) return;
-				tracked = true;
-				var fd = new URLSearchParams();
-				fd.append('dnth_bump_snb_usage', '1');
-				fd.append('nonce', trackNonce);
-				fd.append('added', '1');
-				fetch(trackUrl, {
-					method: 'POST',
-					credentials: 'same-origin',
-					headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-					body: fd.toString()
-				}).then(function(r) { return r.json(); }).then(function(d) {
-					if (d && d.success && d.data && typeof d.data.total === 'number' && usageNumEl) {
-						usageNumEl.textContent = d.data.total.toLocaleString() + '+';
-					}
-				}).catch(function() {});
-			}
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -812,6 +839,10 @@ $schema_data = array(
 				});
 			});
 
+			function escHtml(s) {
+				return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+			}
+
 			function slugifyIdentifier(raw, fallback) {
 				var clean = String(raw || '').toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '');
 				return clean || fallback;
@@ -821,8 +852,54 @@ $schema_data = array(
 				return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 			}
 
-			function renderSnippet() {
+			function saveLocalState() {
+				try {
+					localStorage.setItem(draftKey, JSON.stringify({
+						mode: currentMode,
+						prefix: prefixEl ? prefixEl.value : 'dnth',
+						tag: tagEl ? tagEl.value : 'cta_banner',
+						attr: attrEl ? attrEl.value : 'label',
+						attrVal: attrValEl ? attrValEl.value : 'Get Started',
+						ntype: ntypeEl ? ntypeEl.value : 'info',
+						cap: capEl ? capEl.value : 'manage_options',
+						nmsg: nmsgEl ? nmsgEl.value : '',
+						dismiss: !!(dismissEl && dismissEl.checked)
+					}));
+				} catch (e) {}
+			}
+
+			function loadLocalState() {
+				try {
+					var raw = localStorage.getItem(draftKey);
+					if (!raw) return;
+					var st = JSON.parse(raw);
+					if (!st || typeof st !== 'object') return;
+					if (prefixEl && typeof st.prefix === 'string') prefixEl.value = st.prefix;
+					if (tagEl && typeof st.tag === 'string') tagEl.value = st.tag;
+					if (attrEl && typeof st.attr === 'string') attrEl.value = st.attr;
+					if (attrValEl && typeof st.attrVal === 'string') attrValEl.value = st.attrVal;
+					if (ntypeEl && typeof st.ntype === 'string') ntypeEl.value = st.ntype;
+					if (capEl && typeof st.cap === 'string') capEl.value = st.cap;
+					if (nmsgEl && typeof st.nmsg === 'string') nmsgEl.value = st.nmsg;
+					if (dismissEl && typeof st.dismiss === 'boolean') dismissEl.checked = st.dismiss;
+					if (st.mode === 'notice' || st.mode === 'shortcode') {
+						currentMode = st.mode;
+					}
+				} catch (e) {}
+			}
+
+			function syncModeUi() {
+				modeBtns.forEach(function(b) {
+					b.classList.toggle('is-active', (b.getAttribute('data-smode') || 'shortcode') === currentMode);
+				});
+				if (scFields) scFields.style.display = currentMode === 'shortcode' ? 'flex' : 'none';
+				if (ntFields) ntFields.style.display = currentMode === 'notice' ? 'flex' : 'none';
+			}
+
+			function renderSnippet(isUserInteraction) {
+				if (isUserInteraction) recordToolUsage();
 				if (!codeEl) return;
+
 				var prefix = slugifyIdentifier(prefixEl ? prefixEl.value : 'dnth', 'dnth');
 				var tag = slugifyIdentifier(tagEl ? tagEl.value : 'cta_banner', 'cta_banner');
 
@@ -830,9 +907,9 @@ $schema_data = array(
 					if (modeNoteEl) modeNoteEl.textContent = 'Admin notice via admin_notices hook';
 					var ntype = (ntypeEl ? ntypeEl.value : 'info') || 'info';
 					var cap = slugifyIdentifier(capEl ? capEl.value : 'manage_options', 'manage_options');
-					var msg = escapePhpSingle((nmsgEl ? nmsgEl.value : '') || 'Admin notice message.');
+					var rawMsg = (nmsgEl ? nmsgEl.value : '') || 'Admin notice message.';
+					var msg = escapePhpSingle(rawMsg);
 					var dismiss = dismissEl && dismissEl.checked ? ' is-dismissible' : '';
-					var fnName = prefix + '_admin_notice_' + tag;
 
 					codeEl.value = [
 						'add_action( \'admin_notices\', function() {',
@@ -842,11 +919,19 @@ $schema_data = array(
 						'\techo \'<div class="notice notice-' + escapePhpSingle(ntype) + dismiss + '"><p>\' . esc_html__( \'' + msg + '\', \'' + escapePhpSingle(prefix) + '\' ) . \'</p></div>\';',
 						'} );'
 					].join('\n');
+
+					if (previewBox) {
+						previewBox.innerHTML =
+							'<div class="dnth-snb-mock-notice is-' + escHtml(ntype) + '">' +
+							'<strong>Admin Preview (' + escHtml(ntype) + (dismiss ? ', dismissible' : '') + '):</strong> ' +
+							escHtml(rawMsg) +
+							'</div>';
+					}
 				} else {
 					if (modeNoteEl) modeNoteEl.textContent = 'Custom shortcode with attributes';
 					var attr = slugifyIdentifier(attrEl ? attrEl.value : 'label', 'label');
-					var attrVal = escapePhpSingle((attrValEl ? attrValEl.value : '') || 'Get Started');
-					var scFn = prefix + '_shortcode_' + tag;
+					var rawAttrVal = (attrValEl ? attrValEl.value : '') || 'Get Started';
+					var attrVal = escapePhpSingle(rawAttrVal);
 
 					codeEl.value = [
 						'add_shortcode( \'' + escapePhpSingle(tag) + '\', function( $atts ) {',
@@ -858,29 +943,56 @@ $schema_data = array(
 						'\treturn \'<span class="' + escapePhpSingle(prefix) + '-' + escapePhpSingle(tag) + '">\' . $text . \'</span>\';',
 						'} );'
 					].join('\n');
+
+					if (previewBox) {
+						previewBox.innerHTML =
+							'<div class="dnth-snb-mock-sc">Shortcode Usage: [' + escHtml(tag) + ' ' + escHtml(attr) + '="' + escHtml(rawAttrVal) + '"]</div>';
+					}
 				}
+
+				saveLocalState();
 			}
+
+			loadLocalState();
+			syncModeUi();
 
 			modeBtns.forEach(function(btn) {
 				btn.addEventListener('click', function() {
 					currentMode = btn.getAttribute('data-smode') || 'shortcode';
-					modeBtns.forEach(function(b) { b.classList.remove('is-active'); });
-					btn.classList.add('is-active');
-					if (scFields) scFields.style.display = currentMode === 'shortcode' ? 'flex' : 'none';
-					if (ntFields) ntFields.style.display = currentMode === 'notice' ? 'flex' : 'none';
-					renderSnippet();
+					syncModeUi();
+					renderSnippet(true);
 				});
 			});
 
 			[prefixEl, tagEl, attrEl, attrValEl, ntypeEl, capEl, nmsgEl, dismissEl].forEach(function(el) {
 				if (!el) return;
-				el.addEventListener(el.tagName === 'SELECT' || el.type === 'checkbox' ? 'change' : 'input', renderSnippet);
+				el.addEventListener(el.tagName === 'SELECT' || el.type === 'checkbox' ? 'change' : 'input', function() {
+					renderSnippet(true);
+				});
 			});
+
+			if (dlBtn && codeEl) {
+				dlBtn.addEventListener('click', function() {
+					if (!codeEl.value.trim()) return;
+					recordToolUsage();
+					var slug = slugifyIdentifier(tagEl ? tagEl.value : 'snippet', 'snippet');
+					var content = '<?php\n' + codeEl.value + '\n';
+					var blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+					var u = URL.createObjectURL(blob);
+					var a = document.createElement('a');
+					a.href = u;
+					a.download = 'wp-' + slug + '.php';
+					document.body.appendChild(a);
+					a.click();
+					document.body.removeChild(a);
+					URL.revokeObjectURL(u);
+				});
+			}
 
 			if (copyBtn && codeEl) {
 				copyBtn.addEventListener('click', function() {
 					if (!codeEl.value.trim()) return;
-					bumpUsage();
+					recordToolUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
@@ -897,7 +1009,7 @@ $schema_data = array(
 				});
 			}
 
-			renderSnippet();
+			renderSnippet(false);
 		})();
 	</script>
 </main><!-- #main -->
