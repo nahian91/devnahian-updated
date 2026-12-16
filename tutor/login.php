@@ -17,12 +17,27 @@ if ( ! function_exists( 'tutor_utils' ) || ! function_exists( 'tutor' ) ) {
 }
 
 if ( ! tutor_utils()->get_option( 'enable_tutor_native_login', null, true, true ) ) {
-	// Redirect to wp native login page.
 	$redirect_url = wp_login_url( tutor_utils()->get_current_url() );
 	if ( ! headers_sent() ) {
 		wp_safe_redirect( $redirect_url );
 		exit;
 	}
+}
+
+if ( is_user_logged_in() && ! is_admin() ) {
+	$dash_url = function_exists( 'tutor_utils' ) ? tutor_utils()->tutor_dashboard_url() : home_url( '/' );
+	if ( is_string( $dash_url ) && '' !== $dash_url && ! headers_sent() ) {
+		wp_safe_redirect( esc_url_raw( $dash_url ) );
+		exit;
+	}
+}
+
+$redirect_after_login = function_exists( 'tutor_utils' )
+	? tutor_utils()->tutor_dashboard_url()
+	: home_url( '/' );
+
+if ( ! is_string( $redirect_after_login ) || '' === $redirect_after_login ) {
+	$redirect_after_login = home_url( '/' );
 }
 
 tutor_utils()->tutor_custom_header();
@@ -32,6 +47,21 @@ do_action( 'tutor/template/login/before/wrap' );
 ?>
 
 <main id="primary" class="site-main">
+	<style>
+		.dnth-login-section .tutor-page-wrap,
+		.dnth-login-section .tutor-login-wrap,
+		.dnth-login-section .tutor-login-form-wrapper {
+			position: relative;
+			z-index: 2;
+		}
+		.dnth-login-section button[type="submit"],
+		.dnth-login-section input[type="submit"] {
+			position: relative;
+			z-index: 5;
+			cursor: pointer;
+			pointer-events: auto;
+		}
+	</style>
 
 	<section class="breadcumb-area" style="background-image:url('<?php echo esc_url( get_template_directory_uri() . '/assets/img/breadcumb.jpg' ); ?>');">
 		<div class="container">
@@ -45,22 +75,29 @@ do_action( 'tutor/template/login/before/wrap' );
 		</div>
 	</section>
 
-	<div <?php tutor_post_class( 'tutor-page-wrap' ); ?>>
-		<div class="tutor-template-segment tutor-login-wrap">
+	<div class="dnth-login-section">
+		<div <?php tutor_post_class( 'tutor-page-wrap' ); ?>>
+			<div class="tutor-template-segment tutor-login-wrap">
 
-			<div class="tutor-login-form-wrapper">
-				<div class="tutor-fs-5 tutor-color-black tutor-mb-32">
-					<?php esc_html_e( 'Hi, Welcome back!', 'tutor' ); ?>
+				<div class="tutor-login-form-wrapper">
+					<div class="tutor-fs-5 tutor-color-black tutor-mb-32">
+						<?php esc_html_e( 'Hi, Welcome back!', 'tutor' ); ?>
+					</div>
+					<?php
+					$login_form = trailingslashit( tutor()->path ) . 'templates/login-form.php';
+					if ( file_exists( $login_form ) && function_exists( 'tutor_load_template_from_custom_path' ) ) {
+						tutor_load_template_from_custom_path(
+							$login_form,
+							false,
+							array(
+								'redirect_to' => $redirect_after_login,
+							)
+						);
+					}
+					?>
 				</div>
-				<?php
-				// Load form template.
-				$login_form = trailingslashit( tutor()->path ) . 'templates/login-form.php';
-				if ( function_exists( 'tutor_load_template_from_custom_path' ) ) {
-					tutor_load_template_from_custom_path( $login_form, false );
-				}
-				?>
+				<?php do_action( 'tutor_after_login_form_wrapper' ); ?>
 			</div>
-			<?php do_action( 'tutor_after_login_form_wrapper' ); ?>
 		</div>
 	</div>
 
