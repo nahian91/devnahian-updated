@@ -1,6 +1,6 @@
 <?php
 /**
- * Tab: Page & CPT Views
+ * Tab: Custom Template Pages & CPT Views (Products & LMS Courses Excluded)
  *
  * @package devnahian
  */
@@ -16,7 +16,7 @@ $pages_rows = function_exists( 'devnahian_get_page_views_rows' )
 		<thead>
 			<tr>
 				<th style="width:165px;"><?php esc_html_e( 'Today Views', 'devnahian' ); ?></th>
-				<th><?php esc_html_e( 'Page / CPT Title', 'devnahian' ); ?></th>
+				<th><?php esc_html_e( 'Template Page / CPT Title', 'devnahian' ); ?></th>
 				<th style="width:160px;"><?php esc_html_e( 'Total Views', 'devnahian' ); ?></th>
 				<th style="width:210px;"><?php esc_html_e( 'Last Updated', 'devnahian' ); ?></th>
 			</tr>
@@ -62,5 +62,5 @@ $pages_rows = function_exists( 'devnahian_get_page_views_rows' )
 		</tbody>
 	</table>
 <?php else : ?>
-	<p><?php echo esc_html( $allowed_tabs['pages']['empty'] ?? __( 'No published pages or custom post types found.', 'devnahian' ) ); ?></p>
+	<p><?php echo esc_html( $allowed_tabs['pages']['empty'] ?? __( 'No custom template pages or custom post types found.', 'devnahian' ) ); ?></p>
 <?php endif; ?>

@@ -63,13 +63,108 @@ if ( ! function_exists( 'devnahian_schedule_auto_index_audit' ) ) {
 }
 add_action( 'init', 'devnahian_schedule_auto_index_audit' );
 
+if ( ! function_exists( 'devnahian_get_tracked_page_and_cpt_types' ) ) {
+	/**
+	 * Get public Custom Post Types + 'page' (excluding posts, attachments, WooCommerce products, and LMS courses/lessons).
+	 *
+	 * @return array<int,string>
+	 */
+	function devnahian_get_tracked_page_and_cpt_types() {
+		$types = get_post_types(
+			array(
+				'public' => true,
+			),
+			'names'
+		);
+
+		if ( ! is_array( $types ) ) {
+			return array( 'page' );
+		}
+
+		$excluded_exact = array(
+			'post',
+			'attachment',
+			'product',
+			'product_variation',
+			'courses',
+			'course',
+			'tutor_course',
+			'sfwd-courses',
+			'lp_course',
+			'stm-courses',
+			'llms_course',
+			'tutor_assignments',
+			'tutor_quiz',
+			'lesson',
+			'lessons',
+			'sfwd-lessons',
+			'lp_lesson',
+			'tutor_lesson',
+			'stm-lessons',
+			'llms_lesson',
+		);
+
+		$filtered = array();
+		foreach ( $types as $pt ) {
+			$pt_clean = sanitize_key( (string) $pt );
+			if ( in_array( $pt_clean, $excluded_exact, true ) ) {
+				continue;
+			}
+			if (
+				false !== strpos( $pt_clean, 'lesson' ) ||
+				false !== strpos( $pt_clean, 'course' ) ||
+				false !== strpos( $pt_clean, 'product' )
+			) {
+				continue;
+			}
+			$filtered[] = $pt_clean;
+		}
+
+		return $filtered;
+	}
+}
+
+if ( ! function_exists( 'devnahian_get_indexable_tracked_types' ) ) {
+	/**
+	 * Get all tracked post types for Auto Index Status: 'post', custom template 'page's, and allowed CPTs.
+	 *
+	 * @return array<int,string>
+	 */
+	function devnahian_get_indexable_tracked_types() {
+		$cpts = devnahian_get_tracked_page_and_cpt_types();
+		return array_values( array_unique( array_merge( array( 'post' ), $cpts ) ) );
+	}
+}
+
+if ( ! function_exists( 'devnahian_is_custom_template_page' ) ) {
+	/**
+	 * Check whether a Page ID is assigned to a custom page template (not default).
+	 *
+	 * @param int $page_id Page ID.
+	 * @return bool
+	 */
+	function devnahian_is_custom_template_page( $page_id ) {
+		$page_id = absint( $page_id );
+		if ( $page_id <= 0 || 'page' !== get_post_type( $page_id ) ) {
+			return false;
+		}
+		$tpl_slug = trim( (string) get_post_meta( $page_id, '_wp_page_template', true ) );
+		return ( '' !== $tpl_slug && 'default' !== $tpl_slug );
+	}
+}
+
 if ( ! function_exists( 'devnahian_auto_detect_googlebot_crawl' ) ) {
 	/**
-	 * Automatically detect Googlebot / Google-InspectionTool crawls on published posts
+	 * Automatically detect Googlebot / Google-InspectionTool crawls on posts, custom template pages, and CPTs
 	 * without inflating human view counts.
 	 */
 	function devnahian_auto_detect_googlebot_crawl() {
-		if ( is_admin() || ! is_singular( 'post' ) ) {
+		if ( is_admin() ) {
+			return;
+		}
+
+		$tracked_types = devnahian_get_indexable_tracked_types();
+		if ( ! is_singular( $tracked_types ) ) {
 			return;
 		}
 
@@ -83,6 +178,10 @@ if ( ! function_exists( 'devnahian_auto_detect_googlebot_crawl' ) ) {
 			return;
 		}
 
+		if ( 'page' === get_post_type( $post_id ) && ! devnahian_is_custom_template_page( $post_id ) ) {
+			return;
+		}
+
 		$today = devnahian_analytics_date_key( 'now' );
 		$last  = (string) get_post_meta( $post_id, '_dnth_googlebot_last_crawl', true );
 
@@ -91,6 +190,7 @@ if ( ! function_exists( 'devnahian_auto_detect_googlebot_crawl' ) ) {
 			$crawls = absint( get_post_meta( $post_id, '_dnth_googlebot_crawls', true ) ) + 1;
 			update_post_meta( $post_id, '_dnth_googlebot_crawls', $crawls );
 			delete_transient( DNTH_ANALYTICS_CACHE_KEY );
+			delete_transient( DNTH_ANALYTICS_CACHE_KEY . '_idx_all' );
 		}
 	}
 }
@@ -99,20 +199,21 @@ add_action( 'template_redirect', 'devnahian_auto_detect_googlebot_crawl', 5 );
 if ( ! function_exists( 'devnahian_run_auto_index_batch_audit' ) ) {
 	/**
 	 * Background batch auto-checker: verifies live HTTP 200 status & X-Robots-Tag headers
-	 * for posts that haven't been checked today yet.
+	 * across posts, custom template pages, and CPTs not yet checked today.
 	 *
-	 * @param int $batch_size Number of posts to check per run.
-	 * @return int Number of checked posts.
+	 * @param int $batch_size Number of items to check per run.
+	 * @return int Number of checked items.
 	 */
 	function devnahian_run_auto_index_batch_audit( $batch_size = 25 ) {
-		$batch_size = max( 1, min( 100, (int) $batch_size ) );
-		$today      = devnahian_analytics_date_key( 'now' );
+		$batch_size    = max( 1, min( 100, (int) $batch_size ) );
+		$today         = devnahian_analytics_date_key( 'now' );
+		$tracked_types = devnahian_get_indexable_tracked_types();
 
-		$posts = get_posts(
+		$items = get_posts(
 			array(
-				'post_type'      => 'post',
+				'post_type'      => $tracked_types,
 				'post_status'    => 'publish',
-				'posts_per_page' => $batch_size,
+				'posts_per_page' => $batch_size * 2,
 				'meta_query'     => array(
 					'relation' => 'OR',
 					array(
@@ -132,14 +233,21 @@ if ( ! function_exists( 'devnahian_run_auto_index_batch_audit' ) ) {
 			)
 		);
 
-		if ( empty( $posts ) || ! is_array( $posts ) ) {
+		if ( empty( $items ) || ! is_array( $items ) ) {
 			return 0;
 		}
 
 		$checked = 0;
-		foreach ( $posts as $pid ) {
+		foreach ( $items as $pid ) {
+			if ( $checked >= $batch_size ) {
+				break;
+			}
 			$pid = absint( $pid );
 			if ( $pid <= 0 ) {
+				continue;
+			}
+
+			if ( 'page' === get_post_type( $pid ) && ! devnahian_is_custom_template_page( $pid ) ) {
 				continue;
 			}
 
@@ -179,6 +287,7 @@ if ( ! function_exists( 'devnahian_run_auto_index_batch_audit' ) ) {
 
 		update_option( 'dnth_auto_index_last_run', wp_date( 'Y-m-d H:i:s' ), false );
 		delete_transient( DNTH_ANALYTICS_CACHE_KEY );
+		delete_transient( DNTH_ANALYTICS_CACHE_KEY . '_idx_all' );
 
 		return $checked;
 	}
@@ -211,52 +320,6 @@ if ( ! function_exists( 'devnahian_handle_instant_auto_index_run' ) ) {
 }
 add_action( 'admin_init', 'devnahian_handle_instant_auto_index_run' );
 
-if ( ! function_exists( 'devnahian_get_tracked_page_and_cpt_types' ) ) {
-	/**
-	 * Get all public non-post post types (Pages + Custom Post Types), excluding attachments and all lesson CPTs.
-	 *
-	 * @return array<int,string>
-	 */
-	function devnahian_get_tracked_page_and_cpt_types() {
-		$types = get_post_types(
-			array(
-				'public' => true,
-			),
-			'names'
-		);
-
-		if ( ! is_array( $types ) ) {
-			return array( 'page' );
-		}
-
-		$excluded_exact = array(
-			'post',
-			'attachment',
-			'lesson',
-			'lessons',
-			'sfwd-lessons',
-			'lp_lesson',
-			'tutor_lesson',
-			'stm-lessons',
-			'llms_lesson',
-		);
-
-		$filtered = array();
-		foreach ( $types as $pt ) {
-			$pt_clean = sanitize_key( (string) $pt );
-			if ( in_array( $pt_clean, $excluded_exact, true ) ) {
-				continue;
-			}
-			if ( false !== strpos( $pt_clean, 'lesson' ) ) {
-				continue;
-			}
-			$filtered[] = $pt_clean;
-		}
-
-		return $filtered;
-	}
-}
-
 if ( ! function_exists( 'devnahian_register_analytics_rest_route' ) ) {
 	/**
 	 * Register lightweight REST API endpoints for view tracking and active read duration.
@@ -287,20 +350,26 @@ add_action( 'rest_api_init', 'devnahian_register_analytics_rest_route' );
 
 if ( ! function_exists( 'devnahian_enqueue_accurate_view_tracker' ) ) {
 	/**
-	 * Enqueue tiny non-blocking JS tracker on singular posts (5s active view required), pages, and tracked CPTs.
+	 * Enqueue tiny non-blocking JS tracker on singular posts (5s active view required),
+	 * custom template pages, and tracked CPTs (excluding products & LMS courses/lessons).
 	 */
 	function devnahian_enqueue_accurate_view_tracker() {
 		if ( is_admin() || is_preview() || current_user_can( 'edit_posts' ) ) {
 			return;
 		}
 
-		$tracked_types = array_merge( array( 'post' ), devnahian_get_tracked_page_and_cpt_types() );
+		$tracked_types = devnahian_get_indexable_tracked_types();
 		if ( ! is_singular( $tracked_types ) ) {
 			return;
 		}
 
 		$obj_id = (int) get_queried_object_id();
 		if ( $obj_id <= 0 || 'publish' !== get_post_status( $obj_id ) ) {
+			return;
+		}
+
+		// For 'page', track ONLY pages assigned to a custom page template.
+		if ( 'page' === get_post_type( $obj_id ) && ! devnahian_is_custom_template_page( $obj_id ) ) {
 			return;
 		}
 
@@ -426,7 +495,7 @@ if ( ! function_exists( 'devnahian_enqueue_accurate_view_tracker' ) ) {
 			wp_json_encode( $duration_endpoint )
 		);
 
-		wp_register_script( 'dnth-accurate-tracker', '', array(), '1.5.0', true );
+		wp_register_script( 'dnth-accurate-tracker', '', array(), '1.7.0', true );
 		wp_enqueue_script( 'dnth-accurate-tracker' );
 		wp_add_inline_script( 'dnth-accurate-tracker', $script );
 	}
@@ -486,9 +555,14 @@ if ( ! function_exists( 'devnahian_rest_record_accurate_view' ) ) {
 		}
 
 		$post_type     = (string) get_post_type( $post_id );
-		$allowed_types = array_merge( array( 'post' ), devnahian_get_tracked_page_and_cpt_types() );
+		$allowed_types = devnahian_get_indexable_tracked_types();
 		if ( ! in_array( $post_type, $allowed_types, true ) ) {
 			return new WP_REST_Response( array( 'counted' => false, 'reason' => 'excluded_type' ), 200 );
+		}
+
+		// Reject default non-template pages.
+		if ( 'page' === $post_type && ! devnahian_is_custom_template_page( $post_id ) ) {
+			return new WP_REST_Response( array( 'counted' => false, 'reason' => 'default_page_excluded' ), 200 );
 		}
 
 		$ip_raw   = isset( $_SERVER['HTTP_CF_CONNECTING_IP'] )
@@ -507,6 +581,7 @@ if ( ! function_exists( 'devnahian_rest_record_accurate_view' ) ) {
 			$g_hits = absint( get_post_meta( $post_id, '_dnth_google_search_hits', true ) ) + 1;
 			update_post_meta( $post_id, '_dnth_google_search_hits', $g_hits );
 			update_post_meta( $post_id, '_dnth_last_google_visit', $today_date );
+			delete_transient( DNTH_ANALYTICS_CACHE_KEY . '_idx_all' );
 		}
 
 		if ( 'post' !== $post_type ) {
@@ -654,6 +729,7 @@ if ( ! function_exists( 'devnahian_flush_post_analytics_cache' ) ) {
 	 */
 	function devnahian_flush_post_analytics_cache() {
 		delete_transient( DNTH_ANALYTICS_CACHE_KEY );
+		delete_transient( DNTH_ANALYTICS_CACHE_KEY . '_idx_all' );
 	}
 }
 add_action( 'wp_ajax_dnth_rate_post', 'devnahian_flush_post_analytics_cache', 1 );

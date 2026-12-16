@@ -21,6 +21,44 @@ if ( ! function_exists( 'devnahian_get_analytics_milestones' ) ) {
 	}
 }
 
+if ( ! function_exists( 'devnahian_is_allowed_page_or_cpt_id' ) ) {
+	/**
+	 * Check whether a given post ID belongs to an allowed CPT (excluding products/courses/lessons)
+	 * or a Page assigned to a custom page template (_wp_page_template != 'default').
+	 *
+	 * @param int $post_id Post or Page ID.
+	 * @return bool
+	 */
+	function devnahian_is_allowed_page_or_cpt_id( $post_id ) {
+		$post_id = absint( $post_id );
+		if ( $post_id <= 0 || 'publish' !== get_post_status( $post_id ) ) {
+			return false;
+		}
+
+		$ptype = sanitize_key( (string) get_post_type( $post_id ) );
+		if ( '' === $ptype || 'post' === $ptype ) {
+			return false;
+		}
+
+		$allowed_types = function_exists( 'devnahian_get_tracked_page_and_cpt_types' )
+			? devnahian_get_tracked_page_and_cpt_types()
+			: array( 'page' );
+
+		if ( ! in_array( $ptype, $allowed_types, true ) ) {
+			return false;
+		}
+
+		if ( 'page' === $ptype ) {
+			$tpl_slug = trim( (string) get_post_meta( $post_id, '_wp_page_template', true ) );
+			if ( '' === $tpl_slug || 'default' === $tpl_slug ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+}
+
 if ( ! function_exists( 'devnahian_get_today_post_views_summary' ) ) {
 	/**
 	 * Retrieve today's total post views and average active read duration in site timezone.
@@ -97,7 +135,7 @@ if ( ! function_exists( 'devnahian_get_window_post_views' ) ) {
 
 if ( ! function_exists( 'devnahian_get_last_30_days_comparison_rows' ) ) {
 	/**
-	 * Build last 30 days per-day breakdown for Total Views, Post Views, and Page/CPT Views.
+	 * Build last 30 days per-day breakdown for Total Views, Post Views, and Template Page/CPT Views.
 	 *
 	 * @return array<int,array<string,mixed>>
 	 */
@@ -134,7 +172,8 @@ if ( ! function_exists( 'devnahian_get_last_30_days_comparison_rows' ) ) {
 			}
 		}
 
-		$day_totals = array();
+		$allowed_cache = array();
+		$day_totals    = array();
 		for ( $offset = 0; $offset <= 30; $offset++ ) {
 			$date_key = devnahian_analytics_date_key( '-' . $offset . ' days' );
 
@@ -147,8 +186,14 @@ if ( ! function_exists( 'devnahian_get_last_30_days_comparison_rows' ) ) {
 
 			$pg_views = 0;
 			if ( ! empty( $page_history[ $date_key ] ) && is_array( $page_history[ $date_key ] ) ) {
-				foreach ( $page_history[ $date_key ] as $cnt ) {
-					$pg_views += absint( $cnt );
+				foreach ( $page_history[ $date_key ] as $pg_id => $cnt ) {
+					$pg_id = absint( $pg_id );
+					if ( ! isset( $allowed_cache[ $pg_id ] ) ) {
+						$allowed_cache[ $pg_id ] = devnahian_is_allowed_page_or_cpt_id( $pg_id );
+					}
+					if ( $allowed_cache[ $pg_id ] ) {
+						$pg_views += absint( $cnt );
+					}
 				}
 			}
 
@@ -230,7 +275,8 @@ if ( ! function_exists( 'devnahian_get_leaderboard_period_map' ) ) {
 
 if ( ! function_exists( 'devnahian_get_page_views_rows' ) ) {
 	/**
-	 * Fetch all published WordPress Pages & Custom Post Types (excluding lessons).
+	 * Fetch published Custom Post Types (excluding products, LMS courses & lessons)
+	 * and ONLY Pages that use a custom page template (_wp_page_template != 'default').
 	 *
 	 * @return array<int,array<string,mixed>>
 	 */
@@ -255,11 +301,12 @@ if ( ! function_exists( 'devnahian_get_page_views_rows' ) ) {
 				p.post_title,
 				p.post_type,
 				p.post_modified,
-				COALESCE( MAX( CASE WHEN pm.meta_key = '_dnth_page_views' THEN CAST( pm.meta_value AS UNSIGNED ) ELSE 0 END ), 0 ) AS total_views
+				COALESCE( MAX( CASE WHEN pm.meta_key = '_dnth_page_views' THEN CAST( pm.meta_value AS UNSIGNED ) ELSE 0 END ), 0 ) AS total_views,
+				MAX( CASE WHEN pm.meta_key = '_wp_page_template' THEN pm.meta_value ELSE '' END ) AS page_template
 			FROM {$wpdb->posts} p
 			LEFT JOIN {$wpdb->postmeta} pm
 				ON p.ID = pm.post_id
-				AND pm.meta_key = '_dnth_page_views'
+				AND pm.meta_key IN ( '_dnth_page_views', '_wp_page_template' )
 			WHERE p.post_type IN ({$placeholders})
 				AND p.post_status = 'publish'
 			GROUP BY p.ID, p.post_title, p.post_type, p.post_modified",
@@ -274,11 +321,23 @@ if ( ! function_exists( 'devnahian_get_page_views_rows' ) ) {
 			foreach ( $rows as $r ) {
 				$pid       = absint( $r->ID );
 				$ptype_key = sanitize_key( (string) $r->post_type );
-				$pt_obj    = get_post_type_object( $ptype_key );
-				$pt_label  = ( $pt_obj && ! empty( $pt_obj->labels->singular_name ) )
+				$tpl_slug  = trim( (string) ( $r->page_template ?? '' ) );
+
+				// Include ONLY custom template pages when post_type is 'page'.
+				if ( 'page' === $ptype_key && ( '' === $tpl_slug || 'default' === $tpl_slug ) ) {
+					continue;
+				}
+
+				$pt_obj   = get_post_type_object( $ptype_key );
+				$pt_label = ( $pt_obj && ! empty( $pt_obj->labels->singular_name ) )
 					? (string) $pt_obj->labels->singular_name
 					: strtoupper( $ptype_key );
-				$title     = '' !== trim( (string) $r->post_title ) ? (string) $r->post_title : __( '(No Title)', 'devnahian' );
+
+				if ( 'page' === $ptype_key ) {
+					$pt_label = __( 'Template Page', 'devnahian' );
+				}
+
+				$title = '' !== trim( (string) $r->post_title ) ? (string) $r->post_title : __( '(No Title)', 'devnahian' );
 
 				$list[] = array(
 					'id'          => $pid,
@@ -286,6 +345,7 @@ if ( ! function_exists( 'devnahian_get_page_views_rows' ) ) {
 					'title_sort'  => strtolower( $title ),
 					'post_type'   => $ptype_key,
 					'type_label'  => $pt_label,
+					'template'    => $tpl_slug,
 					'views'       => absint( $r->total_views ),
 					'today_views' => absint( $today_map[ $pid ] ?? 0 ),
 					'updated_raw' => (string) $r->post_modified,
@@ -700,5 +760,164 @@ if ( ! function_exists( 'devnahian_get_posts_analytics_bundle' ) ) {
 
 		set_transient( DNTH_ANALYTICS_CACHE_KEY, $bundle, 5 * MINUTE_IN_SECONDS );
 		return $bundle;
+	}
+}
+
+if ( ! function_exists( 'devnahian_get_auto_index_status_bundle' ) ) {
+	/**
+	 * Fetch Auto Index Status rows and summary across Posts, Custom Template Pages, and allowed CPTs.
+	 *
+	 * @return array{total:int,summary:array{indexed:int,crawled:int,ready:int,blocked:int},rows:array<int,array<string,mixed>>}
+	 */
+	function devnahian_get_auto_index_status_bundle() {
+		global $wpdb;
+
+		$cache_key = DNTH_ANALYTICS_CACHE_KEY . '_idx_all';
+		$cached    = get_transient( $cache_key );
+		if ( is_array( $cached ) && isset( $cached['summary'], $cached['rows'], $cached['total'] ) ) {
+			return $cached;
+		}
+
+		$tracked_types = function_exists( 'devnahian_get_indexable_tracked_types' )
+			? devnahian_get_indexable_tracked_types()
+			: ( function_exists( 'devnahian_get_tracked_page_and_cpt_types' )
+				? array_values( array_unique( array_merge( array( 'post' ), devnahian_get_tracked_page_and_cpt_types() ) ) )
+				: array( 'post', 'page' ) );
+
+		$placeholders = implode( ',', array_fill( 0, count( $tracked_types ), '%s' ) );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared
+		$raw_rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT
+					p.ID,
+					p.post_title,
+					p.post_type,
+					p.post_date,
+					MAX( CASE WHEN pm.meta_key = '_wp_page_template' THEN pm.meta_value ELSE '' END ) AS page_template,
+					COALESCE( MAX( CASE WHEN pm.meta_key = '_dnth_google_search_hits' THEN CAST( pm.meta_value AS UNSIGNED ) ELSE 0 END ), 0 ) AS google_hits,
+					COALESCE( MAX( CASE WHEN pm.meta_key = '_dnth_googlebot_crawls' THEN CAST( pm.meta_value AS UNSIGNED ) ELSE 0 END ), 0 ) AS googlebot_crawls,
+					MAX( CASE WHEN pm.meta_key = '_dnth_googlebot_last_crawl' THEN pm.meta_value ELSE '' END ) AS googlebot_last,
+					MAX( CASE WHEN pm.meta_key = '_dnth_last_google_visit' THEN pm.meta_value ELSE '' END ) AS google_visit_last,
+					COALESCE( MAX( CASE WHEN pm.meta_key = '_dnth_auto_http_code' THEN CAST( pm.meta_value AS UNSIGNED ) ELSE 0 END ), 0 ) AS auto_http_code,
+					MAX( CASE WHEN pm.meta_key = '_dnth_auto_last_checked' THEN pm.meta_value ELSE '' END ) AS auto_last_checked,
+					COALESCE( MAX( CASE WHEN pm.meta_key = '_dnth_auto_header_noindex' THEN CAST( pm.meta_value AS UNSIGNED ) ELSE 0 END ), 0 ) AS header_noindex,
+					MAX( CASE WHEN pm.meta_key IN ( '_yoast_wpseo_meta-robots-noindex', '_aioseo_noindex' ) AND pm.meta_value = '1' THEN 1 ELSE 0 END ) AS is_noindex_flag,
+					MAX( CASE WHEN pm.meta_key = 'rank_math_robots' AND pm.meta_value LIKE '%noindex%' THEN 1 ELSE 0 END ) AS is_rm_noindex
+				FROM {$wpdb->posts} p
+				LEFT JOIN {$wpdb->postmeta} pm
+					ON p.ID = pm.post_id
+					AND pm.meta_key IN (
+						'_wp_page_template',
+						'_dnth_google_search_hits', '_dnth_googlebot_crawls', '_dnth_googlebot_last_crawl',
+						'_dnth_last_google_visit', '_dnth_auto_http_code', '_dnth_auto_last_checked',
+						'_dnth_auto_header_noindex', '_yoast_wpseo_meta-robots-noindex', '_aioseo_noindex', 'rank_math_robots'
+					)
+				WHERE p.post_type IN ({$placeholders})
+					AND p.post_status = 'publish'
+				GROUP BY p.ID, p.post_title, p.post_type, p.post_date
+				ORDER BY p.post_date DESC",
+				...$tracked_types
+			)
+		);
+
+		$blog_public = ( '0' !== (string) get_option( 'blog_public', '1' ) );
+		$summary     = array(
+			'indexed' => 0,
+			'crawled' => 0,
+			'ready'   => 0,
+			'blocked' => 0,
+		);
+		$items       = array();
+
+		if ( is_array( $raw_rows ) ) {
+			foreach ( $raw_rows as $r ) {
+				$pid       = absint( $r->ID );
+				$ptype_key = sanitize_key( (string) $r->post_type );
+				$tpl_slug  = trim( (string) ( $r->page_template ?? '' ) );
+
+				// Include ONLY custom template pages when post_type is 'page'.
+				if ( 'page' === $ptype_key && ( '' === $tpl_slug || 'default' === $tpl_slug ) ) {
+					continue;
+				}
+
+				$pt_obj   = get_post_type_object( $ptype_key );
+				$pt_label = ( $pt_obj && ! empty( $pt_obj->labels->singular_name ) )
+					? (string) $pt_obj->labels->singular_name
+					: strtoupper( $ptype_key );
+				if ( 'page' === $ptype_key ) {
+					$pt_label = __( 'Template Page', 'devnahian' );
+				}
+
+				$g_hits     = absint( $r->google_hits );
+				$bot_crawls = absint( $r->googlebot_crawls );
+				$http_code  = absint( $r->auto_http_code );
+				$is_noindex = (
+					! $blog_public ||
+					! empty( $r->is_noindex_flag ) ||
+					! empty( $r->is_rm_noindex ) ||
+					! empty( $r->header_noindex ) ||
+					( $http_code >= 400 )
+				);
+
+				if ( $is_noindex ) {
+					$state = 'blocked';
+					++$summary['blocked'];
+				} elseif ( $g_hits > 0 ) {
+					$state = 'indexed';
+					++$summary['indexed'];
+				} elseif ( $bot_crawls > 0 ) {
+					$state = 'crawled';
+					++$summary['crawled'];
+				} else {
+					$state = 'ready';
+					++$summary['ready'];
+				}
+
+				$title_clean = '' !== trim( (string) $r->post_title ) ? (string) $r->post_title : __( '(No Title)', 'devnahian' );
+
+				$items[] = array(
+					'id'                => $pid,
+					'title'             => $title_clean,
+					'post_type'         => $ptype_key,
+					'type_label'        => $pt_label,
+					'index_state'       => $state,
+					'google_hits'       => $g_hits,
+					'google_visit_last' => (string) ( $r->google_visit_last ?? '' ),
+					'googlebot_crawls'  => $bot_crawls,
+					'googlebot_last'    => (string) ( $r->googlebot_last ?? '' ),
+					'http_code'         => $http_code,
+					'last_checked'      => (string) ( $r->auto_last_checked ?? '' ),
+				);
+			}
+		}
+
+		// Prioritize Indexed -> Crawled -> Ready -> Blocked.
+		$order_weight = array(
+			'indexed' => 1,
+			'crawled' => 2,
+			'ready'   => 3,
+			'blocked' => 4,
+		);
+		usort(
+			$items,
+			function ( $a, $b ) use ( $order_weight ) {
+				$wa = $order_weight[ $a['index_state'] ] ?? 9;
+				$wb = $order_weight[ $b['index_state'] ] ?? 9;
+				if ( $wa !== $wb ) {
+					return $wa <=> $wb;
+				}
+				return ( (int) $b['google_hits'] + (int) $b['googlebot_crawls'] ) <=> ( (int) $a['google_hits'] + (int) $a['googlebot_crawls'] );
+			}
+		);
+
+		$result = array(
+			'total'   => count( $items ),
+			'summary' => $summary,
+			'rows'    => $items,
+		);
+
+		set_transient( $cache_key, $result, 5 * MINUTE_IN_SECONDS );
+		return $result;
 	}
 }
