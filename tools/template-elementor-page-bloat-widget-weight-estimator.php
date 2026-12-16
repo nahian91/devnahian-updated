@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - Elementor Page Bloat & Widget Weight Estimator
- * Description: Client-side Elementor page bloat estimator evaluating widget count, nested containers, custom fonts, motion effects, and hero media to highlight DOM/CSS/JS weight risks with profile presets, report copy, mobile-first UI, accordion FAQ, and SEO schema.
+ * Description: Client-side Elementor page bloat estimator evaluating widget count, nested containers, custom fonts, popups/motion effects, and hero media to highlight DOM and font weight risks with profile presets, visual bloat meter, TXT export, report copy, live usage counter, and full SEO schema.
  *
  * @package devnahian
  */
@@ -30,27 +30,61 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
+$usage_count      = function_exists( 'devnahian_get_tool_usage_count' )
+	? devnahian_get_tool_usage_count( $current_page_id )
+	: absint( get_post_meta( $current_page_id, '_dnth_tool_usage_count', true ) );
+$usage_endpoint   = esc_url_raw( rest_url( 'dnth/v1/tool-use' ) );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
 	'@graph'   => array(
 		array(
-			'@type'               => 'SoftwareApplication',
+			'@type'               => 'WebApplication',
 			'name'                => $display_title,
 			'url'                 => $page_permalink,
+			'description'         => 'Free online Elementor Page Bloat & Widget Weight Estimator. Estimate DOM nodes, font family weight, entrance animations, popups, and hero media risks with quick presets, visual bloat meter, and TXT report export locally in your browser.',
 			'applicationCategory' => 'DeveloperApplication',
+			'browserRequirements' => 'Requires JavaScript. Works in all modern desktop and mobile browsers.',
 			'operatingSystem'     => 'Any (Web Browser)',
 			'isAccessibleForFree' => true,
+			'author'              => array(
+				'@type' => 'Person',
+				'name'  => 'Abdullah Nahian',
+				'url'   => home_url( '/' ),
+			),
 			'offers'              => array(
 				'@type'         => 'Offer',
 				'price'         => '0',
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'Estimates Elementor page DOM and asset weight from widgets, containers, and media',
-				'Flags entrance animations, extra font families, and above-the-fold media risks',
-				'Includes quick page profile presets, reset control, and one-click report copy',
+				'Estimates Elementor page DOM nodes and font payload from widgets, containers, and font families',
+				'Flags entrance animations, popups/global templates, and above-the-fold media risks',
+				'Includes quick page profile presets, visual bloat meter, reset, copy, and TXT download',
 				'Zero server upload browser-only layout performance estimator',
+			),
+		),
+		array(
+			'@type'           => 'BreadcrumbList',
+			'itemListElement' => array(
+				array(
+					'@type'    => 'ListItem',
+					'position' => 1,
+					'name'     => 'Home',
+					'item'     => home_url( '/' ),
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 2,
+					'name'     => 'Free Tools',
+					'item'     => $tools_hub_url,
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 3,
+					'name'     => $display_title,
+					'item'     => $page_permalink,
+				),
 			),
 		),
 		array(
@@ -61,7 +95,7 @@ $schema_data = array(
 					'name'           => 'How does this tool estimate Elementor page bloat?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'It models how widget count, container nesting, font families, motion effects, and hero media contribute to DOM size and rendering work, then summarizes the main bottlenecks.',
+						'text'  => 'It models how widget count, container nesting, font families, popups, motion effects, and hero media contribute to DOM size and rendering work, then summarizes the main bottlenecks.',
 					),
 				),
 				array(
@@ -113,11 +147,7 @@ $schema_data = array(
 			color: #0f172a;
 			overflow-x: clip;
 		}
-		@media (max-width: 640px) {
-			.dnth-elw-wrap {
-				padding: 20px 0 68px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-elw-wrap { padding: 20px 0 68px; } }
 		.dnth-elw-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -125,12 +155,7 @@ $schema_data = array(
 			padding: 32px;
 			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
-		@media (max-width: 640px) {
-			.dnth-elw-card {
-				padding: 16px;
-				border-radius: 20px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-elw-card { padding: 16px; border-radius: 20px; } }
 		.dnth-elw-topbar {
 			display: flex;
 			align-items: center;
@@ -160,16 +185,21 @@ $schema_data = array(
 			color: #1d4ed8;
 			line-height: 1.2;
 		}
-		.dnth-elw-pill.is-green {
-			background: #ecfdf5;
-			border-color: #a7f3d0;
-			color: #047857;
+		.dnth-elw-pill.is-green { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+		.dnth-elw-pill.is-usage {
+			background: #0f172a;
+			border-color: #1e293b;
+			color: #38bdf8;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
-		.dnth-elw-note {
-			font-size: 12.5px;
-			font-weight: 600;
-			color: #64748b;
+		.dnth-elw-usage-dot {
+			width: 7px;
+			height: 7px;
+			border-radius: 999px;
+			background: #38bdf8;
+			display: inline-block;
 		}
+		.dnth-elw-note { font-size: 12.5px; font-weight: 600; color: #64748b; }
 
 		/* Grid */
 		.dnth-elw-grid {
@@ -178,12 +208,7 @@ $schema_data = array(
 			gap: 24px;
 			align-items: stretch;
 		}
-		@media (max-width: 960px) {
-			.dnth-elw-grid {
-				grid-template-columns: 1fr;
-				gap: 18px;
-			}
-		}
+		@media (max-width: 960px) { .dnth-elw-grid { grid-template-columns: 1fr; gap: 18px; } }
 		.dnth-elw-panel {
 			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
@@ -191,27 +216,12 @@ $schema_data = array(
 			padding: 22px;
 			display: flex;
 			flex-direction: column;
-			gap: 14px;
+			gap: 13px;
 			min-width: 0;
 		}
-		@media (max-width: 640px) {
-			.dnth-elw-panel {
-				padding: 15px;
-				border-radius: 16px;
-				gap: 12px;
-			}
-		}
-		.dnth-elw-panel h2 {
-			margin: 0;
-			font-size: 1.08rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-elw-presets {
-			display: flex;
-			gap: 7px;
-			flex-wrap: wrap;
-		}
+		@media (max-width: 640px) { .dnth-elw-panel { padding: 15px; border-radius: 16px; gap: 12px; } }
+		.dnth-elw-panel h2 { margin: 0; font-size: 1.08rem; font-weight: 800; color: #0f172a; }
+		.dnth-elw-presets { display: flex; gap: 7px; flex-wrap: wrap; }
 		.dnth-elw-chip {
 			appearance: none;
 			border: 1px solid #cbd5e1;
@@ -231,16 +241,8 @@ $schema_data = array(
 			color: #ffffff;
 			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 		}
-		.dnth-elw-row-2 {
-			display: grid;
-			grid-template-columns: 1fr 1fr;
-			gap: 12px;
-		}
-		@media (max-width: 560px) {
-			.dnth-elw-row-2 {
-				grid-template-columns: 1fr;
-			}
-		}
+		.dnth-elw-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+		@media (max-width: 560px) { .dnth-elw-row-2 { grid-template-columns: 1fr; } }
 		.dnth-elw-field {
 			display: flex;
 			flex-direction: column;
@@ -248,15 +250,11 @@ $schema_data = array(
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
 			border-radius: 14px;
-			padding: 12px 14px;
+			padding: 11px 13px;
 			min-width: 0;
 			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
-		.dnth-elw-field label {
-			font-size: 12.5px;
-			font-weight: 800;
-			color: #0f172a;
-		}
+		.dnth-elw-field label { font-size: 12.5px; font-weight: 800; color: #0f172a; }
 		.dnth-elw-input {
 			width: 100%;
 			max-width: 100%;
@@ -282,11 +280,11 @@ $schema_data = array(
 		.dnth-elw-checks {
 			display: flex;
 			flex-direction: column;
-			gap: 10px;
+			gap: 9px;
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
 			border-radius: 15px;
-			padding: 14px 16px;
+			padding: 13px 15px;
 			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
 		.dnth-elw-check {
@@ -307,6 +305,7 @@ $schema_data = array(
 			flex-shrink: 0;
 			cursor: pointer;
 		}
+
 		.dnth-elw-out-head {
 			display: flex;
 			align-items: center;
@@ -314,35 +313,25 @@ $schema_data = array(
 			gap: 10px;
 			flex-wrap: wrap;
 		}
-		.dnth-elw-out-actions {
-			display: flex;
-			align-items: center;
-			gap: 8px;
-		}
-		@media (max-width: 480px) {
-			.dnth-elw-out-actions {
-				width: 100%;
-			}
-		}
+		.dnth-elw-out-head h2 { margin: 0; font-size: 1.08rem; font-weight: 800; color: #0f172a; }
+		.dnth-elw-out-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+		@media (max-width: 480px) { .dnth-elw-out-actions { width: 100%; } }
 		.dnth-elw-reset {
-			padding: 8px 13px;
-			min-height: 40px;
+			padding: 8px 12px;
+			min-height: 38px;
 			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #334155;
-			font-size: 12.5px;
+			font-size: 12px;
 			font-weight: 700;
 			cursor: pointer;
 			transition: all 0.15s ease;
 		}
-		.dnth-elw-reset:hover {
-			border-color: #0f172a;
-			color: #0f172a;
-		}
+		.dnth-elw-reset:hover { border-color: #0f172a; color: #0f172a; }
 		.dnth-elw-copy {
-			padding: 9px 15px;
-			min-height: 40px;
+			padding: 9px 14px;
+			min-height: 38px;
 			border-radius: 11px;
 			border: none;
 			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
@@ -353,19 +342,23 @@ $schema_data = array(
 			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
 			transition: all 0.15s ease;
 		}
-		@media (max-width: 480px) {
-			.dnth-elw-reset,
-			.dnth-elw-copy {
-				flex: 1 1 auto;
-			}
+		@media (max-width: 480px) { .dnth-elw-reset, .dnth-elw-copy { flex: 1 1 auto; } }
+		.dnth-elw-copy:hover { background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%); transform: translateY(-1px); }
+		.dnth-elw-copy.is-copied { background: #15803d; }
+
+		.dnth-elw-meter-track {
+			height: 9px;
+			background: #e2e8f0;
+			border-radius: 999px;
+			overflow: hidden;
 		}
-		.dnth-elw-copy:hover {
-			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
-			transform: translateY(-1px);
+		.dnth-elw-meter-fill {
+			height: 100%;
+			width: 45%;
+			background: linear-gradient(90deg, #10b981, #f59e0b, #ef4444);
+			transition: width 0.2s ease;
 		}
-		.dnth-elw-copy.is-copied {
-			background: #15803d;
-		}
+
 		.dnth-elw-summary-box {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -381,16 +374,11 @@ $schema_data = array(
 			justify-content: space-between;
 			gap: 12px;
 			font-size: 13px;
-			padding: 10px 0;
+			padding: 9px 0;
 			border-bottom: 1px solid #f1f5f9;
 		}
-		.dnth-elw-srow:last-child {
-			border-bottom: none;
-		}
-		.dnth-elw-srow span {
-			color: #475569;
-			font-weight: 600;
-		}
+		.dnth-elw-srow:last-child { border-bottom: none; }
+		.dnth-elw-srow span { color: #475569; font-weight: 600; }
 		.dnth-elw-srow strong {
 			color: #0f172a;
 			font-weight: 800;
@@ -410,22 +398,11 @@ $schema_data = array(
 			line-height: 1.65;
 			color: #334155;
 		}
-		.dnth-elw-tips li + li {
-			margin-top: 7px;
-		}
+		.dnth-elw-tips li + li { margin-top: 7px; }
 
 		/* SEO & FAQ */
-		.dnth-elw-seo {
-			margin-top: 32px;
-			display: flex;
-			flex-direction: column;
-			gap: 22px;
-		}
-		.dnth-elw-seo-grid {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-			gap: 20px;
-		}
+		.dnth-elw-seo { margin-top: 32px; display: flex; flex-direction: column; gap: 22px; }
+		.dnth-elw-seo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
 		.dnth-elw-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -433,42 +410,15 @@ $schema_data = array(
 			padding: 24px 26px;
 			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
 		}
-		@media (max-width: 640px) {
-			.dnth-elw-seo-card {
-				padding: 18px;
-				border-radius: 16px;
-			}
-		}
-		.dnth-elw-seo-card h2 {
-			margin: 0 0 12px;
-			font-size: 1.2rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-elw-seo-card p,
-		.dnth-elw-seo-card li {
-			font-size: 0.95rem;
-			line-height: 1.7;
-			color: #475569;
-		}
-		.dnth-elw-seo-card p {
-			margin: 0 0 12px;
-		}
-		.dnth-elw-seo-card ol,
-		.dnth-elw-seo-card ul {
-			margin: 0;
-			padding-left: 20px;
-		}
-		.dnth-elw-seo-card li + li {
-			margin-top: 8px;
-		}
+		@media (max-width: 640px) { .dnth-elw-seo-card { padding: 18px; border-radius: 16px; } }
+		.dnth-elw-seo-card h2 { margin: 0 0 12px; font-size: 1.2rem; font-weight: 800; color: #0f172a; }
+		.dnth-elw-seo-card p, .dnth-elw-seo-card li { font-size: 0.95rem; line-height: 1.7; color: #475569; }
+		.dnth-elw-seo-card p { margin: 0 0 12px; }
+		.dnth-elw-seo-card ol, .dnth-elw-seo-card ul { margin: 0; padding-left: 20px; }
+		.dnth-elw-seo-card li + li { margin-top: 8px; }
 
 		/* Single-Open 5-Item Accordion FAQ */
-		.dnth-ewfaq-list {
-			display: flex;
-			flex-direction: column;
-			gap: 12px;
-		}
+		.dnth-ewfaq-list { display: flex; flex-direction: column; gap: 12px; }
 		.dnth-ewfaq-item {
 			border: 1px solid #e2e8f0;
 			border-radius: 15px;
@@ -495,21 +445,9 @@ $schema_data = array(
 			cursor: pointer;
 			user-select: none;
 		}
-		@media (max-width: 600px) {
-			.dnth-ewfaq-item summary {
-				font-size: 13.8px;
-				padding: 14px;
-			}
-		}
-		.dnth-ewfaq-item summary::-webkit-details-marker {
-			display: none;
-		}
-		.dnth-ewfaq-q-left {
-			display: flex;
-			align-items: center;
-			gap: 11px;
-			min-width: 0;
-		}
+		@media (max-width: 600px) { .dnth-ewfaq-item summary { font-size: 13.8px; padding: 14px; } }
+		.dnth-ewfaq-item summary::-webkit-details-marker { display: none; }
+		.dnth-ewfaq-q-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
 		.dnth-ewfaq-q-icon {
 			width: 32px;
 			height: 32px;
@@ -521,10 +459,7 @@ $schema_data = array(
 			justify-content: center;
 			flex-shrink: 0;
 		}
-		.dnth-ewfaq-item[open] .dnth-ewfaq-q-icon {
-			background: #0284c7;
-			color: #ffffff;
-		}
+		.dnth-ewfaq-item[open] .dnth-ewfaq-q-icon { background: #0284c7; color: #ffffff; }
 		.dnth-ewfaq-chevron {
 			width: 30px;
 			height: 30px;
@@ -544,20 +479,9 @@ $schema_data = array(
 			border-color: #0f172a;
 			color: #ffffff;
 		}
-		.dnth-ewfaq-answer {
-			padding: 0 18px 16px 61px;
-		}
-		@media (max-width: 600px) {
-			.dnth-ewfaq-answer {
-				padding: 0 15px 15px 15px;
-			}
-		}
-		.dnth-ewfaq-answer p {
-			margin: 0;
-			font-size: 13.8px;
-			line-height: 1.68;
-			color: #475569;
-		}
+		.dnth-ewfaq-answer { padding: 0 18px 16px 61px; }
+		@media (max-width: 600px) { .dnth-ewfaq-answer { padding: 0 15px 15px 15px; } }
+		.dnth-ewfaq-answer p { margin: 0; font-size: 13.8px; line-height: 1.68; color: #475569; }
 		.dnth-ewfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
@@ -570,11 +494,7 @@ $schema_data = array(
 			gap: 14px;
 			flex-wrap: wrap;
 		}
-		.dnth-ewfaq-cta-text {
-			font-size: 13.5px;
-			font-weight: 700;
-			color: #0f172a;
-		}
+		.dnth-ewfaq-cta-text { font-size: 13.5px; font-weight: 700; color: #0f172a; }
 		.dnth-ewfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
@@ -590,11 +510,7 @@ $schema_data = array(
 			text-decoration: none;
 			transition: background 0.16s ease, transform 0.16s ease;
 		}
-		.dnth-ewfaq-cta-btn:hover {
-			background: #0369a1;
-			color: #ffffff;
-			transform: translateY(-1px);
-		}
+		.dnth-ewfaq-cta-btn:hover { background: #0369a1; color: #ffffff; transform: translateY(-1px); }
 	</style>
 
 	<!-- Theme-Matched Hero & Breadcrumb -->
@@ -611,7 +527,7 @@ $schema_data = array(
 				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
 			</nav>
 			<h1><?php echo esc_html( $display_title ); ?></h1>
-			<p><?php esc_html_e( 'Estimate widget and container bloat on Elementor pages and get practical cleanup priorities locally in your browser.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Estimate widget, container, and font bloat on Elementor pages and get practical cleanup priorities locally in your browser.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
@@ -621,9 +537,17 @@ $schema_data = array(
 				<div class="dnth-elw-topbar">
 					<div class="dnth-elw-pills">
 						<span class="dnth-elw-pill"><?php esc_html_e( 'Elementor Bloat Estimator Pro', 'devnahian' ); ?></span>
-						<span class="dnth-elw-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-elw-pill is-green"><?php esc_html_e( 'Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-elw-pill is-usage" title="<?php esc_attr_e( 'Live verified usage counter', 'devnahian' ); ?>">
+							<span class="dnth-elw-usage-dot" aria-hidden="true"></span>
+							<span>
+								<?php esc_html_e( 'Used', 'devnahian' ); ?>
+								<strong id="dnth-tool-usage-num"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?></strong>
+								<?php esc_html_e( 'times', 'devnahian' ); ?>
+							</span>
+						</span>
 					</div>
-					<span class="dnth-elw-note"><?php esc_html_e( 'Quick structural check for page builders', 'devnahian' ); ?></span>
+					<span class="dnth-elw-note"><?php esc_html_e( 'DOM nodes, font weight, presets & TXT export', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Workspace -->
@@ -632,9 +556,9 @@ $schema_data = array(
 						<h2><?php esc_html_e( 'Page Structure Inputs', 'devnahian' ); ?></h2>
 
 						<div class="dnth-elw-presets" role="group" aria-label="<?php esc_attr_e( 'Page profile presets', 'devnahian' ); ?>">
-							<button type="button" class="dnth-elb-chip" data-w="18" data-c="8" data-f="1" data-anim="0" data-vid="0">Lean Page</button>
-							<button type="button" class="dnth-elb-chip is-active" data-w="35" data-c="14" data-f="2" data-anim="1" data-vid="0">Standard Page</button>
-							<button type="button" class="dnth-elb-chip" data-w="75" data-c="28" data-f="4" data-anim="1" data-vid="1">Heavy Page</button>
+							<button type="button" class="dnth-elb-chip" data-w="18" data-c="8" data-f="1" data-anim="0" data-vid="0" data-pop="0">Lean Page</button>
+							<button type="button" class="dnth-elb-chip is-active" data-w="35" data-c="14" data-f="2" data-anim="1" data-vid="0" data-pop="0">Standard Page</button>
+							<button type="button" class="dnth-elb-chip" data-w="75" data-c="28" data-f="4" data-anim="1" data-vid="1" data-pop="1">Heavy Page</button>
 						</div>
 
 						<div class="dnth-elw-row-2">
@@ -662,6 +586,10 @@ $schema_data = array(
 								<input type="checkbox" id="dnth-w-hero-video" />
 								<span><?php esc_html_e( 'Background video or large slider in top hero', 'devnahian' ); ?></span>
 							</label>
+							<label class="dnth-elw-check">
+								<input type="checkbox" id="dnth-w-popup" />
+								<span><?php esc_html_e( 'Elementor Popup / global modal attached to page', 'devnahian' ); ?></span>
+							</label>
 						</div>
 					</div>
 
@@ -669,17 +597,26 @@ $schema_data = array(
 						<div class="dnth-elw-out-head">
 							<h2><?php esc_html_e( 'Estimated Weight & Recommendations', 'devnahian' ); ?></h2>
 							<div class="dnth-elw-out-actions">
-								<button type="button" class="dnth-elw-reset" id="dnth-w-reset-btn"><?php esc_html_e( 'Reset', 'devnahian' ); ?></button>
 								<button type="button" class="dnth-elw-copy" id="dnth-w-copy-btn">
 									<span id="dnth-w-copy-label"><?php esc_html_e( 'Copy Summary', 'devnahian' ); ?></span>
 								</button>
+								<button type="button" class="dnth-elw-reset" id="dnth-w-dl-btn"><?php esc_html_e( '.TXT', 'devnahian' ); ?></button>
+								<button type="button" class="dnth-elw-reset" id="dnth-w-reset-btn"><?php esc_html_e( 'Reset', 'devnahian' ); ?></button>
 							</div>
+						</div>
+
+						<div class="dnth-elw-meter-track">
+							<div class="dnth-elw-meter-fill" id="dnth-w-meter-fill"></div>
 						</div>
 
 						<div class="dnth-elw-summary-box">
 							<div class="dnth-elw-srow">
 								<span><?php esc_html_e( 'Estimated DOM Nodes', 'devnahian' ); ?></span>
 								<strong id="dnth-w-est-dom">~740 nodes</strong>
+							</div>
+							<div class="dnth-elw-srow">
+								<span><?php esc_html_e( 'Estimated Font Weight', 'devnahian' ); ?></span>
+								<strong id="dnth-w-est-font">~90 KB</strong>
 							</div>
 							<div class="dnth-elw-srow">
 								<span><?php esc_html_e( 'Bloat Index', 'devnahian' ); ?></span>
@@ -704,9 +641,9 @@ $schema_data = array(
 					<div class="dnth-elw-seo-card">
 						<h2><?php esc_html_e( 'How to Keep Elementor Pages Lean', 'devnahian' ); ?></h2>
 						<ol>
-							<li><strong><?php esc_html_e( 'Enter Page Counts & Flags:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Add widget count, containers, font families, and hero/animation settings or pick a preset.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Review Estimated DOM & Rating:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Spot whether wrapper nesting or extra media is pushing page complexity up.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Simplify Heavy Sections First:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Flatten redundant containers and trim unnecessary animations before tuning fine details.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Enter Page Counts & Flags:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Add widget count, containers, font families, and hero/popup/animation settings or pick a preset.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Review Estimated DOM, Font Weight & Rating:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Spot whether wrapper nesting, extra fonts, or media is pushing page complexity up.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Simplify Heavy Sections & Export:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Flatten redundant containers and trim unnecessary animations, then copy or download the summary.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
 
@@ -737,7 +674,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-ewfaq-answer">
-								<p><?php esc_html_e( 'It estimates DOM weight and potential friction from widgets, containers, font count, animations, and hero media.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'It estimates DOM weight, font payload, and potential friction from widgets, containers, font count, popups, animations, and hero media.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -808,7 +745,7 @@ $schema_data = array(
 								<p><?php esc_html_e( 'Yes. If you need Elementor cleanup, container simplification, or WordPress speed optimization, reach out via the contact page.', 'devnahian' ); ?></p>
 								<div class="dnth-ewfaq-cta-box">
 									<span class="dnth-ewfaq-cta-text"><?php esc_html_e( 'Need Elementor cleanup or WordPress speed optimization?', 'devnahian' ); ?></span>
-									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-ewfaq-cta-btn">
 										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
 										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
 									</a>
@@ -825,18 +762,61 @@ $schema_data = array(
 
 	<script>
 		(function() {
+			var toolPostId = <?php echo (int) $current_page_id; ?>;
+			var usageEndpoint = <?php echo wp_json_encode( $usage_endpoint ); ?>;
+			var usageNumEl = document.getElementById('dnth-tool-usage-num');
+			var usageTracked = false;
+
+			// Sync latest usage count on page load to bypass full-page cache.
+			if (toolPostId && usageEndpoint && usageNumEl) {
+				fetch(usageEndpoint + '?post_id=' + encodeURIComponent(toolPostId), {
+					method: 'GET',
+					credentials: 'omit'
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number') {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
+			function recordToolUsage() {
+				if (usageTracked || !toolPostId || !usageEndpoint) return;
+				usageTracked = true;
+				fetch(usageEndpoint, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ post_id: toolPostId }),
+					keepalive: true
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number' && usageNumEl) {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
 			var presetChips = document.querySelectorAll('.dnth-elb-chip');
 			var widgetsEl = document.getElementById('dnth-w-widgets');
 			var containersEl = document.getElementById('dnth-w-containers');
 			var fontsEl = document.getElementById('dnth-w-fonts');
 			var animEl = document.getElementById('dnth-w-anim');
 			var heroVidEl = document.getElementById('dnth-w-hero-video');
+			var popupEl = document.getElementById('dnth-w-popup');
 
+			var meterFillEl = document.getElementById('dnth-w-meter-fill');
 			var estDomEl = document.getElementById('dnth-w-est-dom');
+			var estFontEl = document.getElementById('dnth-w-est-font');
 			var scoreEl = document.getElementById('dnth-w-score');
 			var ratingEl = document.getElementById('dnth-w-rating');
 			var tipsEl = document.getElementById('dnth-w-tips');
+
 			var resetBtn = document.getElementById('dnth-w-reset-btn');
+			var dlBtn = document.getElementById('dnth-w-dl-btn');
 			var copyBtn = document.getElementById('dnth-w-copy-btn');
 			var copyLabel = document.getElementById('dnth-w-copy-label');
 			var faqDetails = document.querySelectorAll('#dnth-elw-faq details.dnth-ewfaq-item');
@@ -857,20 +837,26 @@ $schema_data = array(
 				return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 			}
 
-			function estimateBloat() {
+			function estimateBloat(isUserInteraction) {
+				if (isUserInteraction) recordToolUsage();
+
 				var w = Math.max(0, parseInt(widgetsEl ? widgetsEl.value : 35, 10) || 0);
 				var c = Math.max(0, parseInt(containersEl ? containersEl.value : 14, 10) || 0);
 				var f = Math.max(1, parseInt(fontsEl ? fontsEl.value : 2, 10) || 1);
 				var hasAnim = !!(animEl && animEl.checked);
 				var hasHeroMedia = !!(heroVidEl && heroVidEl.checked);
+				var hasPopup = !!(popupEl && popupEl.checked);
 
-				var estDom = 160 + (c * 5) + (w * 9);
+				var estDom = 160 + (c * 5) + (w * 9) + (hasPopup ? 65 : 0);
+				var estFontKb = f * 45;
+
 				var score = 0;
-				score += Math.min(40, Math.round((w / 80) * 40));
-				score += Math.min(30, Math.round((c / 30) * 30));
-				if (f > 2) score += 10;
+				score += Math.min(35, Math.round((w / 80) * 35));
+				score += Math.min(25, Math.round((c / 30) * 25));
+				if (f > 2) score += Math.min(15, (f - 2) * 5);
 				if (hasAnim) score += 10;
 				if (hasHeroMedia) score += 10;
+				if (hasPopup) score += 5;
 				score = Math.min(100, score);
 
 				var rating = score >= 60 ? 'Heavy' : (score >= 30 ? 'Moderate' : 'Lean');
@@ -883,7 +869,7 @@ $schema_data = array(
 					tips.push('Trim or combine widgets on the page to reduce DOM size and style work.');
 				}
 				if (f > 2) {
-					tips.push('Consider limiting active font families to 1–2 for lighter font loading.');
+					tips.push('Consider limiting active font families to 1–2 (~' + estFontKb + ' KB currently estimated) for lighter font loading.');
 				}
 				if (hasAnim) {
 					tips.push('Disable entrance animations on top-of-page elements so first paint stays immediate.');
@@ -891,21 +877,30 @@ $schema_data = array(
 				if (hasHeroMedia) {
 					tips.push('Verify hero video or slider assets are compressed and do not delay initial rendering.');
 				}
+				if (hasPopup) {
+					tips.push('Load popups on interaction/click rather than on initial page load when possible.');
+				}
 				if (!tips.length) {
-					tips.push('Page structure looks relatively lightweight; keep media and plugins well-maintained.');
+					tips.push('Page structure looks lightweight; keep media and plugins well-maintained.');
 				}
 
+				if (meterFillEl) meterFillEl.style.width = score + '%';
 				if (estDomEl) estDomEl.textContent = '~' + estDom.toLocaleString() + ' nodes';
+				if (estFontEl) estFontEl.textContent = '~' + estFontKb.toLocaleString() + ' KB';
 				if (scoreEl) scoreEl.textContent = score + ' / 100';
 				if (ratingEl) ratingEl.textContent = rating;
+
 				if (tipsEl) {
 					tipsEl.innerHTML = tips.map(function(t) { return '<li>' + esc(t) + '</li>'; }).join('');
 				}
 
 				summaryStr = [
+					'Elementor Page Bloat Estimate',
 					'Estimated DOM Nodes: ~' + estDom + ' nodes',
+					'Estimated Font Weight: ~' + estFontKb + ' KB (' + f + ' font families)',
 					'Bloat Index: ' + score + ' / 100',
 					'Bloat Rating: ' + rating,
+					'',
 					'Recommendations:',
 					tips.map(function(t) { return '- ' + t; }).join('\n')
 				].join('\n');
@@ -917,11 +912,11 @@ $schema_data = array(
 				if (fontsEl) fontsEl.value = '2';
 				if (animEl) animEl.checked = true;
 				if (heroVidEl) heroVidEl.checked = false;
+				if (popupEl) popupEl.checked = false;
 				presetChips.forEach(function(c, idx) {
-					if (idx === 1) c.classList.add('is-active');
-					else c.classList.remove('is-active');
+					c.classList.toggle('is-active', idx === 1);
 				});
-				estimateBloat();
+				estimateBloat(true);
 			}
 
 			presetChips.forEach(function(chip) {
@@ -931,17 +926,18 @@ $schema_data = array(
 					if (fontsEl) fontsEl.value = chip.getAttribute('data-f') || '2';
 					if (animEl) animEl.checked = chip.getAttribute('data-anim') === '1';
 					if (heroVidEl) heroVidEl.checked = chip.getAttribute('data-vid') === '1';
+					if (popupEl) popupEl.checked = chip.getAttribute('data-pop') === '1';
 					presetChips.forEach(function(other) { other.classList.remove('is-active'); });
 					chip.classList.add('is-active');
-					estimateBloat();
+					estimateBloat(true);
 				});
 			});
 
-			[widgetsEl, containersEl, fontsEl, animEl, heroVidEl].forEach(function(el) {
+			[widgetsEl, containersEl, fontsEl, animEl, heroVidEl, popupEl].forEach(function(el) {
 				if (!el) return;
 				el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', function() {
 					presetChips.forEach(function(c) { c.classList.remove('is-active'); });
-					estimateBloat();
+					estimateBloat(true);
 				});
 			});
 
@@ -949,9 +945,26 @@ $schema_data = array(
 				resetBtn.addEventListener('click', applyStandardDefaults);
 			}
 
+			if (dlBtn) {
+				dlBtn.addEventListener('click', function() {
+					if (!summaryStr) return;
+					recordToolUsage();
+					var blob = new Blob([summaryStr + '\n'], { type: 'text/plain;charset=utf-8' });
+					var u = URL.createObjectURL(blob);
+					var a = document.createElement('a');
+					a.href = u;
+					a.download = 'elementor-bloat-estimate.txt';
+					document.body.appendChild(a);
+					a.click();
+					document.body.removeChild(a);
+					URL.revokeObjectURL(u);
+				});
+			}
+
 			if (copyBtn) {
 				copyBtn.addEventListener('click', function() {
 					if (!summaryStr) return;
+					recordToolUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
@@ -976,7 +989,7 @@ $schema_data = array(
 				});
 			}
 
-			estimateBloat();
+			estimateBloat(false);
 		})();
 	</script>
 </main><!-- #main -->

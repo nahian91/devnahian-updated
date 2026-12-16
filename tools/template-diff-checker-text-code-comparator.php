@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - Diff Checker (Side-by-Side Text & Code Comparator)
- * Description: Client-side line-by-line text and code diff comparator with LCS alignment, added/removed/unchanged line breakdown, trim whitespace, changes-only filter, swap/clear controls, mobile-first UI, accordion FAQ, and SEO schema.
+ * Description: Client-side line-by-line text and code diff comparator with LCS alignment, line numbers, added/removed/unchanged line breakdown, trim whitespace, ignore case, changes-only filter, sample loader, swap/clear controls, .DIFF download, live usage counter, and full SEO schema.
  *
  * @package devnahian
  */
@@ -31,27 +31,61 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 
 $contact_page_url  = home_url( '/contact/' );
 $sample_sitemap_ur = home_url( '/wp-sitemap.xml' );
+$usage_count       = function_exists( 'devnahian_get_tool_usage_count' )
+	? devnahian_get_tool_usage_count( $current_page_id )
+	: absint( get_post_meta( $current_page_id, '_dnth_tool_usage_count', true ) );
+$usage_endpoint    = esc_url_raw( rest_url( 'dnth/v1/tool-use' ) );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
 	'@graph'   => array(
 		array(
-			'@type'               => 'SoftwareApplication',
+			'@type'               => 'WebApplication',
 			'name'                => $display_title,
 			'url'                 => $page_permalink,
+			'description'         => 'Free online Diff Checker & Side-by-Side Text/Code Comparator. Compare two versions of text, code, or configuration line by line using LCS alignment with line numbers, trim whitespace, ignore case, changes-only filter, and .DIFF export locally in your browser.',
 			'applicationCategory' => 'DeveloperApplication',
+			'browserRequirements' => 'Requires JavaScript. Works in all modern desktop and mobile browsers.',
 			'operatingSystem'     => 'Any (Web Browser)',
 			'isAccessibleForFree' => true,
+			'author'              => array(
+				'@type' => 'Person',
+				'name'  => 'Abdullah Nahian',
+				'url'   => home_url( '/' ),
+			),
 			'offers'              => array(
 				'@type'         => 'Offer',
 				'price'         => '0',
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'Line-by-line text and code comparison highlighting additions and removals',
-				'Optional whitespace trimming and changes-only view filter',
-				'Added, removed, and unchanged line counters with diff export',
+				'Line-by-line text and code comparison using LCS sequence alignment and line numbers',
+				'Trim whitespace, ignore case, and changes-only filters',
+				'Added, removed, and unchanged line counters with one-click copy and .DIFF file export',
 				'Zero server upload browser-only comparison utility',
+			),
+		),
+		array(
+			'@type'           => 'BreadcrumbList',
+			'itemListElement' => array(
+				array(
+					'@type'    => 'ListItem',
+					'position' => 1,
+					'name'     => 'Home',
+					'item'     => home_url( '/' ),
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 2,
+					'name'     => 'Free Tools',
+					'item'     => $tools_hub_url,
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 3,
+					'name'     => $display_title,
+					'item'     => $page_permalink,
+				),
 			),
 		),
 		array(
@@ -62,15 +96,15 @@ $schema_data = array(
 					'name'           => 'How does this diff checker compare two versions of text or code?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'It splits both inputs into lines, aligns matching lines using longest-common-subsequence logic, and highlights lines removed from the original alongside lines added in the revised version.',
+						'text'  => 'It splits both inputs into lines, aligns matching lines using longest-common-subsequence (LCS) logic with line numbers, and highlights lines removed from the original alongside lines added in the revised version.',
 					),
 				),
 				array(
 					'@type'          => 'Question',
-					'name'           => 'When should I enable Trim Whitespace?',
+					'name'           => 'When should I enable Trim Whitespace or Ignore Case?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Enable Trim Whitespace when indentation or trailing spaces changed during copy-pasting and you only want to inspect content or logic changes.',
+						'text'  => 'Enable Trim Whitespace when indentation or trailing spaces changed during copy-pasting, and enable Ignore Case when casing differences should not count as changes.',
 					),
 				),
 				array(
@@ -86,7 +120,7 @@ $schema_data = array(
 					'name'           => 'Are my code snippets or drafts uploaded to a server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. Line comparison and summary generation run locally inside your browser with zero server upload.',
+						'text'  => 'No. Line comparison, filtering, and .DIFF export run locally inside your browser with zero server upload.',
 					),
 				),
 				array(
@@ -114,11 +148,7 @@ $schema_data = array(
 			color: #0f172a;
 			overflow-x: clip;
 		}
-		@media (max-width: 640px) {
-			.dnth-dif-wrap {
-				padding: 20px 0 68px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-dif-wrap { padding: 20px 0 68px; } }
 		.dnth-dif-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -126,12 +156,7 @@ $schema_data = array(
 			padding: 32px;
 			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
-		@media (max-width: 640px) {
-			.dnth-dif-card {
-				padding: 16px;
-				border-radius: 20px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-dif-card { padding: 16px; border-radius: 20px; } }
 		.dnth-dif-topbar {
 			display: flex;
 			align-items: center;
@@ -161,16 +186,21 @@ $schema_data = array(
 			color: #1d4ed8;
 			line-height: 1.2;
 		}
-		.dnth-dif-pill.is-green {
-			background: #ecfdf5;
-			border-color: #a7f3d0;
-			color: #047857;
+		.dnth-dif-pill.is-green { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+		.dnth-dif-pill.is-usage {
+			background: #0f172a;
+			border-color: #1e293b;
+			color: #38bdf8;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
-		.dnth-dif-note {
-			font-size: 12.5px;
-			font-weight: 600;
-			color: #64748b;
+		.dnth-dif-usage-dot {
+			width: 7px;
+			height: 7px;
+			border-radius: 999px;
+			background: #38bdf8;
+			display: inline-block;
 		}
+		.dnth-dif-note { font-size: 12.5px; font-weight: 600; color: #64748b; }
 
 		/* Action Bar */
 		.dnth-dif-bar {
@@ -185,89 +215,48 @@ $schema_data = array(
 			padding: 14px 16px;
 			margin-bottom: 22px;
 		}
-		@media (max-width: 640px) {
-			.dnth-dif-bar {
-				padding: 12px;
-				border-radius: 14px;
-			}
-		}
-		.dnth-dif-bar-left {
-			display: flex;
-			align-items: center;
-			gap: 14px;
-			flex-wrap: wrap;
-		}
+		@media (max-width: 640px) { .dnth-dif-bar { padding: 12px; border-radius: 14px; } }
+		.dnth-dif-bar-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 		.dnth-dif-check {
 			display: inline-flex;
 			align-items: center;
-			gap: 7px;
-			font-size: 12.8px;
+			gap: 6px;
+			font-size: 12.5px;
 			font-weight: 700;
 			color: #334155;
 			cursor: pointer;
 		}
-		.dnth-dif-check input {
-			accent-color: #0284c7;
-			width: 16px;
-			height: 16px;
-		}
+		.dnth-dif-check input { accent-color: #0284c7; width: 15px; height: 15px; }
+
 		.dnth-dif-stats {
 			display: inline-flex;
 			align-items: center;
-			gap: 8px;
+			gap: 7px;
 			flex-wrap: wrap;
 			font-size: 12px;
 			font-weight: 800;
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
-		.dnth-dif-stat-add {
-			padding: 4px 10px;
-			border-radius: 999px;
-			background: #dcfce7;
-			color: #15803d;
-		}
-		.dnth-dif-stat-rem {
-			padding: 4px 10px;
-			border-radius: 999px;
-			background: #fee2e2;
-			color: #b91c1c;
-		}
-		.dnth-dif-stat-eq {
-			padding: 4px 10px;
-			border-radius: 999px;
-			background: #e2e8f0;
-			color: #334155;
-		}
-		.dnth-dif-bar-right {
-			display: flex;
-			align-items: center;
-			gap: 8px;
-			flex-wrap: wrap;
-		}
-		@media (max-width: 480px) {
-			.dnth-dif-bar-right {
-				width: 100%;
-			}
-		}
+		.dnth-dif-stat-add { padding: 4px 10px; border-radius: 999px; background: #dcfce7; color: #15803d; }
+		.dnth-dif-stat-rem { padding: 4px 10px; border-radius: 999px; background: #fee2e2; color: #b91c1c; }
+		.dnth-dif-stat-eq { padding: 4px 10px; border-radius: 999px; background: #e2e8f0; color: #334155; }
+
+		.dnth-dif-bar-right { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+		@media (max-width: 480px) { .dnth-dif-bar-right { width: 100%; } }
 		.dnth-dif-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
-			padding: 8px 14px;
+			padding: 8px 12px;
 			min-height: 38px;
 			border-radius: 10px;
-			font-size: 12.5px;
+			font-size: 12px;
 			font-weight: 700;
 			cursor: pointer;
 			transition: all 0.15s ease;
 		}
-		@media (max-width: 480px) {
-			.dnth-dif-btn {
-				flex: 1 1 auto;
-				text-align: center;
-			}
-		}
+		@media (max-width: 480px) { .dnth-dif-btn { flex: 1 1 auto; text-align: center; } }
 		.dnth-dif-btn:hover,
 		.dnth-dif-btn:focus-visible {
 			border-color: #0284c7;
@@ -286,11 +275,7 @@ $schema_data = array(
 			border-color: #0f172a;
 			color: #ffffff;
 		}
-		.dnth-dif-btn.is-copied {
-			background: #15803d;
-			border-color: #15803d;
-			color: #ffffff;
-		}
+		.dnth-dif-btn.is-copied { background: #15803d; border-color: #15803d; color: #ffffff; }
 
 		/* Input Grid */
 		.dnth-dif-inputs {
@@ -299,12 +284,7 @@ $schema_data = array(
 			gap: 18px;
 			margin-bottom: 22px;
 		}
-		@media (max-width: 900px) {
-			.dnth-dif-inputs {
-				grid-template-columns: 1fr;
-				gap: 14px;
-			}
-		}
+		@media (max-width: 900px) { .dnth-dif-inputs { grid-template-columns: 1fr; gap: 14px; } }
 		.dnth-dif-pane {
 			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
@@ -315,17 +295,8 @@ $schema_data = array(
 			gap: 8px;
 			min-width: 0;
 		}
-		@media (max-width: 640px) {
-			.dnth-dif-pane {
-				padding: 14px;
-				border-radius: 16px;
-			}
-		}
-		.dnth-dif-pane label {
-			font-size: 13px;
-			font-weight: 800;
-			color: #0f172a;
-		}
+		@media (max-width: 640px) { .dnth-dif-pane { padding: 14px; border-radius: 16px; } }
+		.dnth-dif-pane label { font-size: 13px; font-weight: 800; color: #0f172a; }
 		.dnth-dif-textarea {
 			width: 100%;
 			max-width: 100%;
@@ -343,17 +314,8 @@ $schema_data = array(
 			resize: vertical;
 			transition: border-color 0.15s ease, box-shadow 0.15s ease;
 		}
-		@media (max-width: 640px) {
-			.dnth-dif-textarea {
-				min-height: 165px;
-				font-size: 12px;
-			}
-		}
-		.dnth-dif-textarea:focus {
-			outline: none;
-			border-color: #38bdf8;
-			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
-		}
+		@media (max-width: 640px) { .dnth-dif-textarea { min-height: 165px; font-size: 12px; } }
+		.dnth-dif-textarea:focus { outline: none; border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2); }
 
 		/* Diff Output */
 		.dnth-dif-out-box {
@@ -363,12 +325,7 @@ $schema_data = array(
 			padding: 20px;
 			min-width: 0;
 		}
-		@media (max-width: 640px) {
-			.dnth-dif-out-box {
-				padding: 14px;
-				border-radius: 16px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-dif-out-box { padding: 14px; border-radius: 16px; } }
 		.dnth-dif-out-head {
 			display: flex;
 			align-items: center;
@@ -376,12 +333,7 @@ $schema_data = array(
 			gap: 10px;
 			margin-bottom: 12px;
 		}
-		.dnth-dif-out-head h2 {
-			margin: 0;
-			font-size: 1.08rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
+		.dnth-dif-out-head h2 { margin: 0; font-size: 1.08rem; font-weight: 800; color: #0f172a; }
 		.dnth-dif-lines {
 			background: #0f172a;
 			border: 1px solid #1e293b;
@@ -394,42 +346,29 @@ $schema_data = array(
 			overflow: auto;
 			min-width: 0;
 		}
-		@media (max-width: 640px) {
-			.dnth-dif-lines {
-				font-size: 11.8px;
-				padding: 10px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-dif-lines { font-size: 11.8px; padding: 10px; } }
 		.dnth-dif-line {
+			display: flex;
+			gap: 10px;
 			padding: 3px 8px;
 			border-radius: 6px;
 			white-space: pre-wrap;
 			word-break: break-word;
 		}
-		.dnth-dif-line.is-add {
-			background: rgba(34, 197, 94, 0.2);
-			color: #86efac;
+		.dnth-dif-lnum {
+			color: #64748b;
+			user-select: none;
+			min-width: 58px;
+			flex-shrink: 0;
+			font-size: 11px;
 		}
-		.dnth-dif-line.is-rem {
-			background: rgba(239, 68, 68, 0.22);
-			color: #fca5a5;
-		}
-		.dnth-dif-line.is-eq {
-			color: #cbd5e1;
-		}
+		.dnth-dif-line.is-add { background: rgba(34, 197, 94, 0.2); color: #86efac; }
+		.dnth-dif-line.is-rem { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
+		.dnth-dif-line.is-eq { color: #cbd5e1; }
 
 		/* SEO & FAQ */
-		.dnth-dif-seo {
-			margin-top: 32px;
-			display: flex;
-			flex-direction: column;
-			gap: 22px;
-		}
-		.dnth-dif-seo-grid {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-			gap: 20px;
-		}
+		.dnth-dif-seo { margin-top: 32px; display: flex; flex-direction: column; gap: 22px; }
+		.dnth-dif-seo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
 		.dnth-dif-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -437,42 +376,15 @@ $schema_data = array(
 			padding: 24px 26px;
 			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
 		}
-		@media (max-width: 640px) {
-			.dnth-dif-seo-card {
-				padding: 18px;
-				border-radius: 16px;
-			}
-		}
-		.dnth-dif-seo-card h2 {
-			margin: 0 0 12px;
-			font-size: 1.2rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-dif-seo-card p,
-		.dnth-dif-seo-card li {
-			font-size: 0.95rem;
-			line-height: 1.7;
-			color: #475569;
-		}
-		.dnth-dif-seo-card p {
-			margin: 0 0 12px;
-		}
-		.dnth-dif-seo-card ol,
-		.dnth-dif-seo-card ul {
-			margin: 0;
-			padding-left: 20px;
-		}
-		.dnth-dif-seo-card li + li {
-			margin-top: 8px;
-		}
+		@media (max-width: 640px) { .dnth-dif-seo-card { padding: 18px; border-radius: 16px; } }
+		.dnth-dif-seo-card h2 { margin: 0 0 12px; font-size: 1.2rem; font-weight: 800; color: #0f172a; }
+		.dnth-dif-seo-card p, .dnth-dif-seo-card li { font-size: 0.95rem; line-height: 1.7; color: #475569; }
+		.dnth-dif-seo-card p { margin: 0 0 12px; }
+		.dnth-dif-seo-card ol, .dnth-dif-seo-card ul { margin: 0; padding-left: 20px; }
+		.dnth-dif-seo-card li + li { margin-top: 8px; }
 
 		/* Single-Open 5-Item Accordion FAQ */
-		.dnth-dfaq-list {
-			display: flex;
-			flex-direction: column;
-			gap: 12px;
-		}
+		.dnth-dfaq-list { display: flex; flex-direction: column; gap: 12px; }
 		.dnth-dfaq-item {
 			border: 1px solid #e2e8f0;
 			border-radius: 15px;
@@ -499,21 +411,9 @@ $schema_data = array(
 			cursor: pointer;
 			user-select: none;
 		}
-		@media (max-width: 600px) {
-			.dnth-dfaq-item summary {
-				font-size: 13.8px;
-				padding: 14px;
-			}
-		}
-		.dnth-dfaq-item summary::-webkit-details-marker {
-			display: none;
-		}
-		.dnth-dfaq-q-left {
-			display: flex;
-			align-items: center;
-			gap: 11px;
-			min-width: 0;
-		}
+		@media (max-width: 600px) { .dnth-dfaq-item summary { font-size: 13.8px; padding: 14px; } }
+		.dnth-dfaq-item summary::-webkit-details-marker { display: none; }
+		.dnth-dfaq-q-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
 		.dnth-dfaq-q-icon {
 			width: 32px;
 			height: 32px;
@@ -525,10 +425,7 @@ $schema_data = array(
 			justify-content: center;
 			flex-shrink: 0;
 		}
-		.dnth-dfaq-item[open] .dnth-dfaq-q-icon {
-			background: #0284c7;
-			color: #ffffff;
-		}
+		.dnth-dfaq-item[open] .dnth-dfaq-q-icon { background: #0284c7; color: #ffffff; }
 		.dnth-dfaq-chevron {
 			width: 30px;
 			height: 30px;
@@ -548,20 +445,9 @@ $schema_data = array(
 			border-color: #0f172a;
 			color: #ffffff;
 		}
-		.dnth-dfaq-answer {
-			padding: 0 18px 16px 61px;
-		}
-		@media (max-width: 600px) {
-			.dnth-dfaq-answer {
-				padding: 0 15px 15px 15px;
-			}
-		}
-		.dnth-dfaq-answer p {
-			margin: 0;
-			font-size: 13.8px;
-			line-height: 1.68;
-			color: #475569;
-		}
+		.dnth-dfaq-answer { padding: 0 18px 16px 61px; }
+		@media (max-width: 600px) { .dnth-dfaq-answer { padding: 0 15px 15px 15px; } }
+		.dnth-dfaq-answer p { margin: 0; font-size: 13.8px; line-height: 1.68; color: #475569; }
 		.dnth-dfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
@@ -574,11 +460,7 @@ $schema_data = array(
 			gap: 14px;
 			flex-wrap: wrap;
 		}
-		.dnth-dfaq-cta-text {
-			font-size: 13.5px;
-			font-weight: 700;
-			color: #0f172a;
-		}
+		.dnth-dfaq-cta-text { font-size: 13.5px; font-weight: 700; color: #0f172a; }
 		.dnth-dfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
@@ -594,11 +476,7 @@ $schema_data = array(
 			text-decoration: none;
 			transition: background 0.16s ease, transform 0.16s ease;
 		}
-		.dnth-dfaq-cta-btn:hover {
-			background: #0369a1;
-			color: #ffffff;
-			transform: translateY(-1px);
-		}
+		.dnth-dfaq-cta-btn:hover { background: #0369a1; color: #ffffff; transform: translateY(-1px); }
 	</style>
 
 	<!-- Theme-Matched Hero & Breadcrumb -->
@@ -615,7 +493,7 @@ $schema_data = array(
 				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
 			</nav>
 			<h1><?php echo esc_html( $display_title ); ?></h1>
-			<p><?php esc_html_e( 'Compare two versions of text, code, or configuration side by side to spot added and removed lines locally in your browser.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Compare two versions of text, code, or configuration side by side with line numbers, filters, and .DIFF export locally in your browser.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
@@ -625,9 +503,17 @@ $schema_data = array(
 				<div class="dnth-dif-topbar">
 					<div class="dnth-dif-pills">
 						<span class="dnth-dif-pill"><?php esc_html_e( 'Line Diff Pro', 'devnahian' ); ?></span>
-						<span class="dnth-dif-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-dif-pill is-green"><?php esc_html_e( 'Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-dif-pill is-usage" title="<?php esc_attr_e( 'Live verified usage counter', 'devnahian' ); ?>">
+							<span class="dnth-dif-usage-dot" aria-hidden="true"></span>
+							<span>
+								<?php esc_html_e( 'Used', 'devnahian' ); ?>
+								<strong id="dnth-tool-usage-num"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?></strong>
+								<?php esc_html_e( 'times', 'devnahian' ); ?>
+							</span>
+						</span>
 					</div>
-					<span class="dnth-dif-note"><?php esc_html_e( 'Highlights removed (-) and added (+) lines', 'devnahian' ); ?></span>
+					<span class="dnth-dif-note"><?php esc_html_e( 'LCS alignment, line numbers, filters & .DIFF export', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Toolbar -->
@@ -636,6 +522,10 @@ $schema_data = array(
 						<label class="dnth-dif-check">
 							<input type="checkbox" id="dnth-d-trim" />
 							<span><?php esc_html_e( 'Trim Whitespace', 'devnahian' ); ?></span>
+						</label>
+						<label class="dnth-dif-check">
+							<input type="checkbox" id="dnth-d-ignore-case" />
+							<span><?php esc_html_e( 'Ignore Case', 'devnahian' ); ?></span>
 						</label>
 						<label class="dnth-dif-check">
 							<input type="checkbox" id="dnth-d-changes-only" />
@@ -649,8 +539,10 @@ $schema_data = array(
 					</div>
 
 					<div class="dnth-dif-bar-right">
+						<button type="button" class="dnth-dif-btn" id="dnth-d-sample-btn"><?php esc_html_e( 'Sample', 'devnahian' ); ?></button>
 						<button type="button" class="dnth-dif-btn" id="dnth-d-swap-btn">⇄ <?php esc_html_e( 'Swap', 'devnahian' ); ?></button>
 						<button type="button" class="dnth-dif-btn" id="dnth-d-clear-btn"><?php esc_html_e( 'Clear', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-dif-btn" id="dnth-d-dl-btn"><?php esc_html_e( '.DIFF', 'devnahian' ); ?></button>
 						<button type="button" class="dnth-dif-btn is-primary" id="dnth-d-copy-btn">
 							<span id="dnth-d-copy-label"><?php esc_html_e( 'Copy Diff', 'devnahian' ); ?></span>
 						</button>
@@ -685,18 +577,18 @@ $schema_data = array(
 					<div class="dnth-dif-seo-card">
 						<h2><?php esc_html_e( 'How to Compare Text & Code Changes', 'devnahian' ); ?></h2>
 						<ol>
-							<li><strong><?php esc_html_e( 'Paste Original & Revised Versions:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Put the earlier version on the left and the updated version on the right.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Toggle Whitespace or Changes Filter:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Enable Trim Whitespace to ignore spacing edits or Changes Only to focus on additions and removals.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Review & Copy the Diff:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Scan added and removed lines in the output box and copy the diff summary if needed.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Paste Original & Revised Versions:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Put the earlier version on the left and the updated version on the right, or click Sample to test.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Toggle Whitespace, Case, or Changes Filter:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Enable Trim Whitespace or Ignore Case to filter noise, or Changes Only to focus on added and removed lines.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Review, Copy or Download .DIFF:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Inspect line numbers and diff markers, then copy the diff or download a .DIFF patch file.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
 
 					<div class="dnth-dif-seo-card">
 						<h2><?php esc_html_e( 'Best Practices for Reviewing Edits', 'devnahian' ); ?></h2>
 						<ul>
-							<li><strong><?php esc_html_e( 'Inspect Config & Rule Changes Carefully:', 'devnahian' ); ?></strong> <?php esc_html_e( 'A single changed line in redirects, schema, or code can alter behavior noticeably.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Separate Formatting From Logic:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Trimming whitespace helps focus attention on actual value or logic edits.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Keep Clean Backups:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Save a known-good copy before applying edits to live files.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Inspect Config & Rule Changes Carefully:', 'devnahian' ); ?></strong> <?php esc_html_e( 'A single changed line in robots.txt, redirects, schema, or code can alter behavior noticeably.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Separate Formatting From Logic:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Trimming whitespace and ignoring case helps focus attention on actual value or logic edits.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Keep Clean Backups:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Save a known-good copy or .DIFF file before applying edits to live files.', 'devnahian' ); ?></li>
 						</ul>
 					</div>
 				</div>
@@ -718,7 +610,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-dfaq-answer">
-								<p><?php esc_html_e( 'It compares lines using sequence alignment and highlights removed lines in red and added lines in green.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'It compares lines using longest-common-subsequence (LCS) sequence alignment with line numbers, highlighting removed lines in red and added lines in green.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -728,14 +620,14 @@ $schema_data = array(
 									<span class="dnth-dfaq-q-icon" aria-hidden="true">
 										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
 									</span>
-									<span><?php esc_html_e( 'When should I enable Trim Whitespace?', 'devnahian' ); ?></span>
+									<span><?php esc_html_e( 'When should I enable Trim Whitespace or Ignore Case?', 'devnahian' ); ?></span>
 								</span>
 								<span class="dnth-dfaq-chevron" aria-hidden="true">
 									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
 								</span>
 							</summary>
 							<div class="dnth-dfaq-answer">
-								<p><?php esc_html_e( 'Enable Trim Whitespace when spacing or indentation changes are not relevant to your review.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'Enable Trim Whitespace when spacing or indentation changes are not relevant to your review, and Ignore Case to treat uppercase and lowercase text as equal.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -752,7 +644,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-dfaq-answer">
-								<p><?php esc_html_e( 'It is designed for everyday snippets, configs, and drafts so browser rendering stays fast.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'It is designed for everyday snippets, configs, and drafts so browser rendering stays fast, with an automatic fast fallback for very large inputs.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -789,7 +681,7 @@ $schema_data = array(
 								<p><?php esc_html_e( 'Yes. Reach out through the contact page for custom web tools, code reviews, or WordPress development.', 'devnahian' ); ?></p>
 								<div class="dnth-dfaq-cta-box">
 									<span class="dnth-dfaq-cta-text"><?php esc_html_e( 'Need custom developer tools or WordPress help?', 'devnahian' ); ?></span>
-									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-dfaq-cta-btn">
 										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
 										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
 									</a>
@@ -806,20 +698,64 @@ $schema_data = array(
 
 	<script>
 		(function() {
+			var toolPostId = <?php echo (int) $current_page_id; ?>;
+			var usageEndpoint = <?php echo wp_json_encode( $usage_endpoint ); ?>;
+			var usageNumEl = document.getElementById('dnth-tool-usage-num');
+			var usageTracked = false;
+
+			// Sync latest usage count on page load to bypass full-page cache.
+			if (toolPostId && usageEndpoint && usageNumEl) {
+				fetch(usageEndpoint + '?post_id=' + encodeURIComponent(toolPostId), {
+					method: 'GET',
+					credentials: 'omit'
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number') {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
+			function recordToolUsage() {
+				if (usageTracked || !toolPostId || !usageEndpoint) return;
+				usageTracked = true;
+				fetch(usageEndpoint, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ post_id: toolPostId }),
+					keepalive: true
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number' && usageNumEl) {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
 			var leftEl = document.getElementById('dnth-d-left');
 			var rightEl = document.getElementById('dnth-d-right');
 			var trimChk = document.getElementById('dnth-d-trim');
+			var ignoreCaseChk = document.getElementById('dnth-d-ignore-case');
 			var changesOnlyChk = document.getElementById('dnth-d-changes-only');
+
 			var addCntEl = document.getElementById('dnth-d-add-cnt');
 			var remCntEl = document.getElementById('dnth-d-rem-cnt');
 			var eqCntEl = document.getElementById('dnth-d-eq-cnt');
+
+			var sampleBtn = document.getElementById('dnth-d-sample-btn');
 			var swapBtn = document.getElementById('dnth-d-swap-btn');
 			var clearBtn = document.getElementById('dnth-d-clear-btn');
+			var dlBtn = document.getElementById('dnth-d-dl-btn');
 			var linesBox = document.getElementById('dnth-d-lines');
 			var copyBtn = document.getElementById('dnth-d-copy-btn');
 			var copyLabel = document.getElementById('dnth-d-copy-label');
 			var faqDetails = document.querySelectorAll('#dnth-dif-faq details.dnth-dfaq-item');
 
+			var sampleSitemapUrl = <?php echo wp_json_encode( $sample_sitemap_ur ); ?>;
 			var plainDiffText = '';
 
 			faqDetails.forEach(function(detail) {
@@ -836,23 +772,38 @@ $schema_data = array(
 				return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 			}
 
-			function computeDiff(aLines, bLines, trimWs) {
-				var normA = aLines.map(function(l) { return trimWs ? l.trim() : l; });
-				var normB = bLines.map(function(l) { return trimWs ? l.trim() : l; });
+			function normalizeLine(line, trimWs, ignoreCase) {
+				var out = String(line || '');
+				if (trimWs) out = out.trim();
+				if (ignoreCase) out = out.toLowerCase();
+				return out;
+			}
+
+			function computeDiff(aLines, bLines, trimWs, ignoreCase) {
+				var normA = aLines.map(function(l) { return normalizeLine(l, trimWs, ignoreCase); });
+				var normB = bLines.map(function(l) { return normalizeLine(l, trimWs, ignoreCase); });
 				var m = normA.length;
 				var n = normB.length;
 
 				if (m * n > 250000) {
 					var maxLen = Math.max(m, n);
 					var fallbackRows = [];
+					var lNumA = 0, lNumB = 0;
 					for (var k = 0; k < maxLen; k++) {
 						var la = aLines[k];
 						var lb = bLines[k];
-						if (la === lb || (trimWs && (la || '').trim() === (lb || '').trim())) {
-							fallbackRows.push({ type: 'eq', text: '  ' + (lb !== undefined ? lb : la) });
+						if (la !== undefined && lb !== undefined && normalizeLine(la, trimWs, ignoreCase) === normalizeLine(lb, trimWs, ignoreCase)) {
+							lNumA++; lNumB++;
+							fallbackRows.push({ type: 'eq', lNo: lNumA, rNo: lNumB, text: '  ' + lb });
 						} else {
-							if (la !== undefined) fallbackRows.push({ type: 'rem', text: '- ' + la });
-							if (lb !== undefined) fallbackRows.push({ type: 'add', text: '+ ' + lb });
+							if (la !== undefined) {
+								lNumA++;
+								fallbackRows.push({ type: 'rem', lNo: lNumA, rNo: null, text: '- ' + la });
+							}
+							if (lb !== undefined) {
+								lNumB++;
+								fallbackRows.push({ type: 'add', lNo: null, rNo: lNumB, text: '+ ' + lb });
+							}
 						}
 					}
 					return fallbackRows;
@@ -870,37 +821,46 @@ $schema_data = array(
 				}
 
 				var rows = [];
-				var x = 0, y = 0;
+				var x = 0, y = 0, lineA = 0, lineB = 0;
 				while (x < m && y < n) {
 					if (normA[x] === normB[y]) {
-						rows.push({ type: 'eq', text: '  ' + bLines[y] });
+						lineA++; lineB++;
+						rows.push({ type: 'eq', lNo: lineA, rNo: lineB, text: '  ' + bLines[y] });
 						x++; y++;
 					} else if (dp[x + 1][y] >= dp[x][y + 1]) {
-						rows.push({ type: 'rem', text: '- ' + aLines[x] });
+						lineA++;
+						rows.push({ type: 'rem', lNo: lineA, rNo: null, text: '- ' + aLines[x] });
 						x++;
 					} else {
-						rows.push({ type: 'add', text: '+ ' + bLines[y] });
+						lineB++;
+						rows.push({ type: 'add', lNo: null, rNo: lineB, text: '+ ' + bLines[y] });
 						y++;
 					}
 				}
 				while (x < m) {
-					rows.push({ type: 'rem', text: '- ' + aLines[x] });
+					lineA++;
+					rows.push({ type: 'rem', lNo: lineA, rNo: null, text: '- ' + aLines[x] });
 					x++;
 				}
 				while (y < n) {
-					rows.push({ type: 'add', text: '+ ' + bLines[y] });
+					lineB++;
+					rows.push({ type: 'add', lNo: null, rNo: lineB, text: '+ ' + bLines[y] });
 					y++;
 				}
 				return rows;
 			}
 
-			function renderDiff() {
+			function renderDiff(isUserInteraction) {
+				if (isUserInteraction) recordToolUsage();
 				if (!leftEl || !rightEl || !linesBox) return;
+
 				var aLines = leftEl.value ? leftEl.value.split(/\r?\n/) : [];
 				var bLines = rightEl.value ? rightEl.value.split(/\r?\n/) : [];
 				var trimWs = !!(trimChk && trimChk.checked);
+				var ignCase = !!(ignoreCaseChk && ignoreCaseChk.checked);
 				var changesOnly = !!(changesOnlyChk && changesOnlyChk.checked);
-				var rows = computeDiff(aLines, bLines, trimWs);
+
+				var rows = computeDiff(aLines, bLines, trimWs, ignCase);
 
 				var added = 0, removed = 0, unchanged = 0;
 				rows.forEach(function(r) {
@@ -920,26 +880,38 @@ $schema_data = array(
 				plainDiffText = visibleRows.map(function(r) { return r.text; }).join('\n');
 
 				if (!visibleRows.length) {
-					linesBox.innerHTML = '<div class="dnth-dif-line is-eq">' + esc(changesOnly ? 'No added or removed lines found.' : 'Both inputs are empty.') + '</div>';
+					linesBox.innerHTML = '<div class="dnth-dif-line is-eq"><span class="dnth-dif-lnum">—</span><span>' + esc(changesOnly ? 'No added or removed lines found.' : 'Both inputs are empty.') + '</span></div>';
 					return;
 				}
 
 				linesBox.innerHTML = visibleRows.map(function(r) {
 					var cls = r.type === 'add' ? 'is-add' : (r.type === 'rem' ? 'is-rem' : 'is-eq');
-					return '<div class="dnth-dif-line ' + cls + '">' + esc(r.text) + '</div>';
+					var lStr = r.lNo ? r.lNo : '·';
+					var rStr = r.rNo ? r.rNo : '·';
+					return '<div class="dnth-dif-line ' + cls + '"><span class="dnth-dif-lnum">' + lStr + ' : ' + rStr + '</span><span>' + esc(r.text) + '</span></div>';
 				}).join('');
 			}
 
-			[leftEl, rightEl, trimChk, changesOnlyChk].forEach(function(el) {
-				if (el) el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', renderDiff);
+			[leftEl, rightEl, trimChk, ignoreCaseChk, changesOnlyChk].forEach(function(el) {
+				if (!el) return;
+				var evt = el.type === 'checkbox' ? 'change' : 'input';
+				el.addEventListener(evt, function() { renderDiff(true); });
 			});
+
+			if (sampleBtn && leftEl && rightEl) {
+				sampleBtn.addEventListener('click', function() {
+					leftEl.value = "User-agent: *\nDisallow: /wp-admin/\nDisallow: /drafts/";
+					rightEl.value = "User-agent: *\nDisallow: /wp-admin/\nAllow: /wp-admin/admin-ajax.php\nSitemap: " + sampleSitemapUrl;
+					renderDiff(true);
+				});
+			}
 
 			if (swapBtn && leftEl && rightEl) {
 				swapBtn.addEventListener('click', function() {
 					var temp = leftEl.value;
 					leftEl.value = rightEl.value;
 					rightEl.value = temp;
-					renderDiff();
+					renderDiff(true);
 				});
 			}
 
@@ -947,13 +919,30 @@ $schema_data = array(
 				clearBtn.addEventListener('click', function() {
 					leftEl.value = '';
 					rightEl.value = '';
-					renderDiff();
+					renderDiff(false);
+				});
+			}
+
+			if (dlBtn) {
+				dlBtn.addEventListener('click', function() {
+					if (!plainDiffText) return;
+					recordToolUsage();
+					var blob = new Blob([plainDiffText + '\n'], { type: 'text/plain;charset=utf-8' });
+					var u = URL.createObjectURL(blob);
+					var a = document.createElement('a');
+					a.href = u;
+					a.download = 'changes.diff';
+					document.body.appendChild(a);
+					a.click();
+					document.body.removeChild(a);
+					URL.revokeObjectURL(u);
 				});
 			}
 
 			if (copyBtn) {
 				copyBtn.addEventListener('click', function() {
 					if (!plainDiffText) return;
+					recordToolUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
@@ -978,7 +967,7 @@ $schema_data = array(
 				});
 			}
 
-			renderDiff();
+			renderDiff(false);
 		})();
 	</script>
 </main><!-- #main -->

@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - AI llms.txt & ai.txt Generator
- * Description: Client-side AI llms.txt, llms-full.txt, and ai.txt generator for ChatGPT, Claude, Perplexity, and AI crawlers with WordPress content importer, copy/download actions, mobile-first UI, accordion FAQ, and SEO schema.
+ * Description: Client-side AI llms.txt, llms-full.txt, and ai.txt generator for ChatGPT, Claude, Perplexity, and AI crawlers with existing llms.txt parser/importer, live spec validator, token estimator, bot-level permissions, WordPress content importer, real-time usage counter, and SEO schema.
  *
  * @package devnahian
  */
@@ -29,8 +29,13 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	? (string) get_permalink( $tools_hub_page->ID )
 	: home_url( '/free-tools/' );
 
-$contact_page_url   = home_url( '/contact/' );
-$site_name_default  = trim( (string) get_bloginfo( 'name' ) );
+$contact_page_url  = home_url( '/contact/' );
+$usage_count       = function_exists( 'devnahian_get_tool_usage_count' )
+	? devnahian_get_tool_usage_count( $current_page_id )
+	: absint( get_post_meta( $current_page_id, '_dnth_tool_usage_count', true ) );
+$usage_endpoint    = esc_url_raw( rest_url( 'dnth/v1/tool-use' ) );
+
+$site_name_default = trim( (string) get_bloginfo( 'name' ) );
 if ( '' === $site_name_default ) {
 	$site_name_default = wp_parse_url( home_url( '/' ), PHP_URL_HOST ) ?: 'Website';
 }
@@ -43,13 +48,13 @@ if ( '' === $site_tagline_def ) {
 $site_home_default = home_url( '/' );
 $site_sitemap_def  = home_url( '/wp-sitemap.xml' );
 
-// Gather real published pages & posts for optional one-click import.
+// Gather real published pages & posts for one-click import.
 $wp_content_items = array();
 $recent_query     = new WP_Query(
 	array(
 		'post_type'              => array( 'page', 'post' ),
 		'post_status'            => 'publish',
-		'posts_per_page'         => 12,
+		'posts_per_page'         => 15,
 		'post__not_in'           => $current_page_id > 0 ? array( $current_page_id ) : array(),
 		'orderby'                => 'date',
 		'order'                  => 'DESC',
@@ -90,22 +95,54 @@ $schema_data = array(
 	'@context' => 'https://schema.org',
 	'@graph'   => array(
 		array(
-			'@type'               => 'SoftwareApplication',
+			'@type'               => 'WebApplication',
 			'name'                => $display_title,
 			'url'                 => $page_permalink,
+			'description'         => 'Free online AI llms.txt, llms-full.txt & ai.txt Generator. Build Lighthouse-compliant Markdown discovery files, parse existing llms.txt files, and configure granular AI crawler policies for ChatGPT, Claude, Perplexity, and Google-Extended locally in your browser.',
 			'applicationCategory' => 'DeveloperApplication',
+			'browserRequirements' => 'Requires JavaScript. Works in all modern desktop and mobile browsers.',
 			'operatingSystem'     => 'Any (Web Browser)',
 			'isAccessibleForFree' => true,
+			'author'              => array(
+				'@type' => 'Person',
+				'name'  => 'Abdullah Nahian',
+				'url'   => home_url( '/' ),
+			),
 			'offers'              => array(
 				'@type'         => 'Offer',
 				'price'         => '0',
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'Markdown-structured llms.txt generator for AI crawlers and assistants',
-				'Detailed llms-full.txt and AI crawler policy ai.txt builder',
-				'One-click import of published WordPress pages and posts',
-				'Instant copy and file download running 100% locally in browser',
+				'Generates spec-compliant llms.txt, llms-full.txt, and ai.txt files',
+				'Parses and imports existing llms.txt Markdown files directly into editable form fields',
+				'Real-time H1 header, summary blockquote, and Markdown link validator',
+				'Granular bot controls for GPTBot, ClaudeBot, PerplexityBot, and Google-Extended',
+				'Live LLM token count estimator and one-click WordPress content importer',
+				'Instant copy, individual download, and multi-file export running locally in browser',
+			),
+		),
+		array(
+			'@type'           => 'BreadcrumbList',
+			'itemListElement' => array(
+				array(
+					'@type'    => 'ListItem',
+					'position' => 1,
+					'name'     => 'Home',
+					'item'     => home_url( '/' ),
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 2,
+					'name'     => 'Free Tools',
+					'item'     => $tools_hub_url,
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 3,
+					'name'     => $display_title,
+					'item'     => $page_permalink,
+				),
 			),
 		),
 		array(
@@ -121,18 +158,26 @@ $schema_data = array(
 				),
 				array(
 					'@type'          => 'Question',
-					'name'           => 'Where should I upload llms.txt on a WordPress site?',
+					'name'           => 'Can I edit or upgrade an existing llms.txt file with this tool?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Upload llms.txt to your domain root directory (such as public_html/llms.txt) so it is accessible at https://yourdomain.com/llms.txt.',
+						'text'  => 'Yes. Click Parse Existing llms.txt, paste your current file content, and the tool will automatically extract the H1 title, summary blockquote, Markdown links, and sitemap into the form fields.',
 					),
 				),
 				array(
 					'@type'          => 'Question',
-					'name'           => 'Does llms.txt replace robots.txt or XML sitemaps?',
+					'name'           => 'What makes an llms.txt file pass Lighthouse and spec checks?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. llms.txt complements robots.txt and XML sitemaps by offering a curated, LLM-friendly overview of important pages and resources.',
+						'text'  => 'A valid llms.txt file must use plain Markdown containing at least one H1 title (# Site Name), a concise summary blockquote (> Summary), and formatted Markdown links ([Title](URL)).',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Where should I upload llms.txt on a WordPress site?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Upload llms.txt to your domain root directory (such as public_html/llms.txt) or serve it dynamically at https://yourdomain.com/llms.txt with text/plain UTF-8 headers.',
 					),
 				),
 				array(
@@ -140,15 +185,7 @@ $schema_data = array(
 					'name'           => 'Are my site details saved on this server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. File generation, content import formatting, and copying run locally inside your browser.',
-					),
-				),
-				array(
-					'@type'          => 'Question',
-					'name'           => 'Can I get help with WordPress SEO or custom web tools?',
-					'acceptedAnswer' => array(
-						'@type' => 'Answer',
-						'text'  => 'Yes. If you need custom WordPress setup, technical SEO support, or tailored browser utilities, reach out via the contact page.',
+						'text'  => 'No. File generation, parsing, validation, token estimation, and copying run locally inside your browser with zero data stored on any server.',
 					),
 				),
 			),
@@ -168,11 +205,7 @@ $schema_data = array(
 			color: #0f172a;
 			overflow-x: clip;
 		}
-		@media (max-width: 640px) {
-			.dnth-llms-wrap {
-				padding: 20px 0 68px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-llms-wrap { padding: 20px 0 68px; } }
 		.dnth-llms-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -180,12 +213,7 @@ $schema_data = array(
 			padding: 32px;
 			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
-		@media (max-width: 640px) {
-			.dnth-llms-card {
-				padding: 16px;
-				border-radius: 20px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-llms-card { padding: 16px; border-radius: 20px; } }
 		.dnth-llms-topbar {
 			display: flex;
 			align-items: center;
@@ -215,21 +243,22 @@ $schema_data = array(
 			color: #5b21b6;
 			line-height: 1.2;
 		}
-		.dnth-llms-pill.is-blue {
-			background: #f0f9ff;
-			border-color: #bae6fd;
-			color: #0369a1;
+		.dnth-llms-pill.is-blue { background: #f0f9ff; border-color: #bae6fd; color: #0369a1; }
+		.dnth-llms-pill.is-green { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+		.dnth-llms-pill.is-usage {
+			background: #0f172a;
+			border-color: #1e293b;
+			color: #38bdf8;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
-		.dnth-llms-pill.is-green {
-			background: #ecfdf5;
-			border-color: #a7f3d0;
-			color: #047857;
+		.dnth-llms-usage-dot {
+			width: 7px;
+			height: 7px;
+			border-radius: 999px;
+			background: #38bdf8;
+			display: inline-block;
 		}
-		.dnth-llms-note {
-			font-size: 12.5px;
-			font-weight: 600;
-			color: #64748b;
-		}
+		.dnth-llms-note { font-size: 12.5px; font-weight: 600; color: #64748b; }
 
 		/* Format Switcher Bar */
 		.dnth-llms-modebar {
@@ -244,23 +273,14 @@ $schema_data = array(
 			padding: 14px 16px;
 			margin-bottom: 22px;
 		}
-		@media (max-width: 640px) {
-			.dnth-llms-modebar {
-				padding: 12px;
-				border-radius: 14px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-llms-modebar { padding: 12px; border-radius: 14px; } }
 		.dnth-llms-modes {
 			display: flex;
 			gap: 8px;
 			flex-wrap: wrap;
 			width: 100%;
 		}
-		@media (min-width: 641px) {
-			.dnth-llms-modes {
-				width: auto;
-			}
-		}
+		@media (min-width: 641px) { .dnth-llms-modes { width: auto; } }
 		.dnth-llms-mode-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
@@ -277,12 +297,7 @@ $schema_data = array(
 			align-items: center;
 			justify-content: center;
 		}
-		@media (max-width: 640px) {
-			.dnth-llms-mode-btn {
-				flex: 1 1 auto;
-				padding: 8px 12px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-llms-mode-btn { flex: 1 1 auto; padding: 8px 12px; } }
 		.dnth-llms-mode-btn:hover,
 		.dnth-llms-mode-btn:focus-visible {
 			border-color: #6d28d9;
@@ -296,6 +311,94 @@ $schema_data = array(
 			color: #ffffff;
 			box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
 		}
+		.dnth-llms-toolbar-right {
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+		.dnth-llms-parse-toggle {
+			appearance: none;
+			border: 1px solid #bae6fd;
+			background: #f0f9ff;
+			color: #0369a1;
+			padding: 7px 13px;
+			min-height: 36px;
+			border-radius: 10px;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-llms-parse-toggle:hover {
+			background: #0284c7;
+			border-color: #0284c7;
+			color: #ffffff;
+		}
+		.dnth-llms-reset-btn {
+			appearance: none;
+			border: 1px solid #cbd5e1;
+			background: #ffffff;
+			color: #475569;
+			padding: 7px 13px;
+			min-height: 36px;
+			border-radius: 10px;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-llms-reset-btn:hover {
+			border-color: #dc2626;
+			color: #b91c1c;
+			background: #fef2f2;
+		}
+
+		/* Collapsible Import Existing llms.txt Drawer */
+		.dnth-llms-import-drawer {
+			display: none;
+			background: #f0f9ff;
+			border: 1px solid #bae6fd;
+			border-radius: 16px;
+			padding: 16px;
+			margin-bottom: 20px;
+			flex-direction: column;
+			gap: 10px;
+		}
+		.dnth-llms-import-drawer.is-open {
+			display: flex;
+		}
+		.dnth-llms-import-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
+		}
+		.dnth-llms-import-head strong {
+			font-size: 13.5px;
+			color: #0f172a;
+		}
+		.dnth-llms-import-actions {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+		.dnth-llms-parse-apply {
+			appearance: none;
+			border: none;
+			background: #0284c7;
+			color: #ffffff;
+			padding: 8px 14px;
+			border-radius: 10px;
+			font-size: 12.5px;
+			font-weight: 700;
+			cursor: pointer;
+		}
+		.dnth-llms-parse-apply:hover {
+			background: #0369a1;
+		}
 
 		/* Main Grid */
 		.dnth-llms-grid {
@@ -304,12 +407,7 @@ $schema_data = array(
 			gap: 24px;
 			align-items: start;
 		}
-		@media (max-width: 960px) {
-			.dnth-llms-grid {
-				grid-template-columns: 1fr;
-				gap: 18px;
-			}
-		}
+		@media (max-width: 960px) { .dnth-llms-grid { grid-template-columns: 1fr; gap: 18px; } }
 
 		.dnth-llms-form {
 			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
@@ -321,31 +419,10 @@ $schema_data = array(
 			gap: 15px;
 			min-width: 0;
 		}
-		@media (max-width: 640px) {
-			.dnth-llms-form {
-				padding: 15px;
-				border-radius: 16px;
-				gap: 13px;
-			}
-		}
-		.dnth-lfield {
-			display: flex;
-			flex-direction: column;
-			gap: 6px;
-			min-width: 0;
-		}
-		.dnth-lfield-top {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			gap: 8px;
-			flex-wrap: wrap;
-		}
-		.dnth-lfield label {
-			font-size: 13px;
-			font-weight: 800;
-			color: #0f172a;
-		}
+		@media (max-width: 640px) { .dnth-llms-form { padding: 15px; border-radius: 16px; gap: 13px; } }
+		.dnth-lfield { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+		.dnth-lfield-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+		.dnth-lfield label { font-size: 13px; font-weight: 800; color: #0f172a; }
 		.dnth-lmini-btn {
 			appearance: none;
 			border: 1px solid #ddd6fe;
@@ -381,11 +458,7 @@ $schema_data = array(
 			font-family: inherit;
 			transition: border-color 0.15s ease, box-shadow 0.15s ease;
 		}
-		.dnth-linput,
-		.dnth-lselect {
-			height: 42px;
-			padding: 0 12px;
-		}
+		.dnth-linput, .dnth-lselect { height: 42px; padding: 0 12px; }
 		.dnth-ltextarea {
 			padding: 10px 12px;
 			line-height: 1.55;
@@ -393,23 +466,42 @@ $schema_data = array(
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 			font-size: 12.2px;
 		}
-		.dnth-linput:focus,
-		.dnth-ltextarea:focus,
-		.dnth-lselect:focus {
+		.dnth-linput:focus, .dnth-ltextarea:focus, .dnth-lselect:focus {
 			outline: none;
 			border-color: #0284c7;
 			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 		}
-		.dnth-lrow-2 {
-			display: grid;
-			grid-template-columns: 1fr 1fr;
-			gap: 12px;
+		.dnth-lrow-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+		@media (max-width: 580px) { .dnth-lrow-2 { grid-template-columns: 1fr; } }
+
+		/* Granular AI Bot Pills */
+		.dnth-lbots-box {
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 14px;
+			padding: 12px 14px;
+			display: flex;
+			flex-direction: column;
+			gap: 9px;
 		}
-		@media (max-width: 580px) {
-			.dnth-lrow-2 {
-				grid-template-columns: 1fr;
-			}
+		.dnth-lbots-title { font-size: 12px; font-weight: 800; color: #334155; }
+		.dnth-lbots-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+		@media (max-width: 480px) { .dnth-lbots-grid { grid-template-columns: 1fr; } }
+		.dnth-lbot-chip {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			font-size: 12px;
+			font-weight: 700;
+			color: #0f172a;
+			background: #f8fafc;
+			border: 1px solid #e2e8f0;
+			padding: 7px 10px;
+			border-radius: 10px;
+			cursor: pointer;
 		}
+		.dnth-lbot-chip input { accent-color: #0284c7; width: 15px; height: 15px; }
+
 		.dnth-lcheck {
 			display: flex;
 			align-items: flex-start;
@@ -424,13 +516,7 @@ $schema_data = array(
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
 		}
-		.dnth-lcheck input {
-			accent-color: #0284c7;
-			width: 16px;
-			height: 16px;
-			margin-top: 2px;
-			flex-shrink: 0;
-		}
+		.dnth-lcheck input { accent-color: #0284c7; width: 16px; height: 16px; margin-top: 2px; flex-shrink: 0; }
 
 		/* Output Panel */
 		.dnth-llms-out {
@@ -443,12 +529,7 @@ $schema_data = array(
 			gap: 14px;
 			min-width: 0;
 		}
-		@media (max-width: 640px) {
-			.dnth-llms-out {
-				padding: 15px;
-				border-radius: 16px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-llms-out { padding: 15px; border-radius: 16px; } }
 		.dnth-llms-out-head {
 			display: flex;
 			align-items: center;
@@ -456,23 +537,9 @@ $schema_data = array(
 			gap: 10px;
 			flex-wrap: wrap;
 		}
-		.dnth-llms-out-head h2 {
-			margin: 0;
-			font-size: 1.08rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-llms-btns {
-			display: flex;
-			align-items: center;
-			gap: 8px;
-			flex-wrap: wrap;
-		}
-		@media (max-width: 480px) {
-			.dnth-llms-btns {
-				width: 100%;
-			}
-		}
+		.dnth-llms-out-head h2 { margin: 0; font-size: 1.08rem; font-weight: 800; color: #0f172a; }
+		.dnth-llms-btns { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+		@media (max-width: 480px) { .dnth-llms-btns { width: 100%; } }
 		.dnth-llms-copy {
 			padding: 9px 15px;
 			min-height: 40px;
@@ -485,19 +552,9 @@ $schema_data = array(
 			cursor: pointer;
 			transition: all 0.15s ease;
 		}
-		@media (max-width: 480px) {
-			.dnth-llms-copy,
-			.dnth-llms-dl {
-				flex: 1 1 auto;
-				justify-content: center;
-			}
-		}
-		.dnth-llms-copy:hover {
-			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
-		}
-		.dnth-llms-copy.is-copied {
-			background: #15803d;
-		}
+		@media (max-width: 480px) { .dnth-llms-copy, .dnth-llms-dl { flex: 1 1 auto; justify-content: center; } }
+		.dnth-llms-copy:hover { background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%); }
+		.dnth-llms-copy.is-copied { background: #15803d; }
 		.dnth-llms-dl {
 			padding: 9px 14px;
 			min-height: 40px;
@@ -510,11 +567,37 @@ $schema_data = array(
 			cursor: pointer;
 			transition: all 0.15s ease;
 		}
-		.dnth-llms-dl:hover {
-			border-color: #0284c7;
-			color: #0369a1;
-			background: #f0f9ff;
+		.dnth-llms-dl:hover { border-color: #0284c7; color: #0369a1; background: #f0f9ff; }
+
+		/* Live Spec Compliance Bar */
+		.dnth-llms-checks {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+			background: #f8fafc;
+			border: 1px solid #e2e8f0;
+			border-radius: 12px;
+			padding: 8px 12px;
 		}
+		.dnth-lchk-pill {
+			display: inline-flex;
+			align-items: center;
+			gap: 4px;
+			padding: 3px 9px;
+			border-radius: 999px;
+			font-size: 11px;
+			font-weight: 800;
+			background: #dcfce7;
+			color: #15803d;
+			border: 1px solid #86efac;
+		}
+		.dnth-lchk-pill.is-warn {
+			background: #fef3c7;
+			color: #92400e;
+			border-color: #fcd34d;
+		}
+
 		.dnth-llms-code {
 			width: 100%;
 			max-width: 100%;
@@ -531,18 +614,8 @@ $schema_data = array(
 			line-height: 1.65;
 			resize: vertical;
 		}
-		@media (max-width: 640px) {
-			.dnth-llms-code {
-				min-height: 300px;
-				padding: 13px;
-				font-size: 12px;
-			}
-		}
-		.dnth-llms-code:focus {
-			outline: none;
-			border-color: #38bdf8;
-			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
-		}
+		@media (max-width: 640px) { .dnth-llms-code { min-height: 300px; padding: 13px; font-size: 12px; } }
+		.dnth-llms-code:focus { outline: none; border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2); }
 		.dnth-llms-foot {
 			display: flex;
 			align-items: center;
@@ -563,17 +636,8 @@ $schema_data = array(
 		}
 
 		/* SEO & FAQ */
-		.dnth-llms-seo {
-			margin-top: 32px;
-			display: flex;
-			flex-direction: column;
-			gap: 22px;
-		}
-		.dnth-llms-seo-grid {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-			gap: 20px;
-		}
+		.dnth-llms-seo { margin-top: 32px; display: flex; flex-direction: column; gap: 22px; }
+		.dnth-llms-seo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
 		.dnth-llms-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -581,42 +645,15 @@ $schema_data = array(
 			padding: 24px 26px;
 			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
 		}
-		@media (max-width: 640px) {
-			.dnth-llms-seo-card {
-				padding: 18px;
-				border-radius: 16px;
-			}
-		}
-		.dnth-llms-seo-card h2 {
-			margin: 0 0 12px;
-			font-size: 1.2rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-llms-seo-card p,
-		.dnth-llms-seo-card li {
-			font-size: 0.95rem;
-			line-height: 1.7;
-			color: #475569;
-		}
-		.dnth-llms-seo-card p {
-			margin: 0 0 12px;
-		}
-		.dnth-llms-seo-card ol,
-		.dnth-llms-seo-card ul {
-			margin: 0;
-			padding-left: 20px;
-		}
-		.dnth-llms-seo-card li + li {
-			margin-top: 8px;
-		}
+		@media (max-width: 640px) { .dnth-llms-seo-card { padding: 18px; border-radius: 16px; } }
+		.dnth-llms-seo-card h2 { margin: 0 0 12px; font-size: 1.2rem; font-weight: 800; color: #0f172a; }
+		.dnth-llms-seo-card p, .dnth-llms-seo-card li { font-size: 0.95rem; line-height: 1.7; color: #475569; }
+		.dnth-llms-seo-card p { margin: 0 0 12px; }
+		.dnth-llms-seo-card ol, .dnth-llms-seo-card ul { margin: 0; padding-left: 20px; }
+		.dnth-llms-seo-card li + li { margin-top: 8px; }
 
 		/* Single-Open 5-Item Accordion FAQ */
-		.dnth-lfaq-list {
-			display: flex;
-			flex-direction: column;
-			gap: 12px;
-		}
+		.dnth-lfaq-list { display: flex; flex-direction: column; gap: 12px; }
 		.dnth-lfaq-item {
 			border: 1px solid #e2e8f0;
 			border-radius: 15px;
@@ -643,21 +680,9 @@ $schema_data = array(
 			cursor: pointer;
 			user-select: none;
 		}
-		@media (max-width: 600px) {
-			.dnth-lfaq-item summary {
-				font-size: 13.8px;
-				padding: 14px;
-			}
-		}
-		.dnth-lfaq-item summary::-webkit-details-marker {
-			display: none;
-		}
-		.dnth-lfaq-q-left {
-			display: flex;
-			align-items: center;
-			gap: 11px;
-			min-width: 0;
-		}
+		@media (max-width: 600px) { .dnth-lfaq-item summary { font-size: 13.8px; padding: 14px; } }
+		.dnth-lfaq-item summary::-webkit-details-marker { display: none; }
+		.dnth-lfaq-q-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
 		.dnth-lfaq-q-icon {
 			width: 32px;
 			height: 32px;
@@ -669,10 +694,7 @@ $schema_data = array(
 			justify-content: center;
 			flex-shrink: 0;
 		}
-		.dnth-lfaq-item[open] .dnth-lfaq-q-icon {
-			background: #0284c7;
-			color: #ffffff;
-		}
+		.dnth-lfaq-item[open] .dnth-lfaq-q-icon { background: #0284c7; color: #ffffff; }
 		.dnth-lfaq-chevron {
 			width: 30px;
 			height: 30px;
@@ -692,20 +714,9 @@ $schema_data = array(
 			border-color: #0f172a;
 			color: #ffffff;
 		}
-		.dnth-lfaq-answer {
-			padding: 0 18px 16px 61px;
-		}
-		@media (max-width: 600px) {
-			.dnth-lfaq-answer {
-				padding: 0 15px 15px 15px;
-			}
-		}
-		.dnth-lfaq-answer p {
-			margin: 0;
-			font-size: 13.8px;
-			line-height: 1.68;
-			color: #475569;
-		}
+		.dnth-lfaq-answer { padding: 0 18px 16px 61px; }
+		@media (max-width: 600px) { .dnth-lfaq-answer { padding: 0 15px 15px 15px; } }
+		.dnth-lfaq-answer p { margin: 0; font-size: 13.8px; line-height: 1.68; color: #475569; }
 		.dnth-lfaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
@@ -718,11 +729,7 @@ $schema_data = array(
 			gap: 14px;
 			flex-wrap: wrap;
 		}
-		.dnth-lfaq-cta-text {
-			font-size: 13.5px;
-			font-weight: 700;
-			color: #0f172a;
-		}
+		.dnth-lfaq-cta-text { font-size: 13.5px; font-weight: 700; color: #0f172a; }
 		.dnth-lfaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
@@ -738,11 +745,7 @@ $schema_data = array(
 			text-decoration: none;
 			transition: background 0.16s ease, transform 0.16s ease;
 		}
-		.dnth-lfaq-cta-btn:hover {
-			background: #0369a1;
-			color: #ffffff;
-			transform: translateY(-1px);
-		}
+		.dnth-lfaq-cta-btn:hover { background: #0369a1; color: #ffffff; transform: translateY(-1px); }
 	</style>
 
 	<!-- Theme-Matched Hero & Breadcrumb -->
@@ -759,7 +762,7 @@ $schema_data = array(
 				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
 			</nav>
 			<h1><?php echo esc_html( $display_title ); ?></h1>
-			<p><?php esc_html_e( 'Generate structured llms.txt, llms-full.txt, and ai.txt files so AI assistants and crawlers understand your site clearly.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Generate Lighthouse-compliant llms.txt, llms-full.txt, and ai.txt files—or parse and upgrade an existing llms.txt—with live spec validation and token estimates.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
@@ -769,8 +772,16 @@ $schema_data = array(
 				<div class="dnth-llms-topbar">
 					<div class="dnth-llms-pills">
 						<span class="dnth-llms-pill"><?php esc_html_e( 'AI Discovery & GEO', 'devnahian' ); ?></span>
-						<span class="dnth-llms-pill is-blue"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
-						<span class="dnth-llms-pill is-green"><?php esc_html_e( 'Live WordPress Context', 'devnahian' ); ?></span>
+						<span class="dnth-llms-pill is-blue"><?php esc_html_e( 'Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-llms-pill is-green"><?php esc_html_e( 'Spec & Lighthouse Ready', 'devnahian' ); ?></span>
+						<span class="dnth-llms-pill is-usage" title="<?php esc_attr_e( 'Live verified usage counter', 'devnahian' ); ?>">
+							<span class="dnth-llms-usage-dot" aria-hidden="true"></span>
+							<span>
+								<?php esc_html_e( 'Used', 'devnahian' ); ?>
+								<strong id="dnth-tool-usage-num"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?></strong>
+								<?php esc_html_e( 'times', 'devnahian' ); ?>
+							</span>
+						</span>
 					</div>
 					<span class="dnth-llms-note"><?php esc_html_e( 'Ready for ChatGPT, Claude, Perplexity & AI Search', 'devnahian' ); ?></span>
 				</div>
@@ -782,7 +793,22 @@ $schema_data = array(
 						<button type="button" class="dnth-llms-mode-btn" data-lmode="full">llms-full.txt</button>
 						<button type="button" class="dnth-llms-mode-btn" data-lmode="ai">ai.txt</button>
 					</div>
-					<span class="dnth-llms-note"><?php esc_html_e( 'Upload generated file to your domain root', 'devnahian' ); ?></span>
+					<div class="dnth-llms-toolbar-right">
+						<button type="button" class="dnth-llms-parse-toggle" id="dnth-l-parse-toggle-btn">&#8645; <?php esc_html_e( 'Import Existing llms.txt', 'devnahian' ); ?></button>
+						<button type="button" class="dnth-llms-reset-btn" id="dnth-l-reset-btn">&#8634; <?php esc_html_e( 'Reset Defaults', 'devnahian' ); ?></button>
+					</div>
+				</div>
+
+				<!-- Existing llms.txt Parser Drawer -->
+				<div class="dnth-llms-import-drawer" id="dnth-l-import-drawer">
+					<div class="dnth-llms-import-head">
+						<strong><?php esc_html_e( 'Paste Existing llms.txt Markdown to Populate Form Fields', 'devnahian' ); ?></strong>
+						<div class="dnth-llms-import-actions">
+							<button type="button" class="dnth-llms-parse-apply" id="dnth-l-parse-apply-btn"><?php esc_html_e( 'Parse & Load into Form', 'devnahian' ); ?></button>
+							<button type="button" class="dnth-llms-reset-btn" id="dnth-l-parse-close-btn"><?php esc_html_e( 'Close', 'devnahian' ); ?></button>
+						</div>
+					</div>
+					<textarea id="dnth-l-parse-raw" class="dnth-ltextarea" rows="5" placeholder="# My Website&#10;&#10;> Concise description of the site.&#10;&#10;## Key Pages&#10;- [Docs](https://example.com/docs/): Main documentation"></textarea>
 				</div>
 
 				<!-- Workspace -->
@@ -810,12 +836,22 @@ $schema_data = array(
 								<input type="url" id="dnth-l-sitemap" class="dnth-linput" value="<?php echo esc_attr( $site_sitemap_def ); ?>" />
 							</div>
 							<div class="dnth-lfield">
-								<label for="dnth-l-policy"><?php esc_html_e( 'AI Crawler Policy', 'devnahian' ); ?></label>
+								<label for="dnth-l-policy"><?php esc_html_e( 'Default AI Crawler Policy', 'devnahian' ); ?></label>
 								<select id="dnth-l-policy" class="dnth-lselect">
 									<option value="allow" selected><?php esc_html_e( 'Allow AI Discovery & Indexing', 'devnahian' ); ?></option>
 									<option value="attribution"><?php esc_html_e( 'Allow With Source Attribution', 'devnahian' ); ?></option>
 									<option value="disallow"><?php esc_html_e( 'Disallow Automated AI Crawlers', 'devnahian' ); ?></option>
 								</select>
+							</div>
+						</div>
+
+						<div class="dnth-lbots-box">
+							<span class="dnth-lbots-title"><?php esc_html_e( 'Allowed AI User-Agents (for ai.txt & Extended Profile):', 'devnahian' ); ?></span>
+							<div class="dnth-lbots-grid">
+								<label class="dnth-lbot-chip"><input type="checkbox" class="dnth-lbot-cb" value="GPTBot" checked /> <span>GPTBot (OpenAI)</span></label>
+								<label class="dnth-lbot-chip"><input type="checkbox" class="dnth-lbot-cb" value="ClaudeBot" checked /> <span>ClaudeBot (Anthropic)</span></label>
+								<label class="dnth-lbot-chip"><input type="checkbox" class="dnth-lbot-cb" value="PerplexityBot" checked /> <span>PerplexityBot</span></label>
+								<label class="dnth-lbot-chip"><input type="checkbox" class="dnth-lbot-cb" value="Google-Extended" checked /> <span>Google-Extended</span></label>
 							</div>
 						</div>
 
@@ -831,7 +867,7 @@ $schema_data = array(
 
 						<div class="dnth-lfield">
 							<label for="dnth-l-notes"><?php esc_html_e( 'Additional Context / Notes for AI Assistants', 'devnahian' ); ?></label>
-							<textarea id="dnth-l-notes" class="dnth-ltextarea" rows="2"><?php esc_textarea( 'Prefer canonical URLs and factual summaries from primary documentation and published pages.' ); ?></textarea>
+							<textarea id="dnth-l-notes" class="dnth-ltextarea" rows="2"><?php echo esc_textarea( 'Prefer canonical URLs and factual summaries from primary documentation and published pages.' ); ?></textarea>
 						</div>
 
 						<label class="dnth-lcheck">
@@ -848,13 +884,20 @@ $schema_data = array(
 									<span id="dnth-l-copy-label"><?php esc_html_e( 'Copy File', 'devnahian' ); ?></span>
 								</button>
 								<button type="button" class="dnth-llms-dl" id="dnth-l-dl-btn"><?php esc_html_e( 'Download', 'devnahian' ); ?></button>
+								<button type="button" class="dnth-llms-dl" id="dnth-l-dl-all-btn" title="<?php esc_attr_e( 'Download llms.txt, llms-full.txt, and ai.txt', 'devnahian' ); ?>"><?php esc_html_e( 'Download All (3)', 'devnahian' ); ?></button>
 							</div>
+						</div>
+
+						<div class="dnth-llms-checks" id="dnth-l-checks" aria-label="<?php esc_attr_e( 'Specification compliance checks', 'devnahian' ); ?>">
+							<span class="dnth-lchk-pill" id="dnth-chk-h1">&#10003; H1 Title</span>
+							<span class="dnth-lchk-pill" id="dnth-chk-quote">&#10003; Summary Blockquote</span>
+							<span class="dnth-lchk-pill" id="dnth-chk-links">&#10003; Markdown Links</span>
 						</div>
 
 						<textarea id="dnth-l-output" class="dnth-llms-code" aria-label="<?php esc_attr_e( 'Generated llms.txt content', 'devnahian' ); ?>"></textarea>
 
 						<div class="dnth-llms-foot">
-							<span id="dnth-l-stats">0 lines • 0 chars</span>
+							<span id="dnth-l-stats">0 lines • 0 words • ~0 tokens</span>
 							<span class="dnth-llms-badge" id="dnth-l-badge">llms.txt</span>
 						</div>
 					</div>
@@ -867,17 +910,17 @@ $schema_data = array(
 					<div class="dnth-llms-seo-card">
 						<h2><?php esc_html_e( 'How to Create & Publish llms.txt', 'devnahian' ); ?></h2>
 						<ol>
-							<li><strong><?php esc_html_e( 'Add Site Identity & Summary:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Enter your site name, URL, and a clear one-sentence description of what your website covers.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'List Priority Pages & Sitemap:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Add key pages or import published WordPress links so AI models prioritize accurate URLs.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Download & Upload to Root:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Save the file as llms.txt (or llms-full.txt / ai.txt) and upload it to your site root directory.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Add Site Identity or Parse Existing File:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Enter your site name, URL, and concise summary—or click Import Existing llms.txt to load and edit an existing Markdown file.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'List Priority Pages & Verify Spec Checks:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Add key pages or import published WordPress links and confirm that H1 Title, Summary Blockquote, and Markdown Links checks are green.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Download & Upload to Root:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Save as llms.txt (or download all three files) and upload them to your site root directory.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
 
 					<div class="dnth-llms-seo-card">
 						<h2><?php esc_html_e( 'Practical Tips for AI Readability', 'devnahian' ); ?></h2>
 						<ul>
-							<li><strong><?php esc_html_e( 'Keep Descriptions Accurate:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Write factual, plain-language summaries rather than keyword stuffing.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Update When Major Pages Change:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Refresh your llms.txt file whenever you launch new tools, pillars, or documentation sections.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Keep Token Context Focused:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Aim for a concise llms.txt (~300–1,500 tokens) with your highest-value canonical URLs so LLMs parse it cleanly.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Include Required Markdown Structure:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Start with an H1 heading (# Site Name), follow with a blockquote (> Summary), and list links using [Title](URL) syntax.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Pair With Clean HTML & Schema:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Structured headings, canonical tags, and JSON-LD schema help both search engines and AI answers.', 'devnahian' ); ?></li>
 						</ul>
 					</div>
@@ -908,6 +951,40 @@ $schema_data = array(
 							<summary>
 								<span class="dnth-lfaq-q-left">
 									<span class="dnth-lfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Can I edit or upgrade an existing llms.txt file with this tool?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-lfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-lfaq-answer">
+								<p><?php esc_html_e( 'Yes. Click Import Existing llms.txt, paste your existing file content, and click Parse & Load into Form to populate the site title, summary, Markdown links, and sitemap automatically.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-lfaq-item">
+							<summary>
+								<span class="dnth-lfaq-q-left">
+									<span class="dnth-lfaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+									</span>
+									<span><?php esc_html_e( 'What makes an llms.txt file pass Lighthouse and spec checks?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-lfaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-lfaq-answer">
+								<p><?php esc_html_e( 'A valid llms.txt file must be plain Markdown containing at least one H1 header (# Site Name), a concise summary blockquote (> Summary), and properly formatted Markdown links ([Title](URL)).', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-lfaq-item">
+							<summary>
+								<span class="dnth-lfaq-q-left">
+									<span class="dnth-lfaq-q-icon" aria-hidden="true">
 										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
 									</span>
 									<span><?php esc_html_e( 'Where should I upload llms.txt on a WordPress site?', 'devnahian' ); ?></span>
@@ -917,41 +994,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-lfaq-answer">
-								<p><?php esc_html_e( 'Upload it to your root folder (such as public_html/llms.txt) so it loads directly at https://yourdomain.com/llms.txt.', 'devnahian' ); ?></p>
-							</div>
-						</details>
-
-						<details class="dnth-lfaq-item">
-							<summary>
-								<span class="dnth-lfaq-q-left">
-									<span class="dnth-lfaq-q-icon" aria-hidden="true">
-										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-									</span>
-									<span><?php esc_html_e( 'Does llms.txt replace robots.txt or XML sitemaps?', 'devnahian' ); ?></span>
-								</span>
-								<span class="dnth-lfaq-chevron" aria-hidden="true">
-									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-								</span>
-							</summary>
-							<div class="dnth-lfaq-answer">
-								<p><?php esc_html_e( 'No. It works alongside robots.txt and XML sitemaps as a structured overview tailored for AI systems.', 'devnahian' ); ?></p>
-							</div>
-						</details>
-
-						<details class="dnth-lfaq-item">
-							<summary>
-								<span class="dnth-lfaq-q-left">
-									<span class="dnth-lfaq-q-icon" aria-hidden="true">
-										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-									</span>
-									<span><?php esc_html_e( 'Are my site details saved on this server?', 'devnahian' ); ?></span>
-								</span>
-								<span class="dnth-lfaq-chevron" aria-hidden="true">
-									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-								</span>
-							</summary>
-							<div class="dnth-lfaq-answer">
-								<p><?php esc_html_e( 'No. File assembly and copying happen locally inside your browser.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'Upload it to your root folder (such as public_html/llms.txt) or serve it dynamically via WordPress rewrite rules so it loads at https://yourdomain.com/llms.txt.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -988,12 +1031,67 @@ $schema_data = array(
 
 	<script>
 		(function() {
+			var toolPostId = <?php echo (int) $current_page_id; ?>;
+			var usageEndpoint = <?php echo wp_json_encode( $usage_endpoint ); ?>;
+			var usageNumEl = document.getElementById('dnth-tool-usage-num');
+			var usageTracked = false;
+
+			// Sync latest usage count on page load to bypass full-page cache.
+			if (toolPostId && usageEndpoint && usageNumEl) {
+				fetch(usageEndpoint + '?post_id=' + encodeURIComponent(toolPostId), {
+					method: 'GET',
+					credentials: 'omit'
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number') {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
+			function recordToolUsage() {
+				if (usageTracked || !toolPostId || !usageEndpoint) return;
+				usageTracked = true;
+				fetch(usageEndpoint, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ post_id: toolPostId }),
+					keepalive: true
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number' && usageNumEl) {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
+			var defaults = {
+				name: <?php echo wp_json_encode( $site_name_default ); ?>,
+				url: <?php echo wp_json_encode( $site_home_default ); ?>,
+				summary: <?php echo wp_json_encode( $site_tagline_def ); ?>,
+				sitemap: <?php echo wp_json_encode( $site_sitemap_def ); ?>,
+				links: <?php echo wp_json_encode( implode( "\n", $default_links_lines ) ); ?>,
+				notes: 'Prefer canonical URLs and factual summaries from primary documentation and published pages.'
+			};
+
 			var modeBtns = document.querySelectorAll('.dnth-llms-mode-btn');
+			var resetBtn = document.getElementById('dnth-l-reset-btn');
+			var parseToggleBtn = document.getElementById('dnth-l-parse-toggle-btn');
+			var importDrawer = document.getElementById('dnth-l-import-drawer');
+			var parseRawArea = document.getElementById('dnth-l-parse-raw');
+			var parseApplyBtn = document.getElementById('dnth-l-parse-apply-btn');
+			var parseCloseBtn = document.getElementById('dnth-l-parse-close-btn');
+
 			var nameInput = document.getElementById('dnth-l-name');
 			var urlInput = document.getElementById('dnth-l-url');
 			var summaryInput = document.getElementById('dnth-l-summary');
 			var sitemapInput = document.getElementById('dnth-l-sitemap');
 			var policySelect = document.getElementById('dnth-l-policy');
+			var botCheckboxes = document.querySelectorAll('.dnth-lbot-cb');
 			var linksInput = document.getElementById('dnth-l-links');
 			var notesInput = document.getElementById('dnth-l-notes');
 			var includeMetaCheck = document.getElementById('dnth-l-include-meta');
@@ -1004,10 +1102,15 @@ $schema_data = array(
 			var copyBtn = document.getElementById('dnth-l-copy-btn');
 			var copyLabel = document.getElementById('dnth-l-copy-label');
 			var dlBtn = document.getElementById('dnth-l-dl-btn');
+			var dlAllBtn = document.getElementById('dnth-l-dl-all-btn');
 			var statsEl = document.getElementById('dnth-l-stats');
 			var badgeEl = document.getElementById('dnth-l-badge');
-			var faqDetails = document.querySelectorAll('#dnth-llms-faq details.dnth-lfaq-item');
 
+			var chkH1 = document.getElementById('dnth-chk-h1');
+			var chkQuote = document.getElementById('dnth-chk-quote');
+			var chkLinks = document.getElementById('dnth-chk-links');
+
+			var faqDetails = document.querySelectorAll('#dnth-llms-faq details.dnth-lfaq-item');
 			var wpItems = <?php echo wp_json_encode( $wp_content_items, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ); ?>;
 			var mode = 'llms';
 
@@ -1048,31 +1151,117 @@ $schema_data = array(
 				return out;
 			}
 
+			function parseExistingLlmsMarkdown(mdText) {
+				var lines = String(mdText || '').split(/\r?\n/);
+				var foundH1 = '';
+				var foundQuote = '';
+				var foundSitemap = '';
+				var foundLinks = [];
+				var firstLinkOrigin = '';
+
+				lines.forEach(function(line) {
+					var trimmed = line.trim();
+					if (!trimmed) return;
+
+					if (!foundH1 && /^#\s+(.+)$/.test(trimmed)) {
+						foundH1 = trimmed.replace(/^#\s+/, '').trim();
+						return;
+					}
+					if (!foundQuote && /^>\s+(.+)$/.test(trimmed)) {
+						foundQuote = trimmed.replace(/^>\s+/, '').trim();
+						return;
+					}
+
+					var linkMatch = trimmed.match(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)(?::\s*(.+))?/i);
+					if (linkMatch) {
+						var lTitle = linkMatch[1].trim();
+						var lUrl = sanitizeHttpUrl(linkMatch[2].trim());
+						var lNote = (linkMatch[3] || '').trim();
+
+						if (lUrl) {
+							if (!firstLinkOrigin) {
+								try {
+									firstLinkOrigin = new URL(lUrl).origin + '/';
+								} catch (e) {}
+							}
+							if (/sitemap/i.test(lTitle) || /sitemap.*\.xml/i.test(lUrl)) {
+								foundSitemap = lUrl;
+							} else {
+								foundLinks.push(lTitle + ' | ' + lUrl + (lNote ? ' | ' + lNote : ''));
+							}
+						}
+					}
+				});
+
+				if (foundH1 && nameInput) nameInput.value = foundH1;
+				if (firstLinkOrigin && urlInput) urlInput.value = firstLinkOrigin;
+				if (foundQuote && summaryInput) summaryInput.value = foundQuote;
+				if (foundSitemap && sitemapInput) sitemapInput.value = foundSitemap;
+				if (foundLinks.length && linksInput) linksInput.value = foundLinks.join('\n');
+			}
+
+			if (parseToggleBtn && importDrawer) {
+				parseToggleBtn.addEventListener('click', function() {
+					importDrawer.classList.toggle('is-open');
+					if (importDrawer.classList.contains('is-open') && parseRawArea) {
+						parseRawArea.focus();
+					}
+				});
+			}
+
+			if (parseCloseBtn && importDrawer) {
+				parseCloseBtn.addEventListener('click', function() {
+					importDrawer.classList.remove('is-open');
+				});
+			}
+
+			if (parseApplyBtn && parseRawArea) {
+				parseApplyBtn.addEventListener('click', function() {
+					if (!parseRawArea.value.trim()) return;
+					parseExistingLlmsMarkdown(parseRawArea.value);
+					if (importDrawer) importDrawer.classList.remove('is-open');
+					updateOutput(true);
+				});
+			}
+
 			function getPolicyLabel(val) {
 				if (val === 'disallow') return 'disallow';
 				if (val === 'attribution') return 'allow-with-attribution';
 				return 'allow';
 			}
 
-			function buildContent() {
+			function getSelectedBots() {
+				var allowed = [];
+				var disallowed = [];
+				botCheckboxes.forEach(function(cb) {
+					if (cb.checked) allowed.push(cb.value);
+					else disallowed.push(cb.value);
+				});
+				return { allowed: allowed, disallowed: disallowed };
+			}
+
+			function buildContentForMode(targetMode) {
 				var name = (nameInput ? nameInput.value.trim() : '') || 'Website';
 				var homeUrl = sanitizeHttpUrl(urlInput ? urlInput.value : '') || 'https://example.com/';
 				var summary = (summaryInput ? summaryInput.value.trim() : '') || 'Website overview and resources.';
 				var sitemap = sanitizeHttpUrl(sitemapInput ? sitemapInput.value : '');
 				var policy = policySelect ? getPolicyLabel(policySelect.value) : 'allow';
+				var bots = getSelectedBots();
 				var notes = notesInput ? notesInput.value.trim() : '';
 				var includeMeta = includeMetaCheck ? includeMetaCheck.checked : true;
 				var links = parseLinks(linksInput ? linksInput.value : '');
 				var normalizedRoot = homeUrl.replace(/\/+$/, '');
 
-				if (mode === 'ai') {
+				if (targetMode === 'ai') {
 					var aiLines = [
 						'# ai.txt — AI Crawler & Assistant Guidance',
 						'Site: ' + name,
 						'URL: ' + homeUrl,
-						'Policy: ' + policy,
+						'Default-Policy: ' + policy,
 						'LLMs-Index: ' + normalizedRoot + '/llms.txt'
 					];
+					if (bots.allowed.length) aiLines.push('Allowed-Agents: ' + bots.allowed.join(', '));
+					if (bots.disallowed.length) aiLines.push('Disallowed-Agents: ' + bots.disallowed.join(', '));
 					if (sitemap) aiLines.push('Sitemap: ' + sitemap);
 					if (notes) aiLines.push('Notes: ' + notes);
 					return aiLines.join('\n');
@@ -1093,37 +1282,71 @@ $schema_data = array(
 				if (notes) {
 					md.push('', '## Usage Context', notes);
 				}
-				if (mode === 'full') {
+				if (targetMode === 'full') {
 					md.push(
 						'',
 						'## Extended Site Profile',
 						'- Primary Domain: ' + homeUrl,
 						'- AI Crawler Policy: ' + policy
 					);
-					if (includeMeta) {
-						md.push('- Generated Date: ' + new Date().toISOString().slice(0, 10));
-					}
+					if (bots.allowed.length) md.push('- Preferred AI Agents: ' + bots.allowed.join(', '));
+					if (includeMeta) md.push('- Generated Date: ' + new Date().toISOString().slice(0, 10));
 				}
 				return md.join('\n');
 			}
 
-			function getFileName() {
-				if (mode === 'full') return 'llms-full.txt';
-				if (mode === 'ai') return 'ai.txt';
+			function getFileName(targetMode) {
+				if (targetMode === 'full') return 'llms-full.txt';
+				if (targetMode === 'ai') return 'ai.txt';
 				return 'llms.txt';
 			}
 
-			function updateOutput() {
-				var text = buildContent();
-				var fname = getFileName();
+			function updateSpecChecks(text) {
+				var hasH1 = /^#\s+\S+/m.test(text);
+				var hasQuote = /^>\s+\S+/m.test(text);
+				var hasLinks = /\[[^\]]+\]\(https?:\/\/[^\s)]+\)/i.test(text);
+
+				if (chkH1) {
+					chkH1.textContent = (hasH1 ? '✓ ' : '⚠ ') + 'H1 Title';
+					chkH1.classList.toggle('is-warn', !hasH1);
+				}
+				if (chkQuote) {
+					chkQuote.textContent = (hasQuote ? '✓ ' : '⚠ ') + 'Summary Blockquote';
+					chkQuote.classList.toggle('is-warn', !hasQuote);
+				}
+				if (chkLinks) {
+					chkLinks.textContent = (hasLinks ? '✓ ' : '⚠ ') + 'Markdown Links';
+					chkLinks.classList.toggle('is-warn', !hasLinks);
+				}
+			}
+
+			function updateOutput(isUserInteraction) {
+				if (isUserInteraction) recordToolUsage();
+				var text = buildContentForMode(mode);
+				var fname = getFileName(mode);
 				if (outArea) outArea.value = text;
 				if (outTitle) outTitle.textContent = 'Generated ' + fname;
 				if (badgeEl) badgeEl.textContent = fname;
+				updateSpecChecks(text);
+
 				if (statsEl) {
 					var lines = text ? text.split(/\r?\n/).length : 0;
 					var words = text.trim() ? text.trim().split(/\s+/).length : 0;
-					statsEl.textContent = lines + ' lines • ' + words + ' words • ' + text.length + ' chars';
+					var estTokens = Math.max(1, Math.round(text.length / 4));
+					statsEl.textContent = lines + ' lines • ' + words + ' words • ~' + estTokens.toLocaleString() + ' tokens';
 				}
+			}
+
+			function triggerDownload(filename, content) {
+				var blob = new Blob([content + '\n'], { type: 'text/plain;charset=utf-8' });
+				var u = URL.createObjectURL(blob);
+				var a = document.createElement('a');
+				a.href = u;
+				a.download = filename;
+				document.body.appendChild(a);
+				a.click();
+				document.body.removeChild(a);
+				URL.revokeObjectURL(u);
 			}
 
 			if (importWpBtn && linksInput && Array.isArray(wpItems) && wpItems.length) {
@@ -1132,14 +1355,27 @@ $schema_data = array(
 					var additions = [];
 					wpItems.forEach(function(item) {
 						var row = item.title + ' | ' + item.url + ' | ' + item.note;
-						if (existing.indexOf(item.url) === -1) {
-							additions.push(row);
-						}
+						if (existing.indexOf(item.url) === -1) additions.push(row);
 					});
 					if (additions.length) {
 						linksInput.value = existing ? (existing + '\n' + additions.join('\n')) : additions.join('\n');
-						updateOutput();
+						updateOutput(true);
 					}
+				});
+			}
+
+			if (resetBtn) {
+				resetBtn.addEventListener('click', function() {
+					if (nameInput) nameInput.value = defaults.name;
+					if (urlInput) urlInput.value = defaults.url;
+					if (summaryInput) summaryInput.value = defaults.summary;
+					if (sitemapInput) sitemapInput.value = defaults.sitemap;
+					if (policySelect) policySelect.value = 'allow';
+					if (linksInput) linksInput.value = defaults.links;
+					if (notesInput) notesInput.value = defaults.notes;
+					if (includeMetaCheck) includeMetaCheck.checked = true;
+					botCheckboxes.forEach(function(cb) { cb.checked = true; });
+					updateOutput(true);
 				});
 			}
 
@@ -1148,19 +1384,30 @@ $schema_data = array(
 					mode = btn.getAttribute('data-lmode') || 'llms';
 					modeBtns.forEach(function(b) { b.classList.remove('is-active'); });
 					btn.classList.add('is-active');
-					updateOutput();
+					updateOutput(true);
 				});
 			});
 
 			[nameInput, urlInput, summaryInput, sitemapInput, policySelect, linksInput, notesInput, includeMetaCheck].forEach(function(el) {
 				if (!el) return;
 				var evt = (el.type === 'checkbox' || el.tagName === 'SELECT') ? 'change' : 'input';
-				el.addEventListener(evt, updateOutput);
+				el.addEventListener(evt, function() { updateOutput(true); });
 			});
+
+			botCheckboxes.forEach(function(cb) {
+				cb.addEventListener('change', function() { updateOutput(true); });
+			});
+
+			if (outArea) {
+				outArea.addEventListener('input', function() {
+					updateSpecChecks(outArea.value);
+				});
+			}
 
 			if (copyBtn && outArea) {
 				copyBtn.addEventListener('click', function() {
 					if (!outArea.value) return;
+					recordToolUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
@@ -1186,19 +1433,23 @@ $schema_data = array(
 			if (dlBtn && outArea) {
 				dlBtn.addEventListener('click', function() {
 					if (!outArea.value) return;
-					var blob = new Blob([outArea.value], { type: 'text/plain;charset=utf-8' });
-					var u = URL.createObjectURL(blob);
-					var a = document.createElement('a');
-					a.href = u;
-					a.download = getFileName();
-					document.body.appendChild(a);
-					a.click();
-					document.body.removeChild(a);
-					URL.revokeObjectURL(u);
+					recordToolUsage();
+					triggerDownload(getFileName(mode), outArea.value);
 				});
 			}
 
-			updateOutput();
+			if (dlAllBtn) {
+				dlAllBtn.addEventListener('click', function() {
+					recordToolUsage();
+					['llms', 'full', 'ai'].forEach(function(m, idx) {
+						setTimeout(function() {
+							triggerDownload(getFileName(m), buildContentForMode(m));
+						}, idx * 220);
+					});
+				});
+			}
+
+			updateOutput(false);
 		})();
 	</script>
 </main><!-- #main -->

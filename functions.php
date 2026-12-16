@@ -785,3 +785,78 @@ function devnahian_users_courses_column_styles() {
 	<?php
 }
 add_action( 'admin_head-users.php', 'devnahian_users_courses_column_styles' );
+
+/**
+ * Universal Live Tool Usage Counter (Cache-Proof GET + POST REST API)
+ */
+if ( ! function_exists( 'devnahian_get_tool_usage_count' ) ) {
+	function devnahian_get_tool_usage_count( $post_id ) {
+		return absint( get_post_meta( absint( $post_id ), '_dnth_tool_usage_count', true ) );
+	}
+}
+
+add_action(
+	'rest_api_init',
+	function () {
+		register_rest_route(
+			'dnth/v1',
+			'/tool-use',
+			array(
+				array(
+					'methods'             => 'GET',
+					'callback'            => function ( WP_REST_Request $request ) {
+						$post_id = absint( $request->get_param( 'post_id' ) );
+						if ( $post_id <= 0 || 'publish' !== get_post_status( $post_id ) ) {
+							return new WP_REST_Response( array( 'ok' => false ), 200 );
+						}
+						return new WP_REST_Response(
+							array(
+								'ok'    => true,
+								'count' => devnahian_get_tool_usage_count( $post_id ),
+							),
+							200
+						);
+					},
+					'permission_callback' => '__return_true',
+				),
+				array(
+					'methods'             => 'POST',
+					'callback'            => function ( WP_REST_Request $request ) {
+						$params  = $request->get_json_params();
+						$post_id = isset( $params['post_id'] ) ? absint( $params['post_id'] ) : 0;
+
+						if ( $post_id <= 0 || 'publish' !== get_post_status( $post_id ) ) {
+							return new WP_REST_Response( array( 'ok' => false ), 200 );
+						}
+
+						$ua = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : '';
+						if ( '' === trim( $ua ) || preg_match( '/(bot|crawl|spider|slurp|curl|wget|python|headless|lighthouse)/i', $ua ) ) {
+							return new WP_REST_Response( array( 'ok' => false ), 200 );
+						}
+
+						$ip_raw  = isset( $_SERVER['HTTP_CF_CONNECTING_IP'] )
+							? sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_CONNECTING_IP'] ) )
+							: ( isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '' );
+						$dedup   = 'dnth_tu_' . md5( $post_id . '|' . $ip_raw . '|' . $ua );
+						$current = absint( get_post_meta( $post_id, '_dnth_tool_usage_count', true ) );
+
+						if ( false === get_transient( $dedup ) ) {
+							set_transient( $dedup, 1, 10 * MINUTE_IN_SECONDS );
+							++$current;
+							update_post_meta( $post_id, '_dnth_tool_usage_count', $current );
+						}
+
+						return new WP_REST_Response(
+							array(
+								'ok'    => true,
+								'count' => $current,
+							),
+							200
+						);
+					},
+					'permission_callback' => '__return_true',
+				),
+			)
+		);
+	}
+);

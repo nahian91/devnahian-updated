@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - Aspect Ratio & Responsive Image Size Calculator
- * Description: Client-side aspect ratio calculator, bidirectional proportional width/height scaler, visual ratio preview, and responsive CSS generator with mobile-first UI, accordion FAQ, and SEO schema.
+ * Description: Client-side aspect ratio calculator, local image dimension reader, bidirectional proportional width/height scaler, responsive breakpoint generator, visual ratio preview, HTML & CSS snippet copy, live usage counter, and full SEO schema.
  *
  * @package devnahian
  */
@@ -30,27 +30,61 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
+$usage_count      = function_exists( 'devnahian_get_tool_usage_count' )
+	? devnahian_get_tool_usage_count( $current_page_id )
+	: absint( get_post_meta( $current_page_id, '_dnth_tool_usage_count', true ) );
+$usage_endpoint   = esc_url_raw( rest_url( 'dnth/v1/tool-use' ) );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
 	'@graph'   => array(
 		array(
-			'@type'               => 'SoftwareApplication',
+			'@type'               => 'WebApplication',
 			'name'                => $display_title,
 			'url'                 => $page_permalink,
+			'description'         => 'Free online Aspect Ratio & Responsive Image Size Calculator. Simplify GCD ratios, read local image dimensions without uploading, scale responsive breakpoints (320px to 2x Retina), and copy CLS-safe HTML & CSS snippets.',
 			'applicationCategory' => 'DesignApplication',
+			'browserRequirements' => 'Requires JavaScript. Works in all modern desktop and mobile browsers.',
 			'operatingSystem'     => 'Any (Web Browser)',
 			'isAccessibleForFree' => true,
+			'author'              => array(
+				'@type' => 'Person',
+				'name'  => 'Abdullah Nahian',
+				'url'   => home_url( '/' ),
+			),
 			'offers'              => array(
 				'@type'         => 'Offer',
 				'price'         => '0',
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'Aspect ratio calculator with GCD simplification and common presets (16:9, 4:3, 1:1, 4:5, 9:16)',
-				'Bidirectional proportional width and height scaling for responsive containers',
-				'Live visual ratio frame preview and CSS aspect-ratio snippet copy',
-				'Zero server upload browser-only frontend and design calculator',
+				'Aspect ratio calculator with GCD simplification, nearest standard ratio, and megapixels',
+				'Local image file dimension detector running 100% in browser without uploading',
+				'Bidirectional proportional width/height scaler plus responsive breakpoint & 2x Retina table',
+				'Live visual ratio frame preview with one-click CSS aspect-ratio and HTML img tag copy',
+			),
+		),
+		array(
+			'@type'           => 'BreadcrumbList',
+			'itemListElement' => array(
+				array(
+					'@type'    => 'ListItem',
+					'position' => 1,
+					'name'     => 'Home',
+					'item'     => home_url( '/' ),
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 2,
+					'name'     => 'Free Tools',
+					'item'     => $tools_hub_url,
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 3,
+					'name'     => $display_title,
+					'item'     => $page_permalink,
+				),
 			),
 		),
 		array(
@@ -61,7 +95,15 @@ $schema_data = array(
 					'name'           => 'How does the aspect ratio calculator compute scaled dimensions?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'It derives the ratio from your source width and height (or a chosen preset) and scales either height or width proportionally when you update target dimensions.',
+						'text'  => 'It derives the exact ratio from your source width and height (or an uploaded local image) and scales either height or width proportionally whenever you update target dimensions.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
+					'name'           => 'Can I check the aspect ratio of an image file on my device?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Yes. Click Select Local Image to inspect any JPG, PNG, WebP, or SVG file directly in your browser—its width and height populate automatically with zero server upload.',
 					),
 				),
 				array(
@@ -69,23 +111,15 @@ $schema_data = array(
 					'name'           => 'Why match image aspect ratios to their container boxes?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Matching container and image ratios prevents excessive cropping or distortion and helps keep responsive layouts stable as media loads.',
+						'text'  => 'Matching container and image ratios prevents awkward cropping, avoids distortion, and eliminates Cumulative Layout Shift (CLS) as media loads.',
 					),
 				),
 				array(
 					'@type'          => 'Question',
-					'name'           => 'How do I use the generated CSS aspect-ratio rule?',
+					'name'           => 'How do I use the generated CSS aspect-ratio and HTML img snippets?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Copy the CSS aspect-ratio rule and apply it to your image wrapper or card container so layout space stays consistent across screen sizes.',
-					),
-				),
-				array(
-					'@type'          => 'Question',
-					'name'           => 'Are my dimensions or layouts stored on a server?',
-					'acceptedAnswer' => array(
-						'@type' => 'Answer',
-						'text'  => 'No. All ratio and scaling calculations run locally inside your browser with zero server upload.',
+						'text'  => 'Copy the CSS aspect-ratio rule for responsive card or video wrappers, or copy the HTML img tag with explicit width and height attributes so browsers reserve exact layout space.',
 					),
 				),
 				array(
@@ -113,11 +147,7 @@ $schema_data = array(
 			color: #0f172a;
 			overflow-x: clip;
 		}
-		@media (max-width: 640px) {
-			.dnth-asp-wrap {
-				padding: 20px 0 68px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-asp-wrap { padding: 20px 0 68px; } }
 		.dnth-asp-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -125,12 +155,7 @@ $schema_data = array(
 			padding: 32px;
 			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
-		@media (max-width: 640px) {
-			.dnth-asp-card {
-				padding: 16px;
-				border-radius: 20px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-asp-card { padding: 16px; border-radius: 20px; } }
 		.dnth-asp-topbar {
 			display: flex;
 			align-items: center;
@@ -160,22 +185,28 @@ $schema_data = array(
 			color: #0369a1;
 			line-height: 1.2;
 		}
-		.dnth-asp-pill.is-green {
-			background: #ecfdf5;
-			border-color: #a7f3d0;
-			color: #047857;
+		.dnth-asp-pill.is-green { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+		.dnth-asp-pill.is-usage {
+			background: #0f172a;
+			border-color: #1e293b;
+			color: #38bdf8;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
-		.dnth-asp-note {
-			font-size: 12.5px;
-			font-weight: 600;
-			color: #64748b;
+		.dnth-asp-usage-dot {
+			width: 7px;
+			height: 7px;
+			border-radius: 999px;
+			background: #38bdf8;
+			display: inline-block;
 		}
+		.dnth-asp-note { font-size: 12.5px; font-weight: 600; color: #64748b; }
 
 		/* Presets Bar */
 		.dnth-asp-presets {
 			display: flex;
 			align-items: center;
-			gap: 8px;
+			justify-content: space-between;
+			gap: 10px;
 			flex-wrap: wrap;
 			background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
 			border: 1px solid #e2e8f0;
@@ -183,11 +214,12 @@ $schema_data = array(
 			padding: 14px 16px;
 			margin-bottom: 22px;
 		}
-		@media (max-width: 640px) {
-			.dnth-asp-presets {
-				padding: 12px;
-				border-radius: 14px;
-			}
+		@media (max-width: 640px) { .dnth-asp-presets { padding: 12px; border-radius: 14px; } }
+		.dnth-asp-preset-list {
+			display: flex;
+			align-items: center;
+			gap: 7px;
+			flex-wrap: wrap;
 		}
 		.dnth-asp-plabel {
 			font-size: 11.5px;
@@ -202,7 +234,7 @@ $schema_data = array(
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
-			padding: 7px 13px;
+			padding: 7px 12px;
 			min-height: 36px;
 			border-radius: 999px;
 			font-size: 12px;
@@ -219,6 +251,25 @@ $schema_data = array(
 			box-shadow: 0 4px 12px rgba(2, 132, 199, 0.2);
 			outline: none;
 		}
+		.dnth-asp-img-pick {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			padding: 7px 13px;
+			min-height: 36px;
+			border-radius: 10px;
+			border: 1px dashed #0284c7;
+			background: #f0f9ff;
+			color: #0369a1;
+			font-size: 12px;
+			font-weight: 800;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+		.dnth-asp-img-pick:hover {
+			background: #0284c7;
+			color: #ffffff;
+		}
 
 		/* Grid */
 		.dnth-asp-grid {
@@ -227,12 +278,7 @@ $schema_data = array(
 			gap: 24px;
 			align-items: stretch;
 		}
-		@media (max-width: 960px) {
-			.dnth-asp-grid {
-				grid-template-columns: 1fr;
-				gap: 18px;
-			}
-		}
+		@media (max-width: 960px) { .dnth-asp-grid { grid-template-columns: 1fr; gap: 18px; } }
 		.dnth-asp-panel {
 			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
@@ -243,23 +289,9 @@ $schema_data = array(
 			gap: 15px;
 			min-width: 0;
 		}
-		@media (max-width: 640px) {
-			.dnth-asp-panel {
-				padding: 15px;
-				border-radius: 16px;
-				gap: 13px;
-			}
-		}
-		.dnth-asp-row-2 {
-			display: grid;
-			grid-template-columns: 1fr 1fr;
-			gap: 12px;
-		}
-		@media (max-width: 560px) {
-			.dnth-asp-row-2 {
-				grid-template-columns: 1fr;
-			}
-		}
+		@media (max-width: 640px) { .dnth-asp-panel { padding: 15px; border-radius: 16px; gap: 13px; } }
+		.dnth-asp-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+		@media (max-width: 560px) { .dnth-asp-row-2 { grid-template-columns: 1fr; } }
 		.dnth-asp-field {
 			display: flex;
 			flex-direction: column;
@@ -271,11 +303,7 @@ $schema_data = array(
 			min-width: 0;
 			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
-		.dnth-asp-field label {
-			font-size: 12.5px;
-			font-weight: 800;
-			color: #0f172a;
-		}
+		.dnth-asp-field label { font-size: 12.5px; font-weight: 800; color: #0f172a; }
 		.dnth-asp-input {
 			width: 100%;
 			max-width: 100%;
@@ -321,6 +349,48 @@ $schema_data = array(
 			color: #0369a1;
 			background: #f0f9ff;
 			outline: none;
+		}
+
+		/* Responsive Breakpoints Box */
+		.dnth-asp-bp-card {
+			background: #ffffff;
+			border: 1px solid #e2e8f0;
+			border-radius: 15px;
+			padding: 13px 15px;
+			display: flex;
+			flex-direction: column;
+			gap: 9px;
+		}
+		.dnth-asp-bp-title {
+			font-size: 12px;
+			font-weight: 800;
+			color: #334155;
+		}
+		.dnth-asp-bp-grid {
+			display: grid;
+			grid-template-columns: repeat(3, 1fr);
+			gap: 8px;
+		}
+		@media (max-width: 480px) { .dnth-asp-bp-grid { grid-template-columns: repeat(2, 1fr); } }
+		.dnth-asp-bp-chip {
+			background: #f8fafc;
+			border: 1px solid #e2e8f0;
+			border-radius: 10px;
+			padding: 7px 9px;
+			display: flex;
+			flex-direction: column;
+			gap: 2px;
+		}
+		.dnth-asp-bp-chip small {
+			font-size: 10.5px;
+			font-weight: 700;
+			color: #64748b;
+		}
+		.dnth-asp-bp-chip strong {
+			font-size: 12px;
+			font-weight: 800;
+			color: #0f172a;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
 
 		/* Visual Frame Preview */
@@ -385,16 +455,11 @@ $schema_data = array(
 			justify-content: space-between;
 			gap: 12px;
 			font-size: 13px;
-			padding: 10px 0;
+			padding: 9px 0;
 			border-bottom: 1px solid #f1f5f9;
 		}
-		.dnth-asp-rrow:last-child {
-			border-bottom: none;
-		}
-		.dnth-asp-rrow span {
-			color: #475569;
-			font-weight: 600;
-		}
+		.dnth-asp-rrow:last-child { border-bottom: none; }
+		.dnth-asp-rrow span { color: #475569; font-weight: 600; }
 		.dnth-asp-rrow strong {
 			color: #0f172a;
 			font-weight: 800;
@@ -410,11 +475,11 @@ $schema_data = array(
 			background: #0f172a;
 			border: 1px solid #0f172a;
 			border-radius: 14px;
-			padding: 12px 14px;
+			padding: 11px 14px;
 		}
 		.dnth-asp-css-code {
 			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-			font-size: 12.5px;
+			font-size: 12px;
 			font-weight: 700;
 			color: #38bdf8;
 			word-break: break-all;
@@ -422,8 +487,8 @@ $schema_data = array(
 			flex: 1 1 180px;
 		}
 		.dnth-asp-copy-btn {
-			padding: 8px 15px;
-			min-height: 38px;
+			padding: 8px 14px;
+			min-height: 36px;
 			border-radius: 10px;
 			border: none;
 			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
@@ -434,32 +499,13 @@ $schema_data = array(
 			flex-shrink: 0;
 			transition: all 0.15s ease;
 		}
-		@media (max-width: 480px) {
-			.dnth-asp-copy-btn {
-				width: 100%;
-			}
-		}
-		.dnth-asp-copy-btn:hover {
-			background: linear-gradient(135deg, #38bdf8 0%, #0284c7 100%);
-			color: #0f172a;
-		}
-		.dnth-asp-copy-btn.is-copied {
-			background: #15803d;
-			color: #ffffff;
-		}
+		@media (max-width: 480px) { .dnth-asp-copy-btn { width: 100%; } }
+		.dnth-asp-copy-btn:hover { background: linear-gradient(135deg, #38bdf8 0%, #0284c7 100%); color: #0f172a; }
+		.dnth-asp-copy-btn.is-copied { background: #15803d; color: #ffffff; }
 
 		/* SEO & FAQ */
-		.dnth-asp-seo {
-			margin-top: 32px;
-			display: flex;
-			flex-direction: column;
-			gap: 22px;
-		}
-		.dnth-asp-seo-grid {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-			gap: 20px;
-		}
+		.dnth-asp-seo { margin-top: 32px; display: flex; flex-direction: column; gap: 22px; }
+		.dnth-asp-seo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
 		.dnth-asp-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -467,42 +513,15 @@ $schema_data = array(
 			padding: 24px 26px;
 			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
 		}
-		@media (max-width: 640px) {
-			.dnth-asp-seo-card {
-				padding: 18px;
-				border-radius: 16px;
-			}
-		}
-		.dnth-asp-seo-card h2 {
-			margin: 0 0 12px;
-			font-size: 1.2rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-asp-seo-card p,
-		.dnth-asp-seo-card li {
-			font-size: 0.95rem;
-			line-height: 1.7;
-			color: #475569;
-		}
-		.dnth-asp-seo-card p {
-			margin: 0 0 12px;
-		}
-		.dnth-asp-seo-card ol,
-		.dnth-asp-seo-card ul {
-			margin: 0;
-			padding-left: 20px;
-		}
-		.dnth-asp-seo-card li + li {
-			margin-top: 8px;
-		}
+		@media (max-width: 640px) { .dnth-asp-seo-card { padding: 18px; border-radius: 16px; } }
+		.dnth-asp-seo-card h2 { margin: 0 0 12px; font-size: 1.2rem; font-weight: 800; color: #0f172a; }
+		.dnth-asp-seo-card p, .dnth-asp-seo-card li { font-size: 0.95rem; line-height: 1.7; color: #475569; }
+		.dnth-asp-seo-card p { margin: 0 0 12px; }
+		.dnth-asp-seo-card ol, .dnth-asp-seo-card ul { margin: 0; padding-left: 20px; }
+		.dnth-asp-seo-card li + li { margin-top: 8px; }
 
 		/* Single-Open 5-Item Accordion FAQ */
-		.dnth-afaq-list {
-			display: flex;
-			flex-direction: column;
-			gap: 12px;
-		}
+		.dnth-afaq-list { display: flex; flex-direction: column; gap: 12px; }
 		.dnth-afaq-item {
 			border: 1px solid #e2e8f0;
 			border-radius: 15px;
@@ -529,21 +548,9 @@ $schema_data = array(
 			cursor: pointer;
 			user-select: none;
 		}
-		@media (max-width: 600px) {
-			.dnth-afaq-item summary {
-				font-size: 13.8px;
-				padding: 14px;
-			}
-		}
-		.dnth-afaq-item summary::-webkit-details-marker {
-			display: none;
-		}
-		.dnth-afaq-q-left {
-			display: flex;
-			align-items: center;
-			gap: 11px;
-			min-width: 0;
-		}
+		@media (max-width: 600px) { .dnth-afaq-item summary { font-size: 13.8px; padding: 14px; } }
+		.dnth-afaq-item summary::-webkit-details-marker { display: none; }
+		.dnth-afaq-q-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
 		.dnth-afaq-q-icon {
 			width: 32px;
 			height: 32px;
@@ -555,10 +562,7 @@ $schema_data = array(
 			justify-content: center;
 			flex-shrink: 0;
 		}
-		.dnth-afaq-item[open] .dnth-afaq-q-icon {
-			background: #0284c7;
-			color: #ffffff;
-		}
+		.dnth-afaq-item[open] .dnth-afaq-q-icon { background: #0284c7; color: #ffffff; }
 		.dnth-afaq-chevron {
 			width: 30px;
 			height: 30px;
@@ -578,20 +582,9 @@ $schema_data = array(
 			border-color: #0f172a;
 			color: #ffffff;
 		}
-		.dnth-afaq-answer {
-			padding: 0 18px 16px 61px;
-		}
-		@media (max-width: 600px) {
-			.dnth-afaq-answer {
-				padding: 0 15px 15px 15px;
-			}
-		}
-		.dnth-afaq-answer p {
-			margin: 0;
-			font-size: 13.8px;
-			line-height: 1.68;
-			color: #475569;
-		}
+		.dnth-afaq-answer { padding: 0 18px 16px 61px; }
+		@media (max-width: 600px) { .dnth-afaq-answer { padding: 0 15px 15px 15px; } }
+		.dnth-afaq-answer p { margin: 0; font-size: 13.8px; line-height: 1.68; color: #475569; }
 		.dnth-afaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
@@ -604,11 +597,7 @@ $schema_data = array(
 			gap: 14px;
 			flex-wrap: wrap;
 		}
-		.dnth-afaq-cta-text {
-			font-size: 13.5px;
-			font-weight: 700;
-			color: #0f172a;
-		}
+		.dnth-afaq-cta-text { font-size: 13.5px; font-weight: 700; color: #0f172a; }
 		.dnth-afaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
@@ -624,11 +613,7 @@ $schema_data = array(
 			text-decoration: none;
 			transition: background 0.16s ease, transform 0.16s ease;
 		}
-		.dnth-afaq-cta-btn:hover {
-			background: #0369a1;
-			color: #ffffff;
-			transform: translateY(-1px);
-		}
+		.dnth-afaq-cta-btn:hover { background: #0369a1; color: #ffffff; transform: translateY(-1px); }
 	</style>
 
 	<!-- Theme-Matched Hero & Breadcrumb -->
@@ -645,7 +630,7 @@ $schema_data = array(
 				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
 			</nav>
 			<h1><?php echo esc_html( $display_title ); ?></h1>
-			<p><?php esc_html_e( 'Calculate aspect ratios, scale image dimensions proportionally, and copy responsive CSS aspect-ratio rules locally in your browser.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Calculate aspect ratios, read local image dimensions, scale responsive breakpoints, and copy CLS-safe HTML & CSS snippets locally in your browser.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
@@ -655,19 +640,35 @@ $schema_data = array(
 				<div class="dnth-asp-topbar">
 					<div class="dnth-asp-pills">
 						<span class="dnth-asp-pill"><?php esc_html_e( 'Ratio & Scaling Pro', 'devnahian' ); ?></span>
-						<span class="dnth-asp-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-asp-pill is-green"><?php esc_html_e( 'Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-asp-pill is-usage" title="<?php esc_attr_e( 'Live verified usage counter', 'devnahian' ); ?>">
+							<span class="dnth-asp-usage-dot" aria-hidden="true"></span>
+							<span>
+								<?php esc_html_e( 'Used', 'devnahian' ); ?>
+								<strong id="dnth-tool-usage-num"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?></strong>
+								<?php esc_html_e( 'times', 'devnahian' ); ?>
+							</span>
+						</span>
 					</div>
-					<span class="dnth-asp-note"><?php esc_html_e( 'Bidirectional scaling, visual frame & CSS output', 'devnahian' ); ?></span>
+					<span class="dnth-asp-note"><?php esc_html_e( 'Bidirectional scaling, responsive breakpoints, HTML & CSS output', 'devnahian' ); ?></span>
 				</div>
 
-				<!-- Presets -->
+				<!-- Presets + Local Image Reader -->
 				<div class="dnth-asp-presets" role="group" aria-label="<?php esc_attr_e( 'Common aspect ratio presets', 'devnahian' ); ?>">
-					<span class="dnth-asp-plabel"><?php esc_html_e( 'Presets:', 'devnahian' ); ?></span>
-					<button type="button" class="dnth-asp-preset-btn" data-w="1920" data-h="1080">16:9 (1920&times;1080)</button>
-					<button type="button" class="dnth-asp-preset-btn" data-w="1200" data-h="900">4:3 (1200&times;900)</button>
-					<button type="button" class="dnth-asp-preset-btn" data-w="1080" data-h="1080">1:1 (1080&times;1080)</button>
-					<button type="button" class="dnth-asp-preset-btn" data-w="1080" data-h="1350">4:5 (1080&times;1350)</button>
-					<button type="button" class="dnth-asp-preset-btn" data-w="1080" data-h="1920">9:16 (1080&times;1920)</button>
+					<div class="dnth-asp-preset-list">
+						<span class="dnth-asp-plabel"><?php esc_html_e( 'Presets:', 'devnahian' ); ?></span>
+						<button type="button" class="dnth-asp-preset-btn" data-w="1920" data-h="1080">16:9 (1920&times;1080)</button>
+						<button type="button" class="dnth-asp-preset-btn" data-w="1200" data-h="630">OG 1.91:1 (1200&times;630)</button>
+						<button type="button" class="dnth-asp-preset-btn" data-w="1200" data-h="900">4:3 (1200&times;900)</button>
+						<button type="button" class="dnth-asp-preset-btn" data-w="1080" data-h="1080">1:1 (1080&times;1080)</button>
+						<button type="button" class="dnth-asp-preset-btn" data-w="1080" data-h="1350">4:5 (1080&times;1350)</button>
+						<button type="button" class="dnth-asp-preset-btn" data-w="1080" data-h="1920">9:16 (1080&times;1920)</button>
+					</div>
+
+					<label class="dnth-asp-img-pick" for="dnth-a-file-input" title="<?php esc_attr_e( 'Read width & height from a local image without uploading', 'devnahian' ); ?>">
+						&#128247; <span id="dnth-a-file-label"><?php esc_html_e( 'Detect From Image', 'devnahian' ); ?></span>
+						<input type="file" id="dnth-a-file-input" accept="image/*" style="display:none;" />
+					</label>
 				</div>
 
 				<!-- Workspace -->
@@ -696,6 +697,11 @@ $schema_data = array(
 						</div>
 
 						<button type="button" class="dnth-asp-swap-btn" id="dnth-a-swap-btn">⇄ <?php esc_html_e( 'Swap Source Width & Height', 'devnahian' ); ?></button>
+
+						<div class="dnth-asp-bp-card">
+							<span class="dnth-asp-bp-title"><?php esc_html_e( 'Responsive Breakpoint & Retina Sizes:', 'devnahian' ); ?></span>
+							<div class="dnth-asp-bp-grid" id="dnth-a-bp-grid"></div>
+						</div>
 					</div>
 
 					<div class="dnth-asp-panel">
@@ -715,12 +721,16 @@ $schema_data = array(
 								<strong id="dnth-a-ratio">40 : 21</strong>
 							</div>
 							<div class="dnth-asp-rrow">
-								<span><?php esc_html_e( 'Decimal Ratio', 'devnahian' ); ?></span>
-								<strong id="dnth-a-dec">1.905</strong>
+								<span><?php esc_html_e( 'Decimal & Standard Match', 'devnahian' ); ?></span>
+								<strong id="dnth-a-dec">1.905 (~1.91:1 OG)</strong>
 							</div>
 							<div class="dnth-asp-rrow">
-								<span><?php esc_html_e( 'Scaled Dimensions', 'devnahian' ); ?></span>
-								<strong id="dnth-a-scaled">800 &times; 420 px</strong>
+								<span><?php esc_html_e( 'Scaled Dimensions & Megapixels', 'devnahian' ); ?></span>
+								<strong id="dnth-a-scaled">800 &times; 420 px (0.34 MP)</strong>
+							</div>
+							<div class="dnth-asp-rrow">
+								<span><?php esc_html_e( 'Legacy Padding-Top Ratio', 'devnahian' ); ?></span>
+								<strong id="dnth-a-padding">52.50%</strong>
 							</div>
 						</div>
 
@@ -728,6 +738,13 @@ $schema_data = array(
 							<code class="dnth-asp-css-code" id="dnth-a-css">aspect-ratio: 1200 / 630;</code>
 							<button type="button" class="dnth-asp-copy-btn" id="dnth-a-copy-btn">
 								<span id="dnth-a-copy-label"><?php esc_html_e( 'Copy CSS', 'devnahian' ); ?></span>
+							</button>
+						</div>
+
+						<div class="dnth-asp-copy-row">
+							<code class="dnth-asp-css-code" id="dnth-a-html">&lt;img src="image.webp" width="800" height="420" loading="lazy" alt=""&gt;</code>
+							<button type="button" class="dnth-asp-copy-btn" id="dnth-a-copy-html-btn">
+								<span id="dnth-a-copy-html-label"><?php esc_html_e( 'Copy HTML', 'devnahian' ); ?></span>
 							</button>
 						</div>
 					</div>
@@ -740,18 +757,18 @@ $schema_data = array(
 					<div class="dnth-asp-seo-card">
 						<h2><?php esc_html_e( 'How to Calculate Proportional Image Sizes', 'devnahian' ); ?></h2>
 						<ol>
-							<li><strong><?php esc_html_e( 'Enter Source Dimensions or Pick a Preset:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Input your original width and height, or click a common ratio preset.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Adjust Target Width or Height:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Edit either target field to compute the matching dimension proportionally.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Copy CSS Aspect Ratio:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Copy the CSS aspect-ratio declaration for responsive containers.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Enter Dimensions, Pick a Preset, or Select an Image:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Input width and height, click a common ratio preset, or choose a local image file to auto-read its dimensions.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Adjust Target Width or Height:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Edit either target field or review the automatic responsive breakpoint and 2x Retina grid.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Copy CSS & CLS-Safe HTML Snippets:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Copy the CSS aspect-ratio declaration or the HTML img tag with explicit width and height attributes.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
 
 					<div class="dnth-asp-seo-card">
-						<h2><?php esc_html_e( 'Responsive Media Tips', 'devnahian' ); ?></h2>
+						<h2><?php esc_html_e( 'Responsive Media & Core Web Vitals Tips', 'devnahian' ); ?></h2>
 						<ul>
-							<li><strong><?php esc_html_e( 'Avoid Oversized Assets:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Serve dimensions close to actual layout size rather than huge raw files.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Prevent Layout Shifts:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Consistent aspect ratios help keep layouts steady as media loads.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Test Mobile & Desktop Frames:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Check how cards and banners frame across viewport sizes.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Eliminate Layout Shifts (CLS):', 'devnahian' ); ?></strong> <?php esc_html_e( 'Always include explicit width and height attributes on img elements alongside CSS aspect-ratio rules.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Export 2x Retina Assets:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Use the 2x Retina size from the breakpoint grid when preparing crisp hero or logo graphics for HiDPI screens.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Test Mobile & Desktop Frames:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Verify portrait (4:5, 9:16) versus landscape (16:9, 1.91:1) framing before exporting.', 'devnahian' ); ?></li>
 						</ul>
 					</div>
 				</div>
@@ -773,7 +790,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-afaq-answer">
-								<p><?php esc_html_e( 'It scales width or height proportionally from your source dimensions whenever you update a target value.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'It scales width or height proportionally from your source dimensions whenever you update a target value, while also calculating 2x Retina and mobile/desktop breakpoints.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -781,16 +798,16 @@ $schema_data = array(
 							<summary>
 								<span class="dnth-afaq-q-left">
 									<span class="dnth-afaq-q-icon" aria-hidden="true">
-										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3H3v18h18V3z"/></svg>
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
 									</span>
-									<span><?php esc_html_e( 'Why match image aspect ratios to their container boxes?', 'devnahian' ); ?></span>
+									<span><?php esc_html_e( 'Can I detect dimensions from an image file on my computer?', 'devnahian' ); ?></span>
 								</span>
 								<span class="dnth-afaq-chevron" aria-hidden="true">
 									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
 								</span>
 							</summary>
 							<div class="dnth-afaq-answer">
-								<p><?php esc_html_e( 'Matching ratios avoids awkward cropping or distortion across viewports.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'Yes. Click Detect From Image to select any local JPG, PNG, WebP, or SVG file—its natural pixel width and height load instantly inside your browser without uploading to any server.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -800,14 +817,14 @@ $schema_data = array(
 									<span class="dnth-afaq-q-icon" aria-hidden="true">
 										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
 									</span>
-									<span><?php esc_html_e( 'How do I use the generated CSS aspect-ratio rule?', 'devnahian' ); ?></span>
+									<span><?php esc_html_e( 'How do I use the generated CSS aspect-ratio and HTML img snippets?', 'devnahian' ); ?></span>
 								</span>
 								<span class="dnth-afaq-chevron" aria-hidden="true">
 									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
 								</span>
 							</summary>
 							<div class="dnth-afaq-answer">
-								<p><?php esc_html_e( 'Copy the CSS rule and apply it to your container or image wrapper.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'Apply the CSS aspect-ratio rule to your responsive wrapper or card container, and use the HTML img snippet with explicit width and height attributes to prevent Cumulative Layout Shift (CLS).', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -817,14 +834,14 @@ $schema_data = array(
 									<span class="dnth-afaq-q-icon" aria-hidden="true">
 										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
 									</span>
-									<span><?php esc_html_e( 'Are my dimensions or layouts stored on a server?', 'devnahian' ); ?></span>
+									<span><?php esc_html_e( 'Are my dimensions or image files stored on a server?', 'devnahian' ); ?></span>
 								</span>
 								<span class="dnth-afaq-chevron" aria-hidden="true">
 									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
 								</span>
 							</summary>
 							<div class="dnth-afaq-answer">
-								<p><?php esc_html_e( 'No. Calculations run locally inside your browser with zero server upload.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'No. Calculations and local image dimension checks run strictly inside your browser with zero server upload.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -861,19 +878,67 @@ $schema_data = array(
 
 	<script>
 		(function() {
+			var toolPostId = <?php echo (int) $current_page_id; ?>;
+			var usageEndpoint = <?php echo wp_json_encode( $usage_endpoint ); ?>;
+			var usageNumEl = document.getElementById('dnth-tool-usage-num');
+			var usageTracked = false;
+
+			// Sync latest usage count on page load to bypass full-page cache.
+			if (toolPostId && usageEndpoint && usageNumEl) {
+				fetch(usageEndpoint + '?post_id=' + encodeURIComponent(toolPostId), {
+					method: 'GET',
+					credentials: 'omit'
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number') {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
+			function recordToolUsage() {
+				if (usageTracked || !toolPostId || !usageEndpoint) return;
+				usageTracked = true;
+				fetch(usageEndpoint, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ post_id: toolPostId }),
+					keepalive: true
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number' && usageNumEl) {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
 			var wEl = document.getElementById('dnth-a-w');
 			var hEl = document.getElementById('dnth-a-h');
 			var twEl = document.getElementById('dnth-a-tw');
 			var thEl = document.getElementById('dnth-a-th');
 			var swapBtn = document.getElementById('dnth-a-swap-btn');
+			var fileInput = document.getElementById('dnth-a-file-input');
+			var fileLabel = document.getElementById('dnth-a-file-label');
+			var bpGrid = document.getElementById('dnth-a-bp-grid');
+
 			var frameEl = document.getElementById('dnth-a-frame');
 			var orientEl = document.getElementById('dnth-a-orientation');
 			var ratioEl = document.getElementById('dnth-a-ratio');
 			var decEl = document.getElementById('dnth-a-dec');
 			var scaledEl = document.getElementById('dnth-a-scaled');
+			var paddingEl = document.getElementById('dnth-a-padding');
 			var cssEl = document.getElementById('dnth-a-css');
+			var htmlEl = document.getElementById('dnth-a-html');
+
 			var copyBtn = document.getElementById('dnth-a-copy-btn');
 			var copyLabel = document.getElementById('dnth-a-copy-label');
+			var copyHtmlBtn = document.getElementById('dnth-a-copy-html-btn');
+			var copyHtmlLabel = document.getElementById('dnth-a-copy-html-label');
+
 			var presetBtns = document.querySelectorAll('.dnth-asp-preset-btn');
 			var faqDetails = document.querySelectorAll('#dnth-asp-faq details.dnth-afaq-item');
 
@@ -898,15 +963,37 @@ $schema_data = array(
 				return x || 1;
 			}
 
+			function getNearestStandardRatio(dec) {
+				var standards = [
+					{ label: '21:9 Ultrawide', val: 21 / 9 },
+					{ label: '1.91:1 OG / Social', val: 1.90476 },
+					{ label: '16:9 HD / Video', val: 16 / 9 },
+					{ label: '16:10 Display', val: 16 / 10 },
+					{ label: '3:2 Photo', val: 3 / 2 },
+					{ label: '4:3 Classic', val: 4 / 3 },
+					{ label: '1:1 Square', val: 1 },
+					{ label: '4:5 Social Portrait', val: 4 / 5 },
+					{ label: '2:3 Vertical Photo', val: 2 / 3 },
+					{ label: '9:16 Story / Reel', val: 9 / 16 }
+				];
+				var best = standards[0];
+				var minDiff = Math.abs(dec - best.val);
+				for (var i = 1; i < standards.length; i++) {
+					var d = Math.abs(dec - standards[i].val);
+					if (d < minDiff) {
+						minDiff = d;
+						best = standards[i];
+					}
+				}
+				return minDiff < 0.03 ? best.label : ('~' + best.label);
+			}
+
 			function highlightPreset(w, h) {
 				presetBtns.forEach(function(btn) {
 					var pw = parseInt(btn.getAttribute('data-w') || '0', 10);
 					var ph = parseInt(btn.getAttribute('data-h') || '0', 10);
-					if (pw === w && ph === h) {
-						btn.classList.add('is-active');
-					} else {
-						btn.classList.remove('is-active');
-					}
+					if (pw === w && ph === h) btn.classList.add('is-active');
+					else btn.classList.remove('is-active');
 				});
 			}
 
@@ -937,7 +1024,29 @@ $schema_data = array(
 				}
 			}
 
-			function syncFromWidth() {
+			function renderBreakpoints(w, h, tw, th) {
+				if (!bpGrid) return;
+				var items = [
+					{ name: '2x Retina (Target)', width: tw * 2 },
+					{ name: 'Mobile (360w)', width: 360 },
+					{ name: 'Small Tablet (640w)', width: 640 },
+					{ name: 'Tablet (768w)', width: 768 },
+					{ name: 'Laptop (1024w)', width: 1024 },
+					{ name: 'Desktop (1280w)', width: 1280 }
+				];
+
+				bpGrid.innerHTML = '';
+				items.forEach(function(bp) {
+					var scaledH = Math.max(1, Math.round((bp.width * h) / w));
+					var chip = document.createElement('div');
+					chip.className = 'dnth-asp-bp-chip';
+					chip.innerHTML = '<small>' + bp.name + '</small><strong>' + bp.width + ' &times; ' + scaledH + '</strong>';
+					bpGrid.appendChild(chip);
+				});
+			}
+
+			function syncFromWidth(isUserInteraction) {
+				if (isUserInteraction) recordToolUsage();
 				var w = Math.max(1, parseInt(wEl ? wEl.value : 1200, 10) || 1200);
 				var h = Math.max(1, parseInt(hEl ? hEl.value : 630, 10) || 630);
 				var tw = Math.max(1, parseInt(twEl ? twEl.value : 800, 10) || 800);
@@ -947,7 +1056,8 @@ $schema_data = array(
 				renderStats(w, h, tw, th);
 			}
 
-			function syncFromHeight() {
+			function syncFromHeight(isUserInteraction) {
+				if (isUserInteraction) recordToolUsage();
 				var w = Math.max(1, parseInt(wEl ? wEl.value : 1200, 10) || 1200);
 				var h = Math.max(1, parseInt(hEl ? hEl.value : 630, 10) || 630);
 				var th = Math.max(1, parseInt(thEl ? thEl.value : 420, 10) || 420);
@@ -962,22 +1072,28 @@ $schema_data = array(
 				var rw = Math.round(w / g);
 				var rh = Math.round(h / g);
 				var ratioStr = rw + ' : ' + rh;
+				var dec = w / h;
+				var mp = ((tw * th) / 1000000).toFixed(2);
+				var padPct = ((h / w) * 100).toFixed(2) + '%';
 
 				highlightPreset(w, h);
 				updatePreviewFrame(w, h, ratioStr);
+				renderBreakpoints(w, h, tw, th);
 
 				if (ratioEl) ratioEl.textContent = ratioStr;
-				if (decEl) decEl.textContent = (w / h).toFixed(3);
-				if (scaledEl) scaledEl.textContent = tw + ' \u00D7 ' + th + ' px';
+				if (decEl) decEl.textContent = dec.toFixed(3) + ' (' + getNearestStandardRatio(dec) + ')';
+				if (scaledEl) scaledEl.textContent = tw + ' \u00D7 ' + th + ' px (' + mp + ' MP)';
+				if (paddingEl) paddingEl.textContent = padPct;
 				if (cssEl) cssEl.textContent = 'aspect-ratio: ' + w + ' / ' + h + ';';
+				if (htmlEl) htmlEl.textContent = '<img src="image.webp" width="' + tw + '" height="' + th + '" loading="lazy" alt="">';
 			}
 
 			[wEl, hEl, twEl].forEach(function(el) {
-				if (el) el.addEventListener('input', syncFromWidth);
+				if (el) el.addEventListener('input', function() { syncFromWidth(true); });
 			});
 
 			if (thEl) {
-				thEl.addEventListener('input', syncFromHeight);
+				thEl.addEventListener('input', function() { syncFromHeight(true); });
 			}
 
 			if (swapBtn) {
@@ -986,7 +1102,7 @@ $schema_data = array(
 					var temp = wEl.value;
 					wEl.value = hEl.value;
 					hEl.value = temp;
-					syncFromWidth();
+					syncFromWidth(true);
 				});
 			}
 
@@ -994,20 +1110,44 @@ $schema_data = array(
 				btn.addEventListener('click', function() {
 					if (wEl) wEl.value = btn.getAttribute('data-w') || '1920';
 					if (hEl) hEl.value = btn.getAttribute('data-h') || '1080';
-					syncFromWidth();
+					syncFromWidth(true);
 				});
 			});
 
-			if (copyBtn && cssEl) {
-				copyBtn.addEventListener('click', function() {
-					var txt = cssEl.textContent || '';
+			if (fileInput) {
+				fileInput.addEventListener('change', function() {
+					var file = fileInput.files && fileInput.files[0];
+					if (!file) return;
+					var objUrl = URL.createObjectURL(file);
+					var img = new Image();
+					img.onload = function() {
+						var natW = img.naturalWidth || 1200;
+						var natH = img.naturalHeight || 630;
+						if (wEl) wEl.value = String(natW);
+						if (hEl) hEl.value = String(natH);
+						if (fileLabel) fileLabel.textContent = natW + '×' + natH + ' Loaded';
+						syncFromWidth(true);
+						URL.revokeObjectURL(objUrl);
+					};
+					img.onerror = function() {
+						URL.revokeObjectURL(objUrl);
+					};
+					img.src = objUrl;
+				});
+			}
+
+			function bindCopyButton(btn, labelEl, sourceEl, defaultText) {
+				if (!btn || !sourceEl) return;
+				btn.addEventListener('click', function() {
+					var txt = sourceEl.textContent || '';
 					if (!txt) return;
+					recordToolUsage();
 					var done = function() {
-						copyBtn.classList.add('is-copied');
-						if (copyLabel) copyLabel.textContent = 'Copied!';
+						btn.classList.add('is-copied');
+						if (labelEl) labelEl.textContent = 'Copied!';
 						setTimeout(function() {
-							copyBtn.classList.remove('is-copied');
-							if (copyLabel) copyLabel.textContent = 'Copy CSS';
+							btn.classList.remove('is-copied');
+							if (labelEl) labelEl.textContent = defaultText;
 						}, 1500);
 					};
 					if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1018,7 +1158,10 @@ $schema_data = array(
 				});
 			}
 
-			syncFromWidth();
+			bindCopyButton(copyBtn, copyLabel, cssEl, 'Copy CSS');
+			bindCopyButton(copyHtmlBtn, copyHtmlLabel, htmlEl, 'Copy HTML');
+
+			syncFromWidth(false);
 		})();
 	</script>
 </main><!-- #main -->

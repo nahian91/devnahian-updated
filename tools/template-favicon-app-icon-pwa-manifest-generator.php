@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - Favicon, App Icon & PWA Manifest Generator
- * Description: Client-side favicon (16x16, 32x32, 180x180, 192x192, 512x512 PNG), HTML head link tags, and site.webmanifest generator with single-file ZIP download, contain/cover fit, copy actions, mobile-first UI, accordion FAQ, and SEO schema.
+ * Description: Client-side favicon (16x16, 32x32, 180x180, 192x192, 512x512 PNG), HTML head link tags, and site.webmanifest generator with maskable icon support, custom asset path, source resolution check, single-file ZIP download, contain/cover fit, copy actions, live usage counter, and full SEO schema.
  *
  * @package devnahian
  */
@@ -30,6 +30,11 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url  = home_url( '/contact/' );
+$usage_count       = function_exists( 'devnahian_get_tool_usage_count' )
+	? devnahian_get_tool_usage_count( $current_page_id )
+	: absint( get_post_meta( $current_page_id, '_dnth_tool_usage_count', true ) );
+$usage_endpoint    = esc_url_raw( rest_url( 'dnth/v1/tool-use' ) );
+
 $site_name_default = trim( (string) get_bloginfo( 'name' ) );
 if ( '' === $site_name_default ) {
 	$site_name_default = wp_parse_url( home_url( '/' ), PHP_URL_HOST ) ?: 'Website';
@@ -39,12 +44,19 @@ $schema_data = array(
 	'@context' => 'https://schema.org',
 	'@graph'   => array(
 		array(
-			'@type'               => 'SoftwareApplication',
+			'@type'               => 'WebApplication',
 			'name'                => $display_title,
 			'url'                 => $page_permalink,
+			'description'         => 'Free online Favicon, App Icon & PWA Manifest Generator. Generate 16x16, 32x32, 180x180 Apple touch icon, 192x192, and 512x512 PNG icons plus site.webmanifest and HTML head tags with single-file ZIP download locally in your browser.',
 			'applicationCategory' => 'DesignApplication',
+			'browserRequirements' => 'Requires JavaScript and HTML5 Canvas. Works in all modern browsers.',
 			'operatingSystem'     => 'Any (Web Browser)',
 			'isAccessibleForFree' => true,
+			'author'              => array(
+				'@type' => 'Person',
+				'name'  => 'Abdullah Nahian',
+				'url'   => home_url( '/' ),
+			),
 			'offers'              => array(
 				'@type'         => 'Offer',
 				'price'         => '0',
@@ -52,9 +64,32 @@ $schema_data = array(
 			),
 			'featureList'         => array(
 				'Generates 16x16, 32x32, 180x180 Apple touch icon, 192x192, and 512x512 PWA icon PNGs',
-				'Builds site.webmanifest JSON with theme and background colors',
-				'Outputs HTML head link tags, manifest JSON, and single-file ZIP download',
+				'Builds site.webmanifest JSON with maskable icon purpose, theme color, and custom asset path',
+				'Outputs HTML head link tags, manifest JSON, source image check, and single-file ZIP download',
 				'Zero server upload browser-only icon pack utility',
+			),
+		),
+		array(
+			'@type'           => 'BreadcrumbList',
+			'itemListElement' => array(
+				array(
+					'@type'    => 'ListItem',
+					'position' => 1,
+					'name'     => 'Home',
+					'item'     => home_url( '/' ),
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 2,
+					'name'     => 'Free Tools',
+					'item'     => $tools_hub_url,
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 3,
+					'name'     => $display_title,
+					'item'     => $page_permalink,
+				),
 			),
 		),
 		array(
@@ -65,7 +100,7 @@ $schema_data = array(
 					'name'           => 'What image resolution should I upload to generate crisp favicons?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Start with a square image of at least 512x512 pixels with a clear mark or letter so smaller icons like 16x16 and 32x32 remain legible.',
+						'text'  => 'Start with a square image of at least 512x512 pixels with a clear mark or letter so smaller icons like 16x16 and 32x32 and larger 512x512 PWA icons remain sharp.',
 					),
 				),
 				array(
@@ -73,15 +108,15 @@ $schema_data = array(
 					'name'           => 'Where should I place the generated icon files and site.webmanifest?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Place the icon PNG files and site.webmanifest in an accessible directory or your site root, and paste the generated link tags into your site head.',
+						'text'  => 'Place the icon PNG files and site.webmanifest in your site root (/) or custom asset folder (/assets/icons/), and paste the generated link tags into your site head.',
 					),
 				),
 				array(
 					'@type'          => 'Question',
-					'name'           => 'Why include an Apple Touch Icon (180x180)?',
+					'name'           => 'Why include an Apple Touch Icon (180x180) and maskable PWA icons?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'iOS and iPadOS devices use the 180x180 apple-touch-icon when users save a webpage to their home screen.',
+						'text'  => 'iOS and iPadOS devices use the 180x180 apple-touch-icon when saving a webpage to a home screen, while maskable 192x192 and 512x512 icons adapt cleanly to Android adaptive icon shapes.',
 					),
 				),
 				array(
@@ -89,7 +124,7 @@ $schema_data = array(
 					'name'           => 'Are my uploaded logos or brand colors stored on this server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. Icon resizing and manifest generation run locally inside your browser with zero server upload.',
+						'text'  => 'No. Icon resizing, ZIP bundling, and manifest generation run locally inside your browser with zero server upload.',
 					),
 				),
 				array(
@@ -117,11 +152,7 @@ $schema_data = array(
 			color: #0f172a;
 			overflow-x: clip;
 		}
-		@media (max-width: 640px) {
-			.dnth-fav-wrap {
-				padding: 20px 0 68px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-fav-wrap { padding: 20px 0 68px; } }
 		.dnth-fav-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -129,12 +160,7 @@ $schema_data = array(
 			padding: 32px;
 			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
-		@media (max-width: 640px) {
-			.dnth-fav-card {
-				padding: 16px;
-				border-radius: 20px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-fav-card { padding: 16px; border-radius: 20px; } }
 		.dnth-fav-topbar {
 			display: flex;
 			align-items: center;
@@ -164,16 +190,21 @@ $schema_data = array(
 			color: #0369a1;
 			line-height: 1.2;
 		}
-		.dnth-fav-pill.is-green {
-			background: #ecfdf5;
-			border-color: #a7f3d0;
-			color: #047857;
+		.dnth-fav-pill.is-green { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+		.dnth-fav-pill.is-usage {
+			background: #0f172a;
+			border-color: #1e293b;
+			color: #38bdf8;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
-		.dnth-fav-note {
-			font-size: 12.5px;
-			font-weight: 600;
-			color: #64748b;
+		.dnth-fav-usage-dot {
+			width: 7px;
+			height: 7px;
+			border-radius: 999px;
+			background: #38bdf8;
+			display: inline-block;
 		}
+		.dnth-fav-note { font-size: 12.5px; font-weight: 600; color: #64748b; }
 
 		/* Grid */
 		.dnth-fav-grid {
@@ -182,12 +213,7 @@ $schema_data = array(
 			gap: 24px;
 			align-items: stretch;
 		}
-		@media (max-width: 960px) {
-			.dnth-fav-grid {
-				grid-template-columns: 1fr;
-				gap: 18px;
-			}
-		}
+		@media (max-width: 960px) { .dnth-fav-grid { grid-template-columns: 1fr; gap: 18px; } }
 		.dnth-fav-panel {
 			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
@@ -195,22 +221,11 @@ $schema_data = array(
 			padding: 22px;
 			display: flex;
 			flex-direction: column;
-			gap: 14px;
+			gap: 13px;
 			min-width: 0;
 		}
-		@media (max-width: 640px) {
-			.dnth-fav-panel {
-				padding: 15px;
-				border-radius: 16px;
-				gap: 12px;
-			}
-		}
-		.dnth-fav-panel h2 {
-			margin: 0;
-			font-size: 1.08rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
+		@media (max-width: 640px) { .dnth-fav-panel { padding: 15px; border-radius: 16px; gap: 12px; } }
+		.dnth-fav-panel h2 { margin: 0; font-size: 1.08rem; font-weight: 800; color: #0f172a; }
 		.dnth-fav-field {
 			display: flex;
 			flex-direction: column;
@@ -218,15 +233,11 @@ $schema_data = array(
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
 			border-radius: 14px;
-			padding: 12px 14px;
+			padding: 11px 13px;
 			min-width: 0;
 			box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 		}
-		.dnth-fav-field label {
-			font-size: 12.5px;
-			font-weight: 800;
-			color: #0f172a;
-		}
+		.dnth-fav-field label { font-size: 12.5px; font-weight: 800; color: #0f172a; }
 		.dnth-fav-input,
 		.dnth-fav-select {
 			width: 100%;
@@ -242,28 +253,16 @@ $schema_data = array(
 			font-size: 13px;
 			font-weight: 600;
 		}
-		.dnth-fav-file {
-			padding: 7px 10px;
-			line-height: 1.4;
-		}
-		.dnth-fav-input:focus,
-		.dnth-fav-select:focus,
-		.dnth-fav-code:focus {
+		.dnth-fav-file { padding: 7px 10px; line-height: 1.4; }
+		.dnth-fav-input:focus, .dnth-fav-select:focus, .dnth-fav-code:focus {
 			outline: none;
 			border-color: #0284c7;
 			background: #ffffff;
 			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 		}
-		.dnth-fav-row-2 {
-			display: grid;
-			grid-template-columns: 1fr 1fr;
-			gap: 12px;
-		}
-		@media (max-width: 560px) {
-			.dnth-fav-row-2 {
-				grid-template-columns: 1fr;
-			}
-		}
+		.dnth-fav-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+		@media (max-width: 560px) { .dnth-fav-row-2 { grid-template-columns: 1fr; } }
+
 		.dnth-fav-color {
 			width: 100%;
 			max-width: 100%;
@@ -276,6 +275,28 @@ $schema_data = array(
 			background: #ffffff;
 			cursor: pointer;
 		}
+
+		.dnth-fav-audit-strip {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			flex-wrap: wrap;
+			background: #f0f9ff;
+			border: 1px solid #bae6fd;
+			border-radius: 12px;
+			padding: 8px 12px;
+			font-size: 11.5px;
+			font-weight: 700;
+			color: #0369a1;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		}
+		.dnth-fav-audit-strip.is-warn {
+			background: #fef3c7;
+			border-color: #fcd34d;
+			color: #92400e;
+		}
+
 		.dnth-fav-previews {
 			display: flex;
 			align-items: center;
@@ -285,7 +306,7 @@ $schema_data = array(
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
 			border-radius: 15px;
-			padding: 16px;
+			padding: 15px;
 		}
 		.dnth-fav-prev-box {
 			display: flex;
@@ -303,11 +324,8 @@ $schema_data = array(
 			background: repeating-conic-gradient(#e2e8f0 0% 25%, #ffffff 0% 50%) 50% / 10px 10px;
 			object-fit: contain;
 		}
-		.dnth-fav-actions {
-			display: flex;
-			gap: 10px;
-			flex-wrap: wrap;
-		}
+
+		.dnth-fav-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 		.dnth-fav-btn-dark {
 			padding: 10px 16px;
 			min-height: 42px;
@@ -321,26 +339,13 @@ $schema_data = array(
 			box-shadow: 0 6px 14px rgba(2, 132, 199, 0.22);
 			transition: all 0.15s ease;
 		}
-		@media (max-width: 480px) {
-			.dnth-fav-btn-dark,
-			.dnth-fav-btn-light {
-				flex: 1 1 auto;
-				text-align: center;
-			}
-		}
-		.dnth-fav-btn-dark:hover {
-			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
-			transform: translateY(-1px);
-		}
+		@media (max-width: 480px) { .dnth-fav-btn-dark, .dnth-fav-btn-light { flex: 1 1 auto; text-align: center; } }
+		.dnth-fav-btn-dark:hover { background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%); transform: translateY(-1px); }
 		.dnth-fav-btn-dark.is-copied,
-		.dnth-fav-btn-light.is-copied {
-			background: #15803d;
-			border-color: #15803d;
-			color: #ffffff;
-		}
+		.dnth-fav-btn-light.is-copied { background: #15803d; border-color: #15803d; color: #ffffff; }
 		.dnth-fav-btn-light {
-			padding: 9px 14px;
-			min-height: 40px;
+			padding: 8px 13px;
+			min-height: 38px;
 			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
@@ -350,11 +355,8 @@ $schema_data = array(
 			cursor: pointer;
 			transition: all 0.15s ease;
 		}
-		.dnth-fav-btn-light:hover {
-			border-color: #0284c7;
-			color: #0369a1;
-			background: #f0f9ff;
-		}
+		.dnth-fav-btn-light:hover { border-color: #0284c7; color: #0369a1; background: #f0f9ff; }
+
 		.dnth-fav-code-head {
 			display: flex;
 			align-items: center;
@@ -362,11 +364,7 @@ $schema_data = array(
 			gap: 10px;
 			flex-wrap: wrap;
 		}
-		.dnth-fav-code-label {
-			font-size: 12px;
-			font-weight: 800;
-			color: #475569;
-		}
+		.dnth-fav-code-label { font-size: 12px; font-weight: 800; color: #475569; }
 		.dnth-fav-code {
 			width: 100%;
 			max-width: 100%;
@@ -382,30 +380,12 @@ $schema_data = array(
 			line-height: 1.62;
 			resize: vertical;
 		}
-		@media (max-width: 640px) {
-			.dnth-fav-code {
-				padding: 12px;
-				font-size: 11.8px;
-			}
-		}
-		.dnth-fav-code:focus {
-			outline: none;
-			border-color: #38bdf8;
-			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
-		}
+		@media (max-width: 640px) { .dnth-fav-code { padding: 12px; font-size: 11.8px; } }
+		.dnth-fav-code:focus { outline: none; border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2); }
 
 		/* SEO & FAQ */
-		.dnth-fav-seo {
-			margin-top: 32px;
-			display: flex;
-			flex-direction: column;
-			gap: 22px;
-		}
-		.dnth-fav-seo-grid {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-			gap: 20px;
-		}
+		.dnth-fav-seo { margin-top: 32px; display: flex; flex-direction: column; gap: 22px; }
+		.dnth-fav-seo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
 		.dnth-fav-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -413,42 +393,15 @@ $schema_data = array(
 			padding: 24px 26px;
 			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
 		}
-		@media (max-width: 640px) {
-			.dnth-fav-seo-card {
-				padding: 18px;
-				border-radius: 16px;
-			}
-		}
-		.dnth-fav-seo-card h2 {
-			margin: 0 0 12px;
-			font-size: 1.2rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-fav-seo-card p,
-		.dnth-fav-seo-card li {
-			font-size: 0.95rem;
-			line-height: 1.7;
-			color: #475569;
-		}
-		.dnth-fav-seo-card p {
-			margin: 0 0 12px;
-		}
-		.dnth-fav-seo-card ol,
-		.dnth-fav-seo-card ul {
-			margin: 0;
-			padding-left: 20px;
-		}
-		.dnth-fav-seo-card li + li {
-			margin-top: 8px;
-		}
+		@media (max-width: 640px) { .dnth-fav-seo-card { padding: 18px; border-radius: 16px; } }
+		.dnth-fav-seo-card h2 { margin: 0 0 12px; font-size: 1.2rem; font-weight: 800; color: #0f172a; }
+		.dnth-fav-seo-card p, .dnth-fav-seo-card li { font-size: 0.95rem; line-height: 1.7; color: #475569; }
+		.dnth-fav-seo-card p { margin: 0 0 12px; }
+		.dnth-fav-seo-card ol, .dnth-fav-seo-card ul { margin: 0; padding-left: 20px; }
+		.dnth-fav-seo-card li + li { margin-top: 8px; }
 
 		/* Single-Open 5-Item Accordion FAQ */
-		.dnth-ffaq-list {
-			display: flex;
-			flex-direction: column;
-			gap: 12px;
-		}
+		.dnth-ffaq-list { display: flex; flex-direction: column; gap: 12px; }
 		.dnth-ffaq-item {
 			border: 1px solid #e2e8f0;
 			border-radius: 15px;
@@ -475,21 +428,9 @@ $schema_data = array(
 			cursor: pointer;
 			user-select: none;
 		}
-		@media (max-width: 600px) {
-			.dnth-ffaq-item summary {
-				font-size: 13.8px;
-				padding: 14px;
-			}
-		}
-		.dnth-ffaq-item summary::-webkit-details-marker {
-			display: none;
-		}
-		.dnth-ffaq-q-left {
-			display: flex;
-			align-items: center;
-			gap: 11px;
-			min-width: 0;
-		}
+		@media (max-width: 600px) { .dnth-ffaq-item summary { font-size: 13.8px; padding: 14px; } }
+		.dnth-ffaq-item summary::-webkit-details-marker { display: none; }
+		.dnth-ffaq-q-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
 		.dnth-ffaq-q-icon {
 			width: 32px;
 			height: 32px;
@@ -501,10 +442,7 @@ $schema_data = array(
 			justify-content: center;
 			flex-shrink: 0;
 		}
-		.dnth-ffaq-item[open] .dnth-ffaq-q-icon {
-			background: #0284c7;
-			color: #ffffff;
-		}
+		.dnth-ffaq-item[open] .dnth-ffaq-q-icon { background: #0284c7; color: #ffffff; }
 		.dnth-ffaq-chevron {
 			width: 30px;
 			height: 30px;
@@ -524,20 +462,9 @@ $schema_data = array(
 			border-color: #0f172a;
 			color: #ffffff;
 		}
-		.dnth-ffaq-answer {
-			padding: 0 18px 16px 61px;
-		}
-		@media (max-width: 600px) {
-			.dnth-ffaq-answer {
-				padding: 0 15px 15px 15px;
-			}
-		}
-		.dnth-ffaq-answer p {
-			margin: 0;
-			font-size: 13.8px;
-			line-height: 1.68;
-			color: #475569;
-		}
+		.dnth-ffaq-answer { padding: 0 18px 16px 61px; }
+		@media (max-width: 600px) { .dnth-ffaq-answer { padding: 0 15px 15px 15px; } }
+		.dnth-ffaq-answer p { margin: 0; font-size: 13.8px; line-height: 1.68; color: #475569; }
 		.dnth-ffaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
@@ -550,11 +477,7 @@ $schema_data = array(
 			gap: 14px;
 			flex-wrap: wrap;
 		}
-		.dnth-ffaq-cta-text {
-			font-size: 13.5px;
-			font-weight: 700;
-			color: #0f172a;
-		}
+		.dnth-ffaq-cta-text { font-size: 13.5px; font-weight: 700; color: #0f172a; }
 		.dnth-ffaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
@@ -570,11 +493,7 @@ $schema_data = array(
 			text-decoration: none;
 			transition: background 0.16s ease, transform 0.16s ease;
 		}
-		.dnth-ffaq-cta-btn:hover {
-			background: #0369a1;
-			color: #ffffff;
-			transform: translateY(-1px);
-		}
+		.dnth-ffaq-cta-btn:hover { background: #0369a1; color: #ffffff; transform: translateY(-1px); }
 	</style>
 
 	<!-- Theme-Matched Hero & Breadcrumb -->
@@ -601,9 +520,17 @@ $schema_data = array(
 				<div class="dnth-fav-topbar">
 					<div class="dnth-fav-pills">
 						<span class="dnth-fav-pill"><?php esc_html_e( 'Favicon & PWA Pack Pro', 'devnahian' ); ?></span>
-						<span class="dnth-fav-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-fav-pill is-green"><?php esc_html_e( 'Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-fav-pill is-usage" title="<?php esc_attr_e( 'Live verified usage counter', 'devnahian' ); ?>">
+							<span class="dnth-fav-usage-dot" aria-hidden="true"></span>
+							<span>
+								<?php esc_html_e( 'Used', 'devnahian' ); ?>
+								<strong id="dnth-tool-usage-num"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?></strong>
+								<?php esc_html_e( 'times', 'devnahian' ); ?>
+							</span>
+						</span>
 					</div>
-					<span class="dnth-fav-note"><?php esc_html_e( 'Exports PNG sizes + site.webmanifest ZIP', 'devnahian' ); ?></span>
+					<span class="dnth-fav-note"><?php esc_html_e( 'Exports 5 PNG sizes + site.webmanifest ZIP', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Workspace -->
@@ -614,6 +541,11 @@ $schema_data = array(
 						<div class="dnth-fav-field">
 							<label for="dnth-f-file"><?php esc_html_e( 'Upload Logo / Square Artwork (PNG, JPG, WebP, SVG)', 'devnahian' ); ?></label>
 							<input type="file" id="dnth-f-file" class="dnth-fav-input dnth-fav-file" accept="image/png,image/jpeg,image/jpg,image/webp,image/svg+xml" />
+						</div>
+
+						<div class="dnth-fav-audit-strip" id="dnth-f-audit">
+							<span>Source: Generated Brand Mark (512&times;512)</span>
+							<span>5 PNGs + Manifest</span>
 						</div>
 
 						<div class="dnth-fav-row-2">
@@ -639,6 +571,14 @@ $schema_data = array(
 								<label for="dnth-f-bg"><?php esc_html_e( 'Manifest Background', 'devnahian' ); ?></label>
 								<input type="color" id="dnth-f-bg" class="dnth-fav-color" value="#ffffff" />
 							</div>
+						</div>
+
+						<div class="dnth-fav-field">
+							<label for="dnth-f-path"><?php esc_html_e( 'Icon & Manifest Base Path', 'devnahian' ); ?></label>
+							<select id="dnth-f-path" class="dnth-fav-select">
+								<option value="/" selected>/ (Site Root — Recommended)</option>
+								<option value="/assets/icons/">/assets/icons/ (Subfolder)</option>
+							</select>
 						</div>
 
 						<div class="dnth-fav-previews" id="dnth-f-previews">
@@ -670,7 +610,7 @@ $schema_data = array(
 								<span id="dnth-f-copy-html-lbl"><?php esc_html_e( 'Copy HTML Tags', 'devnahian' ); ?></span>
 							</button>
 						</div>
-						<textarea id="dnth-f-html-tags" class="dnth-fav-code" style="min-height:135px;" aria-label="<?php esc_attr_e( 'Generated HTML favicon tags', 'devnahian' ); ?>"></textarea>
+						<textarea id="dnth-f-html-tags" class="dnth-fav-code" style="min-height:140px;" aria-label="<?php esc_attr_e( 'Generated HTML favicon tags', 'devnahian' ); ?>"></textarea>
 
 						<div class="dnth-fav-code-head">
 							<span class="dnth-fav-code-label"><?php esc_html_e( 'site.webmanifest JSON', 'devnahian' ); ?></span>
@@ -678,7 +618,7 @@ $schema_data = array(
 								<span id="dnth-f-copy-manifest-lbl"><?php esc_html_e( 'Copy Manifest', 'devnahian' ); ?></span>
 							</button>
 						</div>
-						<textarea id="dnth-f-manifest" class="dnth-fav-code" style="min-height:175px;" aria-label="<?php esc_attr_e( 'Generated site.webmanifest JSON', 'devnahian' ); ?>"></textarea>
+						<textarea id="dnth-f-manifest" class="dnth-fav-code" style="min-height:195px;" aria-label="<?php esc_attr_e( 'Generated site.webmanifest JSON', 'devnahian' ); ?>"></textarea>
 					</div>
 				</div>
 			</div>
@@ -690,7 +630,7 @@ $schema_data = array(
 						<h2><?php esc_html_e( 'How to Generate Favicons & PWA Icons', 'devnahian' ); ?></h2>
 						<ol>
 							<li><strong><?php esc_html_e( 'Upload a Square Source Image:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Select a clean square logo or icon image (or use the default mark to test).', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Set Site Name, Fit & Colors:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Customize your app name, contain/cover fit, theme color, and manifest background color.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Set Site Name, Fit, Path & Colors:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Customize your app name, contain/cover fit, asset path, theme color, and manifest background color.', 'devnahian' ); ?></li>
 							<li><strong><?php esc_html_e( 'Download ZIP & Add Head Tags:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Download the generated PNG icons and manifest inside a ZIP file and paste the link tags into your head.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
@@ -699,8 +639,8 @@ $schema_data = array(
 						<h2><?php esc_html_e( 'Tips for Crisp Browser & Mobile Icons', 'devnahian' ); ?></h2>
 						<ul>
 							<li><strong><?php esc_html_e( 'Keep Tiny Icons Simple:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Fine text or thin lines can turn muddy at 16x16 pixels, so bold simple marks work best.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Check Light & Dark Tabs:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Test how your icon looks against both light and dark browser tab bars.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Match Paths to Your Setup:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Update file paths in the HTML snippet if you place icons inside a theme asset folder.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Start With 512&times;512 Square Artwork:', 'devnahian' ); ?></strong> <?php esc_html_e( 'A 512&times;512 square source prevents upscaling blur on high-DPI PWA icons.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Match Paths to Your Setup:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Choose root (/) or subfolder (/assets/icons/) so HTML links and site.webmanifest stay aligned.', 'devnahian' ); ?></li>
 						</ul>
 					</div>
 				</div>
@@ -722,7 +662,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-ffaq-answer">
-								<p><?php esc_html_e( 'Start with a square image of at least 512x512 pixels so smaller sizes like 16x16 and 32x32 stay clear.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'Start with a square image of at least 512x512 pixels so smaller sizes like 16x16 and 32x32 and larger 512x512 PWA icons stay clear.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -739,7 +679,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-ffaq-answer">
-								<p><?php esc_html_e( 'Place the icon PNGs and site.webmanifest in your site root or asset folder and add the link tags in your head.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'Place the icon PNGs and site.webmanifest in your site root (/) or chosen asset folder and add the link tags in your head.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -749,14 +689,14 @@ $schema_data = array(
 									<span class="dnth-ffaq-q-icon" aria-hidden="true">
 										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
 									</span>
-									<span><?php esc_html_e( 'Why include an Apple Touch Icon (180x180)?', 'devnahian' ); ?></span>
+									<span><?php esc_html_e( 'Why include an Apple Touch Icon (180x180) and maskable PWA icons?', 'devnahian' ); ?></span>
 								</span>
 								<span class="dnth-ffaq-chevron" aria-hidden="true">
 									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
 								</span>
 							</summary>
 							<div class="dnth-ffaq-answer">
-								<p><?php esc_html_e( 'iOS and iPadOS devices use the 180x180 apple-touch-icon when saving a page to a home screen.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'iOS and iPadOS devices use the 180x180 apple-touch-icon when saving a page to a home screen, while maskable 192x192 and 512x512 icons adapt cleanly to Android adaptive icon shapes.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -773,7 +713,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-ffaq-answer">
-								<p><?php esc_html_e( 'No. Icon resizing and manifest generation run locally inside your browser with zero server upload.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'No. Icon resizing, ZIP bundling, and manifest generation run locally inside your browser with zero server upload.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -793,7 +733,7 @@ $schema_data = array(
 								<p><?php esc_html_e( 'Yes. If you need custom web design, brand assets, or WordPress development, reach out via the contact page.', 'devnahian' ); ?></p>
 								<div class="dnth-ffaq-cta-box">
 									<span class="dnth-ffaq-cta-text"><?php esc_html_e( 'Need custom WordPress setup or brand design help?', 'devnahian' ); ?></span>
-									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-ffaq-cta-btn">
 										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
 										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
 									</a>
@@ -810,14 +750,56 @@ $schema_data = array(
 
 	<script>
 		(function() {
+			var toolPostId = <?php echo (int) $current_page_id; ?>;
+			var usageEndpoint = <?php echo wp_json_encode( $usage_endpoint ); ?>;
+			var usageNumEl = document.getElementById('dnth-tool-usage-num');
+			var usageTracked = false;
+
+			// Sync latest usage count on page load to bypass full-page cache.
+			if (toolPostId && usageEndpoint && usageNumEl) {
+				fetch(usageEndpoint + '?post_id=' + encodeURIComponent(toolPostId), {
+					method: 'GET',
+					credentials: 'omit'
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number') {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
+			function recordToolUsage() {
+				if (usageTracked || !toolPostId || !usageEndpoint) return;
+				usageTracked = true;
+				fetch(usageEndpoint, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ post_id: toolPostId }),
+					keepalive: true
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number' && usageNumEl) {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
 			var fileInput = document.getElementById('dnth-f-file');
+			var auditEl = document.getElementById('dnth-f-audit');
 			var appNameInput = document.getElementById('dnth-f-appname');
 			var fitSelect = document.getElementById('dnth-f-fit');
 			var themeInput = document.getElementById('dnth-f-theme');
 			var bgInput = document.getElementById('dnth-f-bg');
+			var pathSelect = document.getElementById('dnth-f-path');
+
 			var p32 = document.getElementById('dnth-fp-32');
 			var p180 = document.getElementById('dnth-fp-180');
 			var p512 = document.getElementById('dnth-fp-512');
+
 			var htmlTagsEl = document.getElementById('dnth-f-html-tags');
 			var manifestEl = document.getElementById('dnth-f-manifest');
 			var copyHtmlBtn = document.getElementById('dnth-f-copy-html');
@@ -971,17 +953,41 @@ $schema_data = array(
 				});
 			}
 
+			function updateAuditBadge(img) {
+				if (!auditEl) return;
+				if (!activeImg) {
+					auditEl.classList.remove('is-warn');
+					auditEl.innerHTML = '<span>Source: Brand Mark (512&times;512)</span><span>5 PNGs + Manifest</span>';
+					return;
+				}
+				var iw = img.naturalWidth || img.width || 0;
+				var ih = img.naturalHeight || img.height || 0;
+				var isSquare = Math.abs(iw - ih) <= 2;
+				var isSharp = iw >= 512 && ih >= 512;
+
+				if (isSharp && isSquare) {
+					auditEl.classList.remove('is-warn');
+					auditEl.innerHTML = '<span>✓ Source: ' + iw + '&times;' + ih + ' px (Optimal)</span><span>5 PNGs + Manifest</span>';
+				} else {
+					auditEl.classList.add('is-warn');
+					var note = !isSquare ? 'Non-square (' + iw + '×' + ih + ')' : ('Below 512px (' + iw + '×' + ih + ')');
+					auditEl.innerHTML = '<span>⚠ ' + note + '</span><span>Use Contain or 512&times;512</span>';
+				}
+			}
+
 			function refreshSnippets() {
 				var name = (appNameInput && appNameInput.value.trim()) || 'Website';
 				var theme = (themeInput && themeInput.value) || '#0284c7';
 				var bg = (bgInput && bgInput.value) || '#ffffff';
+				var basePath = (pathSelect && pathSelect.value) || '/';
+				if (basePath.charAt(basePath.length - 1) !== '/') basePath += '/';
 
 				if (htmlTagsEl) {
 					htmlTagsEl.value = [
-						'<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">',
-						'<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">',
-						'<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">',
-						'<link rel="manifest" href="/site.webmanifest">',
+						'<link rel="icon" type="image/png" sizes="32x32" href="' + basePath + 'favicon-32x32.png">',
+						'<link rel="icon" type="image/png" sizes="16x16" href="' + basePath + 'favicon-16x16.png">',
+						'<link rel="apple-touch-icon" sizes="180x180" href="' + basePath + 'apple-touch-icon.png">',
+						'<link rel="manifest" href="' + basePath + 'site.webmanifest">',
 						'<meta name="theme-color" content="' + theme + '">'
 					].join('\n');
 				}
@@ -991,8 +997,8 @@ $schema_data = array(
 						name: name,
 						short_name: name.slice(0, 12) || name,
 						icons: [
-							{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
-							{ src: '/icon-512.png', sizes: '512x512', type: 'image/png' }
+							{ src: basePath + 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+							{ src: basePath + 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
 						],
 						theme_color: theme,
 						background_color: bg,
@@ -1001,9 +1007,11 @@ $schema_data = array(
 				}
 			}
 
-			function refreshPreviews() {
+			function refreshPreviews(isUserInteraction) {
+				if (isUserInteraction) recordToolUsage();
 				var srcImg = activeImg || createDefaultMarkImage();
 				var run = function() {
+					updateAuditBadge(srcImg);
 					Promise.all([
 						renderSizedBlob(srcImg, 32),
 						renderSizedBlob(srcImg, 180),
@@ -1034,6 +1042,7 @@ $schema_data = array(
 
 			function copyText(text, btn, lbl, defaultText) {
 				if (!text) return;
+				recordToolUsage();
 				var done = function() {
 					if (!btn) return;
 					btn.classList.add('is-copied');
@@ -1069,16 +1078,16 @@ $schema_data = array(
 					var img = new Image();
 					img.onload = function() {
 						activeImg = img;
-						refreshPreviews();
+						refreshPreviews(true);
 					};
 					img.src = activeUploadUrl;
 				});
 			}
 
-			[appNameInput, fitSelect, themeInput, bgInput].forEach(function(el) {
+			[appNameInput, fitSelect, themeInput, bgInput, pathSelect].forEach(function(el) {
 				if (!el) return;
 				el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', function() {
-					refreshPreviews();
+					refreshPreviews(true);
 				});
 			});
 
@@ -1096,6 +1105,7 @@ $schema_data = array(
 
 			if (dlZipBtn) {
 				dlZipBtn.addEventListener('click', function() {
+					recordToolUsage();
 					var srcImg = activeImg || createDefaultMarkImage();
 					var buildPack = function() {
 						Promise.all([
@@ -1130,7 +1140,7 @@ $schema_data = array(
 				});
 			}
 
-			refreshPreviews();
+			refreshPreviews(false);
 		})();
 	</script>
 </main><!-- #main -->

@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - CSV to JSON & JSON to CSV Converter
- * Description: Client-side CSV to JSON and JSON array of objects to CSV converter with delimiter options, quoted-field support, file upload/download, one-click copy, mobile-first UI, accordion FAQ, and SEO schema.
+ * Description: Client-side CSV to JSON and JSON array / NDJSON to CSV converter with auto-delimiter detection, quoted-field & escape support, Pretty/Compact JSON toggle, live data table preview, file upload/download, one-click copy, live usage counter, and full SEO schema.
  *
  * @package devnahian
  */
@@ -30,27 +30,61 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
+$usage_count      = function_exists( 'devnahian_get_tool_usage_count' )
+	? devnahian_get_tool_usage_count( $current_page_id )
+	: absint( get_post_meta( $current_page_id, '_dnth_tool_usage_count', true ) );
+$usage_endpoint   = esc_url_raw( rest_url( 'dnth/v1/tool-use' ) );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
 	'@graph'   => array(
 		array(
-			'@type'               => 'SoftwareApplication',
+			'@type'               => 'WebApplication',
 			'name'                => $display_title,
 			'url'                 => $page_permalink,
+			'description'         => 'Free online CSV to JSON & JSON to CSV Converter. Convert CSV rows to JSON arrays or JSON arrays/NDJSON to CSV with auto-delimiter detection, quoted-field parsing, Pretty/Compact JSON, live data table preview, and file upload/download locally in your browser.',
 			'applicationCategory' => 'DeveloperApplication',
+			'browserRequirements' => 'Requires JavaScript. Works in all modern desktop and mobile browsers.',
 			'operatingSystem'     => 'Any (Web Browser)',
 			'isAccessibleForFree' => true,
+			'author'              => array(
+				'@type' => 'Person',
+				'name'  => 'Abdullah Nahian',
+				'url'   => home_url( '/' ),
+			),
 			'offers'              => array(
 				'@type'         => 'Offer',
 				'price'         => '0',
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'CSV to JSON array converter respecting quoted delimiters and escaped quotes',
-				'JSON array of objects to CSV converter with automatic escaping',
-				'Supports file upload, result download, and one-click copy',
+				'CSV to JSON array converter with auto-delimiter detection, quoted fields, and type inference',
+				'JSON array of objects or NDJSON to CSV converter with RFC-compliant quoting and escaping',
+				'Live visual data table preview, Pretty/Compact JSON toggle, file upload, and .JSON/.CSV download',
 				'Zero server upload browser-only data format tool',
+			),
+		),
+		array(
+			'@type'           => 'BreadcrumbList',
+			'itemListElement' => array(
+				array(
+					'@type'    => 'ListItem',
+					'position' => 1,
+					'name'     => 'Home',
+					'item'     => home_url( '/' ),
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 2,
+					'name'     => 'Free Tools',
+					'item'     => $tools_hub_url,
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 3,
+					'name'     => $display_title,
+					'item'     => $page_permalink,
+				),
 			),
 		),
 		array(
@@ -61,7 +95,7 @@ $schema_data = array(
 					'name'           => 'What input structure does JSON to CSV expect?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Provide a JSON array of flat objects (such as [{"name":"Item","price":10}]) so object keys can become CSV column headers.',
+						'text'  => 'Provide a JSON array of flat objects (such as [{"name":"Item","price":10}]) or newline-delimited JSON objects (NDJSON) so object keys can map cleanly to CSV column headers.',
 					),
 				),
 				array(
@@ -69,7 +103,7 @@ $schema_data = array(
 					'name'           => 'How does CSV to JSON handle commas inside quoted fields?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Values enclosed in double quotes can contain commas without splitting into extra columns, and doubled double-quotes ("") are unescaped into a literal quote.',
+						'text'  => 'Values enclosed in double quotes can contain commas or line breaks without splitting into extra columns, and doubled double-quotes ("") are unescaped into a literal quote.',
 					),
 				),
 				array(
@@ -85,7 +119,7 @@ $schema_data = array(
 					'name'           => 'Is my CSV or JSON data sent to a server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. Parsing and conversion run locally inside your browser with zero server upload.',
+						'text'  => 'No. Parsing, table preview, and conversion run locally inside your browser with zero server upload.',
 					),
 				),
 				array(
@@ -113,11 +147,7 @@ $schema_data = array(
 			color: #0f172a;
 			overflow-x: clip;
 		}
-		@media (max-width: 640px) {
-			.dnth-csvj-wrap {
-				padding: 20px 0 68px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-csvj-wrap { padding: 20px 0 68px; } }
 		.dnth-csvj-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -125,12 +155,7 @@ $schema_data = array(
 			padding: 32px;
 			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
-		@media (max-width: 640px) {
-			.dnth-csvj-card {
-				padding: 16px;
-				border-radius: 20px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-csvj-card { padding: 16px; border-radius: 20px; } }
 		.dnth-csvj-topbar {
 			display: flex;
 			align-items: center;
@@ -160,16 +185,21 @@ $schema_data = array(
 			color: #1d4ed8;
 			line-height: 1.2;
 		}
-		.dnth-csvj-pill.is-green {
-			background: #ecfdf5;
-			border-color: #a7f3d0;
-			color: #047857;
+		.dnth-csvj-pill.is-green { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+		.dnth-csvj-pill.is-usage {
+			background: #0f172a;
+			border-color: #1e293b;
+			color: #38bdf8;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
-		.dnth-csvj-note {
-			font-size: 12.5px;
-			font-weight: 600;
-			color: #64748b;
+		.dnth-csvj-usage-dot {
+			width: 7px;
+			height: 7px;
+			border-radius: 999px;
+			background: #38bdf8;
+			display: inline-block;
 		}
+		.dnth-csvj-note { font-size: 12.5px; font-weight: 600; color: #64748b; }
 
 		/* Mode Bar */
 		.dnth-csvj-bar {
@@ -184,23 +214,14 @@ $schema_data = array(
 			padding: 14px 16px;
 			margin-bottom: 22px;
 		}
-		@media (max-width: 640px) {
-			.dnth-csvj-bar {
-				padding: 12px;
-				border-radius: 14px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-csvj-bar { padding: 12px; border-radius: 14px; } }
 		.dnth-csvj-modes {
 			display: flex;
 			gap: 8px;
 			flex-wrap: wrap;
 			width: 100%;
 		}
-		@media (min-width: 641px) {
-			.dnth-csvj-modes {
-				width: auto;
-			}
-		}
+		@media (min-width: 641px) { .dnth-csvj-modes { width: auto; } }
 		.dnth-csvj-mode-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
@@ -214,12 +235,7 @@ $schema_data = array(
 			cursor: pointer;
 			transition: all 0.15s ease;
 		}
-		@media (max-width: 640px) {
-			.dnth-csvj-mode-btn {
-				flex: 1 1 auto;
-				text-align: center;
-			}
-		}
+		@media (max-width: 640px) { .dnth-csvj-mode-btn { flex: 1 1 auto; text-align: center; } }
 		.dnth-csvj-mode-btn:hover,
 		.dnth-csvj-mode-btn:focus-visible {
 			border-color: #0284c7;
@@ -233,12 +249,7 @@ $schema_data = array(
 			color: #ffffff;
 			box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
 		}
-		.dnth-csvj-opts {
-			display: flex;
-			align-items: center;
-			gap: 10px;
-			flex-wrap: wrap;
-		}
+		.dnth-csvj-opts { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 		.dnth-csvj-select {
 			height: 36px;
 			padding: 0 10px;
@@ -258,24 +269,11 @@ $schema_data = array(
 			color: #334155;
 			cursor: pointer;
 		}
-		.dnth-csvj-check input {
-			accent-color: #0284c7;
-			width: 15px;
-			height: 15px;
-		}
+		.dnth-csvj-check input { accent-color: #0284c7; width: 15px; height: 15px; }
 
 		/* Grid */
-		.dnth-csvj-grid {
-			display: grid;
-			grid-template-columns: 1fr 1fr;
-			gap: 22px;
-		}
-		@media (max-width: 900px) {
-			.dnth-csvj-grid {
-				grid-template-columns: 1fr;
-				gap: 18px;
-			}
-		}
+		.dnth-csvj-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+		@media (max-width: 900px) { .dnth-csvj-grid { grid-template-columns: 1fr; gap: 18px; } }
 		.dnth-csvj-pane {
 			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
@@ -286,12 +284,7 @@ $schema_data = array(
 			gap: 12px;
 			min-width: 0;
 		}
-		@media (max-width: 640px) {
-			.dnth-csvj-pane {
-				padding: 15px;
-				border-radius: 16px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-csvj-pane { padding: 15px; border-radius: 16px; } }
 		.dnth-csvj-pane-head {
 			display: flex;
 			align-items: center;
@@ -299,25 +292,12 @@ $schema_data = array(
 			gap: 10px;
 			flex-wrap: wrap;
 		}
-		.dnth-csvj-pane-head h2 {
-			margin: 0;
-			font-size: 1.08rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-csvj-btns {
-			display: flex;
-			gap: 8px;
-			flex-wrap: wrap;
-		}
-		@media (max-width: 480px) {
-			.dnth-csvj-btns {
-				width: 100%;
-			}
-		}
+		.dnth-csvj-pane-head h2 { margin: 0; font-size: 1.08rem; font-weight: 800; color: #0f172a; }
+		.dnth-csvj-btns { display: flex; gap: 7px; flex-wrap: wrap; }
+		@media (max-width: 480px) { .dnth-csvj-btns { width: 100%; } }
 		.dnth-csvj-btn {
-			padding: 8px 13px;
-			min-height: 38px;
+			padding: 8px 12px;
+			min-height: 36px;
 			border-radius: 10px;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
@@ -327,17 +307,9 @@ $schema_data = array(
 			cursor: pointer;
 			transition: all 0.15s ease;
 		}
-		@media (max-width: 480px) {
-			.dnth-csvj-btn {
-				flex: 1 1 auto;
-				text-align: center;
-			}
-		}
-		.dnth-csvj-btn:hover {
-			border-color: #0284c7;
-			color: #0369a1;
-			background: #f0f9ff;
-		}
+		@media (max-width: 480px) { .dnth-csvj-btn { flex: 1 1 auto; text-align: center; } }
+		.dnth-csvj-btn:hover { border-color: #0284c7; color: #0369a1; background: #f0f9ff; }
+		.dnth-csvj-btn.is-active { background: #0f172a; border-color: #0f172a; color: #ffffff; }
 		.dnth-csvj-btn.is-dark {
 			background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
 			border-color: #0284c7;
@@ -349,11 +321,8 @@ $schema_data = array(
 			border-color: #0f172a;
 			color: #ffffff;
 		}
-		.dnth-csvj-btn.is-copied {
-			background: #15803d;
-			border-color: #15803d;
-			color: #ffffff;
-		}
+		.dnth-csvj-btn.is-copied { background: #15803d; border-color: #15803d; color: #ffffff; }
+
 		.dnth-csvj-textarea {
 			width: 100%;
 			max-width: 100%;
@@ -371,18 +340,9 @@ $schema_data = array(
 			resize: vertical;
 			transition: border-color 0.15s ease, box-shadow 0.15s ease;
 		}
-		@media (max-width: 640px) {
-			.dnth-csvj-textarea {
-				min-height: 225px;
-				padding: 13px;
-				font-size: 12px;
-			}
-		}
-		.dnth-csvj-textarea:focus {
-			outline: none;
-			border-color: #38bdf8;
-			box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
-		}
+		@media (max-width: 640px) { .dnth-csvj-textarea { min-height: 225px; padding: 13px; font-size: 12px; } }
+		.dnth-csvj-textarea:focus { outline: none; border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2); }
+
 		.dnth-csvj-foot {
 			display: flex;
 			align-items: center;
@@ -391,30 +351,62 @@ $schema_data = array(
 			flex-wrap: wrap;
 			min-height: 20px;
 		}
-		.dnth-csvj-stat {
-			font-size: 12px;
-			font-weight: 700;
-			color: #64748b;
+		.dnth-csvj-stat { font-size: 12px; font-weight: 700; color: #64748b; }
+		.dnth-csvj-err { margin: 0; font-size: 12.5px; font-weight: 700; color: #dc2626; }
+
+		/* Live Data Table Preview */
+		.dnth-csvj-tbl-wrap {
+			margin-top: 22px;
+			background: #f8fafc;
+			border: 1px solid #e2e8f0;
+			border-radius: 18px;
+			padding: 16px;
+			display: none;
+			flex-direction: column;
+			gap: 10px;
 		}
-		.dnth-csvj-err {
-			margin: 0;
+		.dnth-csvj-tbl-wrap.has-rows { display: flex; }
+		.dnth-csvj-tbl-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
+		}
+		.dnth-csvj-tbl-head strong { font-size: 13px; color: #0f172a; }
+		.dnth-csvj-tbl-head span { font-size: 11.5px; font-weight: 700; color: #64748b; }
+		.dnth-csvj-tbl-scroll {
+			overflow-x: auto;
+			border-radius: 12px;
+			border: 1px solid #e2e8f0;
+			background: #ffffff;
+		}
+		.dnth-csvj-table {
+			width: 100%;
+			border-collapse: collapse;
 			font-size: 12.5px;
-			font-weight: 700;
-			color: #dc2626;
+		}
+		.dnth-csvj-table th,
+		.dnth-csvj-table td {
+			padding: 8px 12px;
+			border-bottom: 1px solid #f1f5f9;
+			text-align: left;
+			white-space: nowrap;
+		}
+		.dnth-csvj-table th {
+			background: #f1f5f9;
+			font-weight: 800;
+			color: #0f172a;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		}
+		.dnth-csvj-table td {
+			color: #334155;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
 
 		/* SEO & FAQ */
-		.dnth-csvj-seo {
-			margin-top: 32px;
-			display: flex;
-			flex-direction: column;
-			gap: 22px;
-		}
-		.dnth-csvj-seo-grid {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-			gap: 20px;
-		}
+		.dnth-csvj-seo { margin-top: 32px; display: flex; flex-direction: column; gap: 22px; }
+		.dnth-csvj-seo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
 		.dnth-csvj-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -422,42 +414,15 @@ $schema_data = array(
 			padding: 24px 26px;
 			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
 		}
-		@media (max-width: 640px) {
-			.dnth-csvj-seo-card {
-				padding: 18px;
-				border-radius: 16px;
-			}
-		}
-		.dnth-csvj-seo-card h2 {
-			margin: 0 0 12px;
-			font-size: 1.2rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-csvj-seo-card p,
-		.dnth-csvj-seo-card li {
-			font-size: 0.95rem;
-			line-height: 1.7;
-			color: #475569;
-		}
-		.dnth-csvj-seo-card p {
-			margin: 0 0 12px;
-		}
-		.dnth-csvj-seo-card ol,
-		.dnth-csvj-seo-card ul {
-			margin: 0;
-			padding-left: 20px;
-		}
-		.dnth-csvj-seo-card li + li {
-			margin-top: 8px;
-		}
+		@media (max-width: 640px) { .dnth-csvj-seo-card { padding: 18px; border-radius: 16px; } }
+		.dnth-csvj-seo-card h2 { margin: 0 0 12px; font-size: 1.2rem; font-weight: 800; color: #0f172a; }
+		.dnth-csvj-seo-card p, .dnth-csvj-seo-card li { font-size: 0.95rem; line-height: 1.7; color: #475569; }
+		.dnth-csvj-seo-card p { margin: 0 0 12px; }
+		.dnth-csvj-seo-card ol, .dnth-csvj-seo-card ul { margin: 0; padding-left: 20px; }
+		.dnth-csvj-seo-card li + li { margin-top: 8px; }
 
 		/* Single-Open 5-Item Accordion FAQ */
-		.dnth-cffaq-list {
-			display: flex;
-			flex-direction: column;
-			gap: 12px;
-		}
+		.dnth-cffaq-list { display: flex; flex-direction: column; gap: 12px; }
 		.dnth-cffaq-item {
 			border: 1px solid #e2e8f0;
 			border-radius: 15px;
@@ -484,21 +449,9 @@ $schema_data = array(
 			cursor: pointer;
 			user-select: none;
 		}
-		@media (max-width: 600px) {
-			.dnth-cffaq-item summary {
-				font-size: 13.8px;
-				padding: 14px;
-			}
-		}
-		.dnth-cffaq-item summary::-webkit-details-marker {
-			display: none;
-		}
-		.dnth-cffaq-q-left {
-			display: flex;
-			align-items: center;
-			gap: 11px;
-			min-width: 0;
-		}
+		@media (max-width: 600px) { .dnth-cffaq-item summary { font-size: 13.8px; padding: 14px; } }
+		.dnth-cffaq-item summary::-webkit-details-marker { display: none; }
+		.dnth-cffaq-q-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
 		.dnth-cffaq-q-icon {
 			width: 32px;
 			height: 32px;
@@ -510,10 +463,7 @@ $schema_data = array(
 			justify-content: center;
 			flex-shrink: 0;
 		}
-		.dnth-cffaq-item[open] .dnth-cffaq-q-icon {
-			background: #0284c7;
-			color: #ffffff;
-		}
+		.dnth-cffaq-item[open] .dnth-cffaq-q-icon { background: #0284c7; color: #ffffff; }
 		.dnth-cffaq-chevron {
 			width: 30px;
 			height: 30px;
@@ -533,20 +483,9 @@ $schema_data = array(
 			border-color: #0f172a;
 			color: #ffffff;
 		}
-		.dnth-cffaq-answer {
-			padding: 0 18px 16px 61px;
-		}
-		@media (max-width: 600px) {
-			.dnth-cffaq-answer {
-				padding: 0 15px 15px 15px;
-			}
-		}
-		.dnth-cffaq-answer p {
-			margin: 0;
-			font-size: 13.8px;
-			line-height: 1.68;
-			color: #475569;
-		}
+		.dnth-cffaq-answer { padding: 0 18px 16px 61px; }
+		@media (max-width: 600px) { .dnth-cffaq-answer { padding: 0 15px 15px 15px; } }
+		.dnth-cffaq-answer p { margin: 0; font-size: 13.8px; line-height: 1.68; color: #475569; }
 		.dnth-cffaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
@@ -559,11 +498,7 @@ $schema_data = array(
 			gap: 14px;
 			flex-wrap: wrap;
 		}
-		.dnth-cffaq-cta-text {
-			font-size: 13.5px;
-			font-weight: 700;
-			color: #0f172a;
-		}
+		.dnth-cffaq-cta-text { font-size: 13.5px; font-weight: 700; color: #0f172a; }
 		.dnth-cffaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
@@ -579,11 +514,7 @@ $schema_data = array(
 			text-decoration: none;
 			transition: background 0.16s ease, transform 0.16s ease;
 		}
-		.dnth-cffaq-cta-btn:hover {
-			background: #0369a1;
-			color: #ffffff;
-			transform: translateY(-1px);
-		}
+		.dnth-cffaq-cta-btn:hover { background: #0369a1; color: #ffffff; transform: translateY(-1px); }
 	</style>
 
 	<!-- Theme-Matched Hero & Breadcrumb -->
@@ -600,7 +531,7 @@ $schema_data = array(
 				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
 			</nav>
 			<h1><?php echo esc_html( $display_title ); ?></h1>
-			<p><?php esc_html_e( 'Convert CSV rows to formatted JSON arrays or JSON object arrays to CSV locally in your browser.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Convert CSV rows to formatted JSON arrays or JSON arrays/NDJSON to CSV with live table preview, auto-delimiter detection, and file export locally in your browser.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
@@ -610,9 +541,17 @@ $schema_data = array(
 				<div class="dnth-csvj-topbar">
 					<div class="dnth-csvj-pills">
 						<span class="dnth-csvj-pill"><?php esc_html_e( 'CSV & JSON Converter Pro', 'devnahian' ); ?></span>
-						<span class="dnth-csvj-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-csvj-pill is-green"><?php esc_html_e( 'Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-csvj-pill is-usage" title="<?php esc_attr_e( 'Live verified usage counter', 'devnahian' ); ?>">
+							<span class="dnth-csvj-usage-dot" aria-hidden="true"></span>
+							<span>
+								<?php esc_html_e( 'Used', 'devnahian' ); ?>
+								<strong id="dnth-tool-usage-num"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?></strong>
+								<?php esc_html_e( 'times', 'devnahian' ); ?>
+							</span>
+						</span>
 					</div>
-					<span class="dnth-csvj-note"><?php esc_html_e( 'Quoted fields, delimiter options, upload & download', 'devnahian' ); ?></span>
+					<span class="dnth-csvj-note"><?php esc_html_e( 'Auto-delimiter, quoted fields, NDJSON, table preview & file I/O', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Mode & Options Bar -->
@@ -624,9 +563,10 @@ $schema_data = array(
 
 					<div class="dnth-csvj-opts">
 						<select id="dnth-c-delim" class="dnth-csvj-select" aria-label="<?php esc_attr_e( 'Delimiter', 'devnahian' ); ?>">
-							<option value="," selected><?php esc_html_e( 'Delimiter: Comma (,)', 'devnahian' ); ?></option>
-							<option value=";"> <?php esc_html_e( 'Delimiter: Semicolon (;)', 'devnahian' ); ?></option>
-							<option value="\t"><?php esc_html_e( 'Delimiter: Tab', 'devnahian' ); ?></option>
+							<option value="auto" selected><?php esc_html_e( 'Delimiter: Auto-Detect', 'devnahian' ); ?></option>
+							<option value=","><?php esc_html_e( 'Comma (,)', 'devnahian' ); ?></option>
+							<option value=";"><?php esc_html_e( 'Semicolon (;)', 'devnahian' ); ?></option>
+							<option value="\t"><?php esc_html_e( 'Tab (TSV)', 'devnahian' ); ?></option>
 						</select>
 						<label class="dnth-csvj-check">
 							<input type="checkbox" id="dnth-c-infer" checked />
@@ -642,7 +582,8 @@ $schema_data = array(
 							<h2 id="dnth-c-in-title"><?php esc_html_e( 'Input CSV', 'devnahian' ); ?></h2>
 							<div class="dnth-csvj-btns">
 								<button type="button" class="dnth-csvj-btn" id="dnth-c-upload-btn"><?php esc_html_e( 'Upload File', 'devnahian' ); ?></button>
-								<input type="file" id="dnth-c-file" accept=".csv,.json,.txt,text/csv,application/json" hidden />
+								<input type="file" id="dnth-c-file" accept=".csv,.json,.jsonl,.ndjson,.txt,text/csv,application/json" hidden />
+								<button type="button" class="dnth-csvj-btn" id="dnth-c-clear-btn"><?php esc_html_e( 'Clear', 'devnahian' ); ?></button>
 							</div>
 						</div>
 						<textarea id="dnth-c-input" class="dnth-csvj-textarea" aria-label="<?php esc_attr_e( 'Source data input', 'devnahian' ); ?>"></textarea>
@@ -656,6 +597,7 @@ $schema_data = array(
 						<div class="dnth-csvj-pane-head">
 							<h2 id="dnth-c-out-title"><?php esc_html_e( 'Converted JSON', 'devnahian' ); ?></h2>
 							<div class="dnth-csvj-btns">
+								<button type="button" class="dnth-csvj-btn is-active" id="dnth-c-fmt-btn"><?php esc_html_e( 'Pretty', 'devnahian' ); ?></button>
 								<button type="button" class="dnth-csvj-btn" id="dnth-c-dl-btn"><?php esc_html_e( 'Download', 'devnahian' ); ?></button>
 								<button type="button" class="dnth-csvj-btn is-dark" id="dnth-c-copy-btn">
 									<span id="dnth-c-copy-label"><?php esc_html_e( 'Copy Result', 'devnahian' ); ?></span>
@@ -664,8 +606,19 @@ $schema_data = array(
 						</div>
 						<textarea id="dnth-c-output" class="dnth-csvj-textarea" aria-label="<?php esc_attr_e( 'Converted output', 'devnahian' ); ?>"></textarea>
 						<div class="dnth-csvj-foot">
-							<span class="dnth-csvj-stat" id="dnth-c-out-stat">0 items</span>
+							<span class="dnth-csvj-stat" id="dnth-c-out-stat">0 records</span>
 						</div>
+					</div>
+				</div>
+
+				<!-- Live Data Table Preview -->
+				<div class="dnth-csvj-tbl-wrap" id="dnth-c-tbl-wrap">
+					<div class="dnth-csvj-tbl-head">
+						<strong><?php esc_html_e( 'Live Data Table Preview', 'devnahian' ); ?></strong>
+						<span id="dnth-c-tbl-meta">0 rows &times; 0 columns</span>
+					</div>
+					<div class="dnth-csvj-tbl-scroll">
+						<table class="dnth-csvj-table" id="dnth-c-table"></table>
 					</div>
 				</div>
 			</div>
@@ -676,18 +629,18 @@ $schema_data = array(
 					<div class="dnth-csvj-seo-card">
 						<h2><?php esc_html_e( 'How to Convert Between CSV & JSON', 'devnahian' ); ?></h2>
 						<ol>
-							<li><strong><?php esc_html_e( 'Choose Conversion Direction:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Select CSV to JSON to turn rows into objects, or JSON to CSV to flatten a JSON array into rows.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Paste or Upload Your Data:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Enter valid CSV or a JSON array of objects, or upload a .csv / .json file.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Copy or Download:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Copy the converted output or download it as a .json or .csv file.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Choose Conversion Direction & Delimiter:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Select CSV to JSON or JSON to CSV, and use Auto-Detect or choose comma, semicolon, or tab.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Paste or Upload Your Data:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Enter CSV, a JSON array of objects, or NDJSON lines, or upload a local .csv / .json file.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Inspect Table Preview, Copy or Download:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Verify columns in the live table preview, toggle Pretty/Compact JSON, and copy or download the result.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
 
 					<div class="dnth-csvj-seo-card">
 						<h2><?php esc_html_e( 'Data Formatting Tips', 'devnahian' ); ?></h2>
 						<ul>
-							<li><strong><?php esc_html_e( 'Quote Values With Delimiters or Line Breaks:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Wrapping text fields in double quotes keeps commas or semicolons inside a single cell.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Use Consistent Keys for CSV Export:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Objects in a JSON array with consistent property names produce clean uniform columns.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Validate Before Importing:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Check that JSON brackets and quotes are balanced before importing into scripts or tools.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Quote Values With Delimiters or Line Breaks:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Wrapping text fields in double quotes keeps commas, semicolons, or newlines inside a single cell.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Use Consistent Keys for CSV Export:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Objects in a JSON array or NDJSON lines with consistent keys produce clean uniform CSV columns.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Validate Before Importing:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Check the live table preview and error indicator before importing into scripts, spreadsheets, or WordPress.', 'devnahian' ); ?></li>
 						</ul>
 					</div>
 				</div>
@@ -709,7 +662,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-cffaq-answer">
-								<p><?php esc_html_e( 'Provide a JSON array of objects so keys can map cleanly to CSV header columns.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'Provide a JSON array of objects or newline-delimited JSON objects (NDJSON) so keys map cleanly to CSV header columns.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -726,7 +679,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-cffaq-answer">
-								<p><?php esc_html_e( 'Quoted fields preserve delimiters inside the value and unescape doubled quotes.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'Quoted fields preserve delimiters or line breaks inside the value and unescape doubled double-quotes ("") into literal quotes.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -743,7 +696,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-cffaq-answer">
-								<p><?php esc_html_e( 'Yes. The first row acts as the key names for each JSON object.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'Yes. The first row acts as the key names for each converted JSON object.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -760,7 +713,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-cffaq-answer">
-								<p><?php esc_html_e( 'No. Conversion runs locally in your browser with zero server upload.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'No. Conversion and table preview run locally in your browser with zero server upload.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -780,7 +733,7 @@ $schema_data = array(
 								<p><?php esc_html_e( 'Yes. Reach out through the contact page for custom data utilities, import/export scripts, or WordPress development.', 'devnahian' ); ?></p>
 								<div class="dnth-cffaq-cta-box">
 									<span class="dnth-cffaq-cta-text"><?php esc_html_e( 'Need custom data utilities or WordPress engineering?', 'devnahian' ); ?></span>
-									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-faq-cta-btn">
+									<a href="<?php echo esc_url( $contact_page_url ); ?>" class="dnth-cffaq-cta-btn">
 										<span><?php esc_html_e( 'Get in Touch', 'devnahian' ); ?></span>
 										<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
 									</a>
@@ -797,11 +750,52 @@ $schema_data = array(
 
 	<script>
 		(function() {
+			var toolPostId = <?php echo (int) $current_page_id; ?>;
+			var usageEndpoint = <?php echo wp_json_encode( $usage_endpoint ); ?>;
+			var usageNumEl = document.getElementById('dnth-tool-usage-num');
+			var usageTracked = false;
+
+			// Sync latest usage count on page load to bypass full-page cache.
+			if (toolPostId && usageEndpoint && usageNumEl) {
+				fetch(usageEndpoint + '?post_id=' + encodeURIComponent(toolPostId), {
+					method: 'GET',
+					credentials: 'omit'
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number') {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
+			function recordToolUsage() {
+				if (usageTracked || !toolPostId || !usageEndpoint) return;
+				usageTracked = true;
+				fetch(usageEndpoint, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ post_id: toolPostId }),
+					keepalive: true
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number' && usageNumEl) {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
 			var modeBtns = document.querySelectorAll('.dnth-csvj-mode-btn');
 			var delimEl = document.getElementById('dnth-c-delim');
 			var inferEl = document.getElementById('dnth-c-infer');
 			var uploadBtn = document.getElementById('dnth-c-upload-btn');
 			var fileInput = document.getElementById('dnth-c-file');
+			var clearBtn = document.getElementById('dnth-c-clear-btn');
+			var fmtBtn = document.getElementById('dnth-c-fmt-btn');
+
 			var inTitle = document.getElementById('dnth-c-in-title');
 			var outTitle = document.getElementById('dnth-c-out-title');
 			var inEl = document.getElementById('dnth-c-input');
@@ -809,12 +803,18 @@ $schema_data = array(
 			var inStatEl = document.getElementById('dnth-c-in-stat');
 			var outStatEl = document.getElementById('dnth-c-out-stat');
 			var errEl = document.getElementById('dnth-c-err');
+
+			var tblWrap = document.getElementById('dnth-c-tbl-wrap');
+			var tblMeta = document.getElementById('dnth-c-tbl-meta');
+			var tableEl = document.getElementById('dnth-c-table');
+
 			var copyBtn = document.getElementById('dnth-c-copy-btn');
 			var copyLabel = document.getElementById('dnth-c-copy-label');
 			var dlBtn = document.getElementById('dnth-c-dl-btn');
 			var faqDetails = document.querySelectorAll('#dnth-csvj-faq details.dnth-cffaq-item');
 
 			var mode = 'csv2json';
+			var isPrettyJson = true;
 
 			faqDetails.forEach(function(detail) {
 				detail.addEventListener('toggle', function() {
@@ -826,8 +826,26 @@ $schema_data = array(
 				});
 			});
 
-			function getDelimiter() {
-				var raw = delimEl ? delimEl.value : ',';
+			function escHtml(s) {
+				return String(s === null || s === undefined ? '' : s)
+					.replace(/&/g, '&amp;')
+					.replace(/</g, '&lt;')
+					.replace(/>/g, '&gt;');
+			}
+
+			function detectDelimiter(text) {
+				var firstLine = String(text || '').split(/\r?\n/)[0] || '';
+				var tabs = (firstLine.match(/\t/g) || []).length;
+				var semis = (firstLine.match(/;/g) || []).length;
+				var commas = (firstLine.match(/,/g) || []).length;
+				if (tabs > commas && tabs >= semis) return '\t';
+				if (semis > commas && semis >= tabs) return ';';
+				return ',';
+			}
+
+			function getDelimiter(sampleText) {
+				var raw = delimEl ? delimEl.value : 'auto';
+				if (raw === 'auto') return detectDelimiter(sampleText);
 				return raw === '\\t' ? '\t' : raw;
 			}
 
@@ -880,6 +898,20 @@ $schema_data = array(
 				});
 			}
 
+			function parseJsonFlexible(src) {
+				var trimmed = src.trim();
+				try {
+					return JSON.parse(trimmed);
+				} catch (e) {
+					// Support NDJSON / JSONL (one JSON object per line)
+					var lines = trimmed.split(/\r?\n/).filter(function(l) { return l.trim() !== ''; });
+					if (lines.length > 1) {
+						return lines.map(function(l) { return JSON.parse(l); });
+					}
+					throw new Error('Invalid JSON syntax.');
+				}
+			}
+
 			function csvToJson(src, delim, inferTypes) {
 				var rows = parseCsvRows(src, delim);
 				if (rows.length < 2) {
@@ -908,7 +940,8 @@ $schema_data = array(
 					});
 					arr.push(obj);
 				}
-				return { text: JSON.stringify(arr, null, 2), count: arr.length };
+				var formatted = isPrettyJson ? JSON.stringify(arr, null, 2) : JSON.stringify(arr);
+				return { text: formatted, count: arr.length, records: arr, headers: headers };
 			}
 
 			function escapeCsvCell(v, delim) {
@@ -921,9 +954,9 @@ $schema_data = array(
 			}
 
 			function jsonToCsv(src, delim) {
-				var parsed = JSON.parse(src);
+				var parsed = parseJsonFlexible(src);
 				if (!Array.isArray(parsed) || !parsed.length || typeof parsed[0] !== 'object' || parsed[0] === null) {
-					throw new Error('Provide a non-empty JSON array of objects.');
+					throw new Error('Provide a non-empty JSON array of objects or NDJSON lines.');
 				}
 				var keySet = {};
 				parsed.forEach(function(item) {
@@ -941,12 +974,36 @@ $schema_data = array(
 					});
 					lines.push(row.join(delim));
 				});
-				return { text: lines.join('\n'), count: parsed.length };
+				return { text: lines.join('\n'), count: parsed.length, records: parsed, headers: keys };
 			}
 
-			function convertNow() {
+			function renderTablePreview(records, headers) {
+				if (!tblWrap || !tableEl || !tblMeta) return;
+				if (!Array.isArray(records) || !records.length || !Array.isArray(headers) || !headers.length) {
+					tblWrap.classList.remove('has-rows');
+					tableEl.innerHTML = '';
+					return;
+				}
+				var previewSlice = records.slice(0, 20);
+				var thead = '<thead><tr>' + headers.map(function(h) { return '<th>' + escHtml(h) + '</th>'; }).join('') + '</tr></thead>';
+				var tbody = '<tbody>' + previewSlice.map(function(rec) {
+					return '<tr>' + headers.map(function(h) {
+						var v = rec[h];
+						if (typeof v === 'object' && v !== null) v = JSON.stringify(v);
+						return '<td>' + escHtml(v) + '</td>';
+					}).join('') + '</tr>';
+				}).join('') + '</tbody>';
+
+				tableEl.innerHTML = thead + tbody;
+				tblMeta.textContent = 'Showing ' + previewSlice.length + ' of ' + records.length + ' rows \u00D7 ' + headers.length + ' columns';
+				tblWrap.classList.add('has-rows');
+			}
+
+			function convertNow(isUserInteraction) {
+				if (isUserInteraction) recordToolUsage();
 				if (!inEl || !outEl) return;
 				if (errEl) errEl.textContent = '';
+
 				var raw = inEl.value;
 				var lineCount = raw.trim() ? raw.split(/\r?\n/).length : 0;
 				if (inStatEl) inStatEl.textContent = lineCount + (lineCount === 1 ? ' line' : ' lines');
@@ -954,21 +1011,24 @@ $schema_data = array(
 				if (!raw.trim()) {
 					outEl.value = '';
 					if (outStatEl) outStatEl.textContent = '0 records';
+					renderTablePreview([], []);
 					return;
 				}
 
 				try {
-					var delim = getDelimiter();
+					var delim = getDelimiter(raw);
 					var infer = inferEl ? inferEl.checked : true;
 					var res = mode === 'csv2json' ? csvToJson(raw, delim, infer) : jsonToCsv(raw, delim);
 					outEl.value = res.text;
 					if (outStatEl) {
 						outStatEl.textContent = res.count + (res.count === 1 ? ' record' : ' records');
 					}
+					renderTablePreview(res.records, res.headers);
 				} catch (err) {
 					if (errEl) errEl.textContent = err.message;
 					outEl.value = '';
 					if (outStatEl) outStatEl.textContent = '0 records';
+					renderTablePreview([], []);
 				}
 			}
 
@@ -994,13 +1054,30 @@ $schema_data = array(
 					modeBtns.forEach(function(b) { b.classList.remove('is-active'); });
 					btn.classList.add('is-active');
 					setSampleForMode();
-					convertNow();
+					convertNow(true);
 				});
 			});
 
-			if (delimEl) delimEl.addEventListener('change', convertNow);
-			if (inferEl) inferEl.addEventListener('change', convertNow);
-			if (inEl) inEl.addEventListener('input', convertNow);
+			if (fmtBtn) {
+				fmtBtn.addEventListener('click', function() {
+					isPrettyJson = !isPrettyJson;
+					fmtBtn.classList.toggle('is-active', isPrettyJson);
+					fmtBtn.textContent = isPrettyJson ? 'Pretty' : 'Compact';
+					convertNow(true);
+				});
+			}
+
+			if (clearBtn && inEl) {
+				clearBtn.addEventListener('click', function() {
+					inEl.value = '';
+					convertNow(false);
+					inEl.focus();
+				});
+			}
+
+			if (delimEl) delimEl.addEventListener('change', function() { convertNow(true); });
+			if (inferEl) inferEl.addEventListener('change', function() { convertNow(true); });
+			if (inEl) inEl.addEventListener('input', function() { convertNow(true); });
 
 			if (uploadBtn && fileInput) {
 				uploadBtn.addEventListener('click', function() { fileInput.click(); });
@@ -1012,18 +1089,17 @@ $schema_data = array(
 						var content = String(ev.target.result || '');
 						if (inEl) inEl.value = content;
 						var lowerName = (f.name || '').toLowerCase();
-						if (lowerName.endsWith('.json') || content.trim().startsWith('[')) {
+						if (lowerName.endsWith('.json') || lowerName.endsWith('.jsonl') || lowerName.endsWith('.ndjson') || content.trim().startsWith('[')) {
 							mode = 'json2csv';
 						} else if (lowerName.endsWith('.csv')) {
 							mode = 'csv2json';
 						}
 						modeBtns.forEach(function(b) {
-							if (b.getAttribute('data-cmode') === mode) b.classList.add('is-active');
-							else b.classList.remove('is-active');
+							b.classList.toggle('is-active', b.getAttribute('data-cmode') === mode);
 						});
 						if (inTitle) inTitle.textContent = mode === 'csv2json' ? 'Input CSV' : 'Input JSON Array';
 						if (outTitle) outTitle.textContent = mode === 'csv2json' ? 'Converted JSON' : 'Converted CSV';
-						convertNow();
+						convertNow(true);
 					};
 					reader.readAsText(f);
 					fileInput.value = '';
@@ -1033,6 +1109,7 @@ $schema_data = array(
 			if (copyBtn && outEl) {
 				copyBtn.addEventListener('click', function() {
 					if (!outEl.value) return;
+					recordToolUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
@@ -1058,6 +1135,7 @@ $schema_data = array(
 			if (dlBtn && outEl) {
 				dlBtn.addEventListener('click', function() {
 					if (!outEl.value) return;
+					recordToolUsage();
 					var ext = mode === 'csv2json' ? 'json' : 'csv';
 					var mime = mode === 'csv2json' ? 'application/json;charset=utf-8' : 'text/csv;charset=utf-8';
 					var blob = new Blob([outEl.value], { type: mime });
@@ -1073,7 +1151,7 @@ $schema_data = array(
 			}
 
 			setSampleForMode();
-			convertNow();
+			convertNow(false);
 		})();
 	</script>
 </main><!-- #main -->

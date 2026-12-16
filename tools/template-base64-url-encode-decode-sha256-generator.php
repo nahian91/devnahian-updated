@@ -1,7 +1,7 @@
 <?php
 /**
  * Template Name: Tool - Base64, URL Encode/Decode & SHA-256 Hash Generator
- * Description: Client-side UTF-8 safe Base64 encode/decode, URL encode/decode, and Web Crypto SHA-256 / SHA-512 hash generator with swap/clear controls, byte/char stats, mobile-first UI, accordion FAQ, and SEO schema.
+ * Description: Client-side UTF-8 safe Base64 (standard & URL-safe), JWT payload decoder, URL encode/decode, local file checksum/Base64 encoder, and Web Crypto SHA-256 / SHA-512 / HMAC-SHA256 generator with uppercase toggle, TXT download, live usage counter, and full SEO schema.
  *
  * @package devnahian
  */
@@ -30,27 +30,62 @@ $tools_hub_url = ( $tools_hub_page instanceof WP_Post && 'publish' === $tools_hu
 	: home_url( '/free-tools/' );
 
 $contact_page_url = home_url( '/contact/' );
+$usage_count      = function_exists( 'devnahian_get_tool_usage_count' )
+	? devnahian_get_tool_usage_count( $current_page_id )
+	: absint( get_post_meta( $current_page_id, '_dnth_tool_usage_count', true ) );
+$usage_endpoint   = esc_url_raw( rest_url( 'dnth/v1/tool-use' ) );
 
 $schema_data = array(
 	'@context' => 'https://schema.org',
 	'@graph'   => array(
 		array(
-			'@type'               => 'SoftwareApplication',
+			'@type'               => 'WebApplication',
 			'name'                => $display_title,
 			'url'                 => $page_permalink,
+			'description'         => 'Free online Base64, URL Encode/Decode, JWT Inspector & SHA-256 / SHA-512 / HMAC Hash Generator. Encode UTF-8 strings or local files, verify checksums, and decode tokens locally in your browser.',
 			'applicationCategory' => 'DeveloperApplication',
+			'browserRequirements' => 'Requires JavaScript and Web Crypto API. Works in all modern browsers.',
 			'operatingSystem'     => 'Any (Web Browser)',
 			'isAccessibleForFree' => true,
+			'author'              => array(
+				'@type' => 'Person',
+				'name'  => 'Abdullah Nahian',
+				'url'   => home_url( '/' ),
+			),
 			'offers'              => array(
 				'@type'         => 'Offer',
 				'price'         => '0',
 				'priceCurrency' => 'USD',
 			),
 			'featureList'         => array(
-				'UTF-8 safe Base64 encoding and decoding',
-				'URL component and full URI encoding and decoding',
-				'Web Crypto API SHA-256 and SHA-512 hash generator',
-				'Zero server upload browser-only developer utility',
+				'UTF-8 safe Base64 and URL-safe Base64 encoding and decoding',
+				'JWT token header and payload decoder',
+				'URL component encoding and decoding',
+				'Web Crypto API SHA-256, SHA-512, and HMAC-SHA256 digest generator with uppercase toggle',
+				'Local file SHA-256 checksum and Base64 converter with zero server upload',
+			),
+		),
+		array(
+			'@type'           => 'BreadcrumbList',
+			'itemListElement' => array(
+				array(
+					'@type'    => 'ListItem',
+					'position' => 1,
+					'name'     => 'Home',
+					'item'     => home_url( '/' ),
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 2,
+					'name'     => 'Free Tools',
+					'item'     => $tools_hub_url,
+				),
+				array(
+					'@type'    => 'ListItem',
+					'position' => 3,
+					'name'     => $display_title,
+					'item'     => $page_permalink,
+				),
 			),
 		),
 		array(
@@ -66,6 +101,14 @@ $schema_data = array(
 				),
 				array(
 					'@type'          => 'Question',
+					'name'           => 'Can I verify the SHA-256 checksum of a local file?',
+					'acceptedAnswer' => array(
+						'@type' => 'Answer',
+						'text'  => 'Yes. Click Select File to compute the exact SHA-256, SHA-512, or Base64 output of any local file directly inside your browser without uploading it.',
+					),
+				),
+				array(
+					'@type'          => 'Question',
 					'name'           => 'Can I hash passwords with SHA-256?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
@@ -77,23 +120,15 @@ $schema_data = array(
 					'name'           => 'Does this Base64 tool support non-ASCII and Unicode characters?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'Yes. It encodes and decodes UTF-8 byte sequences so accented letters and Unicode characters are handled safely.',
+						'text'  => 'Yes. It encodes and decodes UTF-8 byte sequences as well as URL-safe Base64 and JWT payloads so Unicode characters are handled accurately.',
 					),
 				),
 				array(
 					'@type'          => 'Question',
-					'name'           => 'Are my strings or tokens sent to a server?',
+					'name'           => 'Are my strings, secret keys, or files sent to a server?',
 					'acceptedAnswer' => array(
 						'@type' => 'Answer',
-						'text'  => 'No. All encoding, decoding, and cryptographic hashing run locally in your browser.',
-					),
-				),
-				array(
-					'@type'          => 'Question',
-					'name'           => 'Can I request custom API integrations or WordPress development?',
-					'acceptedAnswer' => array(
-						'@type' => 'Answer',
-						'text'  => 'Yes. Reach out through the contact page for custom integrations, developer utilities, or WordPress engineering.',
+						'text'  => 'No. All encoding, decoding, file reading, and cryptographic hashing run locally inside your browser with zero server upload.',
 					),
 				),
 			),
@@ -113,11 +148,7 @@ $schema_data = array(
 			color: #0f172a;
 			overflow-x: clip;
 		}
-		@media (max-width: 640px) {
-			.dnth-enc-wrap {
-				padding: 20px 0 68px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-enc-wrap { padding: 20px 0 68px; } }
 		.dnth-enc-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -125,12 +156,7 @@ $schema_data = array(
 			padding: 32px;
 			box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.08);
 		}
-		@media (max-width: 640px) {
-			.dnth-enc-card {
-				padding: 16px;
-				border-radius: 20px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-enc-card { padding: 16px; border-radius: 20px; } }
 		.dnth-enc-topbar {
 			display: flex;
 			align-items: center;
@@ -160,16 +186,21 @@ $schema_data = array(
 			color: #1d4ed8;
 			line-height: 1.2;
 		}
-		.dnth-enc-pill.is-green {
-			background: #ecfdf5;
-			border-color: #a7f3d0;
-			color: #047857;
+		.dnth-enc-pill.is-green { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+		.dnth-enc-pill.is-usage {
+			background: #0f172a;
+			border-color: #1e293b;
+			color: #38bdf8;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 		}
-		.dnth-enc-note {
-			font-size: 12.5px;
-			font-weight: 600;
-			color: #64748b;
+		.dnth-enc-usage-dot {
+			width: 7px;
+			height: 7px;
+			border-radius: 999px;
+			background: #38bdf8;
+			display: inline-block;
 		}
+		.dnth-enc-note { font-size: 12.5px; font-weight: 600; color: #64748b; }
 
 		/* Action Bar */
 		.dnth-enc-bar {
@@ -182,45 +213,31 @@ $schema_data = array(
 			border: 1px solid #e2e8f0;
 			border-radius: 18px;
 			padding: 14px 16px;
-			margin-bottom: 22px;
+			margin-bottom: 18px;
 		}
-		@media (max-width: 640px) {
-			.dnth-enc-bar {
-				padding: 12px;
-				border-radius: 14px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-enc-bar { padding: 12px; border-radius: 14px; } }
 		.dnth-enc-acts {
 			display: flex;
 			align-items: center;
-			gap: 8px;
+			gap: 7px;
 			flex-wrap: wrap;
 			width: 100%;
 		}
-		@media (min-width: 641px) {
-			.dnth-enc-acts {
-				width: auto;
-			}
-		}
+		@media (min-width: 641px) { .dnth-enc-acts { width: auto; } }
 		.dnth-enc-act-btn {
 			appearance: none;
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #0f172a;
-			padding: 8px 14px;
+			padding: 8px 12px;
 			min-height: 38px;
 			border-radius: 10px;
-			font-size: 12.5px;
+			font-size: 12px;
 			font-weight: 700;
 			cursor: pointer;
 			transition: all 0.15s ease;
 		}
-		@media (max-width: 640px) {
-			.dnth-enc-act-btn {
-				flex: 1 1 calc(50% - 4px);
-				text-align: center;
-			}
-		}
+		@media (max-width: 640px) { .dnth-enc-act-btn { flex: 1 1 calc(50% - 4px); text-align: center; } }
 		.dnth-enc-act-btn:hover,
 		.dnth-enc-act-btn:focus-visible {
 			border-color: #0284c7;
@@ -242,7 +259,7 @@ $schema_data = array(
 		.dnth-enc-utils {
 			display: flex;
 			align-items: center;
-			gap: 8px;
+			gap: 7px;
 			flex-wrap: wrap;
 		}
 		.dnth-enc-util-btn {
@@ -250,31 +267,50 @@ $schema_data = array(
 			border: 1px solid #cbd5e1;
 			background: #ffffff;
 			color: #334155;
-			padding: 7px 12px;
+			padding: 7px 11px;
 			min-height: 36px;
 			border-radius: 10px;
 			font-size: 12px;
 			font-weight: 700;
 			cursor: pointer;
 			transition: all 0.15s ease;
+			display: inline-flex;
+			align-items: center;
+			gap: 5px;
 		}
-		.dnth-enc-util-btn:hover {
-			border-color: #0f172a;
+		.dnth-enc-util-btn:hover { border-color: #0284c7; color: #0369a1; background: #f0f9ff; }
+		.dnth-enc-util-btn.is-active { background: #0284c7; border-color: #0284c7; color: #ffffff; }
+
+		/* HMAC Secret Key Bar */
+		.dnth-enc-hmac-bar {
+			display: none;
+			align-items: center;
+			gap: 10px;
+			flex-wrap: wrap;
+			background: #f0f9ff;
+			border: 1px solid #bae6fd;
+			border-radius: 14px;
+			padding: 10px 14px;
+			margin-bottom: 18px;
+		}
+		.dnth-enc-hmac-bar.is-visible { display: flex; }
+		.dnth-enc-hmac-bar label { font-size: 12.5px; font-weight: 800; color: #0369a1; }
+		.dnth-enc-hmac-input {
+			flex: 1 1 220px;
+			min-width: 0;
+			height: 38px;
+			padding: 0 12px;
+			border-radius: 10px;
+			border: 1px solid #7dd3fc;
+			background: #ffffff;
 			color: #0f172a;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			font-size: 12.5px;
 		}
 
 		/* Grid */
-		.dnth-enc-grid {
-			display: grid;
-			grid-template-columns: 1fr 1fr;
-			gap: 22px;
-		}
-		@media (max-width: 900px) {
-			.dnth-enc-grid {
-				grid-template-columns: 1fr;
-				gap: 18px;
-			}
-		}
+		.dnth-enc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+		@media (max-width: 900px) { .dnth-enc-grid { grid-template-columns: 1fr; gap: 18px; } }
 		.dnth-enc-pane {
 			background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
 			border: 1px solid #e2e8f0;
@@ -285,12 +321,7 @@ $schema_data = array(
 			gap: 12px;
 			min-width: 0;
 		}
-		@media (max-width: 640px) {
-			.dnth-enc-pane {
-				padding: 15px;
-				border-radius: 16px;
-			}
-		}
+		@media (max-width: 640px) { .dnth-enc-pane { padding: 15px; border-radius: 16px; } }
 		.dnth-enc-pane-head {
 			display: flex;
 			align-items: center;
@@ -298,12 +329,8 @@ $schema_data = array(
 			gap: 10px;
 			flex-wrap: wrap;
 		}
-		.dnth-enc-pane-head h2 {
-			margin: 0;
-			font-size: 1.08rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
+		.dnth-enc-pane-head h2 { margin: 0; font-size: 1.08rem; font-weight: 800; color: #0f172a; }
+		.dnth-enc-head-btns { display: inline-flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 		.dnth-enc-copy {
 			padding: 8px 14px;
 			min-height: 38px;
@@ -317,12 +344,9 @@ $schema_data = array(
 			box-shadow: 0 4px 12px rgba(2, 132, 199, 0.2);
 			transition: all 0.15s ease;
 		}
-		.dnth-enc-copy:hover {
-			background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
-		}
-		.dnth-enc-copy.is-copied {
-			background: #15803d;
-		}
+		.dnth-enc-copy:hover { background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%); }
+		.dnth-enc-copy.is-copied { background: #15803d; }
+
 		.dnth-enc-textarea {
 			width: 100%;
 			max-width: 100%;
@@ -340,18 +364,8 @@ $schema_data = array(
 			resize: vertical;
 			transition: border-color 0.15s ease, box-shadow 0.15s ease;
 		}
-		@media (max-width: 640px) {
-			.dnth-enc-textarea {
-				min-height: 210px;
-				padding: 13px;
-				font-size: 12.2px;
-			}
-		}
-		.dnth-enc-textarea:focus {
-			outline: none;
-			border-color: #0284c7;
-			box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
-		}
+		@media (max-width: 640px) { .dnth-enc-textarea { min-height: 210px; padding: 13px; font-size: 12.2px; } }
+		.dnth-enc-textarea:focus { outline: none; border-color: #0284c7; box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14); }
 		.dnth-enc-pane-foot {
 			display: flex;
 			align-items: center;
@@ -360,30 +374,12 @@ $schema_data = array(
 			flex-wrap: wrap;
 			min-height: 20px;
 		}
-		.dnth-enc-stat {
-			font-size: 12px;
-			font-weight: 700;
-			color: #64748b;
-		}
-		.dnth-enc-err {
-			margin: 0;
-			font-size: 12.5px;
-			font-weight: 700;
-			color: #dc2626;
-		}
+		.dnth-enc-stat { font-size: 12px; font-weight: 700; color: #64748b; }
+		.dnth-enc-err { margin: 0; font-size: 12.5px; font-weight: 700; color: #dc2626; }
 
 		/* SEO & FAQ */
-		.dnth-enc-seo {
-			margin-top: 32px;
-			display: flex;
-			flex-direction: column;
-			gap: 22px;
-		}
-		.dnth-enc-seo-grid {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-			gap: 20px;
-		}
+		.dnth-enc-seo { margin-top: 32px; display: flex; flex-direction: column; gap: 22px; }
+		.dnth-enc-seo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
 		.dnth-enc-seo-card {
 			background: #ffffff;
 			border: 1px solid #e2e8f0;
@@ -391,42 +387,15 @@ $schema_data = array(
 			padding: 24px 26px;
 			box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
 		}
-		@media (max-width: 640px) {
-			.dnth-enc-seo-card {
-				padding: 18px;
-				border-radius: 16px;
-			}
-		}
-		.dnth-enc-seo-card h2 {
-			margin: 0 0 12px;
-			font-size: 1.2rem;
-			font-weight: 800;
-			color: #0f172a;
-		}
-		.dnth-enc-seo-card p,
-		.dnth-enc-seo-card li {
-			font-size: 0.95rem;
-			line-height: 1.7;
-			color: #475569;
-		}
-		.dnth-enc-seo-card p {
-			margin: 0 0 12px;
-		}
-		.dnth-enc-seo-card ol,
-		.dnth-enc-seo-card ul {
-			margin: 0;
-			padding-left: 20px;
-		}
-		.dnth-enc-seo-card li + li {
-			margin-top: 8px;
-		}
+		@media (max-width: 640px) { .dnth-enc-seo-card { padding: 18px; border-radius: 16px; } }
+		.dnth-enc-seo-card h2 { margin: 0 0 12px; font-size: 1.2rem; font-weight: 800; color: #0f172a; }
+		.dnth-enc-seo-card p, .dnth-enc-seo-card li { font-size: 0.95rem; line-height: 1.7; color: #475569; }
+		.dnth-enc-seo-card p { margin: 0 0 12px; }
+		.dnth-enc-seo-card ol, .dnth-enc-seo-card ul { margin: 0; padding-left: 20px; }
+		.dnth-enc-seo-card li + li { margin-top: 8px; }
 
 		/* Single-Open 5-Item Accordion FAQ */
-		.dnth-efaq-list {
-			display: flex;
-			flex-direction: column;
-			gap: 12px;
-		}
+		.dnth-efaq-list { display: flex; flex-direction: column; gap: 12px; }
 		.dnth-efaq-item {
 			border: 1px solid #e2e8f0;
 			border-radius: 15px;
@@ -453,21 +422,9 @@ $schema_data = array(
 			cursor: pointer;
 			user-select: none;
 		}
-		@media (max-width: 600px) {
-			.dnth-efaq-item summary {
-				font-size: 13.8px;
-				padding: 14px;
-			}
-		}
-		.dnth-efaq-item summary::-webkit-details-marker {
-			display: none;
-		}
-		.dnth-efaq-q-left {
-			display: flex;
-			align-items: center;
-			gap: 11px;
-			min-width: 0;
-		}
+		@media (max-width: 600px) { .dnth-efaq-item summary { font-size: 13.8px; padding: 14px; } }
+		.dnth-efaq-item summary::-webkit-details-marker { display: none; }
+		.dnth-efaq-q-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
 		.dnth-efaq-q-icon {
 			width: 32px;
 			height: 32px;
@@ -479,10 +436,7 @@ $schema_data = array(
 			justify-content: center;
 			flex-shrink: 0;
 		}
-		.dnth-efaq-item[open] .dnth-efaq-q-icon {
-			background: #0284c7;
-			color: #ffffff;
-		}
+		.dnth-efaq-item[open] .dnth-efaq-q-icon { background: #0284c7; color: #ffffff; }
 		.dnth-efaq-chevron {
 			width: 30px;
 			height: 30px;
@@ -502,20 +456,9 @@ $schema_data = array(
 			border-color: #0f172a;
 			color: #ffffff;
 		}
-		.dnth-efaq-answer {
-			padding: 0 18px 16px 61px;
-		}
-		@media (max-width: 600px) {
-			.dnth-efaq-answer {
-				padding: 0 15px 15px 15px;
-			}
-		}
-		.dnth-efaq-answer p {
-			margin: 0;
-			font-size: 13.8px;
-			line-height: 1.68;
-			color: #475569;
-		}
+		.dnth-efaq-answer { padding: 0 18px 16px 61px; }
+		@media (max-width: 600px) { .dnth-efaq-answer { padding: 0 15px 15px 15px; } }
+		.dnth-efaq-answer p { margin: 0; font-size: 13.8px; line-height: 1.68; color: #475569; }
 		.dnth-efaq-cta-box {
 			margin-top: 14px;
 			padding: 15px 18px;
@@ -528,11 +471,7 @@ $schema_data = array(
 			gap: 14px;
 			flex-wrap: wrap;
 		}
-		.dnth-efaq-cta-text {
-			font-size: 13.5px;
-			font-weight: 700;
-			color: #0f172a;
-		}
+		.dnth-efaq-cta-text { font-size: 13.5px; font-weight: 700; color: #0f172a; }
 		.dnth-efaq-cta-btn {
 			display: inline-flex;
 			align-items: center;
@@ -548,11 +487,7 @@ $schema_data = array(
 			text-decoration: none;
 			transition: background 0.16s ease, transform 0.16s ease;
 		}
-		.dnth-efaq-cta-btn:hover {
-			background: #0369a1;
-			color: #ffffff;
-			transform: translateY(-1px);
-		}
+		.dnth-efaq-cta-btn:hover { background: #0369a1; color: #ffffff; transform: translateY(-1px); }
 	</style>
 
 	<!-- Theme-Matched Hero & Breadcrumb -->
@@ -569,7 +504,7 @@ $schema_data = array(
 				<span class="dnth-breadcrumb-current"><?php echo esc_html( $display_title ); ?></span>
 			</nav>
 			<h1><?php echo esc_html( $display_title ); ?></h1>
-			<p><?php esc_html_e( 'Encode or decode UTF-8 Base64 and URL strings, and generate SHA-256 or SHA-512 hashes locally in your browser.', 'devnahian' ); ?></p>
+			<p><?php esc_html_e( 'Encode or decode UTF-8 & URL-safe Base64, inspect JWT tokens, verify local file checksums, and generate SHA-256, SHA-512 & HMAC digests locally in your browser.', 'devnahian' ); ?></p>
 		</div>
 	</section>
 
@@ -579,26 +514,44 @@ $schema_data = array(
 				<div class="dnth-enc-topbar">
 					<div class="dnth-enc-pills">
 						<span class="dnth-enc-pill"><?php esc_html_e( 'Encoder & Hash Pro', 'devnahian' ); ?></span>
-						<span class="dnth-enc-pill is-green"><?php esc_html_e( '100% Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-enc-pill is-green"><?php esc_html_e( 'Client-Side • Zero Upload', 'devnahian' ); ?></span>
+						<span class="dnth-enc-pill is-usage" title="<?php esc_attr_e( 'Live verified usage counter', 'devnahian' ); ?>">
+							<span class="dnth-enc-usage-dot" aria-hidden="true"></span>
+							<span>
+								<?php esc_html_e( 'Used', 'devnahian' ); ?>
+								<strong id="dnth-tool-usage-num"><?php echo esc_html( number_format_i18n( $usage_count ) ); ?></strong>
+								<?php esc_html_e( 'times', 'devnahian' ); ?>
+							</span>
+						</span>
 					</div>
-					<span class="dnth-enc-note"><?php esc_html_e( 'UTF-8 Base64, URL & Web Crypto SHA digests', 'devnahian' ); ?></span>
+					<span class="dnth-enc-note"><?php esc_html_e( 'UTF-8 & URL-Safe Base64 • JWT • File Checksums • Web Crypto SHA/HMAC', 'devnahian' ); ?></span>
 				</div>
 
 				<!-- Actions -->
 				<div class="dnth-enc-bar">
 					<div class="dnth-enc-acts" role="group" aria-label="<?php esc_attr_e( 'Encoding and hashing actions', 'devnahian' ); ?>">
 						<button type="button" class="dnth-enc-act-btn is-primary" data-eact="b64-enc">Base64 Encode</button>
+						<button type="button" class="dnth-enc-act-btn" data-eact="b64-url">URL-Safe Base64</button>
 						<button type="button" class="dnth-enc-act-btn" data-eact="b64-dec">Base64 Decode</button>
+						<button type="button" class="dnth-enc-act-btn" data-eact="jwt-dec">JWT Decode</button>
 						<button type="button" class="dnth-enc-act-btn" data-eact="url-enc">URL Encode</button>
 						<button type="button" class="dnth-enc-act-btn" data-eact="url-dec">URL Decode</button>
 						<button type="button" class="dnth-enc-act-btn" data-eact="sha-256">SHA-256</button>
 						<button type="button" class="dnth-enc-act-btn" data-eact="sha-512">SHA-512</button>
+						<button type="button" class="dnth-enc-act-btn" data-eact="hmac-256">HMAC-SHA256</button>
 					</div>
 
 					<div class="dnth-enc-utils">
+						<button type="button" class="dnth-enc-util-btn" id="dnth-e-case-btn" title="<?php esc_attr_e( 'Toggle uppercase/lowercase hex digests', 'devnahian' ); ?>">AA</button>
 						<button type="button" class="dnth-enc-util-btn" id="dnth-e-swap-btn">⇄ <?php esc_html_e( 'Swap', 'devnahian' ); ?></button>
 						<button type="button" class="dnth-enc-util-btn" id="dnth-e-clear-btn"><?php esc_html_e( 'Clear', 'devnahian' ); ?></button>
 					</div>
+				</div>
+
+				<!-- Optional HMAC Secret Key Bar -->
+				<div class="dnth-enc-hmac-bar" id="dnth-e-hmac-bar">
+					<label for="dnth-e-secret"><?php esc_html_e( 'HMAC Secret Key:', 'devnahian' ); ?></label>
+					<input type="text" id="dnth-e-secret" class="dnth-enc-hmac-input" value="my-webhook-secret-key" placeholder="<?php esc_attr_e( 'Enter HMAC signing secret...', 'devnahian' ); ?>" />
 				</div>
 
 				<!-- Input / Output -->
@@ -606,6 +559,13 @@ $schema_data = array(
 					<div class="dnth-enc-pane">
 						<div class="dnth-enc-pane-head">
 							<h2><?php esc_html_e( 'Input', 'devnahian' ); ?></h2>
+							<div class="dnth-enc-head-btns">
+								<label class="dnth-enc-util-btn" for="dnth-e-file-input" style="cursor:pointer;" title="<?php esc_attr_e( 'Hash or Base64 encode a local file in browser', 'devnahian' ); ?>">
+									&#128193; <span id="dnth-e-file-lbl"><?php esc_html_e( 'Hash / Encode File', 'devnahian' ); ?></span>
+									<input type="file" id="dnth-e-file-input" style="display:none;" />
+								</label>
+								<button type="button" class="dnth-enc-util-btn" id="dnth-e-sample-btn"><?php esc_html_e( 'Sample', 'devnahian' ); ?></button>
+							</div>
 						</div>
 						<textarea id="dnth-e-input" class="dnth-enc-textarea" aria-label="<?php esc_attr_e( 'Input text', 'devnahian' ); ?>">https://devnahian.com/free-tools/?ref=header&utm_medium=web</textarea>
 						<div class="dnth-enc-pane-foot">
@@ -617,9 +577,12 @@ $schema_data = array(
 					<div class="dnth-enc-pane">
 						<div class="dnth-enc-pane-head">
 							<h2 id="dnth-e-out-title"><?php esc_html_e( 'Output', 'devnahian' ); ?></h2>
-							<button type="button" class="dnth-enc-copy" id="dnth-e-copy-btn">
-								<span id="dnth-e-copy-label"><?php esc_html_e( 'Copy Output', 'devnahian' ); ?></span>
-							</button>
+							<div class="dnth-enc-head-btns">
+								<button type="button" class="dnth-enc-copy" id="dnth-e-copy-btn">
+									<span id="dnth-e-copy-label"><?php esc_html_e( 'Copy Output', 'devnahian' ); ?></span>
+								</button>
+								<button type="button" class="dnth-enc-util-btn" id="dnth-e-dl-btn"><?php esc_html_e( '.TXT', 'devnahian' ); ?></button>
+							</div>
 						</div>
 						<textarea id="dnth-e-output" class="dnth-enc-textarea" aria-label="<?php esc_attr_e( 'Encoded or hashed output', 'devnahian' ); ?>"></textarea>
 						<div class="dnth-enc-pane-foot">
@@ -633,20 +596,20 @@ $schema_data = array(
 			<div class="dnth-enc-seo">
 				<div class="dnth-enc-seo-grid">
 					<div class="dnth-enc-seo-card">
-						<h2><?php esc_html_e( 'How to Encode, Decode & Hash Strings', 'devnahian' ); ?></h2>
+						<h2><?php esc_html_e( 'How to Encode, Decode & Hash Strings or Files', 'devnahian' ); ?></h2>
 						<ol>
-							<li><strong><?php esc_html_e( 'Enter Your Source Text or URL:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Paste a query string, token, or text payload into the left editor.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Select an Operation:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Choose Base64 Encode/Decode, URL Encode/Decode, or SHA-256 / SHA-512 hashing.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Copy or Swap Results:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Click Copy Output to grab the result, or swap text for reversible operations.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Enter Text, Paste a Token, or Select a Local File:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Type or paste your payload, or choose any local file to compute its checksum or Base64 string without uploading.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Select an Operation:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Switch between Base64, URL-Safe Base64, JWT Decode, URL Encode/Decode, SHA-256, SHA-512, or HMAC-SHA256.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Copy, Toggle Case, or Export:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Copy the output in one click, toggle uppercase hex digests (AA), swap reversible values, or download a .TXT file.', 'devnahian' ); ?></li>
 						</ol>
 					</div>
 
 					<div class="dnth-enc-seo-card">
-						<h2><?php esc_html_e( 'Encoding vs. Hashing at a Glance', 'devnahian' ); ?></h2>
+						<h2><?php esc_html_e( 'Encoding, JWT & Cryptographic Hashing Notes', 'devnahian' ); ?></h2>
 						<ul>
-							<li><strong><?php esc_html_e( 'Encoding Is Reversible:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Base64 and URL encoding transform representations so data travels safely without losing the original content.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Hashing Is One-Way:', 'devnahian' ); ?></strong> <?php esc_html_e( 'SHA-256 and SHA-512 produce fixed-length digests and cannot be reversed back to the input.', 'devnahian' ); ?></li>
-							<li><strong><?php esc_html_e( 'Use URL Encoding for Query Values:', 'devnahian' ); ?></strong> <?php esc_html_e( 'Properly escaping dynamic strings prevents broken URL query parameters.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Standard vs. URL-Safe Base64:', 'devnahian' ); ?></strong> <?php esc_html_e( 'URL-Safe Base64 replaces + and / with - and _ and strips = padding so tokens travel safely in URLs and JWTs.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( 'Hashing & HMAC Integrity:', 'devnahian' ); ?></strong> <?php esc_html_e( 'SHA-256 and SHA-512 verify file integrity, while HMAC-SHA256 authenticates API payloads using a shared secret key.', 'devnahian' ); ?></li>
+							<li><strong><?php esc_html_e( '100% Local Web Crypto Execution:', 'devnahian' ); ?></strong> <?php esc_html_e( 'All digests and token inspections use your browser native Web Crypto API with zero server transmission.', 'devnahian' ); ?></li>
 						</ul>
 					</div>
 				</div>
@@ -668,7 +631,24 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-efaq-answer">
-								<p><?php esc_html_e( 'No. Base64 is reversible encoding, not encryption, so encoded strings can be decoded by anyone.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'No. Base64 is reversible encoding, not encryption, so encoded strings and JWT payloads can be decoded by anyone.', 'devnahian' ); ?></p>
+							</div>
+						</details>
+
+						<details class="dnth-efaq-item">
+							<summary>
+								<span class="dnth-efaq-q-left">
+									<span class="dnth-efaq-q-icon" aria-hidden="true">
+										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+									</span>
+									<span><?php esc_html_e( 'Can I verify the SHA-256 checksum of a local file?', 'devnahian' ); ?></span>
+								</span>
+								<span class="dnth-efaq-chevron" aria-hidden="true">
+									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+								</span>
+							</summary>
+							<div class="dnth-efaq-answer">
+								<p><?php esc_html_e( 'Yes. Click Hash / Encode File to select any file on your device—its exact SHA-256, SHA-512, or Base64 string is computed locally in your browser without uploading.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -702,24 +682,7 @@ $schema_data = array(
 								</span>
 							</summary>
 							<div class="dnth-efaq-answer">
-								<p><?php esc_html_e( 'Yes. It uses UTF-8 byte encoding and decoding so non-ASCII characters work cleanly.', 'devnahian' ); ?></p>
-							</div>
-						</details>
-
-						<details class="dnth-efaq-item">
-							<summary>
-								<span class="dnth-efaq-q-left">
-									<span class="dnth-efaq-q-icon" aria-hidden="true">
-										<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-									</span>
-									<span><?php esc_html_e( 'Are my strings or tokens sent to a server?', 'devnahian' ); ?></span>
-								</span>
-								<span class="dnth-efaq-chevron" aria-hidden="true">
-									<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-								</span>
-							</summary>
-							<div class="dnth-efaq-answer">
-								<p><?php esc_html_e( 'No. All operations run locally in your browser with zero server upload.', 'devnahian' ); ?></p>
+								<p><?php esc_html_e( 'Yes. It uses UTF-8 byte encoding and decoding so non-ASCII characters, emojis, and Bengali/Unicode text work cleanly.', 'devnahian' ); ?></p>
 							</div>
 						</details>
 
@@ -756,20 +719,68 @@ $schema_data = array(
 
 	<script>
 		(function() {
+			var toolPostId = <?php echo (int) $current_page_id; ?>;
+			var usageEndpoint = <?php echo wp_json_encode( $usage_endpoint ); ?>;
+			var usageNumEl = document.getElementById('dnth-tool-usage-num');
+			var usageTracked = false;
+
+			// Sync latest usage count on page load to bypass full-page cache.
+			if (toolPostId && usageEndpoint && usageNumEl) {
+				fetch(usageEndpoint + '?post_id=' + encodeURIComponent(toolPostId), {
+					method: 'GET',
+					credentials: 'omit'
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number') {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
+			function recordToolUsage() {
+				if (usageTracked || !toolPostId || !usageEndpoint) return;
+				usageTracked = true;
+				fetch(usageEndpoint, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ post_id: toolPostId }),
+					keepalive: true
+				})
+				.then(function(r) { return r.json(); })
+				.then(function(data) {
+					if (data && data.ok && typeof data.count === 'number' && usageNumEl) {
+						usageNumEl.textContent = data.count.toLocaleString();
+					}
+				})
+				.catch(function() {});
+			}
+
 			var inputEl = document.getElementById('dnth-e-input');
 			var outEl = document.getElementById('dnth-e-output');
 			var outTitle = document.getElementById('dnth-e-out-title');
 			var inStatEl = document.getElementById('dnth-e-in-stat');
 			var outStatEl = document.getElementById('dnth-e-out-stat');
 			var errEl = document.getElementById('dnth-e-err');
+
+			var hmacBar = document.getElementById('dnth-e-hmac-bar');
+			var secretEl = document.getElementById('dnth-e-secret');
+			var caseBtn = document.getElementById('dnth-e-case-btn');
 			var swapBtn = document.getElementById('dnth-e-swap-btn');
 			var clearBtn = document.getElementById('dnth-e-clear-btn');
+			var sampleBtn = document.getElementById('dnth-e-sample-btn');
+			var fileInput = document.getElementById('dnth-e-file-input');
+			var fileLbl = document.getElementById('dnth-e-file-lbl');
+			var dlBtn = document.getElementById('dnth-e-dl-btn');
 			var copyBtn = document.getElementById('dnth-e-copy-btn');
 			var copyLabel = document.getElementById('dnth-e-copy-label');
+
 			var actBtns = document.querySelectorAll('.dnth-enc-act-btn');
 			var faqDetails = document.querySelectorAll('#dnth-enc-faq details.dnth-efaq-item');
 
 			var currentAct = 'b64-enc';
+			var isUppercase = false;
 			var encoder = new TextEncoder();
 
 			faqDetails.forEach(function(detail) {
@@ -786,43 +797,98 @@ $schema_data = array(
 				var inVal = inputEl ? inputEl.value : '';
 				var outVal = outEl ? outEl.value : '';
 				if (inStatEl) {
-					inStatEl.textContent = inVal.length + ' chars • ' + encoder.encode(inVal).length + ' bytes';
+					inStatEl.textContent = inVal.length.toLocaleString() + ' chars • ' + encoder.encode(inVal).length.toLocaleString() + ' bytes';
 				}
 				if (outStatEl) {
-					outStatEl.textContent = outVal.length + ' chars • ' + encoder.encode(outVal).length + ' bytes';
+					outStatEl.textContent = outVal.length.toLocaleString() + ' chars • ' + encoder.encode(outVal).length.toLocaleString() + ' bytes';
 				}
 			}
 
-			function encodeBase64Utf8(str) {
-				var bytes = encoder.encode(str);
+			function bytesToBase64(bytes) {
 				var bin = '';
-				for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+				var chunk = 0x8000;
+				for (var i = 0; i < bytes.length; i += chunk) {
+					bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+				}
 				return btoa(bin);
 			}
 
+			function encodeBase64Utf8(str) {
+				return bytesToBase64(encoder.encode(str));
+			}
+
+			function encodeUrlSafeBase64Utf8(str) {
+				return encodeBase64Utf8(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+			}
+
 			function decodeBase64Utf8(b64) {
-				var bin = atob(b64.replace(/\s+/g, ''));
+				var clean = b64.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+				while (clean.length % 4 !== 0) {
+					clean += '=';
+				}
+				var bin = atob(clean);
 				var bytes = new Uint8Array(bin.length);
 				for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
 				return new TextDecoder().decode(bytes);
 			}
 
-			function digestHex(algo, str) {
+			function decodeJwtToken(token) {
+				var parts = token.trim().split('.');
+				if (parts.length < 2) {
+					throw new Error('Invalid JWT format. Expected header.payload[.signature]');
+				}
+				var headerObj = JSON.parse(decodeBase64Utf8(parts[0]));
+				var payloadObj = JSON.parse(decodeBase64Utf8(parts[1]));
+				return JSON.stringify(
+					{
+						header: headerObj,
+						payload: payloadObj,
+						signature_present: Boolean(parts[2])
+					},
+					null,
+					2
+				);
+			}
+
+			function bufferToHex(buf) {
+				var arr = Array.from(new Uint8Array(buf));
+				var hex = arr.map(function(b) { return b.toString(16).padStart(2, '0'); }).join('');
+				return isUppercase ? hex.toUpperCase() : hex;
+			}
+
+			function digestHex(algo, bufferOrStr) {
 				if (!window.crypto || !window.crypto.subtle) {
 					return Promise.reject(new Error('Web Crypto is unavailable in this browser context.'));
 				}
-				var data = encoder.encode(str);
-				return window.crypto.subtle.digest(algo, data).then(function(buf) {
-					var arr = Array.from(new Uint8Array(buf));
-					return arr.map(function(b) { return b.toString(16).padStart(2, '0'); }).join('');
-				});
+				var data = typeof bufferOrStr === 'string' ? encoder.encode(bufferOrStr) : bufferOrStr;
+				return window.crypto.subtle.digest(algo, data).then(bufferToHex);
 			}
 
-			function runAction() {
+			function hmacSha256Hex(secret, message) {
+				if (!window.crypto || !window.crypto.subtle) {
+					return Promise.reject(new Error('Web Crypto is unavailable in this browser context.'));
+				}
+				return window.crypto.subtle.importKey(
+					'raw',
+					encoder.encode(secret),
+					{ name: 'HMAC', hash: 'SHA-256' },
+					false,
+					['sign']
+				).then(function(key) {
+					return window.crypto.subtle.sign('HMAC', key, encoder.encode(message));
+				}).then(bufferToHex);
+			}
+
+			function runAction(isUserInteraction) {
+				if (isUserInteraction) recordToolUsage();
 				if (!inputEl || !outEl) return;
 				if (errEl) errEl.textContent = '';
-				var src = inputEl.value;
 
+				if (hmacBar) {
+					hmacBar.classList.toggle('is-visible', currentAct === 'hmac-256');
+				}
+
+				var src = inputEl.value;
 				if (!src) {
 					outEl.value = '';
 					updateStats();
@@ -834,9 +900,17 @@ $schema_data = array(
 						if (outTitle) outTitle.textContent = 'Base64 Encoded';
 						outEl.value = encodeBase64Utf8(src);
 						updateStats();
+					} else if (currentAct === 'b64-url') {
+						if (outTitle) outTitle.textContent = 'URL-Safe Base64';
+						outEl.value = encodeUrlSafeBase64Utf8(src);
+						updateStats();
 					} else if (currentAct === 'b64-dec') {
 						if (outTitle) outTitle.textContent = 'Base64 Decoded';
 						outEl.value = decodeBase64Utf8(src);
+						updateStats();
+					} else if (currentAct === 'jwt-dec') {
+						if (outTitle) outTitle.textContent = 'Decoded JWT Header & Payload';
+						outEl.value = decodeJwtToken(src);
 						updateStats();
 					} else if (currentAct === 'url-enc') {
 						if (outTitle) outTitle.textContent = 'URL Encoded';
@@ -856,9 +930,19 @@ $schema_data = array(
 							if (errEl) errEl.textContent = e.message;
 							updateStats();
 						});
+					} else if (currentAct === 'hmac-256') {
+						var sec = secretEl ? secretEl.value : '';
+						if (outTitle) outTitle.textContent = 'HMAC-SHA256 Signature';
+						hmacSha256Hex(sec, src).then(function(hex) {
+							outEl.value = hex;
+							updateStats();
+						}).catch(function(e) {
+							if (errEl) errEl.textContent = e.message;
+							updateStats();
+						});
 					}
 				} catch (err) {
-					if (errEl) errEl.textContent = 'Invalid input for selected operation.';
+					if (errEl) errEl.textContent = err && err.message ? err.message : 'Invalid input for selected operation.';
 					updateStats();
 				}
 			}
@@ -868,14 +952,87 @@ $schema_data = array(
 					currentAct = btn.getAttribute('data-eact') || 'b64-enc';
 					actBtns.forEach(function(b) { b.classList.remove('is-primary'); });
 					btn.classList.add('is-primary');
-					runAction();
+					runAction(true);
 				});
 			});
+
+			if (caseBtn) {
+				caseBtn.addEventListener('click', function() {
+					isUppercase = !isUppercase;
+					caseBtn.classList.toggle('is-active', isUppercase);
+					runAction(true);
+				});
+			}
+
+			if (secretEl) {
+				secretEl.addEventListener('input', function() {
+					if (currentAct === 'hmac-256') runAction(true);
+				});
+			}
+
+			if (sampleBtn && inputEl) {
+				sampleBtn.addEventListener('click', function() {
+					if (currentAct === 'jwt-dec') {
+						inputEl.value = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkFiZHVsbGFoIE5haGlhbiIsInJvbGUiOiJkZXZlbG9wZXIiLCJpYXQiOjE3MzUwMDAwMDB9.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c';
+					} else if (currentAct === 'b64-dec') {
+						inputEl.value = 'SGVsbG8gV29ybGQhIOKAnCBVVEYtOCBCYXNlNjQgVGVzdA==';
+					} else if (currentAct === 'url-dec') {
+						inputEl.value = 'https%3A%2F%2Fdevnahian.com%2Ffree-tools%2F%3Ftool%3Dbase64%26lang%3Dbn';
+					} else {
+						inputEl.value = '{"user":"devnahian","plan":"pro","tags":["seo","wordpress","ai"]}';
+					}
+					runAction(true);
+				});
+			}
+
+			if (fileInput) {
+				fileInput.addEventListener('change', function() {
+					var file = fileInput.files && fileInput.files[0];
+					if (!file) return;
+					recordToolUsage();
+					if (fileLbl) fileLbl.textContent = file.name.slice(0, 18) + (file.name.length > 18 ? '...' : '');
+
+					var reader = new FileReader();
+					reader.onload = function(ev) {
+						var buf = ev.target && ev.target.result;
+						if (!buf) return;
+						var u8 = new Uint8Array(buf);
+						if (inputEl) {
+							inputEl.value = '[Local File: ' + file.name + ' • ' + u8.length.toLocaleString() + ' bytes]';
+						}
+						if (errEl) errEl.textContent = '';
+
+						if (currentAct === 'sha-512') {
+							if (outTitle) outTitle.textContent = 'File SHA-512 Checksum';
+							digestHex('SHA-512', u8).then(function(hex) {
+								if (outEl) outEl.value = hex;
+								updateStats();
+							});
+						} else if (currentAct === 'b64-enc' || currentAct === 'b64-url') {
+							if (outTitle) outTitle.textContent = 'File Base64 Output';
+							var b64 = bytesToBase64(u8);
+							if (outEl) outEl.value = currentAct === 'b64-url' ? b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : b64;
+							updateStats();
+						} else {
+							currentAct = 'sha-256';
+							actBtns.forEach(function(b) {
+								b.classList.toggle('is-primary', b.getAttribute('data-eact') === 'sha-256');
+							});
+							if (outTitle) outTitle.textContent = 'File SHA-256 Checksum';
+							digestHex('SHA-256', u8).then(function(hex) {
+								if (outEl) outEl.value = hex;
+								updateStats();
+							});
+						}
+					};
+					reader.readAsArrayBuffer(file);
+				});
+			}
 
 			if (swapBtn && inputEl && outEl) {
 				swapBtn.addEventListener('click', function() {
 					if (!outEl.value) return;
-					if (currentAct === 'b64-enc') {
+					if (currentAct === 'b64-enc' || currentAct === 'b64-url') {
 						currentAct = 'b64-dec';
 					} else if (currentAct === 'b64-dec') {
 						currentAct = 'b64-enc';
@@ -885,11 +1042,10 @@ $schema_data = array(
 						currentAct = 'url-enc';
 					}
 					actBtns.forEach(function(b) {
-						if (b.getAttribute('data-eact') === currentAct) b.classList.add('is-primary');
-						else b.classList.remove('is-primary');
+						b.classList.toggle('is-primary', b.getAttribute('data-eact') === currentAct);
 					});
 					inputEl.value = outEl.value;
-					runAction();
+					runAction(true);
 				});
 			}
 
@@ -898,16 +1054,34 @@ $schema_data = array(
 					inputEl.value = '';
 					outEl.value = '';
 					if (errEl) errEl.textContent = '';
+					if (fileLbl) fileLbl.textContent = 'Hash / Encode File';
 					updateStats();
 					inputEl.focus();
 				});
 			}
 
-			if (inputEl) inputEl.addEventListener('input', runAction);
+			if (inputEl) inputEl.addEventListener('input', function() { runAction(true); });
+
+			if (dlBtn && outEl) {
+				dlBtn.addEventListener('click', function() {
+					if (!outEl.value) return;
+					recordToolUsage();
+					var blob = new Blob([outEl.value + '\n'], { type: 'text/plain;charset=utf-8' });
+					var u = URL.createObjectURL(blob);
+					var a = document.createElement('a');
+					a.href = u;
+					a.download = currentAct + '-output.txt';
+					document.body.appendChild(a);
+					a.click();
+					document.body.removeChild(a);
+					URL.revokeObjectURL(u);
+				});
+			}
 
 			if (copyBtn && outEl) {
 				copyBtn.addEventListener('click', function() {
 					if (!outEl.value) return;
+					recordToolUsage();
 					var done = function() {
 						copyBtn.classList.add('is-copied');
 						if (copyLabel) copyLabel.textContent = 'Copied!';
@@ -930,7 +1104,7 @@ $schema_data = array(
 				});
 			}
 
-			runAction();
+			runAction(false);
 		})();
 	</script>
 </main><!-- #main -->
