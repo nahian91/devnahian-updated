@@ -1,6 +1,6 @@
 <?php
 /**
- * Tab: Leaderboard (Period Filter, Category Filter, Post Search, Avg. Duration, Words, Quality /10, SEO Score & Table)
+ * Tab: Leaderboard (Period Filter, Category Filter, Post Search, Avg. Duration, Words, Quality /10 & Table)
  *
  * @package devnahian
  */
@@ -15,7 +15,7 @@ if ( ! in_array( $lb_range, array( 'all', 'today', 'yesterday', '7days', '15days
 
 // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 $orderby = isset( $_GET['orderby'] ) ? sanitize_key( wp_unslash( $_GET['orderby'] ) ) : 'views';
-if ( ! in_array( $orderby, array( 'title', 'views', 'duration', 'words', 'quality', 'seo', 'rating', 'updated' ), true ) ) {
+if ( ! in_array( $orderby, array( 'title', 'views', 'duration', 'words', 'quality', 'rating', 'updated' ), true ) ) {
 	$orderby = 'views';
 }
 
@@ -125,97 +125,17 @@ if ( ! function_exists( 'devnahian_calculate_post_quality_out_of_10' ) ) {
 	}
 }
 
-if ( ! function_exists( 'devnahian_calculate_post_seo_score' ) ) {
-	/**
-	 * Calculate an on-page SEO score (0-100) for a post.
-	 *
-	 * @param int    $post_id    Post ID.
-	 * @param string $title      Post title.
-	 * @param int    $word_count Total word count.
-	 * @return array{score:int,hint:string}
-	 */
-	function devnahian_calculate_post_seo_score( $post_id, $title, $word_count ) {
-		$post_id    = absint( $post_id );
-		$word_count = max( 0, (int) $word_count );
-		$title_len  = function_exists( 'mb_strlen' ) ? mb_strlen( trim( (string) $title ) ) : strlen( trim( (string) $title ) );
-		$excerpt    = trim( (string) get_post_field( 'post_excerpt', $post_id ) );
-		$raw_html   = (string) get_post_field( 'post_content', $post_id );
-		$has_thumb  = has_post_thumbnail( $post_id );
-		$has_links  = ( false !== stripos( $raw_html, '<a ' ) || false !== stripos( $raw_html, 'href=' ) );
-
-		$score   = 0;
-		$missing = array();
-
-		// 1. Title length (20 pts)
-		if ( $title_len >= 25 && $title_len <= 70 ) {
-			$score += 20;
-		} elseif ( $title_len > 0 ) {
-			$score += 10;
-			$missing[] = __( 'tune title length', 'devnahian' );
-		} else {
-			$missing[] = __( 'add title', 'devnahian' );
-		}
-
-		// 2. Content word depth (30 pts)
-		if ( $word_count >= 800 ) {
-			$score += 30;
-		} elseif ( $word_count >= 400 ) {
-			$score += 20;
-			$missing[] = __( 'expand word count', 'devnahian' );
-		} elseif ( $word_count >= 150 ) {
-			$score += 10;
-			$missing[] = __( 'add more body text', 'devnahian' );
-		} else {
-			$missing[] = __( 'thin content', 'devnahian' );
-		}
-
-		// 3. Excerpt / Meta summary (20 pts)
-		if ( '' !== $excerpt ) {
-			$score += 20;
-		} else {
-			$missing[] = __( 'add excerpt', 'devnahian' );
-		}
-
-		// 4. Featured image (15 pts)
-		if ( $has_thumb ) {
-			$score += 15;
-		} else {
-			$missing[] = __( 'set featured image', 'devnahian' );
-		}
-
-		// 5. Internal / external links (15 pts)
-		if ( $has_links ) {
-			$score += 15;
-		} else {
-			$missing[] = __( 'add helpful links', 'devnahian' );
-		}
-
-		$score = max( 0, min( 100, $score ) );
-
-		return array(
-			'score' => $score,
-			'hint'  => ! empty( $missing )
-				? ucfirst( implode( ', ', array_slice( $missing, 0, 2 ) ) )
-				: __( 'SEO ready', 'devnahian' ),
-		);
-	}
-}
-
 foreach ( $leaderboard as &$lb_item ) {
 	$pid_tmp        = (int) ( $lb_item['id'] ?? 0 );
-	$title_tmp      = (string) ( $lb_item['title'] ?? '' );
 	$w_cnt          = isset( $lb_item['word_count'] ) ? (int) $lb_item['word_count'] : devnahian_get_post_word_count_cached( $pid_tmp );
 	$dur_tmp        = (int) ( $lb_item['avg_duration'] ?? 0 );
 	$stale_tmp      = ! empty( $lb_item['is_stale_6m'] );
 	$q_info         = devnahian_calculate_post_quality_out_of_10( $w_cnt, $dur_tmp, $stale_tmp );
-	$seo_info       = devnahian_calculate_post_seo_score( $pid_tmp, $title_tmp, $w_cnt );
 
 	$lb_item['word_count']        = $w_cnt;
 	$lb_item['post_quality_10']   = $q_info['score'];
 	$lb_item['needs_improvement'] = $q_info['needs_improvement'];
 	$lb_item['quality_hint']      = $q_info['hint'];
-	$lb_item['seo_score']         = $seo_info['score'];
-	$lb_item['seo_hint']          = $seo_info['hint'];
 }
 unset( $lb_item );
 
@@ -318,8 +238,6 @@ if ( ! ( 'views' === $orderby && 'desc' === $order ) ) {
 				$cmp = ( (int) ( $a['word_count'] ?? 0 ) ) <=> ( (int) ( $b['word_count'] ?? 0 ) );
 			} elseif ( 'quality' === $orderby ) {
 				$cmp = ( (float) ( $a['post_quality_10'] ?? 0 ) ) <=> ( (float) ( $b['post_quality_10'] ?? 0 ) );
-			} elseif ( 'seo' === $orderby ) {
-				$cmp = ( (int) ( $a['seo_score'] ?? 0 ) ) <=> ( (int) ( $b['seo_score'] ?? 0 ) );
 			} elseif ( 'rating' === $orderby ) {
 				$cmp = ( (float) ( $a['quality_score'] ?? 0 ) ) <=> ( (float) ( $b['quality_score'] ?? 0 ) );
 			} elseif ( 'updated' === $orderby ) {
@@ -539,12 +457,11 @@ $trending_toggle_url = add_query_arg(
 			<tr>
 				<th style="width:65px;"><?php esc_html_e( 'Rank', 'devnahian' ); ?></th>
 				<th><?php echo devnahian_render_leaderboard_sort_header( 'title', __( 'Post Title', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
-				<th style="width:145px;"><?php echo devnahian_render_leaderboard_sort_header( 'views', 'all' === $lb_range ? __( 'Views', 'devnahian' ) : __( 'Period Views', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
-				<th style="width:125px;"><?php echo devnahian_render_leaderboard_sort_header( 'duration', __( 'Avg. Duration', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
-				<th style="width:105px;"><?php echo devnahian_render_leaderboard_sort_header( 'words', __( 'Words', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
-				<th style="width:175px;"><?php echo devnahian_render_leaderboard_sort_header( 'quality', __( 'Post Quality (/10)', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
-				<th style="width:165px;"><?php echo devnahian_render_leaderboard_sort_header( 'seo', __( 'SEO Score', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
-				<th style="width:180px;"><?php echo devnahian_render_leaderboard_sort_header( 'updated', __( 'Last Updated', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
+				<th style="width:155px;"><?php echo devnahian_render_leaderboard_sort_header( 'views', 'all' === $lb_range ? __( 'Views', 'devnahian' ) : __( 'Period Views', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
+				<th style="width:135px;"><?php echo devnahian_render_leaderboard_sort_header( 'duration', __( 'Avg. Duration', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
+				<th style="width:115px;"><?php echo devnahian_render_leaderboard_sort_header( 'words', __( 'Words', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
+				<th style="width:185px;"><?php echo devnahian_render_leaderboard_sort_header( 'quality', __( 'Post Quality (/10)', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
+				<th style="width:185px;"><?php echo devnahian_render_leaderboard_sort_header( 'updated', __( 'Last Updated', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
 			</tr>
 		</thead>
 		<tbody>
@@ -570,9 +487,6 @@ $trending_toggle_url = add_query_arg(
 				$q10_score       = (float) ( $lb_row['post_quality_10'] ?? 0 );
 				$q10_hint        = (string) ( $lb_row['quality_hint'] ?? '' );
 				$q10_cls         = $q10_score >= 7.5 ? 'is-strong' : ( $q10_score >= 5.0 ? 'is-improve' : 'is-poor' );
-				$seo_score       = (int) ( $lb_row['seo_score'] ?? 0 );
-				$seo_hint        = (string) ( $lb_row['seo_hint'] ?? '' );
-				$seo_cls         = $seo_score >= 75 ? 'is-strong' : ( $seo_score >= 50 ? 'is-improve' : 'is-poor' );
 				?>
 				<tr>
 					<td><strong>#<?php echo esc_html( number_format_i18n( $display_rank ) ); ?></strong></td>
@@ -617,16 +531,6 @@ $trending_toggle_url = add_query_arg(
 							</span>
 							<?php if ( '' !== $q10_hint ) : ?>
 								<span class="dnth-q10-hint"><?php echo esc_html( $q10_hint ); ?></span>
-							<?php endif; ?>
-						</div>
-					</td>
-					<td>
-						<div class="dnth-q10-wrap">
-							<span class="dnth-q10-badge <?php echo esc_attr( $seo_cls ); ?>">
-								<?php echo esc_html( number_format_i18n( $seo_score ) . ' / 100' ); ?>
-							</span>
-							<?php if ( '' !== $seo_hint ) : ?>
-								<span class="dnth-q10-hint"><?php echo esc_html( $seo_hint ); ?></span>
 							<?php endif; ?>
 						</div>
 					</td>
