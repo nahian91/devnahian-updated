@@ -1,6 +1,6 @@
 <?php
 /**
- * Tab: Leaderboard (Period Filter, Category Filter, Post Search, Avg. Duration, 7-Day Trending & Table)
+ * Tab: Leaderboard (Period Filter, Category Filter, Post Search, Avg. Duration, Words, Quality /10 & Table)
  *
  * @package devnahian
  */
@@ -15,7 +15,7 @@ if ( ! in_array( $lb_range, array( 'all', 'today', 'yesterday', '7days', '15days
 
 // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 $orderby = isset( $_GET['orderby'] ) ? sanitize_key( wp_unslash( $_GET['orderby'] ) ) : 'views';
-if ( ! in_array( $orderby, array( 'title', 'views', 'duration', 'rating', 'updated' ), true ) ) {
+if ( ! in_array( $orderby, array( 'title', 'views', 'duration', 'words', 'quality', 'rating', 'updated' ), true ) ) {
 	$orderby = 'views';
 }
 
@@ -25,6 +25,8 @@ if ( ! in_array( $order, array( 'asc', 'desc' ), true ) ) {
 	$order = 'desc';
 }
 
+// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+$show_trending_tab = ( isset( $_GET['trending'] ) && 1 === absint( wp_unslash( $_GET['trending'] ) ) ) ? 1 : 0;
 // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 $stale_filter = ( isset( $_GET['stale_6m'] ) && 1 === absint( wp_unslash( $_GET['stale_6m'] ) ) ) ? 1 : 0;
 // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -37,6 +39,105 @@ $per_page     = 20;
 
 $stale_count = (int) ( $bundle['stale_count'] ?? 0 );
 $leaderboard = $bundle['leaderboard'] ?? array();
+
+if ( ! function_exists( 'devnahian_get_post_word_count_cached' ) ) {
+	/**
+	 * Get word count for a post safely.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return int
+	 */
+	function devnahian_get_post_word_count_cached( $post_id ) {
+		$post_id = absint( $post_id );
+		if ( $post_id <= 0 ) {
+			return 0;
+		}
+		$content = (string) get_post_field( 'post_content', $post_id );
+		$plain   = trim( wp_strip_all_tags( strip_shortcodes( $content ) ) );
+		if ( '' === $plain ) {
+			return 0;
+		}
+		$words = preg_split( '/\s+/u', $plain, -1, PREG_SPLIT_NO_EMPTY );
+		return is_array( $words ) ? count( $words ) : 0;
+	}
+}
+
+if ( ! function_exists( 'devnahian_calculate_post_quality_out_of_10' ) ) {
+	/**
+	 * Calculate a 0-10 post quality score from word count, average read duration, and freshness.
+	 *
+	 * @param int  $word_count   Total word count.
+	 * @param int  $avg_duration Average duration in seconds.
+	 * @param bool $is_stale_6m  Whether post hasn't been updated in 6+ months.
+	 * @return array{score:float,needs_improvement:bool,hint:string}
+	 */
+	function devnahian_calculate_post_quality_out_of_10( $word_count, $avg_duration, $is_stale_6m ) {
+		$word_count   = max( 0, (int) $word_count );
+		$avg_duration = max( 0, (int) $avg_duration );
+
+		// 1. Depth / Word count (up to 4.5 pts)
+		if ( $word_count >= 1500 ) {
+			$depth_pts = 4.5;
+		} elseif ( $word_count >= 900 ) {
+			$depth_pts = 3.5;
+		} elseif ( $word_count >= 500 ) {
+			$depth_pts = 2.5;
+		} elseif ( $word_count >= 250 ) {
+			$depth_pts = 1.5;
+		} else {
+			$depth_pts = 0.5;
+		}
+
+		// 2. Engagement / Avg duration (up to 3.5 pts)
+		if ( $avg_duration >= 120 ) {
+			$eng_pts = 3.5;
+		} elseif ( $avg_duration >= 60 ) {
+			$eng_pts = 2.5;
+		} elseif ( $avg_duration >= 25 ) {
+			$eng_pts = 1.5;
+		} else {
+			$eng_pts = 0.5;
+		}
+
+		// 3. Freshness (up to 2.0 pts)
+		$fresh_pts = $is_stale_6m ? 0.5 : 2.0;
+
+		$score = round( min( 10.0, max( 1.0, $depth_pts + $eng_pts + $fresh_pts ) ), 1 );
+
+		$hints = array();
+		if ( $word_count < 600 ) {
+			$hints[] = __( 'add more detailed content', 'devnahian' );
+		}
+		if ( $avg_duration < 45 ) {
+			$hints[] = __( 'improve readability & retention', 'devnahian' );
+		}
+		if ( $is_stale_6m ) {
+			$hints[] = __( 'refresh outdated info', 'devnahian' );
+		}
+
+		return array(
+			'score'             => $score,
+			'needs_improvement' => ( $score < 7.0 || ! empty( $hints ) ),
+			'hint'              => ! empty( $hints )
+				? ucfirst( implode( ', ', $hints ) )
+				: __( 'Strong depth, engagement & freshness', 'devnahian' ),
+		);
+	}
+}
+
+foreach ( $leaderboard as &$lb_item ) {
+	$pid_tmp        = (int) ( $lb_item['id'] ?? 0 );
+	$w_cnt          = isset( $lb_item['word_count'] ) ? (int) $lb_item['word_count'] : devnahian_get_post_word_count_cached( $pid_tmp );
+	$dur_tmp        = (int) ( $lb_item['avg_duration'] ?? 0 );
+	$stale_tmp      = ! empty( $lb_item['is_stale_6m'] );
+	$q_info         = devnahian_calculate_post_quality_out_of_10( $w_cnt, $dur_tmp, $stale_tmp );
+
+	$lb_item['word_count']        = $w_cnt;
+	$lb_item['post_quality_10']   = $q_info['score'];
+	$lb_item['needs_improvement'] = $q_info['needs_improvement'];
+	$lb_item['quality_hint']      = $q_info['hint'];
+}
+unset( $lb_item );
 
 $categories_list = get_categories(
 	array(
@@ -88,7 +189,8 @@ if ( '' !== $search_query ) {
 	);
 }
 
-$trending_list_html = function_exists( 'devnahian_render_7day_trending_list' )
+// Only render 7-day trending block when explicitly requested via trending=1.
+$trending_list_html = ( 1 === $show_trending_tab && function_exists( 'devnahian_render_7day_trending_list' ) )
 	? devnahian_render_7day_trending_list( $leaderboard )
 	: '';
 
@@ -132,6 +234,10 @@ if ( ! ( 'views' === $orderby && 'desc' === $order ) ) {
 				$cmp = strcmp( (string) ( $a['title_sort'] ?? '' ), (string) ( $b['title_sort'] ?? '' ) );
 			} elseif ( 'duration' === $orderby ) {
 				$cmp = ( (int) ( $a['avg_duration'] ?? 0 ) ) <=> ( (int) ( $b['avg_duration'] ?? 0 ) );
+			} elseif ( 'words' === $orderby ) {
+				$cmp = ( (int) ( $a['word_count'] ?? 0 ) ) <=> ( (int) ( $b['word_count'] ?? 0 ) );
+			} elseif ( 'quality' === $orderby ) {
+				$cmp = ( (float) ( $a['post_quality_10'] ?? 0 ) ) <=> ( (float) ( $b['post_quality_10'] ?? 0 ) );
 			} elseif ( 'rating' === $orderby ) {
 				$cmp = ( (float) ( $a['quality_score'] ?? 0 ) ) <=> ( (float) ( $b['quality_score'] ?? 0 ) );
 			} elseif ( 'updated' === $orderby ) {
@@ -166,14 +272,74 @@ $lb_filter_base = add_query_arg(
 		'stale_6m' => $stale_filter,
 		'cat'      => $cat_filter,
 		's'        => $search_query,
+		'trending' => $show_trending_tab,
+	),
+	$base_url
+);
+
+$trending_toggle_url = add_query_arg(
+	array(
+		'period'   => 'leaderboard',
+		'range'    => $lb_range,
+		'cat'      => $cat_filter,
+		'stale_6m' => $stale_filter,
+		's'        => $search_query,
+		'trending' => ( 1 === $show_trending_tab ? 0 : 1 ),
+		'paged'    => 1,
 	),
 	$base_url
 );
 ?>
+
+<style>
+	.dnth-q10-wrap {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+	.dnth-q10-badge {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		padding: 3px 9px;
+		border-radius: 999px;
+		font-size: 12px;
+		font-weight: 800;
+		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		width: fit-content;
+	}
+	.dnth-q10-badge.is-strong {
+		background: #dcfce7;
+		color: #15803d;
+		border: 1px solid #86efac;
+	}
+	.dnth-q10-badge.is-improve {
+		background: #fef3c7;
+		color: #b45309;
+		border: 1px solid #fde68a;
+	}
+	.dnth-q10-badge.is-poor {
+		background: #fee2e2;
+		color: #b91c1c;
+		border: 1px solid #fecaca;
+	}
+	.dnth-q10-hint {
+		font-size: 11px;
+		line-height: 1.35;
+		color: #64748b;
+	}
+	.dnth-words-pill {
+		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		font-size: 12.5px;
+		font-weight: 700;
+		color: #0f172a;
+	}
+</style>
+
 <div class="dnth-lb-toolbar">
 	<div class="dnth-lb-quick-filters">
 		<a
-			href="<?php echo esc_url( add_query_arg( array( 'period' => 'leaderboard', 'range' => $lb_range, 'orderby' => $orderby, 'order' => $order, 'stale_6m' => 0, 'cat' => $cat_filter, 's' => $search_query, 'paged' => 1 ), $base_url ) ); ?>"
+			href="<?php echo esc_url( add_query_arg( array( 'period' => 'leaderboard', 'range' => $lb_range, 'orderby' => $orderby, 'order' => $order, 'stale_6m' => 0, 'cat' => $cat_filter, 's' => $search_query, 'trending' => $show_trending_tab, 'paged' => 1 ), $base_url ) ); ?>"
 			class="dnth-lb-filter-chip <?php echo 0 === $stale_filter ? 'is-active' : ''; ?>"
 		>
 			<?php
@@ -185,7 +351,7 @@ $lb_filter_base = add_query_arg(
 			?>
 		</a>
 		<a
-			href="<?php echo esc_url( add_query_arg( array( 'period' => 'leaderboard', 'range' => $lb_range, 'orderby' => $orderby, 'order' => $order, 'stale_6m' => 1, 'cat' => $cat_filter, 's' => $search_query, 'paged' => 1 ), $base_url ) ); ?>"
+			href="<?php echo esc_url( add_query_arg( array( 'period' => 'leaderboard', 'range' => $lb_range, 'orderby' => $orderby, 'order' => $order, 'stale_6m' => 1, 'cat' => $cat_filter, 's' => $search_query, 'trending' => $show_trending_tab, 'paged' => 1 ), $base_url ) ); ?>"
 			class="dnth-lb-filter-chip is-stale <?php echo 1 === $stale_filter ? 'is-active' : ''; ?>"
 		>
 			<?php
@@ -197,6 +363,13 @@ $lb_filter_base = add_query_arg(
 			?>
 		</a>
 
+		<a
+			href="<?php echo esc_url( $trending_toggle_url ); ?>"
+			class="dnth-lb-filter-chip <?php echo 1 === $show_trending_tab ? 'is-active' : ''; ?>"
+		>
+			<?php echo 1 === $show_trending_tab ? esc_html__( 'Hide 7-Day Trending', 'devnahian' ) : esc_html__( '7-Day Trending', 'devnahian' ); ?>
+		</a>
+
 		<form method="get" action="<?php echo esc_url( admin_url( 'edit.php' ) ); ?>" class="dnth-lb-cat-form">
 			<input type="hidden" name="page" value="devnahian-post-analytics" />
 			<input type="hidden" name="period" value="leaderboard" />
@@ -204,6 +377,7 @@ $lb_filter_base = add_query_arg(
 			<input type="hidden" name="orderby" value="<?php echo esc_attr( $orderby ); ?>" />
 			<input type="hidden" name="order" value="<?php echo esc_attr( $order ); ?>" />
 			<input type="hidden" name="stale_6m" value="<?php echo esc_attr( (string) $stale_filter ); ?>" />
+			<input type="hidden" name="trending" value="<?php echo esc_attr( (string) $show_trending_tab ); ?>" />
 			<select id="dnth-cat-filter" name="cat" class="dnth-lb-cat-select" onchange="this.form.submit()">
 				<option value="0"><?php esc_html_e( 'All Categories', 'devnahian' ); ?></option>
 				<?php foreach ( $categories_list as $cat_obj ) : ?>
@@ -222,7 +396,7 @@ $lb_filter_base = add_query_arg(
 			/>
 			<button type="submit" class="button dnth-lb-search-btn"><?php esc_html_e( 'Search', 'devnahian' ); ?></button>
 			<?php if ( '' !== $search_query ) : ?>
-				<a href="<?php echo esc_url( add_query_arg( array( 'period' => 'leaderboard', 'range' => $lb_range, 'orderby' => $orderby, 'order' => $order, 'stale_6m' => $stale_filter, 'cat' => $cat_filter, 's' => '', 'paged' => 1 ), $base_url ) ); ?>" class="dnth-lb-clear-btn">
+				<a href="<?php echo esc_url( add_query_arg( array( 'period' => 'leaderboard', 'range' => $lb_range, 'orderby' => $orderby, 'order' => $order, 'stale_6m' => $stale_filter, 'cat' => $cat_filter, 's' => '', 'trending' => $show_trending_tab, 'paged' => 1 ), $base_url ) ); ?>" class="dnth-lb-clear-btn">
 					<?php esc_html_e( 'Clear', 'devnahian' ); ?>
 				</a>
 			<?php endif; ?>
@@ -260,6 +434,7 @@ $lb_filter_base = add_query_arg(
 					'cat'      => $cat_filter,
 					'stale_6m' => $stale_filter,
 					's'        => $search_query,
+					'trending' => $show_trending_tab,
 					'paged'    => 1,
 				),
 				$base_url
@@ -272,7 +447,9 @@ $lb_filter_base = add_query_arg(
 	</div>
 </div>
 
-<?php echo $trending_list_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside devnahian_render_7day_trending_list(). ?>
+<?php if ( '' !== $trending_list_html ) : ?>
+	<?php echo $trending_list_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside devnahian_render_7day_trending_list(). ?>
+<?php endif; ?>
 
 <?php if ( ! empty( $paged_leader ) ) : ?>
 	<table class="wp-list-table widefat fixed striped">
@@ -280,10 +457,11 @@ $lb_filter_base = add_query_arg(
 			<tr>
 				<th style="width:65px;"><?php esc_html_e( 'Rank', 'devnahian' ); ?></th>
 				<th><?php echo devnahian_render_leaderboard_sort_header( 'title', __( 'Post Title', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
-				<th style="width:170px;"><?php echo devnahian_render_leaderboard_sort_header( 'views', 'all' === $lb_range ? __( 'Views', 'devnahian' ) : __( 'Period Views', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
-				<th style="width:145px;"><?php echo devnahian_render_leaderboard_sort_header( 'duration', __( 'Avg. Duration', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
-				<th style="width:225px;"><?php echo devnahian_render_leaderboard_sort_header( 'rating', __( 'Content & UX Rating (/10)', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
-				<th style="width:195px;"><?php echo devnahian_render_leaderboard_sort_header( 'updated', __( 'Last Updated', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
+				<th style="width:155px;"><?php echo devnahian_render_leaderboard_sort_header( 'views', 'all' === $lb_range ? __( 'Views', 'devnahian' ) : __( 'Period Views', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
+				<th style="width:135px;"><?php echo devnahian_render_leaderboard_sort_header( 'duration', __( 'Avg. Duration', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
+				<th style="width:115px;"><?php echo devnahian_render_leaderboard_sort_header( 'words', __( 'Words', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
+				<th style="width:185px;"><?php echo devnahian_render_leaderboard_sort_header( 'quality', __( 'Post Quality (/10)', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
+				<th style="width:185px;"><?php echo devnahian_render_leaderboard_sort_header( 'updated', __( 'Last Updated', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
 			</tr>
 		</thead>
 		<tbody>
@@ -293,8 +471,6 @@ $lb_filter_base = add_query_arg(
 				$edit_url        = (string) get_edit_post_link( $row_pid );
 				$view_url        = (string) get_permalink( $row_pid );
 				$display_rank    = $offset + $idx + 1;
-				$tone            = (string) $lb_row['quality_tone'];
-				$badge_cls       = 'good' === $tone ? 'is-good' : ( 'low' === $tone ? 'is-low' : 'is-mid' );
 				$updated_display = '' !== (string) $lb_row['last_updated_raw']
 					? mysql2date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (string) $lb_row['last_updated_raw'] )
 					: __( 'N/A', 'devnahian' );
@@ -307,6 +483,10 @@ $lb_filter_base = add_query_arg(
 				$avg_dur_label   = function_exists( 'devnahian_format_duration_seconds' )
 					? devnahian_format_duration_seconds( $avg_dur_sec )
 					: ( $avg_dur_sec > 0 ? $avg_dur_sec . 's' : '—' );
+				$words_count     = (int) ( $lb_row['word_count'] ?? 0 );
+				$q10_score       = (float) ( $lb_row['post_quality_10'] ?? 0 );
+				$q10_hint        = (string) ( $lb_row['quality_hint'] ?? '' );
+				$q10_cls         = $q10_score >= 7.5 ? 'is-strong' : ( $q10_score >= 5.0 ? 'is-improve' : 'is-poor' );
 				?>
 				<tr>
 					<td><strong>#<?php echo esc_html( number_format_i18n( $display_rank ) ); ?></strong></td>
@@ -342,11 +522,16 @@ $lb_filter_base = add_query_arg(
 						</span>
 					</td>
 					<td>
-						<div class="dnth-lb-rating-wrap">
-							<span class="dnth-lb-score-badge <?php echo esc_attr( $badge_cls ); ?>">
-								<?php echo esc_html( number_format_i18n( (float) $lb_row['quality_score'], 1 ) . ' / 10' ); ?>
+						<span class="dnth-words-pill"><?php echo esc_html( number_format_i18n( $words_count ) ); ?></span>
+					</td>
+					<td>
+						<div class="dnth-q10-wrap">
+							<span class="dnth-q10-badge <?php echo esc_attr( $q10_cls ); ?>">
+								<?php echo esc_html( number_format_i18n( $q10_score, 1 ) . ' / 10' ); ?>
 							</span>
-							<span class="dnth-lb-feedback"><?php echo esc_html( (string) $lb_row['quality_label'] ); ?></span>
+							<?php if ( '' !== $q10_hint ) : ?>
+								<span class="dnth-q10-hint"><?php echo esc_html( $q10_hint ); ?></span>
+							<?php endif; ?>
 						</div>
 					</td>
 					<td>
