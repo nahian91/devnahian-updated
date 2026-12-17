@@ -212,6 +212,7 @@ add_action(
 							++$today_c;
 							update_post_meta( $post_id, '_dnth_tool_usage_count', $overall );
 							update_post_meta( $post_id, '_dnth_tool_daily_usage', array( $today_k => $today_c ) );
+							delete_transient( 'dnth_tools_summary_' . $today_k );
 						}
 
 						return new WP_REST_Response(
@@ -232,7 +233,7 @@ add_action(
 
 if ( ! function_exists( 'devnahian_get_tools_usage_summary_list' ) ) {
 	/**
-	 * Collect individual Today and Overall usage stats for all tool pages.
+	 * Fast, timeout-safe helper to collect Today & Overall usage stats for all tool pages.
 	 *
 	 * @return array{
 	 *   rows: array<int, array{id: int, title: string, tool_name: string, url: string, today: int, overall: int}>,
@@ -241,31 +242,60 @@ if ( ! function_exists( 'devnahian_get_tools_usage_summary_list' ) ) {
 	 * }
 	 */
 	function devnahian_get_tools_usage_summary_list() {
+		$today_key = wp_date( 'Y-m-d' );
+		$cache_key = 'dnth_tools_summary_' . $today_key;
+		$cached    = get_transient( $cache_key );
+
+		if ( is_array( $cached ) && isset( $cached['rows'], $cached['total_today'], $cached['total_overall'] ) ) {
+			return $cached;
+		}
+
+		$theme         = wp_get_theme();
+		$templates_map = method_exists( $theme, 'get_page_templates' ) ? (array) $theme->get_page_templates() : array();
+
+		$tool_template_files = array();
+		foreach ( $templates_map as $tpl_file => $tpl_label ) {
+			if ( 0 === stripos( trim( (string) $tpl_label ), 'Tool -' ) ) {
+				$tool_template_files[] = (string) $tpl_file;
+			}
+		}
+
+		$meta_query = array(
+			array(
+				'key'     => '_dnth_tool_usage_count',
+				'compare' => 'EXISTS',
+			),
+		);
+
+		if ( ! empty( $tool_template_files ) ) {
+			$meta_query = array(
+				'relation' => 'OR',
+				array(
+					'key'     => '_dnth_tool_usage_count',
+					'compare' => 'EXISTS',
+				),
+				array(
+					'key'     => '_wp_page_template',
+					'value'   => $tool_template_files,
+					'compare' => 'IN',
+				),
+			);
+		}
+
 		$posts = get_posts(
 			array(
-				'post_type'        => array( 'page', 'post' ),
-				'post_status'      => 'publish',
-				'posts_per_page'   => -1,
-				'orderby'          => 'title',
-				'order'            => 'ASC',
-				'suppress_filters' => false,
-				'meta_query'       => array(
-					'relation' => 'OR',
-					array(
-						'key'     => '_wp_page_template',
-						'value'   => 'Tool -',
-						'compare' => 'LIKE',
-					),
-					array(
-						'key'     => '_dnth_tool_usage_count',
-						'compare' => 'EXISTS',
-					),
-				),
+				'post_type'              => array( 'page', 'post' ),
+				'post_status'            => 'publish',
+				'posts_per_page'         => 100,
+				'orderby'                => 'ID',
+				'order'                  => 'ASC',
+				'no_found_rows'          => true,
+				'update_post_term_cache' => false,
+				'suppress_filters'       => false,
+				'meta_query'             => $meta_query,
 			)
 		);
 
-		$theme         = wp_get_theme();
-		$templates_map = method_exists( $theme, 'get_page_templates' ) ? $theme->get_page_templates() : array();
 		$rows          = array();
 		$total_today   = 0;
 		$total_overall = 0;
@@ -308,11 +338,15 @@ if ( ! function_exists( 'devnahian_get_tools_usage_summary_list' ) ) {
 			}
 		);
 
-		return array(
+		$result = array(
 			'rows'          => $rows,
 			'total_today'   => $total_today,
 			'total_overall' => $total_overall,
 		);
+
+		set_transient( $cache_key, $result, 2 * MINUTE_IN_SECONDS );
+
+		return $result;
 	}
 }
 
@@ -577,9 +611,16 @@ if ( ! function_exists( 'devnahian_render_post_analytics_page' ) ) {
 				</div>
 
 				<?php
-				$tab_file_path = $analytics_dir . 'tabs/' . $allowed_tabs[ $active_period ]['file'];
-				if ( file_exists( $tab_file_path ) ) {
-					include $tab_file_path;
+				$tab_file_name = (string) ( $allowed_tabs[ $active_period ]['file'] ?? '' );
+				if ( '' !== $tab_file_name ) {
+					if ( 'tab-tools.php' === $tab_file_name && 'tools' !== $active_period ) {
+						// Do not render Tools tab when another tab is active.
+					} else {
+						$tab_file_path = $analytics_dir . 'tabs/' . $tab_file_name;
+						if ( file_exists( $tab_file_path ) ) {
+							include $tab_file_path;
+						}
+					}
 				}
 				?>
 			</div>
