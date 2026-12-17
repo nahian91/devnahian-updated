@@ -1,6 +1,6 @@
 <?php
 /**
- * Tab: Leaderboard (Period Filter, Category Filter, Post Search, Avg. Duration, Words, Quality /10, SEO Score, Column Toggles & Table)
+ * Tab: Leaderboard (Period Filter, Category Filter, Post Search, Avg. Duration, Words, Quality /10, SEO Score & Table)
  *
  * @package devnahian
  */
@@ -195,7 +195,7 @@ if ( ! function_exists( 'devnahian_calculate_post_seo_score' ) ) {
 		return array(
 			'score' => $score,
 			'hint'  => ! empty( $missing )
-				? ucfirst( implode( ', ', $missing, ) )
+				? ucfirst( implode( ', ', array_slice( $missing, 0, 2 ) ) )
 				: __( 'SEO ready', 'devnahian' ),
 		);
 	}
@@ -371,17 +371,6 @@ $trending_toggle_url = add_query_arg(
 	),
 	$base_url
 );
-
-$table_columns = array(
-	'rank'     => __( 'Rank', 'devnahian' ),
-	'title'    => __( 'Post Title', 'devnahian' ),
-	'views'    => 'all' === $lb_range ? __( 'Views', 'devnahian' ) : __( 'Period Views', 'devnahian' ),
-	'duration' => __( 'Avg. Duration', 'devnahian' ),
-	'words'    => __( 'Words', 'devnahian' ),
-	'quality'  => __( 'Post Quality (/10)', 'devnahian' ),
-	'seo'      => __( 'SEO Score', 'devnahian' ),
-	'updated'  => __( 'Last Updated', 'devnahian' ),
-);
 ?>
 
 <style>
@@ -427,67 +416,6 @@ $table_columns = array(
 		font-weight: 700;
 		color: #0f172a;
 	}
-	.dnth-col-opt-box {
-		position: relative;
-		display: inline-block;
-	}
-	.dnth-col-opt-btn {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		padding: 6px 12px;
-		border-radius: 8px;
-		border: 1px solid #cbd5e1;
-		background: #ffffff;
-		color: #0f172a;
-		font-size: 12px;
-		font-weight: 700;
-		cursor: pointer;
-	}
-	.dnth-col-opt-btn:hover {
-		background: #f8fafc;
-		border-color: #94a3b8;
-	}
-	.dnth-col-opt-popover {
-		display: none;
-		margin-top: 10px;
-		margin-bottom: 14px;
-		padding: 14px 16px;
-		background: #ffffff;
-		border: 1px solid #cbd5e1;
-		border-radius: 12px;
-		box-shadow: 0 8px 20px -8px rgba(15, 23, 42, 0.12);
-	}
-	.dnth-col-opt-popover.is-open {
-		display: block;
-	}
-	.dnth-col-opt-head {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 10px;
-		margin-bottom: 10px;
-		font-size: 12px;
-		font-weight: 800;
-		color: #334155;
-	}
-	.dnth-col-opt-grid {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 12px 18px;
-	}
-	.dnth-col-opt-item {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		font-size: 12.5px;
-		font-weight: 600;
-		color: #0f172a;
-		cursor: pointer;
-	}
-	.dnth-col-hidden {
-		display: none !important;
-	}
 </style>
 
 <div class="dnth-lb-toolbar">
@@ -523,10 +451,6 @@ $table_columns = array(
 		>
 			<?php echo 1 === $show_trending_tab ? esc_html__( 'Hide 7-Day Trending', 'devnahian' ) : esc_html__( '7-Day Trending', 'devnahian' ); ?>
 		</a>
-
-		<button type="button" id="dnth-toggle-col-popover" class="dnth-col-opt-btn" aria-expanded="false">
-			<span><?php esc_html_e( 'Screen Options (Columns)', 'devnahian' ); ?></span>
-		</button>
 
 		<form method="get" action="<?php echo esc_url( admin_url( 'edit.php' ) ); ?>" class="dnth-lb-cat-form">
 			<input type="hidden" name="page" value="devnahian-post-analytics" />
@@ -574,21 +498,6 @@ $table_columns = array(
 	</span>
 </div>
 
-<div id="dnth-col-opt-popover" class="dnth-col-opt-popover" aria-label="<?php esc_attr_e( 'Toggle Table Columns', 'devnahian' ); ?>">
-	<div class="dnth-col-opt-head">
-		<span><?php esc_html_e( 'Show or Hide Columns', 'devnahian' ); ?></span>
-		<button type="button" id="dnth-reset-cols-btn" class="button button-small"><?php esc_html_e( 'Show All', 'devnahian' ); ?></button>
-	</div>
-	<div class="dnth-col-opt-grid">
-		<?php foreach ( $table_columns as $col_key => $col_label ) : ?>
-			<label class="dnth-col-opt-item">
-				<input type="checkbox" class="js-dnth-col-toggle" data-col="<?php echo esc_attr( $col_key ); ?>" checked />
-				<span><?php echo esc_html( $col_label ); ?></span>
-			</label>
-		<?php endforeach; ?>
-	</div>
-</div>
-
 <div class="dnth-lb-filter-bar">
 	<div class="dnth-lb-range-pills">
 		<?php
@@ -625,17 +534,17 @@ $table_columns = array(
 <?php endif; ?>
 
 <?php if ( ! empty( $paged_leader ) ) : ?>
-	<table id="dnth-leaderboard-table" class="wp-list-table widefat fixed striped">
+	<table class="wp-list-table widefat fixed striped">
 		<thead>
 			<tr>
-				<th data-col="rank" style="width:65px;"><?php esc_html_e( 'Rank', 'devnahian' ); ?></th>
-				<th data-col="title"><?php echo devnahian_render_leaderboard_sort_header( 'title', __( 'Post Title', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
-				<th data-col="views" style="width:145px;"><?php echo devnahian_render_leaderboard_sort_header( 'views', 'all' === $lb_range ? __( 'Views', 'devnahian' ) : __( 'Period Views', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
-				<th data-col="duration" style="width:125px;"><?php echo devnahian_render_leaderboard_sort_header( 'duration', __( 'Avg. Duration', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
-				<th data-col="words" style="width:105px;"><?php echo devnahian_render_leaderboard_sort_header( 'words', __( 'Words', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
-				<th data-col="quality" style="width:175px;"><?php echo devnahian_render_leaderboard_sort_header( 'quality', __( 'Post Quality (/10)', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
-				<th data-col="seo" style="width:165px;"><?php echo devnahian_render_leaderboard_sort_header( 'seo', __( 'SEO Score', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
-				<th data-col="updated" style="width:180px;"><?php echo devnahian_render_leaderboard_sort_header( 'updated', __( 'Last Updated', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
+				<th style="width:65px;"><?php esc_html_e( 'Rank', 'devnahian' ); ?></th>
+				<th><?php echo devnahian_render_leaderboard_sort_header( 'title', __( 'Post Title', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
+				<th style="width:145px;"><?php echo devnahian_render_leaderboard_sort_header( 'views', 'all' === $lb_range ? __( 'Views', 'devnahian' ) : __( 'Period Views', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
+				<th style="width:125px;"><?php echo devnahian_render_leaderboard_sort_header( 'duration', __( 'Avg. Duration', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
+				<th style="width:105px;"><?php echo devnahian_render_leaderboard_sort_header( 'words', __( 'Words', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
+				<th style="width:175px;"><?php echo devnahian_render_leaderboard_sort_header( 'quality', __( 'Post Quality (/10)', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
+				<th style="width:165px;"><?php echo devnahian_render_leaderboard_sort_header( 'seo', __( 'SEO Score', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
+				<th style="width:180px;"><?php echo devnahian_render_leaderboard_sort_header( 'updated', __( 'Last Updated', 'devnahian' ), $orderby, $order, $lb_filter_base ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
 			</tr>
 		</thead>
 		<tbody>
@@ -666,8 +575,8 @@ $table_columns = array(
 				$seo_cls         = $seo_score >= 75 ? 'is-strong' : ( $seo_score >= 50 ? 'is-improve' : 'is-poor' );
 				?>
 				<tr>
-					<td data-col="rank"><strong>#<?php echo esc_html( number_format_i18n( $display_rank ) ); ?></strong></td>
-					<td data-col="title">
+					<td><strong>#<?php echo esc_html( number_format_i18n( $display_rank ) ); ?></strong></td>
+					<td>
 						<strong>
 							<?php if ( '' !== $edit_url ) : ?>
 								<a href="<?php echo esc_url( $edit_url ); ?>"><?php echo esc_html( (string) $lb_row['title'] ); ?></a>
@@ -683,7 +592,7 @@ $table_columns = array(
 							</div>
 						<?php endif; ?>
 					</td>
-					<td data-col="views">
+					<td>
 						<div class="dnth-lb-views-cell">
 							<span class="dnth-lb-views-num"><?php echo esc_html( number_format_i18n( $shown_views ) ); ?></span>
 							<?php if ( 'all' === $lb_range && 'up' === $view_move ) : ?>
@@ -693,15 +602,15 @@ $table_columns = array(
 							<?php endif; ?>
 						</div>
 					</td>
-					<td data-col="duration">
+					<td>
 						<span class="dnth-today-hero-badge <?php echo $avg_dur_sec > 0 ? '' : 'is-zero'; ?>" title="<?php echo esc_attr( sprintf( __( 'Based on %d active reading sessions', 'devnahian' ), $dur_sessions ) ); ?>">
 							<strong><?php echo esc_html( $avg_dur_label ); ?></strong>
 						</span>
 					</td>
-					<td data-col="words">
+					<td>
 						<span class="dnth-words-pill"><?php echo esc_html( number_format_i18n( $words_count ) ); ?></span>
 					</td>
-					<td data-col="quality">
+					<td>
 						<div class="dnth-q10-wrap">
 							<span class="dnth-q10-badge <?php echo esc_attr( $q10_cls ); ?>">
 								<?php echo esc_html( number_format_i18n( $q10_score, 1 ) . ' / 10' ); ?>
@@ -711,7 +620,7 @@ $table_columns = array(
 							<?php endif; ?>
 						</div>
 					</td>
-					<td data-col="seo">
+					<td>
 						<div class="dnth-q10-wrap">
 							<span class="dnth-q10-badge <?php echo esc_attr( $seo_cls ); ?>">
 								<?php echo esc_html( number_format_i18n( $seo_score ) . ' / 100' ); ?>
@@ -721,7 +630,7 @@ $table_columns = array(
 							<?php endif; ?>
 						</div>
 					</td>
-					<td data-col="updated">
+					<td>
 						<div class="dnth-lb-updated-cell">
 							<span><?php echo esc_html( $updated_display ); ?></span>
 							<?php if ( $is_stale_6m ) : ?>
@@ -766,78 +675,3 @@ $table_columns = array(
 <?php else : ?>
 	<p><?php echo esc_html( $allowed_tabs['leaderboard']['empty'] ?? __( 'No published posts match the current view.', 'devnahian' ) ); ?></p>
 <?php endif; ?>
-
-<script>
-	(function() {
-		var storageKey = 'dnth_lb_hidden_cols_v1';
-		var toggleBtn  = document.getElementById('dnth-toggle-col-popover');
-		var popover    = document.getElementById('dnth-col-opt-popover');
-		var resetBtn   = document.getElementById('dnth-reset-cols-btn');
-		var checkboxes = document.querySelectorAll('.js-dnth-col-toggle');
-		var table      = document.getElementById('dnth-leaderboard-table');
-
-		function loadHiddenCols() {
-			try {
-				var raw = window.localStorage.getItem(storageKey);
-				var parsed = raw ? JSON.parse(raw) : [];
-				return Array.isArray(parsed) ? parsed : [];
-			} catch (e) {
-				return [];
-			}
-		}
-
-		function saveHiddenCols(hiddenList) {
-			try {
-				window.localStorage.setItem(storageKey, JSON.stringify(hiddenList));
-			} catch (e) {}
-		}
-
-		function applyColumnVisibility(hiddenList) {
-			var hiddenSet = new Set(hiddenList);
-			if (table) {
-				var cells = table.querySelectorAll('[data-col]');
-				cells.forEach(function(cell) {
-					var colName = cell.getAttribute('data-col');
-					if (hiddenSet.has(colName)) {
-						cell.classList.add('dnth-col-hidden');
-					} else {
-						cell.classList.remove('dnth-col-hidden');
-					}
-				});
-			}
-			checkboxes.forEach(function(cb) {
-				var colName = cb.getAttribute('data-col');
-				cb.checked = !hiddenSet.has(colName);
-			});
-		}
-
-		if (toggleBtn && popover) {
-			toggleBtn.addEventListener('click', function() {
-				var isOpen = popover.classList.toggle('is-open');
-				toggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-			});
-		}
-
-		checkboxes.forEach(function(cb) {
-			cb.addEventListener('change', function() {
-				var hiddenList = [];
-				checkboxes.forEach(function(item) {
-					if (!item.checked) {
-						hiddenList.push(item.getAttribute('data-col'));
-					}
-				});
-				saveHiddenCols(hiddenList);
-				applyColumnVisibility(hiddenList);
-			});
-		});
-
-		if (resetBtn) {
-			resetBtn.addEventListener('click', function() {
-				saveHiddenCols([]);
-				applyColumnVisibility([]);
-			});
-		}
-
-		applyColumnVisibility(loadHiddenCols());
-	})();
-</script>
