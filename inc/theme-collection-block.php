@@ -92,13 +92,14 @@ function dnth_enqueue_theme_collection_editor_assets( $hook ) {
 			'wp-block-editor',
 			'wp-components',
 			'wp-i18n',
+			'wp-hooks',
 		),
-		'1.0.7',
+		'1.0.8',
 		true
 	);
 
 	$dnth_inline_js = <<<'JS'
-( function ( blocks, element, blockEditor, components, i18n ) {
+( function ( blocks, element, blockEditor, components, i18n, hooks ) {
 	const el = element.createElement;
 	const Fragment = element.Fragment;
 	const useBlockProps = blockEditor.useBlockProps;
@@ -116,307 +117,318 @@ function dnth_enqueue_theme_collection_editor_assets( $hook ) {
 		return 'feat_' + Math.random().toString( 36 ).slice( 2, 10 );
 	}
 
-	blocks.registerBlockType( 'dnth/theme-collection', {
-		transforms: {
-			from: [
-				{
-					type: 'block',
-					blocks: [ 'acf/theme-collections' ],
-					transform: function ( acfAttributes ) {
-						const data = acfAttributes && acfAttributes.data ? acfAttributes.data : {};
-						const parsedFeatures = [];
+	hooks.addFilter(
+		'blocks.registerBlockType',
+		'dnth/theme-collection-transforms',
+		function ( settings, name ) {
+			if ( 'dnth/theme-collection' !== name ) {
+				return settings;
+			}
 
-						if ( Array.isArray( data.features ) ) {
-							data.features.forEach( function ( row ) {
-								if ( row && row.feature_title ) {
-									parsedFeatures.push( {
-										id: makeFeatureId(),
-										feature_title: String( row.feature_title ),
+			return Object.assign( {}, settings, {
+				transforms: {
+					from: [
+						{
+							type: 'block',
+							blocks: [ 'acf/theme-collections' ],
+							transform: function ( acfAttributes ) {
+								const data = acfAttributes && acfAttributes.data ? acfAttributes.data : {};
+								const parsedFeatures = [];
+
+								if ( Array.isArray( data.features ) ) {
+									data.features.forEach( function ( row ) {
+										if ( row && row.feature_title ) {
+											parsedFeatures.push( {
+												id: makeFeatureId(),
+												feature_title: String( row.feature_title ),
+											} );
+										}
 									} );
+								} else if ( data.features && ! isNaN( Number( data.features ) ) ) {
+									const count = Number( data.features );
+									for ( let i = 0; i < count; i++ ) {
+										const key = 'features_' + i + '_feature_title';
+										if ( data[ key ] ) {
+											parsedFeatures.push( {
+												id: makeFeatureId(),
+												feature_title: String( data[ key ] ),
+											} );
+										}
+									}
 								}
-							} );
-						} else if ( data.features && ! isNaN( Number( data.features ) ) ) {
-							const count = Number( data.features );
-							for ( let i = 0; i < count; i++ ) {
-								const key = 'features_' + i + '_feature_title';
-								if ( data[ key ] ) {
-									parsedFeatures.push( {
-										id: makeFeatureId(),
-										feature_title: String( data[ key ] ),
-									} );
-								}
-							}
-						}
 
-						return blocks.createBlock( 'dnth/theme-collection', {
-							imageUrl: typeof data.image === 'string' ? data.image : '',
-							imageId: typeof data.image === 'number' ? data.image : 0,
-							title: data.title || '',
-							description: data.description || '',
-							features: parsedFeatures,
-							demoLinkLabel: data.demo_link_label || '',
-							demoLink: data.demo_link || '',
-							downloadLinkLabel: data.download_link_label || '',
-							downloadLink: data.download_link || '',
-						} );
-					},
-				},
-			],
-		},
-		edit: function ( props ) {
-			const attributes = props.attributes;
-			const setAttributes = props.setAttributes;
-			const features = Array.isArray( attributes.features ) ? attributes.features : [];
-			const blockProps = useBlockProps( { className: 'dnth-guten-theme-editor' } );
-
-			function addFeature() {
-				setAttributes( {
-					features: features.concat( [ { id: makeFeatureId(), feature_title: '' } ] ),
-				} );
-			}
-
-			function updateFeature( index, value ) {
-				const updated = features.map( function ( item, idx ) {
-					if ( idx !== index ) {
-						return item;
-					}
-					const existingId = item && item.id ? item.id : makeFeatureId();
-					return Object.assign( {}, item, { id: existingId, feature_title: value } );
-				} );
-				setAttributes( { features: updated } );
-			}
-
-			function moveFeature( index, direction ) {
-				const targetIndex = index + direction;
-				if ( targetIndex < 0 || targetIndex >= features.length ) {
-					return;
-				}
-				const updated = features.slice();
-				const temp = updated[ index ];
-				updated[ index ] = updated[ targetIndex ];
-				updated[ targetIndex ] = temp;
-				setAttributes( { features: updated } );
-			}
-
-			function duplicateFeature( index ) {
-				const source = features[ index ] || { feature_title: '' };
-				const copy = {
-					id: makeFeatureId(),
-					feature_title: source.feature_title || '',
-				};
-				const updated = features.slice();
-				updated.splice( index + 1, 0, copy );
-				setAttributes( { features: updated } );
-			}
-
-			function removeFeature( index ) {
-				const updated = features.filter( function ( _, idx ) {
-					return idx !== index;
-				} );
-				setAttributes( { features: updated } );
-			}
-
-			const featureRows = features.map( function ( item, index ) {
-				const rowKey = item && item.id ? item.id : 'feature-' + index;
-				return el(
-					'div',
-					{ key: rowKey, className: 'dnth-guten-theme-feature-row' },
-					el( TextControl, {
-						placeholder: __( 'Feature Title…', 'devnahian' ),
-						value: item && item.feature_title ? item.feature_title : '',
-						onChange: function ( val ) {
-							updateFeature( index, val );
-						},
-					} ),
-					el(
-						'div',
-						{ className: 'dnth-guten-theme-feature-actions' },
-						el(
-							Button,
-							{
-								size: 'small',
-								variant: 'tertiary',
-								disabled: 0 === index,
-								'aria-label': __( 'Move feature up', 'devnahian' ),
-								onClick: function () {
-									moveFeature( index, -1 );
-								},
-							},
-							'↑'
-						),
-						el(
-							Button,
-							{
-								size: 'small',
-								variant: 'tertiary',
-								disabled: features.length - 1 === index,
-								'aria-label': __( 'Move feature down', 'devnahian' ),
-								onClick: function () {
-									moveFeature( index, 1 );
-								},
-							},
-							'↓'
-						),
-						el(
-							Button,
-							{
-								size: 'small',
-								variant: 'tertiary',
-								onClick: function () {
-									duplicateFeature( index );
-								},
-							},
-							__( 'Duplicate', 'devnahian' )
-						),
-						el(
-							Button,
-							{
-								size: 'small',
-								variant: 'tertiary',
-								isDestructive: true,
-								onClick: function () {
-									removeFeature( index );
-								},
-							},
-							__( 'Remove', 'devnahian' )
-						)
-					)
-				);
-			} );
-
-			return el(
-				Fragment,
-				null,
-				el(
-					InspectorControls,
-					null,
-					el(
-						PanelBody,
-						{ title: __( 'Action Links', 'devnahian' ), initialOpen: true },
-						el( TextControl, {
-							label: __( 'Demo Link Label', 'devnahian' ),
-							value: attributes.demoLinkLabel || '',
-							onChange: function ( val ) {
-								setAttributes( { demoLinkLabel: val } );
-							},
-						} ),
-						el( TextControl, {
-							label: __( 'Demo Link URL', 'devnahian' ),
-							type: 'url',
-							value: attributes.demoLink || '',
-							onChange: function ( val ) {
-								setAttributes( { demoLink: val } );
-							},
-						} ),
-						el( TextControl, {
-							label: __( 'Download Link Label', 'devnahian' ),
-							value: attributes.downloadLinkLabel || '',
-							onChange: function ( val ) {
-								setAttributes( { downloadLinkLabel: val } );
-							},
-						} ),
-						el( TextControl, {
-							label: __( 'Download Link URL', 'devnahian' ),
-							type: 'url',
-							value: attributes.downloadLink || '',
-							onChange: function ( val ) {
-								setAttributes( { downloadLink: val } );
-							},
-						} )
-					)
-				),
-				el(
-					'div',
-					blockProps,
-					el(
-						MediaUploadCheck,
-						null,
-						el( MediaUpload, {
-							onSelect: function ( media ) {
-								setAttributes( {
-									imageUrl: media && media.url ? media.url : '',
-									imageId: media && media.id ? media.id : 0,
+								return blocks.createBlock( 'dnth/theme-collection', {
+									imageUrl: typeof data.image === 'string' ? data.image : '',
+									imageId: typeof data.image === 'number' ? data.image : 0,
+									title: data.title || '',
+									description: data.description || '',
+									features: parsedFeatures,
+									demoLinkLabel: data.demo_link_label || '',
+									demoLink: data.demo_link || '',
+									downloadLinkLabel: data.download_link_label || '',
+									downloadLink: data.download_link || '',
 								} );
 							},
-							allowedTypes: [ 'image' ],
-							value: attributes.imageId || 0,
-							render: function ( mediaProps ) {
-								return el(
-									'div',
-									{ className: 'dnth-guten-theme-media' },
-									attributes.imageUrl
-										? el( 'img', {
-											src: attributes.imageUrl,
-											alt: attributes.title || '',
-										} )
-										: null,
-									el(
-										Button,
-										{ variant: 'secondary', onClick: mediaProps.open },
-										attributes.imageUrl
-											? __( 'Replace Image', 'devnahian' )
-											: __( 'Select Image', 'devnahian' )
-									),
-									attributes.imageUrl
-										? el(
-											Button,
-											{
-												variant: 'link',
-												isDestructive: true,
-												style: { marginLeft: '8px' },
-												onClick: function () {
-													setAttributes( { imageUrl: '', imageId: 0 } );
-												},
-											},
-											__( 'Remove', 'devnahian' )
-										)
-										: null
-								);
-							},
-						} )
-					),
-					el( RichText, {
-						tagName: 'h3',
-						placeholder: __( 'Theme Title…', 'devnahian' ),
-						value: attributes.title || '',
-						onChange: function ( val ) {
-							setAttributes( { title: val } );
 						},
-					} ),
-					el( TextareaControl, {
-						label: __( 'Description', 'devnahian' ),
-						value: attributes.description || '',
-						onChange: function ( val ) {
-							setAttributes( { description: val } );
-						},
-					} ),
-					el(
-						'div',
-						{ className: 'dnth-guten-theme-features', style: { marginTop: '12px' } },
-						el( 'strong', { style: { display: 'block', marginBottom: '8px' } }, __( 'Features', 'devnahian' ) ),
-						featureRows,
-						el( Button, { variant: 'secondary', onClick: addFeature }, __( '+ Add Feature', 'devnahian' ) )
-					)
-				)
-			);
-		},
-		save: function () {
-			return null;
-		},
-	} );
+					],
+				},
+				edit: function ( props ) {
+					const attributes = props.attributes;
+					const setAttributes = props.setAttributes;
+					const features = Array.isArray( attributes.features ) ? attributes.features : [];
+					const blockProps = useBlockProps( { className: 'dnth-guten-theme-editor' } );
+
+					function addFeature() {
+						setAttributes( {
+							features: features.concat( [ { id: makeFeatureId(), feature_title: '' } ] ),
+						} );
+					}
+
+					function updateFeature( index, value ) {
+						const updated = features.map( function ( item, idx ) {
+							if ( idx !== index ) {
+								return item;
+							}
+							const existingId = item && item.id ? item.id : makeFeatureId();
+							return Object.assign( {}, item, { id: existingId, feature_title: value } );
+						} );
+						setAttributes( { features: updated } );
+					}
+
+					function moveFeature( index, direction ) {
+						const targetIndex = index + direction;
+						if ( targetIndex < 0 || targetIndex >= features.length ) {
+							return;
+						}
+						const updated = features.slice();
+						const temp = updated[ index ];
+						updated[ index ] = updated[ targetIndex ];
+						updated[ targetIndex ] = temp;
+						setAttributes( { features: updated } );
+					}
+
+					function duplicateFeature( index ) {
+						const source = features[ index ] || { feature_title: '' };
+						const copy = {
+							id: makeFeatureId(),
+							feature_title: source.feature_title || '',
+						};
+						const updated = features.slice();
+						updated.splice( index + 1, 0, copy );
+						setAttributes( { features: updated } );
+					}
+
+					function removeFeature( index ) {
+						const updated = features.filter( function ( _, idx ) {
+							return idx !== index;
+						} );
+						setAttributes( { features: updated } );
+					}
+
+					const featureRows = features.map( function ( item, index ) {
+						const rowKey = item && item.id ? item.id : 'feature-' + index;
+						return el(
+							'div',
+							{ key: rowKey, className: 'dnth-guten-theme-feature-row' },
+							el( TextControl, {
+								placeholder: __( 'Feature Title…', 'devnahian' ),
+								value: item && item.feature_title ? item.feature_title : '',
+								onChange: function ( val ) {
+									updateFeature( index, val );
+								},
+							} ),
+							el(
+								'div',
+								{ className: 'dnth-guten-theme-feature-actions' },
+								el(
+									Button,
+									{
+										size: 'small',
+										variant: 'tertiary',
+										disabled: 0 === index,
+										'aria-label': __( 'Move feature up', 'devnahian' ),
+										onClick: function () {
+											moveFeature( index, -1 );
+										},
+									},
+									'↑'
+								),
+								el(
+									Button,
+									{
+										size: 'small',
+										variant: 'tertiary',
+										disabled: features.length - 1 === index,
+										'aria-label': __( 'Move feature down', 'devnahian' ),
+										onClick: function () {
+											moveFeature( index, 1 );
+										},
+									},
+									'↓'
+								),
+								el(
+									Button,
+									{
+										size: 'small',
+										variant: 'tertiary',
+										onClick: function () {
+											duplicateFeature( index );
+										},
+									},
+									__( 'Duplicate', 'devnahian' )
+								),
+								el(
+									Button,
+									{
+										size: 'small',
+										variant: 'tertiary',
+										isDestructive: true,
+										onClick: function () {
+											removeFeature( index );
+										},
+									},
+									__( 'Remove', 'devnahian' )
+								)
+							)
+						);
+					} );
+
+					return el(
+						Fragment,
+						null,
+						el(
+							InspectorControls,
+							null,
+							el(
+								PanelBody,
+								{ title: __( 'Action Links', 'devnahian' ), initialOpen: true },
+								el( TextControl, {
+									label: __( 'Demo Link Label', 'devnahian' ),
+									value: attributes.demoLinkLabel || '',
+									onChange: function ( val ) {
+										setAttributes( { demoLinkLabel: val } );
+									},
+								} ),
+								el( TextControl, {
+									label: __( 'Demo Link URL', 'devnahian' ),
+									type: 'url',
+									value: attributes.demoLink || '',
+									onChange: function ( val ) {
+										setAttributes( { demoLink: val } );
+									},
+								} ),
+								el( TextControl, {
+									label: __( 'Download Link Label', 'devnahian' ),
+									value: attributes.downloadLinkLabel || '',
+									onChange: function ( val ) {
+										setAttributes( { downloadLinkLabel: val } );
+									},
+								} ),
+								el( TextControl, {
+									label: __( 'Download Link URL', 'devnahian' ),
+									type: 'url',
+									value: attributes.downloadLink || '',
+									onChange: function ( val ) {
+										setAttributes( { downloadLink: val } );
+									},
+								} )
+							)
+						),
+						el(
+							'div',
+							blockProps,
+							el(
+								MediaUploadCheck,
+								null,
+								el( MediaUpload, {
+									onSelect: function ( media ) {
+										setAttributes( {
+											imageUrl: media && media.url ? media.url : '',
+											imageId: media && media.id ? media.id : 0,
+										} );
+									},
+									allowedTypes: [ 'image' ],
+									value: attributes.imageId || 0,
+									render: function ( mediaProps ) {
+										return el(
+											'div',
+											{ className: 'dnth-guten-theme-media' },
+											attributes.imageUrl
+												? el( 'img', {
+													src: attributes.imageUrl,
+													alt: attributes.title || '',
+												} )
+												: null,
+											el(
+												Button,
+												{ variant: 'secondary', onClick: mediaProps.open },
+												attributes.imageUrl
+													? __( 'Replace Image', 'devnahian' )
+													: __( 'Select Image', 'devnahian' )
+											),
+											attributes.imageUrl
+												? el(
+													Button,
+													{
+														variant: 'link',
+														isDestructive: true,
+														style: { marginLeft: '8px' },
+														onClick: function () {
+															setAttributes( { imageUrl: '', imageId: 0 } );
+														},
+													},
+													__( 'Remove', 'devnahian' )
+												)
+												: null
+										);
+									},
+								} )
+							),
+							el( RichText, {
+								tagName: 'h3',
+								placeholder: __( 'Theme Title…', 'devnahian' ),
+								value: attributes.title || '',
+								onChange: function ( val ) {
+									setAttributes( { title: val } );
+								},
+							} ),
+							el( TextareaControl, {
+								label: __( 'Description', 'devnahian' ),
+								value: attributes.description || '',
+								onChange: function ( val ) {
+									setAttributes( { description: val } );
+								},
+							} ),
+							el(
+								'div',
+								{ className: 'dnth-guten-theme-features', style: { marginTop: '12px' } },
+								el( 'strong', { style: { display: 'block', marginBottom: '8px' } }, __( 'Features', 'devnahian' ) ),
+								featureRows,
+								el( Button, { variant: 'secondary', onClick: addFeature }, __( '+ Add Feature', 'devnahian' ) )
+							)
+						)
+					);
+				},
+				save: function () {
+					return null;
+				},
+			} );
+		}
+	);
 } )(
 	window.wp.blocks,
 	window.wp.element,
 	window.wp.blockEditor,
 	window.wp.components,
-	window.wp.i18n
+	window.wp.i18n,
+	window.wp.hooks
 );
 JS;
 
 	wp_add_inline_script( $dnth_script_handle, $dnth_inline_js );
 	wp_enqueue_script( $dnth_script_handle );
 
-	wp_register_style( $dnth_style_handle, false, array(), '1.0.7' );
+	wp_register_style( $dnth_style_handle, false, array(), '1.0.8' );
 
 	$dnth_editor_css = '
 		.dnth-guten-theme-editor {
@@ -479,7 +491,7 @@ function dnth_enqueue_theme_collection_frontend_styles() {
 
 	$dnth_front_handle = 'dnth-theme-collection-frontend-css';
 
-	wp_register_style( $dnth_front_handle, false, array(), '1.0.7' );
+	wp_register_style( $dnth_front_handle, false, array(), '1.0.8' );
 
 	$dnth_front_css = '
 		.dnth-theme-collection-card,
@@ -701,6 +713,13 @@ function dnth_enqueue_theme_collection_frontend_styles() {
 		.dnth-theme-btn:active {
 			transform: translateY(0);
 		}
+		@media (prefers-reduced-motion: reduce) {
+			.dnth-theme-collection-card,
+			.dnth-theme-btn,
+			.dnth-theme-btn svg {
+				transition: none !important;
+			}
+		}
 		@media (max-width: 575.98px) {
 			.dnth-theme-collection-body {
 				padding: 20px;
@@ -728,13 +747,8 @@ function dnth_sanitize_collection_link_url( $url ) {
 		return '';
 	}
 
-	$safe_url = esc_url_raw( $url );
+	$safe_url = esc_url_raw( $url, array( 'http', 'https' ) );
 	if ( '' === $safe_url ) {
-		return '';
-	}
-
-	$scheme = wp_parse_url( $safe_url, PHP_URL_SCHEME );
-	if ( is_string( $scheme ) && '' !== $scheme && ! in_array( strtolower( $scheme ), array( 'http', 'https' ), true ) ) {
 		return '';
 	}
 
@@ -752,13 +766,14 @@ function dnth_render_theme_collection_block( $attributes ) {
 	$dnth_image_id  = isset( $attributes['imageId'] ) ? absint( $attributes['imageId'] ) : 0;
 
 	if ( '' === $dnth_image_url && $dnth_image_id > 0 ) {
-		$resolved_url = wp_get_attachment_image_url( $dnth_image_id, 'large' );
+		$resolved_url = wp_get_attachment_image_url( $dnth_image_id, 'full' );
 		if ( is_string( $resolved_url ) ) {
 			$dnth_image_url = $resolved_url;
 		}
 	}
 
-	$dnth_has_image           = ( '' !== $dnth_image_url && filter_var( $dnth_image_url, FILTER_VALIDATE_URL ) );
+	$dnth_safe_image_url      = dnth_sanitize_collection_link_url( $dnth_image_url );
+	$dnth_has_image           = ( '' !== $dnth_safe_image_url );
 	$dnth_title               = isset( $attributes['title'] ) ? wp_kses_post( $attributes['title'] ) : '';
 	$dnth_plain_title         = trim( wp_strip_all_tags( $dnth_title ) );
 	$dnth_description         = isset( $attributes['description'] ) ? trim( (string) $attributes['description'] ) : '';
@@ -776,14 +791,30 @@ function dnth_render_theme_collection_block( $attributes ) {
 
 	ob_start();
 	?>
-	<div <?php echo wp_kses_data( $dnth_wrapper_attributes ); ?>>
+	<div <?php echo $dnth_wrapper_attributes; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Generated by get_block_wrapper_attributes(). ?>>
 		<div class="dnth-theme-collection-media">
 			<?php if ( $dnth_has_image ) : ?>
-				<img
-					src="<?php echo esc_url( $dnth_image_url ); ?>"
-					alt="<?php echo esc_attr( $dnth_plain_title ); ?>"
-					loading="lazy"
-				/>
+				<?php
+				if ( $dnth_image_id > 0 && wp_attachment_is_image( $dnth_image_id ) ) {
+					echo wp_get_attachment_image(
+						$dnth_image_id,
+						'full',
+						false,
+						array(
+							'alt'     => $dnth_plain_title,
+							'loading' => 'lazy',
+						)
+					);
+				} else {
+					?>
+					<img
+						src="<?php echo esc_url( $dnth_safe_image_url ); ?>"
+						alt="<?php echo esc_attr( $dnth_plain_title ); ?>"
+						loading="lazy"
+					/>
+					<?php
+				}
+				?>
 			<?php else : ?>
 				<div class="dnth-theme-collection-css-cover">
 					<div class="dnth-theme-collection-css-bar" aria-hidden="true">
