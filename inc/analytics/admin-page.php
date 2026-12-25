@@ -135,11 +135,11 @@ if ( ! function_exists( 'devnahian_render_post_analytics_page' ) ) {
 				'empty'   => __( 'No posts match the current auto-index filter.', 'devnahian' ),
 				'file'    => 'tab-search-idx.php',
 			),
-			'tools'       => array(
-				'label'   => __( 'Tools', 'devnahian' ),
-				'compare' => __( 'Individual Today Used and Overall Used counts across all browser tools', 'devnahian' ),
-				'empty'   => __( 'No tools found.', 'devnahian' ),
-				'file'    => 'tab-tools.php',
+			'ranking'     => array(
+				'label'   => __( 'Ranking', 'devnahian' ),
+				'compare' => __( 'Keyword & post ranking performance overview', 'devnahian' ),
+				'empty'   => __( 'No ranking data found.', 'devnahian' ),
+				'file'    => 'tab-ranking.php',
 			),
 		);
 
@@ -267,8 +267,8 @@ if ( ! function_exists( 'devnahian_render_post_analytics_page' ) ) {
 				<?php
 				$tab_file_name = (string) ( $allowed_tabs[ $active_period ]['file'] ?? '' );
 				if ( '' !== $tab_file_name ) {
-					if ( 'tab-tools.php' === $tab_file_name && 'tools' !== $active_period ) {
-						// Do not render Tools tab when another tab is active.
+					if ( 'tab-ranking.php' === $tab_file_name && 'ranking' !== $active_period ) {
+						// Do not render Ranking tab when another tab is active.
 					} else {
 						$tab_file_path = $analytics_dir . 'tabs/' . $tab_file_name;
 						if ( file_exists( $tab_file_path ) ) {
