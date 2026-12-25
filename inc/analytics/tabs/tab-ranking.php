@@ -1,11 +1,13 @@
 <?php
 /**
- * Analytics Tab: Post Performance Ranking (Views/Day + 7d/15d/30d Trends)
+ * Analytics Tab: Lightweight Post Performance Ranking (Cached + Paginated)
  *
  * @package devnahian
  */
 
 defined( 'ABSPATH' ) || exit;
+
+global $wpdb;
 
 // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 $sort_by    = isset( $_GET['rank_sort'] ) ? sanitize_key( wp_unslash( $_GET['rank_sort'] ) ) : 'velocity';
@@ -13,7 +15,12 @@ $sort_by    = isset( $_GET['rank_sort'] ) ? sanitize_key( wp_unslash( $_GET['ran
 $search_q   = isset( $_GET['rank_s'] ) ? sanitize_text_field( wp_unslash( $_GET['rank_s'] ) ) : '';
 // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 $age_filter = isset( $_GET['rank_age'] ) ? sanitize_key( wp_unslash( $_GET['rank_age'] ) ) : 'all';
+// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+$paged      = isset( $_GET['paged'] ) ? max( 1, absint( wp_unslash( $_GET['paged'] ) ) ) : 1;
+// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+$force_refresh = isset( $_GET['rank_refresh'] ) && '1' === $_GET['rank_refresh'];
 
+$per_page      = 30;
 $allowed_sorts = array(
 	'velocity' => __( 'Views / Day (Best Velocity)', 'devnahian' ),
 	'v7'       => __( 'Last 7 Days Views', 'devnahian' ),
@@ -27,172 +34,180 @@ if ( ! isset( $allowed_sorts[ $sort_by ] ) ) {
 	$sort_by = 'velocity';
 }
 
-// Helper: Fetch total views for a post (checks common theme/bundle sources).
-if ( ! function_exists( 'devnahian_ranking_get_post_views' ) ) {
-	function devnahian_ranking_get_post_views( $post_id, $bundle = array() ) {
-		// 1. Check if already present in analytics bundle.
-		if ( ! empty( $bundle['posts'] ) && is_array( $bundle['posts'] ) ) {
-			foreach ( $bundle['posts'] as $bp ) {
-				if ( is_array( $bp ) && (int) ( $bp['ID'] ?? $bp['id'] ?? 0 ) === (int) $post_id ) {
-					if ( isset( $bp['views'] ) ) {
-						return absint( $bp['views'] );
-					}
-					if ( isset( $bp['total_views'] ) ) {
-						return absint( $bp['total_views'] );
-					}
+// Cache key based on filters so live server never recomputes on every refresh.
+$cache_key = 'dnth_rank_cache_v2';
+if ( $force_refresh ) {
+	delete_transient( $cache_key );
+}
+
+$cached_data = get_transient( $cache_key );
+
+if ( false === $cached_data || ! is_array( $cached_data ) ) {
+	// 1. Build fast O(1) lookup map from $bundle if available.
+	$bundle_views_map = array();
+	if ( isset( $bundle ) && ! empty( $bundle['posts'] ) && is_array( $bundle['posts'] ) ) {
+		foreach ( $bundle['posts'] as $bp ) {
+			if ( is_array( $bp ) ) {
+				$bp_id = (int) ( $bp['ID'] ?? $bp['id'] ?? 0 );
+				if ( $bp_id > 0 ) {
+					$bundle_views_map[ $bp_id ] = absint( $bp['views'] ?? $bp['total_views'] ?? 0 );
 				}
 			}
 		}
+	}
 
-		// 2. Fallback to common post meta keys.
-		$meta_keys = array(
-			'dnth_post_views',
-			'devnahian_post_views',
-			'post_views_count',
-			'views',
-		);
-		foreach ( $meta_keys as $key ) {
-			$val = get_post_meta( $post_id, $key, true );
-			if ( '' !== $val && is_numeric( $val ) ) {
-				return absint( $val );
+	// 2. Single lightweight SQL query for all published posts (no full WP_Post objects).
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	$raw_posts = $wpdb->get_results(
+		"SELECT ID, post_title, post_date
+		 FROM {$wpdb->posts}
+		 WHERE post_type = 'post' AND post_status = 'publish'
+		 ORDER BY post_date DESC",
+		ARRAY_A
+	);
+
+	// 3. Batch-fetch meta views in ONE query instead of N get_post_meta() calls.
+	$meta_views_map = array();
+	$meta_keys      = array( 'dnth_post_views', 'devnahian_post_views', 'post_views_count', 'views' );
+	$placeholders   = implode( ',', array_fill( 0, count( $meta_keys ), '%s' ) );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	$meta_rows = $wpdb->get_results(
+		$wpdb->prepare(
+			"SELECT post_id, meta_value FROM {$wpdb->postmeta} WHERE meta_key IN ($placeholders)",
+			$meta_keys
+		),
+		ARRAY_A
+	);
+	if ( is_array( $meta_rows ) ) {
+		foreach ( $meta_rows as $mr ) {
+			$mpid = (int) $mr['post_id'];
+			if ( ! isset( $meta_views_map[ $mpid ] ) && is_numeric( $mr['meta_value'] ) ) {
+				$meta_views_map[ $mpid ] = absint( $mr['meta_value'] );
 			}
 		}
-
-		// 3. Filter hook so you can plug in your exact view counter function if needed.
-		return absint( apply_filters( 'devnahian_ranking_post_views', 0, $post_id ) );
 	}
+
+	// 4. Precompute date keys once and aggregate 7d / prev7d / 15d / 30d in a single pass.
+	$get_date_key = static function ( $offset_days ) {
+		if ( function_exists( 'devnahian_analytics_date_key' ) ) {
+			return devnahian_analytics_date_key( 0 === $offset_days ? 'now' : '-' . absint( $offset_days ) . ' days' );
+		}
+		return wp_date( 'Y-m-d', strtotime( '-' . absint( $offset_days ) . ' days', current_time( 'timestamp' ) ) );
+	};
+
+	$post_log = get_option( 'dnth_daily_post_view_log', array() );
+	$post_log = is_array( $post_log ) ? $post_log : array();
+
+	$log_v7      = array();
+	$log_prev_v7 = array();
+	$log_v15     = array();
+	$log_v30     = array();
+
+	for ( $i = 0; $i < 30; $i++ ) {
+		$dk = $get_date_key( $i );
+		if ( empty( $post_log[ $dk ] ) || ! is_array( $post_log[ $dk ] ) ) {
+			continue;
+		}
+		foreach ( $post_log[ $dk ] as $pid => $cnt ) {
+			$pid = (int) $pid;
+			$cnt = absint( $cnt );
+			if ( $cnt <= 0 ) {
+				continue;
+			}
+			$log_v30[ $pid ] = ( $log_v30[ $pid ] ?? 0 ) + $cnt;
+			if ( $i < 15 ) {
+				$log_v15[ $pid ] = ( $log_v15[ $pid ] ?? 0 ) + $cnt;
+			}
+			if ( $i < 7 ) {
+				$log_v7[ $pid ] = ( $log_v7[ $pid ] ?? 0 ) + $cnt;
+			} elseif ( $i < 14 ) {
+				$log_prev_v7[ $pid ] = ( $log_prev_v7[ $pid ] ?? 0 ) + $cnt;
+			}
+		}
+	}
+
+	// Free large array from memory immediately.
+	unset( $post_log );
+
+	$now_ts = current_time( 'timestamp' );
+	$all_rows = array();
+
+	if ( is_array( $raw_posts ) ) {
+		foreach ( $raw_posts as $rp ) {
+			$pid      = (int) $rp['ID'];
+			$pub_ts   = (int) strtotime( $rp['post_date'] );
+			$diff_sec = max( 0, $now_ts - $pub_ts );
+			$age_days = max( 1, (int) ceil( $diff_sec / DAY_IN_SECONDS ) );
+
+			$views = $bundle_views_map[ $pid ] ?? $meta_views_map[ $pid ] ?? 0;
+			if ( 0 === $views && has_filter( 'devnahian_ranking_post_views' ) ) {
+				$views = absint( apply_filters( 'devnahian_ranking_post_views', 0, $pid ) );
+			}
+
+			$views_per_day = round( $views / $age_days, 2 );
+			$v7            = $log_v7[ $pid ] ?? 0;
+			$prev_v7       = $log_prev_v7[ $pid ] ?? 0;
+			$v15           = $log_v15[ $pid ] ?? 0;
+			$v30           = $log_v30[ $pid ] ?? 0;
+
+			$trend_diff = $v7 - $prev_v7;
+			$trend_pct  = null;
+			if ( $prev_v7 > 0 ) {
+				$trend_pct = round( ( $trend_diff / $prev_v7 ) * 100, 1 );
+			} elseif ( $v7 > 0 ) {
+				$trend_pct = 100.0;
+			}
+
+			$all_rows[] = array(
+				'ID'            => $pid,
+				'title'         => $rp['post_title'],
+				'pub_date'      => date_i18n( 'M j, Y', $pub_ts ),
+				'pub_ts'        => $pub_ts,
+				'age_days'      => $age_days,
+				'views'         => $views,
+				'views_per_day' => $views_per_day,
+				'v7'            => $v7,
+				'prev_v7'       => $prev_v7,
+				'v15'           => $v15,
+				'v30'           => $v30,
+				'trend_diff'    => $trend_diff,
+				'trend_pct'     => $trend_pct,
+			);
+		}
+	}
+
+	$cached_data = $all_rows;
+	// Cache for 10 minutes to keep live server fast and low-CPU.
+	set_transient( $cache_key, $cached_data, 10 * MINUTE_IN_SECONDS );
 }
 
-// Helper: Precompute date keys for fast rolling window lookups.
-$get_date_key = function ( $offset_days ) {
-	if ( function_exists( 'devnahian_analytics_date_key' ) ) {
-		return devnahian_analytics_date_key( 0 === $offset_days ? 'now' : '-' . absint( $offset_days ) . ' days' );
-	}
-	return wp_date( 'Y-m-d', strtotime( '-' . absint( $offset_days ) . ' days', current_time( 'timestamp' ) ) );
-};
+// Apply search & age filters in PHP memory (super fast).
+$rows = $cached_data;
+if ( '' !== $search_q || 'all' !== $age_filter ) {
+	$now_ts   = current_time( 'timestamp' );
+	$needle   = mb_strtolower( $search_q );
+	$max_days = '7d' === $age_filter ? 7 : ( '30d' === $age_filter ? 30 : ( '90d' === $age_filter ? 90 : 0 ) );
 
-$post_log       = get_option( 'dnth_daily_post_view_log', array() );
-$post_log       = is_array( $post_log ) ? $post_log : array();
-
-$keys_last_7    = array();
-$keys_prev_7    = array(); // Days 7..13 ago (to compare Last 7d vs Previous 7d)
-$keys_last_15   = array();
-$keys_last_30   = array();
-
-for ( $i = 0; $i < 30; $i++ ) {
-	$dk = $get_date_key( $i );
-	$keys_last_30[] = $dk;
-	if ( $i < 15 ) {
-		$keys_last_15[] = $dk;
-	}
-	if ( $i < 7 ) {
-		$keys_last_7[] = $dk;
-	}
-	if ( $i >= 7 && $i < 14 ) {
-		$keys_prev_7[] = $dk;
-	}
-}
-
-// Build post query args.
-$query_args = array(
-	'post_type'      => 'post',
-	'post_status'    => 'publish',
-	'posts_per_page' => -1,
-	'no_found_rows'  => true,
-);
-
-if ( '' !== $search_q ) {
-	$query_args['s'] = $search_q;
-}
-
-if ( '7d' === $age_filter ) {
-	$query_args['date_query'] = array( array( 'after' => '7 days ago' ) );
-} elseif ( '30d' === $age_filter ) {
-	$query_args['date_query'] = array( array( 'after' => '30 days ago' ) );
-} elseif ( '90d' === $age_filter ) {
-	$query_args['date_query'] = array( array( 'after' => '90 days ago' ) );
-}
-
-$all_posts = get_posts( $query_args );
-$now_ts    = current_time( 'timestamp' );
-$rows      = array();
-
-foreach ( $all_posts as $p ) {
-	$pid      = (int) $p->ID;
-	$pub_ts   = (int) get_post_time( 'U', false, $p );
-	$diff_sec = max( 0, $now_ts - $pub_ts );
-	$age_days = max( 1, (int) ceil( $diff_sec / DAY_IN_SECONDS ) );
-
-	$views         = devnahian_ranking_get_post_views( $pid, isset( $bundle ) ? $bundle : array() );
-	$views_per_day = round( $views / $age_days, 2 );
-
-	// Calculate Last 7d, Prev 7d, Last 15d, Last 30d from daily log.
-	$v7 = 0;
-	foreach ( $keys_last_7 as $dk ) {
-		$v7 += absint( $post_log[ $dk ][ $pid ] ?? 0 );
-	}
-	$prev_v7 = 0;
-	foreach ( $keys_prev_7 as $dk ) {
-		$prev_v7 += absint( $post_log[ $dk ][ $pid ] ?? 0 );
-	}
-	$v15 = 0;
-	foreach ( $keys_last_15 as $dk ) {
-		$v15 += absint( $post_log[ $dk ][ $pid ] ?? 0 );
-	}
-	$v30 = 0;
-	foreach ( $keys_last_30 as $dk ) {
-		$v30 += absint( $post_log[ $dk ][ $pid ] ?? 0 );
-	}
-
-	// Trend calculation: Last 7 days vs Previous 7 days.
-	$trend_diff = $v7 - $prev_v7;
-	$trend_pct  = null;
-	if ( $prev_v7 > 0 ) {
-		$trend_pct = round( ( $trend_diff / $prev_v7 ) * 100, 1 );
-	} elseif ( $v7 > 0 ) {
-		$trend_pct = 100.0;
-	}
-
-	// Human readable age text.
-	if ( $age_days <= 1 ) {
-		$age_label = __( 'Today', 'devnahian' );
-	} elseif ( $age_days < 30 ) {
-		/* translators: %d: number of days */
-		$age_label = sprintf( _n( '%d day ago', '%d days ago', $age_days, 'devnahian' ), $age_days );
-	} elseif ( $age_days < 365 ) {
-		$months    = (int) floor( $age_days / 30 );
-		/* translators: %d: number of months */
-		$age_label = sprintf( _n( '%d month ago', '%d months ago', $months, 'devnahian' ), $months );
-	} else {
-		$years     = round( $age_days / 365, 1 );
-		/* translators: %s: number of years */
-		$age_label = sprintf( __( '%s yrs ago', 'devnahian' ), $years );
-	}
-
-	$rows[] = array(
-		'ID'            => $pid,
-		'title'         => get_the_title( $p ),
-		'permalink'     => get_permalink( $p ),
-		'edit_link'     => get_edit_post_link( $pid ),
-		'pub_date'      => get_the_date( 'M j, Y', $p ),
-		'pub_ts'        => $pub_ts,
-		'age_days'      => $age_days,
-		'age_label'     => $age_label,
-		'views'         => $views,
-		'views_per_day' => $views_per_day,
-		'v7'            => $v7,
-		'prev_v7'       => $prev_v7,
-		'v15'           => $v15,
-		'v30'           => $v30,
-		'trend_diff'    => $trend_diff,
-		'trend_pct'     => $trend_pct,
+	$rows = array_values(
+		array_filter(
+			$rows,
+			static function ( $r ) use ( $needle, $max_days, $now_ts ) {
+				if ( '' !== $needle && false === mb_stripos( $r['title'], $needle ) ) {
+					return false;
+				}
+				if ( $max_days > 0 && ( $now_ts - $r['pub_ts'] ) > ( $max_days * DAY_IN_SECONDS ) ) {
+					return false;
+				}
+				return true;
+			}
+		)
 	);
 }
 
-// Sort rows based on selected option.
+// Sort rows.
 usort(
 	$rows,
-	function ( $a, $b ) use ( $sort_by ) {
+	static function ( $a, $b ) use ( $sort_by ) {
 		switch ( $sort_by ) {
 			case 'total':
 				return $b['views'] <=> $a['views'];
@@ -205,34 +220,60 @@ usort(
 			case 'trend':
 				$ap = null === $a['trend_pct'] ? -999999 : (float) $a['trend_pct'];
 				$bp = null === $b['trend_pct'] ? -999999 : (float) $b['trend_pct'];
-				if ( $bp === $ap ) {
-					return $b['v7'] <=> $a['v7'];
-				}
-				return $bp <=> $ap;
+				return ( $bp === $ap ) ? ( $b['v7'] <=> $a['v7'] ) : ( $bp <=> $ap );
 			case 'newest':
 				return $b['pub_ts'] <=> $a['pub_ts'];
 			case 'velocity':
 			default:
-				if ( $b['views_per_day'] === $a['views_per_day'] ) {
-					return $b['views'] <=> $a['views'];
-				}
-				return $b['views_per_day'] <=> $a['views_per_day'];
+				return ( $b['views_per_day'] === $a['views_per_day'] )
+					? ( $b['views'] <=> $a['views'] )
+					: ( $b['views_per_day'] <=> $a['views_per_day'] );
 		}
 	}
 );
 
-// Summary stats for the top highlight cards.
+// Summary stats.
 $total_count = count( $rows );
 $avg_vpd     = 0;
+$max_vpd     = 1;
+$sum_7d      = 0;
+$sum_prev_7d = 0;
+
 if ( $total_count > 0 ) {
-	$sum_vpd = array_sum( array_column( $rows, 'views_per_day' ) );
+	$sum_vpd = 0;
+	foreach ( $rows as $r ) {
+		$sum_vpd     += $r['views_per_day'];
+		$sum_7d      += $r['v7'];
+		$sum_prev_7d += $r['prev_v7'];
+		if ( $r['views_per_day'] > $max_vpd ) {
+			$max_vpd = $r['views_per_day'];
+		}
+	}
 	$avg_vpd = round( $sum_vpd / $total_count, 2 );
 }
-$top_performer = ! empty( $rows ) ? $rows[0] : null;
-$sum_7d        = array_sum( array_column( $rows, 'v7' ) );
-$sum_prev_7d   = array_sum( array_column( $rows, 'prev_v7' ) );
+
 $site_diff_7d  = $sum_7d - $sum_prev_7d;
+$top_performer = ! empty( $rows ) ? $rows[0] : null;
+
+// Pagination slice (renders only 30 rows per page).
+$total_pages = max( 1, (int) ceil( $total_count / $per_page ) );
+$paged       = min( $paged, $total_pages );
+$offset      = ( $paged - 1 ) * $per_page;
+$page_rows   = array_slice( $rows, $offset, $per_page );
+
 $form_base_url = admin_url( 'edit.php' );
+$refresh_url   = add_query_arg(
+	array(
+		'page'         => 'devnahian-post-analytics',
+		'period'       => 'ranking',
+		'rank_sort'    => $sort_by,
+		'rank_age'     => $age_filter,
+		'rank_s'       => $search_q,
+		'paged'        => $paged,
+		'rank_refresh' => '1',
+	),
+	$form_base_url
+);
 ?>
 
 <style>
@@ -247,8 +288,8 @@ $form_base_url = admin_url( 'edit.php' );
 
 	.dnth-rank-table-wrap { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; overflow-x: auto; }
 	.dnth-rank-table { width: 100%; border-collapse: collapse; min-width: 980px; }
-	.dnth-rank-table th { background: #f8fafc; text-align: left; padding: 12px 12px; font-size: 11.5px; font-weight: 700; color: #475569; border-bottom: 1px solid #e2e8f0; text-transform: uppercase; letter-spacing: 0.03em; white-space: nowrap; }
-	.dnth-rank-table td { padding: 12px 12px; border-bottom: 1px solid #f1f5f9; font-size: 13px; color: #1e293b; vertical-align: middle; }
+	.dnth-rank-table th { background: #f8fafc; text-align: left; padding: 12px; font-size: 11.5px; font-weight: 700; color: #475569; border-bottom: 1px solid #e2e8f0; text-transform: uppercase; letter-spacing: 0.03em; white-space: nowrap; }
+	.dnth-rank-table td { padding: 12px; border-bottom: 1px solid #f1f5f9; font-size: 13px; color: #1e293b; vertical-align: middle; }
 	.dnth-rank-table tr:last-child td { border-bottom: none; }
 	.dnth-rank-table tr:hover td { background: #f8fafc; }
 
@@ -271,13 +312,15 @@ $form_base_url = admin_url( 'edit.php' );
 
 	.dnth-vpd-bar { width: 80px; height: 6px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-top: 4px; }
 	.dnth-vpd-bar > span { display: block; height: 100%; background: #10b981; border-radius: 999px; }
+
+	.dnth-rank-pagination { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; font-size: 13px; color: #475569; flex-wrap: wrap; gap: 10px; }
 </style>
 
 <div class="dnth-rank-summary">
 	<div class="dnth-rank-card">
 		<span><?php esc_html_e( 'Ranked Posts', 'devnahian' ); ?></span>
 		<strong><?php echo esc_html( number_format_i18n( $total_count ) ); ?></strong>
-		<small><?php esc_html_e( 'Published posts analyzed', 'devnahian' ); ?></small>
+		<small><?php esc_html_e( 'Cached for 10 min (lightweight)', 'devnahian' ); ?></small>
 	</div>
 	<div class="dnth-rank-card">
 		<span><?php esc_html_e( 'Last 7 Days Total', 'devnahian' ); ?></span>
@@ -335,20 +378,18 @@ $form_base_url = admin_url( 'edit.php' );
 		<input type="search" name="rank_s" value="<?php echo esc_attr( $search_q ); ?>" placeholder="<?php esc_attr_e( 'Search post title...', 'devnahian' ); ?>" />
 		<button type="submit" class="button button-primary"><?php esc_html_e( 'Filter', 'devnahian' ); ?></button>
 	</form>
+
+	<a href="<?php echo esc_url( $refresh_url ); ?>" class="button">
+		&#8635; <?php esc_html_e( 'Refresh Cache', 'devnahian' ); ?>
+	</a>
 </div>
 
 <div class="dnth-rank-table-wrap">
-	<?php if ( empty( $rows ) ) : ?>
+	<?php if ( empty( $page_rows ) ) : ?>
 		<p style="padding:24px;margin:0;color:#64748b;text-align:center;">
 			<?php esc_html_e( 'No published posts found matching your filter.', 'devnahian' ); ?>
 		</p>
 	<?php else : ?>
-		<?php
-		$max_vpd = max( array_column( $rows, 'views_per_day' ) );
-		if ( $max_vpd <= 0 ) {
-			$max_vpd = 1;
-		}
-		?>
 		<table class="dnth-rank-table">
 			<thead>
 				<tr>
@@ -365,18 +406,28 @@ $form_base_url = admin_url( 'edit.php' );
 				</tr>
 			</thead>
 			<tbody>
-				<?php foreach ( $rows as $idx => $row ) : ?>
+				<?php foreach ( $page_rows as $idx => $row ) : ?>
 					<?php
-					$rank      = $idx + 1;
+					$rank      = $offset + $idx + 1;
 					$rank_cls  = $rank <= 3 ? 'is-top-' . $rank : '';
 					$vpd       = (float) $row['views_per_day'];
 					$bar_width = min( 100, round( ( $vpd / $max_vpd ) * 100 ) );
+					$age_days  = (int) $row['age_days'];
 
-					// Trend pill (Up / Down / Flat).
+					if ( $age_days <= 1 ) {
+						$age_label = __( 'Today', 'devnahian' );
+					} elseif ( $age_days < 30 ) {
+						$age_label = sprintf( _n( '%d day ago', '%d days ago', $age_days, 'devnahian' ), $age_days );
+					} elseif ( $age_days < 365 ) {
+						$months    = (int) floor( $age_days / 30 );
+						$age_label = sprintf( _n( '%d month ago', '%d months ago', $months, 'devnahian' ), $months );
+					} else {
+						$age_label = sprintf( __( '%s yrs ago', 'devnahian' ), round( $age_days / 365, 1 ) );
+					}
+
 					$t_diff = (int) $row['trend_diff'];
 					$t_pct  = $row['trend_pct'];
 
-					// Determine performance badge relative to site average.
 					if ( $vpd > 0 && $avg_vpd > 0 && $vpd >= ( $avg_vpd * 3 ) ) {
 						$badge_text = '🔥 Viral';
 						$badge_cls  = 'dnth-badge-viral';
@@ -393,6 +444,9 @@ $form_base_url = admin_url( 'edit.php' );
 						$badge_text = 'No Views';
 						$badge_cls  = 'dnth-badge-low';
 					}
+
+					$permalink = get_permalink( $row['ID'] );
+					$edit_link = get_edit_post_link( $row['ID'] );
 					?>
 					<tr>
 						<td>
@@ -401,19 +455,19 @@ $form_base_url = admin_url( 'edit.php' );
 							</span>
 						</td>
 						<td style="min-width:220px;">
-							<a href="<?php echo esc_url( $row['permalink'] ); ?>" target="_blank" rel="noopener noreferrer" style="font-weight:600;text-decoration:none;color:#0f172a;">
+							<a href="<?php echo esc_url( $permalink ); ?>" target="_blank" rel="noopener noreferrer" style="font-weight:600;text-decoration:none;color:#0f172a;">
 								<?php echo esc_html( $row['title'] ); ?>
 							</a>
-							<?php if ( $row['edit_link'] ) : ?>
+							<?php if ( $edit_link ) : ?>
 								<div style="margin-top:3px;font-size:11.5px;">
-									<a href="<?php echo esc_url( $row['edit_link'] ); ?>" style="color:#64748b;text-decoration:none;">
+									<a href="<?php echo esc_url( $edit_link ); ?>" style="color:#64748b;text-decoration:none;">
 										<?php esc_html_e( 'Edit Post', 'devnahian' ); ?>
 									</a>
 								</div>
 							<?php endif; ?>
 						</td>
 						<td style="white-space:nowrap;">
-							<strong><?php echo esc_html( $row['age_label'] ); ?></strong>
+							<strong><?php echo esc_html( $age_label ); ?></strong>
 							<div style="font-size:11px;color:#64748b;"><?php echo esc_html( $row['pub_date'] ); ?></div>
 						</td>
 						<td><strong><?php echo esc_html( number_format_i18n( $row['views'] ) ); ?></strong></td>
@@ -452,3 +506,31 @@ $form_base_url = admin_url( 'edit.php' );
 		</table>
 	<?php endif; ?>
 </div>
+
+<?php if ( $total_pages > 1 ) : ?>
+	<div class="dnth-rank-pagination">
+		<span>
+			<?php
+			printf(
+				/* translators: 1: current page, 2: total pages, 3: total posts */
+				esc_html__( 'Page %1$d of %2$d (%3$d posts)', 'devnahian' ),
+				(int) $paged,
+				(int) $total_pages,
+				(int) $total_count
+			);
+			?>
+		</span>
+		<div style="display:flex;gap:6px;">
+			<?php if ( $paged > 1 ) : ?>
+				<a class="button" href="<?php echo esc_url( add_query_arg( array( 'page' => 'devnahian-post-analytics', 'period' => 'ranking', 'rank_sort' => $sort_by, 'rank_age' => $age_filter, 'rank_s' => $search_q, 'paged' => $paged - 1 ), $form_base_url ) ); ?>">
+					&laquo; <?php esc_html_e( 'Previous', 'devnahian' ); ?>
+				</a>
+			<?php endif; ?>
+			<?php if ( $paged < $total_pages ) : ?>
+				<a class="button" href="<?php echo esc_url( add_query_arg( array( 'page' => 'devnahian-post-analytics', 'period' => 'ranking', 'rank_sort' => $sort_by, 'rank_age' => $age_filter, 'rank_s' => $search_q, 'paged' => $paged + 1 ), $form_base_url ) ); ?>">
+					<?php esc_html_e( 'Next', 'devnahian' ); ?> &raquo;
+				</a>
+			<?php endif; ?>
+		</div>
+	</div>
+<?php endif; ?>
