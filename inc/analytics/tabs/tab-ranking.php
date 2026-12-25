@@ -1,6 +1,6 @@
 <?php
 /**
- * Analytics Tab: Lightweight Post Performance Ranking (Cached + Paginated)
+ * Analytics Tab: Lightweight Post Performance Ranking (Cached + Paginated + Column Sorting)
  *
  * @package devnahian
  */
@@ -10,17 +10,21 @@ defined( 'ABSPATH' ) || exit;
 global $wpdb;
 
 // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-$sort_by    = isset( $_GET['rank_sort'] ) ? sanitize_key( wp_unslash( $_GET['rank_sort'] ) ) : 'velocity';
+$sort_by       = isset( $_GET['rank_sort'] ) ? sanitize_key( wp_unslash( $_GET['rank_sort'] ) ) : 'velocity';
 // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-$search_q   = isset( $_GET['rank_s'] ) ? sanitize_text_field( wp_unslash( $_GET['rank_s'] ) ) : '';
+$sort_order    = isset( $_GET['rank_order'] ) ? strtolower( sanitize_key( wp_unslash( $_GET['rank_order'] ) ) ) : 'desc';
 // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-$age_filter = isset( $_GET['rank_age'] ) ? sanitize_key( wp_unslash( $_GET['rank_age'] ) ) : 'all';
+$search_q      = isset( $_GET['rank_s'] ) ? sanitize_text_field( wp_unslash( $_GET['rank_s'] ) ) : '';
 // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-$paged      = isset( $_GET['paged'] ) ? max( 1, absint( wp_unslash( $_GET['paged'] ) ) ) : 1;
+$age_filter    = isset( $_GET['rank_age'] ) ? sanitize_key( wp_unslash( $_GET['rank_age'] ) ) : 'all';
+// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+$paged         = isset( $_GET['paged'] ) ? max( 1, absint( wp_unslash( $_GET['paged'] ) ) ) : 1;
 // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 $force_refresh = isset( $_GET['rank_refresh'] ) && '1' === $_GET['rank_refresh'];
 
-$per_page      = 30;
+$sort_order = ( 'asc' === $sort_order ) ? 'asc' : 'desc';
+$per_page   = 30;
+
 $allowed_sorts = array(
 	'velocity' => __( 'Views / Day (Best Velocity)', 'devnahian' ),
 	'v7'       => __( 'Last 7 Days Views', 'devnahian' ),
@@ -28,13 +32,14 @@ $allowed_sorts = array(
 	'v30'      => __( 'Last 30 Days Views', 'devnahian' ),
 	'trend'    => __( 'Biggest Growth (Trend %)', 'devnahian' ),
 	'total'    => __( 'Total Views (All-Time)', 'devnahian' ),
-	'newest'   => __( 'Newest Published', 'devnahian' ),
+	'newest'   => __( 'Published Date', 'devnahian' ),
+	'title'    => __( 'Post Title', 'devnahian' ),
 );
 if ( ! isset( $allowed_sorts[ $sort_by ] ) ) {
 	$sort_by = 'velocity';
 }
 
-// Cache key based on filters so live server never recomputes on every refresh.
+// Cache key based on raw dataset so live server never recomputes on every refresh or sort.
 $cache_key = 'dnth_rank_cache_v2';
 if ( $force_refresh ) {
 	delete_transient( $cache_key );
@@ -126,10 +131,9 @@ if ( false === $cached_data || ! is_array( $cached_data ) ) {
 		}
 	}
 
-	// Free large array from memory immediately.
 	unset( $post_log );
 
-	$now_ts = current_time( 'timestamp' );
+	$now_ts   = current_time( 'timestamp' );
 	$all_rows = array();
 
 	if ( is_array( $raw_posts ) ) {
@@ -177,11 +181,10 @@ if ( false === $cached_data || ! is_array( $cached_data ) ) {
 	}
 
 	$cached_data = $all_rows;
-	// Cache for 10 minutes to keep live server fast and low-CPU.
 	set_transient( $cache_key, $cached_data, 10 * MINUTE_IN_SECONDS );
 }
 
-// Apply search & age filters in PHP memory (super fast).
+// Apply search & age filters in PHP memory.
 $rows = $cached_data;
 if ( '' !== $search_q || 'all' !== $age_filter ) {
 	$now_ts   = current_time( 'timestamp' );
@@ -204,31 +207,43 @@ if ( '' !== $search_q || 'all' !== $age_filter ) {
 	);
 }
 
-// Sort rows.
+// Sort rows (supports both Ascending and Descending).
 usort(
 	$rows,
-	static function ( $a, $b ) use ( $sort_by ) {
+	static function ( $a, $b ) use ( $sort_by, $sort_order ) {
+		$cmp = 0;
 		switch ( $sort_by ) {
+			case 'title':
+				$cmp = strcasecmp( (string) $a['title'], (string) $b['title'] );
+				break;
 			case 'total':
-				return $b['views'] <=> $a['views'];
+				$cmp = $a['views'] <=> $b['views'];
+				break;
 			case 'v7':
-				return $b['v7'] <=> $a['v7'];
+				$cmp = $a['v7'] <=> $b['v7'];
+				break;
 			case 'v15':
-				return $b['v15'] <=> $a['v15'];
+				$cmp = $a['v15'] <=> $b['v15'];
+				break;
 			case 'v30':
-				return $b['v30'] <=> $a['v30'];
+				$cmp = $a['v30'] <=> $b['v30'];
+				break;
 			case 'trend':
-				$ap = null === $a['trend_pct'] ? -999999 : (float) $a['trend_pct'];
-				$bp = null === $b['trend_pct'] ? -999999 : (float) $b['trend_pct'];
-				return ( $bp === $ap ) ? ( $b['v7'] <=> $a['v7'] ) : ( $bp <=> $ap );
+				$ap  = null === $a['trend_pct'] ? -999999 : (float) $a['trend_pct'];
+				$bp  = null === $b['trend_pct'] ? -999999 : (float) $b['trend_pct'];
+				$cmp = ( $ap === $bp ) ? ( $a['v7'] <=> $b['v7'] ) : ( $ap <=> $bp );
+				break;
 			case 'newest':
-				return $b['pub_ts'] <=> $a['pub_ts'];
+				$cmp = $a['pub_ts'] <=> $b['pub_ts'];
+				break;
 			case 'velocity':
 			default:
-				return ( $b['views_per_day'] === $a['views_per_day'] )
-					? ( $b['views'] <=> $a['views'] )
-					: ( $b['views_per_day'] <=> $a['views_per_day'] );
+				$cmp = ( $a['views_per_day'] === $b['views_per_day'] )
+					? ( $a['views'] <=> $b['views'] )
+					: ( $a['views_per_day'] <=> $b['views_per_day'] );
+				break;
 		}
+		return ( 'asc' === $sort_order ) ? $cmp : -$cmp;
 	}
 );
 
@@ -262,11 +277,36 @@ $offset      = ( $paged - 1 ) * $per_page;
 $page_rows   = array_slice( $rows, $offset, $per_page );
 
 $form_base_url = admin_url( 'edit.php' );
-$refresh_url   = add_query_arg(
+
+// Helper to render clickable sortable column header links.
+$render_sort_th = static function ( $col_key, $label ) use ( $sort_by, $sort_order, $age_filter, $search_q, $form_base_url ) {
+	$is_active  = ( $sort_by === $col_key );
+	$next_order = ( $is_active && 'desc' === $sort_order ) ? 'asc' : 'desc';
+	$url        = add_query_arg(
+		array(
+			'page'       => 'devnahian-post-analytics',
+			'period'     => 'ranking',
+			'rank_sort'  => $col_key,
+			'rank_order' => $next_order,
+			'rank_age'   => $age_filter,
+			'rank_s'     => $search_q,
+			'paged'      => 1,
+		),
+		$form_base_url
+	);
+	$indicator = $is_active
+		? ( 'asc' === $sort_order ? '<span class="dnth-sort-arrow is-active">&#9650;</span>' : '<span class="dnth-sort-arrow is-active">&#9660;</span>' )
+		: '<span class="dnth-sort-arrow">&#8693;</span>';
+
+	return '<a href="' . esc_url( $url ) . '" class="dnth-sort-link ' . ( $is_active ? 'is-active' : '' ) . '">' . esc_html( $label ) . ' ' . $indicator . '</a>';
+};
+
+$refresh_url = add_query_arg(
 	array(
 		'page'         => 'devnahian-post-analytics',
 		'period'       => 'ranking',
 		'rank_sort'    => $sort_by,
+		'rank_order'   => $sort_order,
 		'rank_age'     => $age_filter,
 		'rank_s'       => $search_q,
 		'paged'        => $paged,
@@ -292,6 +332,11 @@ $refresh_url   = add_query_arg(
 	.dnth-rank-table td { padding: 12px; border-bottom: 1px solid #f1f5f9; font-size: 13px; color: #1e293b; vertical-align: middle; }
 	.dnth-rank-table tr:last-child td { border-bottom: none; }
 	.dnth-rank-table tr:hover td { background: #f8fafc; }
+
+	.dnth-sort-link { color: #475569; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+	.dnth-sort-link:hover, .dnth-sort-link.is-active { color: #0f172a; }
+	.dnth-sort-arrow { font-size: 10px; color: #94a3b8; }
+	.dnth-sort-arrow.is-active { color: #2563eb; }
 
 	.dnth-rank-num { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; font-weight: 700; font-size: 12px; background: #f1f5f9; color: #475569; }
 	.dnth-rank-num.is-top-1 { background: #fef3c7; color: #b45309; }
@@ -368,6 +413,11 @@ $refresh_url   = add_query_arg(
 			<?php endforeach; ?>
 		</select>
 
+		<select name="rank_order" onchange="this.form.submit()">
+			<option value="desc" <?php selected( $sort_order, 'desc' ); ?>>&#9660; <?php esc_html_e( 'High to Low (DESC)', 'devnahian' ); ?></option>
+			<option value="asc" <?php selected( $sort_order, 'asc' ); ?>>&#9650; <?php esc_html_e( 'Low to High (ASC)', 'devnahian' ); ?></option>
+		</select>
+
 		<select name="rank_age" onchange="this.form.submit()">
 			<option value="all" <?php selected( $age_filter, 'all' ); ?>><?php esc_html_e( 'All Time', 'devnahian' ); ?></option>
 			<option value="7d" <?php selected( $age_filter, '7d' ); ?>><?php esc_html_e( 'Published Last 7 Days', 'devnahian' ); ?></option>
@@ -394,14 +444,14 @@ $refresh_url   = add_query_arg(
 			<thead>
 				<tr>
 					<th style="width:52px;"><?php esc_html_e( 'Rank', 'devnahian' ); ?></th>
-					<th><?php esc_html_e( 'Post Title', 'devnahian' ); ?></th>
-					<th><?php esc_html_e( 'Published', 'devnahian' ); ?></th>
-					<th><?php esc_html_e( 'Total', 'devnahian' ); ?></th>
-					<th><?php esc_html_e( 'Last 7 Days', 'devnahian' ); ?></th>
-					<th><?php esc_html_e( 'Last 15 Days', 'devnahian' ); ?></th>
-					<th><?php esc_html_e( 'Last 30 Days', 'devnahian' ); ?></th>
-					<th><?php esc_html_e( 'Trend (7d vs Prev 7d)', 'devnahian' ); ?></th>
-					<th><?php esc_html_e( 'Views / Day', 'devnahian' ); ?></th>
+					<th><?php echo $render_sort_th( 'title', __( 'Post Title', 'devnahian' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
+					<th><?php echo $render_sort_th( 'newest', __( 'Published', 'devnahian' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
+					<th><?php echo $render_sort_th( 'total', __( 'Total', 'devnahian' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
+					<th><?php echo $render_sort_th( 'v7', __( 'Last 7 Days', 'devnahian' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
+					<th><?php echo $render_sort_th( 'v15', __( 'Last 15 Days', 'devnahian' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
+					<th><?php echo $render_sort_th( 'v30', __( 'Last 30 Days', 'devnahian' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
+					<th><?php echo $render_sort_th( 'trend', __( 'Trend (7d vs Prev 7d)', 'devnahian' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
+					<th><?php echo $render_sort_th( 'velocity', __( 'Views / Day', 'devnahian' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></th>
 					<th><?php esc_html_e( 'Status', 'devnahian' ); ?></th>
 				</tr>
 			</thead>
@@ -522,12 +572,12 @@ $refresh_url   = add_query_arg(
 		</span>
 		<div style="display:flex;gap:6px;">
 			<?php if ( $paged > 1 ) : ?>
-				<a class="button" href="<?php echo esc_url( add_query_arg( array( 'page' => 'devnahian-post-analytics', 'period' => 'ranking', 'rank_sort' => $sort_by, 'rank_age' => $age_filter, 'rank_s' => $search_q, 'paged' => $paged - 1 ), $form_base_url ) ); ?>">
+				<a class="button" href="<?php echo esc_url( add_query_arg( array( 'page' => 'devnahian-post-analytics', 'period' => 'ranking', 'rank_sort' => $sort_by, 'rank_order' => $sort_order, 'rank_age' => $age_filter, 'rank_s' => $search_q, 'paged' => $paged - 1 ), $form_base_url ) ); ?>">
 					&laquo; <?php esc_html_e( 'Previous', 'devnahian' ); ?>
 				</a>
 			<?php endif; ?>
 			<?php if ( $paged < $total_pages ) : ?>
-				<a class="button" href="<?php echo esc_url( add_query_arg( array( 'page' => 'devnahian-post-analytics', 'period' => 'ranking', 'rank_sort' => $sort_by, 'rank_age' => $age_filter, 'rank_s' => $search_q, 'paged' => $paged + 1 ), $form_base_url ) ); ?>">
+				<a class="button" href="<?php echo esc_url( add_query_arg( array( 'page' => 'devnahian-post-analytics', 'period' => 'ranking', 'rank_sort' => $sort_by, 'rank_order' => $sort_order, 'rank_age' => $age_filter, 'rank_s' => $search_q, 'paged' => $paged + 1 ), $form_base_url ) ); ?>">
 					<?php esc_html_e( 'Next', 'devnahian' ); ?> &raquo;
 				</a>
 			<?php endif; ?>
